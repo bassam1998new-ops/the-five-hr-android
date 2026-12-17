@@ -3,6 +3,8 @@ package space.thefive.hr.ui.approvals
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.saveable.rememberSaveable
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.foundation.R
@@ -31,19 +33,20 @@ fun ApprovalsPreview(employeeRole:Boolean,initialRecordId:String?=null) {
         else listOf(stringResource(R.string.leave_waiting),stringResource(R.string.approval_to_check),stringResource(R.string.leave_history))
     val rows=entries.filter{(!employeeRole||it.id=="DEMO-A1")&&
         (if(employeeRole)bucket==1 else it.bucket==bucket)&&(category==0||it.category==category)}
-    val record=rows.firstOrNull{it.id==selected}
+    val record=if(state==PreviewState.Ready||state==PreviewState.Partial) rows.firstOrNull{it.id==selected} else null
     Text(stringResource(R.string.preview_sample_notice),style=FiveHrTheme.textStyles.small)
     FiveHrFilterStrip(buckets,bucket){bucket=it;selected=null}
     FiveHrFilterStrip(listOf(stringResource(R.string.review_all),stringResource(R.string.review_leave),
         stringResource(R.string.attendance_title),stringResource(R.string.approval_dina_actions),
         stringResource(R.string.approval_access_category),stringResource(R.string.approval_payslip_help)),category){category=it;selected=null}
-    PreviewPanel(state,stringResource(R.string.approval_zero),{state=PreviewState.Ready}){
-        if(rows.isEmpty()) FiveCard { Text(stringResource(R.string.approval_zero)) }
+    FiveHrStatePanel(state, message = when(state) { PreviewState.Empty, PreviewState.Zero -> stringResource(R.string.approval_zero); PreviewState.NoAccess -> stringResource(R.string.preview_access_explanation); else -> null }, onRetry = {state=PreviewState.Ready}){
+        if(rows.isEmpty()) FiveHrStatePanel(PreviewState.Zero, stringResource(R.string.approval_zero))
         else FiveHrGroupedList{
             rows.forEach{item->
                 FiveHrGroupRow(stringResource(item.title),stringResource(R.string.approval_sample_meta),
                     onClick={selected=item.id;note=""},
-                    start={if(item.category==3) FiveHrDinaPortrait{selected=item.id} else FiveHrAvatar(stringResource(R.string.people_sample_one))},
+                    start={if(item.category==3) FiveHrDinaRowPortrait() else FiveHrAvatar(stringResource(R.string.people_sample_one))},
+                    modifier=Modifier.testTag("approval-row-"+item.id),
                     end={FiveHrStatusMark(item.bucket==2)})
             }
         }

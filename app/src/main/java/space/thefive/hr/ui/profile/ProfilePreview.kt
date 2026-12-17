@@ -19,6 +19,7 @@ import space.thefive.hr.ui.theme.FiveHrTheme
 @Composable
 fun ProfilePreview(onSettings:()->Unit) {
     var state by rememberSaveable { mutableStateOf(PreviewState.Ready) }
+    var contactHr by remember { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var discard by rememberSaveable { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
@@ -32,7 +33,7 @@ fun ProfilePreview(onSettings:()->Unit) {
     fun close(){if(name!=sample||phone.isNotBlank()||emergency.isNotBlank()||emergencyPhone.isNotBlank()||address.isNotBlank())discard=true else reset()}
     BackHandler(editing){close()}
     Text(stringResource(R.string.preview_sample_notice),style=FiveHrTheme.textStyles.small)
-    PreviewPanel(state,stringResource(R.string.profile_unlinked),{state=PreviewState.Ready}){
+    FiveHrStatePanel(state, message = when(state) { PreviewState.Empty, PreviewState.Zero -> stringResource(R.string.profile_unlinked); PreviewState.NoAccess -> stringResource(R.string.preview_access_explanation); else -> null }, onRetry = {state=PreviewState.Ready}, actionLabel = stringResource(R.string.state_contact_hr), onAction = {contactHr = true}){
         FiveCard {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                 FiveHrAvatar(sample,64.dp)
@@ -63,6 +64,7 @@ fun ProfilePreview(onSettings:()->Unit) {
         FiveSecondaryButton(stringResource(R.string.review_settings),onSettings)
     }
     PreviewStates(state){state=it;if(editing)reset()}
+    if(contactHr) FiveHrBottomSheet(stringResource(R.string.state_contact_hr), {contactHr=false}) { Text(stringResource(R.string.state_contact_hr_detail)) }
     if(discard)FiveHrAlertDialog(onDismissRequest={discard=false},title={Text(stringResource(R.string.leave_discard))},
         confirmButton={TextButton(onClick={reset()}){Text(stringResource(R.string.leave_discard_action))}},
         dismissButton={TextButton(onClick={discard=false}){Text(stringResource(R.string.leave_keep_editing))}})

@@ -34,12 +34,12 @@ fun NotificationsPreview(employeeRole:Boolean,readMask:Int,onReadMask:(Int)->Uni
     Text(stringResource(R.string.preview_sample_notice),style=FiveHrTheme.textStyles.small)
     FiveHrTabs(listOf(stringResource(R.string.review_all),stringResource(R.string.notice_unread)+" ("+unread+")",
         stringResource(R.string.notice_updates)),tab){tab=it}
-    FiveSecondaryButton(stringResource(R.string.notice_mark_all),{
+    if(state == PreviewState.Ready || state == PreviewState.Partial) FiveSecondaryButton(stringResource(R.string.notice_mark_all),{
         onReadMask(visible.fold(readMask){mask,item->mask or (1 shl item.index)})
     },enabled=unread>0,disabledReason=if(unread==0)stringResource(R.string.notice_caught_up) else null)
     FiveSecondaryButton(stringResource(R.string.notice_settings),onSettings)
-    PreviewPanel(state,stringResource(R.string.notice_caught_up),{state=PreviewState.Ready}){
-        if(rows.isEmpty())FiveCard{Text(stringResource(R.string.notice_caught_up))}
+    FiveHrStatePanel(state, message = when(state) { PreviewState.Empty, PreviewState.Zero -> stringResource(R.string.notice_caught_up); PreviewState.Error -> stringResource(R.string.notice_load_error); PreviewState.NoAccess -> stringResource(R.string.preview_access_explanation); else -> null }, onRetry = {state=PreviewState.Ready}){
+        if(rows.isEmpty()) FiveHrStatePanel(PreviewState.Zero, stringResource(R.string.notice_caught_up))
         else listOf(false,true).forEach{older->
             val group=rows.filter{(it.index>=2)==older}
             if(group.isNotEmpty())FiveHrGroupedList(stringResource(if(older)R.string.notice_earlier else R.string.attendance_today)){

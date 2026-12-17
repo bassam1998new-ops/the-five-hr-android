@@ -79,6 +79,14 @@ fun FiveHrDinaPortrait(onClick: () -> Unit) {
     }
 }
 
+/** Decorative portrait in a row that already owns its single click action. */
+@Composable
+fun FiveHrDinaRowPortrait() {
+    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+        Image(painterResource(R.drawable.dina_guide), null, Modifier.size(30.dp).clip(CircleShape))
+    }
+}
+
 @Composable
 fun FiveHrTopBar(title: String, onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}) {

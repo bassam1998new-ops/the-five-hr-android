@@ -50,8 +50,8 @@ fun FiveHrGroupedList(title: String? = null, content: @Composable ColumnScope.()
 
 @Composable
 fun FiveHrGroupRow(title:String,subtitle:String?=null,onClick:(()->Unit)?=null,
-    start:(@Composable ()->Unit)?=null,end:(@Composable ()->Unit)?=null) {
-    Row(Modifier.fillMaxWidth().heightIn(min=FiveHrSpacing.RowMinHeight)
+    start:(@Composable ()->Unit)?=null,end:(@Composable ()->Unit)?=null, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().heightIn(min=FiveHrSpacing.RowMinHeight)
         .then(if(onClick!=null) Modifier.clickable(role=Role.Button,onClick=onClick) else Modifier)
         .padding(horizontal=16.dp,vertical=8.dp),
         horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {

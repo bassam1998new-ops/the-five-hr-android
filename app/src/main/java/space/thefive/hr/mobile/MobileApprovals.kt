@@ -97,16 +97,15 @@ internal fun MobileApprovals(session: MobileSession, workplace: String, userId: 
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(stringResource(R.string.mobile_approvals_read_only), style = FiveHrTheme.textStyles.small)
             if(loading) {
-                CircularProgressIndicator()
-                Text(stringResource(R.string.mobile_connecting))
+                FiveHrStatePanel(StatePanelState.Loading, stringResource(R.string.mobile_connecting))
             } else if(error != 0) {
-                FiveCard { Text(stringResource(error), color = FiveHrTheme.colors.failed) }
-                FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
+                FiveHrStatePanel(if(error == R.string.mobile_access_denied) StatePanelState.NoAccess else StatePanelState.Error,
+                    stringResource(error), onRetry = if(error != R.string.mobile_access_denied) {{attempt++}} else null)
             } else data?.let { lists ->
                 FiveHrTabs(listOf(stringResource(R.string.leave_waiting),stringResource(R.string.approval_to_check),
                     stringResource(R.string.leave_history)),tab){tab=it}
                 val rows = lists.buckets[tab]
-                if(rows.isEmpty()) FiveCard { Text(stringResource(R.string.mobile_approval_empty)) }
+                if(rows.isEmpty()) FiveHrStatePanel(StatePanelState.Zero, stringResource(R.string.mobile_approval_empty))
                 else FiveHrGroupedList {
                     rows.forEach { row ->
                         val risk = when(row.risk) {

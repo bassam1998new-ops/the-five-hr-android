@@ -86,18 +86,15 @@ internal fun MobileLeave(session: MobileSession, workspace: String,
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(stringResource(R.string.mobile_leave_read_only), style = FiveHrTheme.textStyles.small)
             if (loading) {
-                CircularProgressIndicator()
-                Text(stringResource(R.string.mobile_connecting))
+                FiveHrStatePanel(StatePanelState.Loading, stringResource(R.string.mobile_connecting))
             } else if (error != 0) {
-                FiveCard {
-                    Text(stringResource(error), color = FiveHrTheme.colors.failed)
-                    FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
-                }
+                FiveHrStatePanel(if(error == R.string.mobile_access_denied) StatePanelState.NoAccess else StatePanelState.Error,
+                    stringResource(error), onRetry = if(error != R.string.mobile_access_denied) {{attempt++}} else null)
             } else {
                 list?.let { data ->
                     Text(stringResource(if(data.mine) R.string.mobile_leave_mine else R.string.mobile_leave_board),
                         style = FiveHrTheme.textStyles.screenTitle)
-                    if(data.items.isEmpty()) FiveCard { Text(stringResource(R.string.leave_empty)) }
+                    if(data.items.isEmpty()) FiveHrStatePanel(StatePanelState.Zero, stringResource(R.string.leave_empty))
                     else FiveHrGroupedList {
                         data.items.forEach { item ->
                             val type = item.typeName ?: stringResource(R.string.leave_type)

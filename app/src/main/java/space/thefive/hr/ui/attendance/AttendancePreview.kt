@@ -42,7 +42,7 @@ fun AttendancePreview(embedded:Boolean=false,onExit:()->Unit={},employeeRole:Boo
                 FiveHrFilterStrip(listOf(stringResource(R.string.review_all),stringResource(R.string.att_review),stringResource(R.string.att_evidence),stringResource(R.string.att_absent)),filter){filter=it}
             }
         }
-        PreviewPanel(state,stringResource(R.string.attendance_empty),{state=PreviewState.Ready}){
+        FiveHrStatePanel(state, message = when(state) { PreviewState.Empty, PreviewState.Zero -> stringResource(R.string.attendance_empty); PreviewState.NoAccess -> stringResource(R.string.preview_access_explanation); else -> null }, onRetry = {state=PreviewState.Ready}){
             if(!checkin){
                 if(employeeRole) FiveCard {
                     Text(stringResource(R.string.attendance_today),style=FiveHrTheme.textStyles.itemTitle)
@@ -56,7 +56,7 @@ fun AttendancePreview(embedded:Boolean=false,onExit:()->Unit={},employeeRole:Boo
                     stringResource(R.string.att_absent) to "0",
                     stringResource(if(employeeRole) R.string.att_hours else R.string.att_review) to "0"))
                 Text(stringResource(R.string.attendance_history),style=FiveHrTheme.textStyles.sectionTitle)
-                PreviewPanel(PreviewState.Zero,stringResource(R.string.attendance_empty),{}){}
+                FiveHrStatePanel(PreviewState.Zero, stringResource(R.string.attendance_empty))
             }else{
                 FiveCard{
                     Text(stringResource(R.string.att_steps),style=FiveHrTheme.textStyles.itemTitle)

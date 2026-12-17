@@ -47,9 +47,9 @@ fun LeavePreview(employeeRole:Boolean,initialRecordId:String?=null) {
     val days=if(start!=null&&end!=null)ChronoUnit.DAYS.between(Instant.ofEpochMilli(start!!).atZone(ZoneOffset.UTC).toLocalDate(),
         Instant.ofEpochMilli(end!!).atZone(ZoneOffset.UTC).toLocalDate())+1 else null
     Text(stringResource(R.string.preview_sample_notice),style=FiveHrTheme.textStyles.small)
-    FivePrimaryButton(stringResource(R.string.review_request_leave),{newForm()})
+    if(state == PreviewState.Ready || state == PreviewState.Partial) FivePrimaryButton(stringResource(R.string.review_request_leave),{newForm()})
     FiveHrFilterStrip(listOf(stringResource(R.string.leave_live),stringResource(R.string.leave_history)),history){history=it}
-    PreviewPanel(state,stringResource(R.string.leave_empty),{state=PreviewState.Ready}){
+    FiveHrStatePanel(state, message = when(state) { PreviewState.Empty, PreviewState.Zero -> stringResource(R.string.leave_empty); PreviewState.NoAccess -> stringResource(R.string.preview_access_explanation); else -> null }, onRetry = {state=PreviewState.Ready}, actionLabel = if(employeeRole) stringResource(R.string.review_request_leave) else null, onAction = if(employeeRole) {{newForm()}} else null){
         FiveHrNumberTiles(if(employeeRole)listOf(
             stringResource(R.string.leave_annual_left) to "12",
             stringResource(R.string.leave_sick_used) to "0",
@@ -58,7 +58,10 @@ fun LeavePreview(employeeRole:Boolean,initialRecordId:String?=null) {
                 stringResource(R.string.leave_approved_month) to "1",
                 stringResource(R.string.leave_out_today) to "0"))
         FiveHrFilterStrip(listOf(stringResource(R.string.review_all))+labels,filter){filter=it}
-        if(rows.isEmpty())PreviewPanel(PreviewState.Zero,stringResource(R.string.leave_empty),{}){}
+        if(rows.isEmpty()) FiveHrStatePanel(if(employeeRole && filter == 0 && history == 0) PreviewState.Empty else PreviewState.Zero,
+            stringResource(R.string.leave_empty),
+            actionLabel = if(employeeRole && filter == 0 && history == 0) stringResource(R.string.review_request_leave) else null,
+            onAction = if(employeeRole && filter == 0 && history == 0) {{newForm()}} else null)
         else FiveHrGroupedList{
             rows.forEach{item->
                 val name=stringResource(item.person)

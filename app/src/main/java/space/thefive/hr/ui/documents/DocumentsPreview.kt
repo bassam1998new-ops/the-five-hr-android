@@ -38,18 +38,18 @@ fun DocumentsPreview(employeeRole:Boolean) {
     }
     val selected=visible.firstOrNull{it.id==sheet}
     Text(stringResource(R.string.preview_sample_notice),style=FiveHrTheme.textStyles.small)
-    if(!employeeRole)FivePrimaryButton(stringResource(R.string.doc_upload),{sheet="upload"})
-    PreviewPanel(state,stringResource(R.string.doc_empty),{state=PreviewState.Ready}){
+    if(!employeeRole && (state == PreviewState.Ready || state == PreviewState.Partial)) FivePrimaryButton(stringResource(R.string.doc_upload),{sheet="upload"})
+    FiveHrStatePanel(state, message = when(state) { PreviewState.Empty, PreviewState.Zero -> stringResource(R.string.doc_empty); PreviewState.NoAccess -> stringResource(R.string.preview_access_explanation); else -> null }, onRetry = {state=PreviewState.Ready}, actionLabel = if(!employeeRole) stringResource(R.string.people_clear) else null, onAction = if(!employeeRole) {{query="";filter=0;state=PreviewState.Ready}} else null){
         if(!employeeRole){
             FiveHrNumberTiles(listOf(stringResource(R.string.doc_total) to "3",statuses[1] to "1",statuses[2] to "1",stringResource(R.string.doc_pending) to "0"))
             FiveField(stringResource(R.string.review_search),query,{query=it})
             FiveHrFilterStrip(listOf(stringResource(R.string.review_all),statuses[1],statuses[2],
                 stringResource(R.string.doc_contracts),stringResource(R.string.doc_ids)),filter){filter=it}
         }
-        if(rows.isEmpty())FiveCard{
-            Text(stringResource(R.string.doc_empty))
-            if(!employeeRole)FiveSecondaryButton(stringResource(R.string.people_clear),{query="";filter=0})
-        }else FiveHrGroupedList{
+        if(rows.isEmpty()) FiveHrStatePanel(PreviewState.Empty, stringResource(R.string.doc_empty),
+            actionLabel = if(!employeeRole && (query.isNotBlank() || filter != 0)) stringResource(R.string.people_clear) else null,
+            onAction = if(!employeeRole && (query.isNotBlank() || filter != 0)) {{query="";filter=0}} else null)
+        else FiveHrGroupedList{
             rows.forEach{item->
                 FiveHrGroupRow(stringResource(item.title),stringResource(item.owner)+" / "+stringResource(item.expiry),
                     onClick={sheet=item.id;confirm=false},start={FiveGlyph("payroll")},
