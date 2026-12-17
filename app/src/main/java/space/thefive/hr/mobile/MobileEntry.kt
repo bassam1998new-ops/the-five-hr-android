@@ -41,6 +41,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
     var rememberMe by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(session != null) }
     var message by remember { mutableIntStateOf(0) }
+    var showLeave by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
 
     suspend fun load(active: MobileSession) {
@@ -75,20 +76,31 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         }
     }
 
+    fun refreshHome() {
+        // Clear old capabilities before rechecking; do not expose stale grants.
+        showLeave = false
+        home = null
+        busy = true
+        scope.launch {
+            try { load(checkNotNull(session)) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) {
+                withContext(Dispatchers.IO) { session?.signOut() }
+                message = R.string.mobile_unavailable
+            } finally { busy = false }
+        }
+    }
+
     if (home != null && !busy) {
-        MobileHome(checkNotNull(home), arabic, onLanguage, onRefresh = {
-            // Clear old capabilities before rechecking; do not expose stale grants.
-            home = null
-            busy = true
-            scope.launch {
-                try { load(checkNotNull(session)) }
-                catch (e: CancellationException) { throw e }
-                catch (_: Exception) {
-                    withContext(Dispatchers.IO) { session?.signOut() }
-                    message = R.string.mobile_unavailable
-                } finally { busy = false }
-            }
-        }, onSignOut = { confirmSignOut = true })
+        val verified = checkNotNull(home)
+        if (showLeave && verified.homeAllowed && HomeSection.Leave in verified.sections && session != null) {
+            MobileLeave(session, verified.workplace, onBack = { refreshHome() }, onSessionRejected = {
+                showLeave = false; home = null; message = R.string.mobile_signin_error
+            })
+        } else {
+            MobileHome(verified, arabic, onLanguage, onRefresh = { refreshHome() },
+                onSignOut = { confirmSignOut = true }, onLeave = { showLeave = true })
+        }
     } else {
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -143,7 +155,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         title = { Text(stringResource(R.string.settings_signout)) },
         text = { Text(stringResource(R.string.mobile_signout_question)) },
         confirmButton = { TextButton(onClick = {
-            confirmSignOut = false; busy = true; home = null; email = ""; password = ""
+            confirmSignOut = false; busy = true; showLeave = false; home = null; email = ""; password = ""
             scope.launch {
                 try {
                     val revoked = withContext(Dispatchers.IO) { session.signOut() }

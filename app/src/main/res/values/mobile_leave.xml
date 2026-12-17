@@ -1,0 +1,10 @@
+<resources>
+    <string name="mobile_leave_read_only">Read-only leave requests</string>
+    <string name="mobile_leave_mine">My leave requests</string>
+    <string name="mobile_leave_board">Leave requests</string>
+    <string name="mobile_leave_more">Showing the latest 25 requests only. Older records are not included in this release.</string>
+    <string name="mobile_leave_more_info">More information requested</string>
+    <string name="mobile_leave_cancelled">Cancelled</string>
+    <string name="mobile_leave_unknown">Status unavailable</string>
+    <string name="mobile_leave_unknown_employee">Employee name unavailable</string>
+</resources>

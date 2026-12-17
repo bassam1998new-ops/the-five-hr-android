@@ -16,6 +16,11 @@ class VerifiedHomeTest {
         assertEquals(R.string.mobile_role_employee, value.roleLabel)
     }
 
+    @Test fun personalLeaveFlagDoesNotGrantOtherSections() {
+        val value = home("employee", mapOf("home" to true, "leave-mine" to true, "leaves" to false))
+        assertEquals(listOf(HomeSection.Leave), value.sections)
+    }
+
     @Test fun ownerLabelNeverGrantsSections() {
         val value = home("owner", mapOf("home" to true, "people" to false, "unknown" to true))
         assertTrue(value.sections.isEmpty())

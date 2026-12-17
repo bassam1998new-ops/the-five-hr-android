@@ -47,6 +47,7 @@ internal interface NativeAuth {
 internal class MobileHttpResult(val status: Int, val body: String)
 internal interface MeTransport {
     suspend fun get(access: String, workplace: String?): MobileHttpResult
+    suspend fun leave(access: String, workplace: String): MobileHttpResult = error("leave_unavailable")
 }
 
 /** One mutex owns SDK refresh and persistent token rotation. A stale 401 can
@@ -82,23 +83,34 @@ internal class MobileSession(
         tokens = next
     }
 
-    suspend fun selectWorkspace(id: String) = lock.withLock { workplace = id }
+    suspend fun selectWorkspace(id: String) = lock.withLock {
+        if (workplace != id) {
+            epoch++
+            workplace = id
+        }
+    }
 
-    suspend fun me(): MobileHttpResult {
+    suspend fun me(): MobileHttpResult = read { token, org -> transport.get(token, org) }
+
+    suspend fun leave(): MobileHttpResult = read { token, org ->
+        transport.leave(token, checkNotNull(org))
+    }
+
+    private suspend fun read(fetch: suspend (String, String?) -> MobileHttpResult): MobileHttpResult {
         val start = lock.withLock { Triple(tokens ?: error("signed_out"), epoch, workplace) }
-        val result = transport.get(start.first.access, start.third)
+        val result = fetch(start.first.access, start.third)
         val final = if (result.status == 401) {
             val fresh = lock.withLock {
-                check(epoch == start.second)
+                check(epoch == start.second && workplace == start.third)
                 val current = tokens ?: error("signed_out")
                 if (current !== start.first) current
                 else try { auth.refresh(current.refresh).also { install(it) } }
                 catch (e: Exception) { clearLocked(); throw e }
             }
-            transport.get(fresh.access, start.third)
+            fetch(fresh.access, start.third)
         } else result
         return lock.withLock {
-            check(epoch == start.second)
+            check(epoch == start.second && workplace == start.third)
             if (final.status == 401) clearLocked()
             final
         }

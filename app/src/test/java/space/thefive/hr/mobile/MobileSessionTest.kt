@@ -50,6 +50,58 @@ class MobileSessionTest {
         assertEquals(1, auth.refreshes)
         assertEquals("rotated", store.value)
     }
+    @Test fun meAndLeaveShareRefreshAndVerifiedWorkspace() = runTest {
+        val auth = Auth()
+        val store = Store()
+        val both = CompletableDeferred<Unit>()
+        var oldRequests = 0
+        val transport = object : MeTransport {
+            private suspend fun respond(access: String, workplace: String?): MobileHttpResult {
+                assertEquals("own-org", workplace)
+                if (access == "old") {
+                    oldRequests++
+                    if (oldRequests == 2) both.complete(Unit)
+                    both.await()
+                    return MobileHttpResult(401, "")
+                }
+                return MobileHttpResult(200, "{}")
+            }
+            override suspend fun get(access: String, workplace: String?) = respond(access, workplace)
+            override suspend fun leave(access: String, workplace: String) = respond(access, workplace)
+        }
+        val session = MobileSession(auth, store, transport)
+        session.signIn("fake@example.invalid", "fake", true)
+        assertTrue(runCatching { session.leave() }.isFailure)
+        session.selectWorkspace("own-org")
+        val first = async { session.me() }
+        val second = async { session.leave() }
+        assertEquals(200, first.await().status)
+        assertEquals(200, second.await().status)
+        assertEquals(1, auth.refreshes)
+    }
+
+    @Test fun leaveResponseCannotSurviveWorkspaceSwitch() = runTest {
+        val auth = Auth()
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val transport = object : MeTransport {
+            override suspend fun get(access: String, workplace: String?) = MobileHttpResult(200, "{}")
+            override suspend fun leave(access: String, workplace: String): MobileHttpResult {
+                started.complete(Unit)
+                release.await()
+                return MobileHttpResult(200, "{}")
+            }
+        }
+        val session = MobileSession(auth, Store(), transport)
+        session.signIn("fake@example.invalid", "fake", false)
+        session.selectWorkspace("own-org")
+        val stale = async { runCatching { session.leave() } }
+        started.await()
+        session.selectWorkspace("other-org")
+        release.complete(Unit)
+        assertTrue(stale.await().isFailure)
+    }
+
     @Test fun signOutClearsTokensEvenWhenOffline() = runTest {
         val auth = Auth().apply { failRevoke = true }
         val store = Store()

@@ -42,8 +42,14 @@ internal class StagingAuth(config: MobileConfig) : NativeAuth {
 }
 
 internal class StagingMeTransport(private val config: MobileConfig) : MeTransport {
-    override suspend fun get(access: String, workplace: String?): MobileHttpResult = withContext(Dispatchers.IO) {
-        val connection = URL(config.api + "/api/mobile/v1/me").openConnection() as HttpURLConnection
+    override suspend fun get(access: String, workplace: String?): MobileHttpResult =
+        read("/api/mobile/v1/me", access, workplace)
+
+    override suspend fun leave(access: String, workplace: String): MobileHttpResult =
+        read("/api/mobile/v1/leave", access, workplace)
+
+    private suspend fun read(path: String, access: String, workplace: String?): MobileHttpResult = withContext(Dispatchers.IO) {
+        val connection = URL(config.api + path).openConnection() as HttpURLConnection
         try {
             connection.instanceFollowRedirects = false
             connection.connectTimeout = 12000

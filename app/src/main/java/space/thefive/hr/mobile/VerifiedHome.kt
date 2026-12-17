@@ -34,7 +34,8 @@ internal data class VerifiedHome(val userId: String, val email: String, val work
     }
 
     // Role names are display labels. Neither owner nor any other role grants sections.
-    val sections: List<HomeSection> get() = HomeSection.entries.filter { capabilities[it.key] == true }
+    val sections: List<HomeSection> get() = HomeSection.entries.filter { capabilities[it.key] == true ||
+        (it == HomeSection.Leave && capabilities["leave-mine"] == true) }
 }
 internal enum class HomeSection(val key: String, val label: Int, val glyph: String) {
     People("people", R.string.people_title, "people"),

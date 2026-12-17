@@ -16,7 +16,7 @@ import space.thefive.hr.ui.theme.FiveHrTheme
  * has no metric, activity or approval records; keep those explicitly unavailable. */
 @Composable
 internal fun MobileHome(verified: VerifiedHome, arabic: Boolean, onLanguage: () -> Unit,
-    onRefresh: () -> Unit, onSignOut: () -> Unit) {
+    onRefresh: () -> Unit, onSignOut: () -> Unit, onLeave: () -> Unit) {
     val toast = remember { SnackbarHostState() }
     FiveHrScreenScaffold(
         topBar = { FiveHrTopBar(verified.company) {
@@ -43,7 +43,10 @@ internal fun MobileHome(verified: VerifiedHome, arabic: Boolean, onLanguage: () 
                 if (verified.sections.isNotEmpty()) {
                     FiveHrGroupedList(stringResource(R.string.mobile_sections)) {
                         verified.sections.forEach { section ->
-                            FiveHrGroupRow(stringResource(section.label), stringResource(R.string.mobile_later_slice),
+                            val connected = section == HomeSection.Leave
+                            FiveHrGroupRow(stringResource(section.label),
+                                stringResource(if (connected) R.string.mobile_leave_read_only else R.string.mobile_later_slice),
+                                onClick = if (connected) onLeave else null,
                                 start = { FiveGlyph(section.glyph) })
                         }
                     }
