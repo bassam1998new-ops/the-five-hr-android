@@ -1,0 +1,12 @@
+<resources>
+    <string name="attendance_title">Attendance</string>
+    <string name="attendance_checkin">Check in</string>
+    <string name="attendance_today">Today</string>
+    <string name="attendance_not_recorded">No attendance has been recorded.</string>
+    <string name="attendance_history">Attendance history</string>
+    <string name="attendance_empty">No attendance records</string>
+    <string name="attendance_methods">Check-in methods</string>
+    <string name="attendance_qr">Workplace QR</string>
+    <string name="attendance_face">Face verification</string>
+    <string name="attendance_unavailable">This local preview cannot verify your identity or location. Connect a staging account to use this method.</string>
+</resources>

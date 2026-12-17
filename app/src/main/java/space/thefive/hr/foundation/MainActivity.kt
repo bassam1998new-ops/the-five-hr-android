@@ -12,6 +12,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import space.thefive.hr.ui.entry.EntryHome
+import space.thefive.hr.ui.attendance.AttendancePreview
 import space.thefive.hr.ui.people.PeoplePreview
 import space.thefive.hr.ui.theme.TheFiveHrTheme
 
@@ -30,7 +31,7 @@ class MainActivity : ComponentActivity() {
 internal fun FoundationScreen() {
     TheFiveHrTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            EntryHome(Modifier.safeDrawingPadding()) { PeoplePreview() }
+            EntryHome(Modifier.safeDrawingPadding()) { PeoplePreview(); AttendancePreview() }
         }
     }
 }
