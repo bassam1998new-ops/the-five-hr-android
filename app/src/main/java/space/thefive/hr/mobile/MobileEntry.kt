@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -37,10 +38,13 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
     var home by remember { mutableStateOf<VerifiedHome?>(null) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var emailTouched by remember { mutableStateOf(false) }
+    var passwordTouched by remember { mutableStateOf(false) }
     var show by remember { mutableStateOf(false) }
     var rememberMe by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(session != null) }
     var message by remember { mutableIntStateOf(0) }
+    var showPeople by remember { mutableStateOf(false) }
     var showLeave by remember { mutableStateOf(false) }
     var showApprovals by remember { mutableStateOf(false) }
     var showAccountSettings by remember { mutableStateOf(false) }
@@ -81,6 +85,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
 
     fun refreshHome() {
         // Clear old capabilities before rechecking; do not expose stale grants.
+        showPeople = false
         showLeave = false
         showApprovals = false
         showAccountSettings = false
@@ -100,6 +105,10 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         val verified = checkNotNull(home)
         if (showAccountSettings) {
             MobileAccountSettings(verified, onBack = { showAccountSettings = false }, onSignOut = { confirmSignOut = true })
+        } else if (showPeople && verified.homeAllowed && HomeSection.People in verified.sections && session != null) {
+            MobilePeople(session, verified.workplace, verified.userId, onBack = { refreshHome() }, onSessionRejected = {
+                showPeople = false; showLeave = false; showApprovals = false; home = null; message = R.string.mobile_signin_error
+            })
         } else if (showLeave && verified.homeAllowed && HomeSection.Leave in verified.sections && session != null) {
             MobileLeave(session, verified.workplace, onBack = { refreshHome() }, onSessionRejected = {
                 showLeave = false; showApprovals = false; home = null; message = R.string.mobile_signin_error
@@ -110,7 +119,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
             })
         } else {
             MobileHome(verified, arabic, onLanguage, onRefresh = { refreshHome() },
-                onAccountSettings = { showAccountSettings = true }, onLeave = { showLeave = true }, onApprovals = { showApprovals = true })
+                onAccountSettings = { showAccountSettings = true }, onLeave = { showLeave = true }, onApprovals = { showApprovals = true }, onPeople = { showPeople = true })
         }
     } else {
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -124,17 +133,18 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         if (session == null) {
             FiveCard { Text(stringResource(R.string.mobile_config_error)); Text(stringResource(R.string.mobile_config_detail)) }
         } else if (busy) {
-            CircularProgressIndicator()
-            Text(stringResource(R.string.mobile_connecting))
+            FiveHrStatePanel(StatePanelState.Loading, stringResource(R.string.mobile_connecting))
         } else if (home == null) {
             Text(stringResource(R.string.review_sign_in), style = FiveHrTheme.textStyles.screenTitle)
             Text(stringResource(R.string.mobile_staging), style = FiveHrTheme.textStyles.small)
             if (message != 0) Text(stringResource(message), color = FiveHrTheme.colors.failed)
             FiveCard {
-                FiveField(stringResource(R.string.preview_email), email, { email = it },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
-                FiveField(stringResource(R.string.review_password), password, { password = it },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                FiveField(stringResource(R.string.preview_email), email, { email = it; emailTouched = true },
+                    error = if (emailTouched && !android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) stringResource(R.string.mobile_email_invalid) else null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next))
+                FiveField(stringResource(R.string.review_password), password, { password = it; passwordTouched = true },
+                    error = if (passwordTouched && password.isEmpty()) stringResource(R.string.mobile_password_required) else null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                     visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingContent = { FiveHrIconButton(if (show) "eye-off" else "eye",
                         stringResource(if (show) R.string.review_hide_password else R.string.review_show_password)) { show = !show } })
@@ -146,7 +156,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                 FivePrimaryButton(stringResource(R.string.review_sign_in), {
                     val submittedEmail = email.trim()
                     val submittedPassword = password
-                    password = ""; show = false; busy = true; message = 0
+                    password = ""; passwordTouched = false; show = false; busy = true; message = 0
                     scope.launch {
                         try {
                             withContext(Dispatchers.IO) { session.signIn(submittedEmail, submittedPassword, rememberMe) }
@@ -157,7 +167,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                             message = R.string.mobile_signin_error
                         } finally { busy = false }
                     }
-                }, enabled = email.trim().isNotEmpty() && password.isNotEmpty(),
+                }, enabled = android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() && password.isNotEmpty(),
                     disabledReason = stringResource(R.string.mobile_enter_credentials))
                 FiveSecondaryButton(stringResource(R.string.review_google), {}, enabled = false,
                     disabledReason = stringResource(R.string.review_not_connected))
@@ -168,11 +178,12 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
     if (showRecovery) FiveHrBottomSheet(stringResource(R.string.review_forgot), { showRecovery = false }) {
         Text(stringResource(R.string.foundation_recovery_web))
     }
-    if (confirmSignOut && session != null) FiveHrAlertDialog(onDismissRequest = { confirmSignOut = false },
-        title = { Text(stringResource(R.string.settings_signout)) },
-        text = { Text(stringResource(R.string.mobile_signout_question)) },
-        confirmButton = { TextButton(onClick = {
-            confirmSignOut = false; busy = true; showLeave = false; showApprovals = false; showAccountSettings = false; home = null; email = ""; password = ""
+    if (confirmSignOut && session != null) FiveHrDangerConfirm(title = stringResource(R.string.settings_signout),
+        question = stringResource(R.string.mobile_signout_question),
+        confirmLabel = stringResource(R.string.settings_signout),
+        keepLabel = stringResource(R.string.att_cancel), onKeep = { confirmSignOut = false },
+        onConfirm = {
+            confirmSignOut = false; busy = true; showPeople = false; showLeave = false; showApprovals = false; showAccountSettings = false; home = null; email = ""; password = ""; emailTouched = false; passwordTouched = false
             scope.launch {
                 try {
                     val revoked = withContext(Dispatchers.IO) { session.signOut() }
@@ -181,6 +192,5 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                 catch (_: Exception) { message = R.string.mobile_revocation_unknown }
                 finally { busy = false }
             }
-        }) { Text(stringResource(R.string.settings_signout)) } },
-        dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text(stringResource(R.string.att_cancel)) } })
+        })
 }

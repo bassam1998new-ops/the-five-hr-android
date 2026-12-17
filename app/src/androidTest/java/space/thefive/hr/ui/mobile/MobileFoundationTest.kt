@@ -22,11 +22,12 @@ class MobileFoundationTest {
         compose.setReadyContent {
             TestLocaleTheme {
                 if (account.value) MobileAccountSettings(fixture, { account.value = false }, { signOut.value++ })
-                else MobileHome(fixture, false, {}, {}, { account.value = true }, {}, {})
+                else MobileHome(fixture, false, {}, {}, { account.value = true }, {}, {}, {})
             }
         }
         compose.onNodeWithText(testText(R.string.settings_signout)).assertDoesNotExist()
         compose.onNodeWithText(testText(R.string.approval_title)).assertDoesNotExist()
+        compose.onNodeWithText(testText(R.string.people_title)).assertDoesNotExist()
         compose.onNode(hasText(testText(R.string.foundation_account_settings)) and hasClickAction()).performClick()
         compose.onNode(hasText(testText(R.string.settings_signout)) and hasClickAction()).performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, signOut.value) }
