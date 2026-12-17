@@ -5,6 +5,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -82,7 +84,7 @@ fun FiveHrTopBar(title: String, onBack: (() -> Unit)? = null,
     Column(Modifier.fillMaxWidth().background(FiveHrTheme.colors.surface)) {
         Row(Modifier.fillMaxWidth().heightIn(min=FiveHrSpacing.TopBarHeight).padding(horizontal=8.dp),
             verticalAlignment=Alignment.CenterVertically) {
-            if(onBack!=null) FiveHrIconButton("back", androidx.compose.ui.res.stringResource(R.string.people_back),onBack)
+            if(onBack!=null) FiveHrIconButton("back", fiveHrStringResource(R.string.people_back),onBack)
             Text(title,Modifier.weight(1f).padding(start=8.dp),style=FiveHrTheme.textStyles.itemTitle)
             actions()
         }
@@ -128,11 +130,16 @@ fun FiveHrScreenScaffold(topBar: @Composable ()->Unit, bottomBar: @Composable ()
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FiveHrBottomSheet(title: String,onDismiss:()->Unit,content:@Composable ColumnScope.()->Unit) {
-    ModalBottomSheet(onDismissRequest=onDismiss,containerColor=FiveHrTheme.colors.surface,
+    ModalBottomSheet(onDismissRequest=onDismiss,
+        sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),
+        containerColor=FiveHrTheme.colors.surface,
         shape=FiveHrTheme.shapes.bottomSheet,scrimColor=FiveHrTheme.colors.scrimOverlay) {
-        Column(Modifier.fillMaxWidth().padding(20.dp).imePadding(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Text(title,style=FiveHrTheme.textStyles.sectionTitle)
-            content()
+        FiveHrModalContent {
+            Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
+                verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                Text(title,style=FiveHrTheme.textStyles.sectionTitle)
+                content()
+            }
         }
     }
 }

@@ -8,7 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import space.thefive.hr.foundation.R
@@ -63,7 +63,7 @@ fun ProfilePreview(onSettings:()->Unit) {
         FiveSecondaryButton(stringResource(R.string.review_settings),onSettings)
     }
     PreviewStates(state){state=it;if(editing)reset()}
-    if(discard)AlertDialog(onDismissRequest={discard=false},title={Text(stringResource(R.string.leave_discard))},
+    if(discard)FiveHrAlertDialog(onDismissRequest={discard=false},title={Text(stringResource(R.string.leave_discard))},
         confirmButton={TextButton(onClick={reset()}){Text(stringResource(R.string.leave_discard_action))}},
         dismissButton={TextButton(onClick={discard=false}){Text(stringResource(R.string.leave_keep_editing))}})
 }

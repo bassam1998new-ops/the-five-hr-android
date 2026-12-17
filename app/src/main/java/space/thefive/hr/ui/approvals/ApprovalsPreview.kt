@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.res.stringResource
+import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.foundation.R
 import space.thefive.hr.ui.components.*
 import space.thefive.hr.ui.entry.*

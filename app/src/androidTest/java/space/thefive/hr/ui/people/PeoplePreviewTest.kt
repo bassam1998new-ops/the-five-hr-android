@@ -1,5 +1,6 @@
 package space.thefive.hr.ui.people
 
+import space.thefive.hr.foundation.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -13,20 +14,21 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import org.junit.Rule
 import org.junit.Test
-import space.thefive.hr.ui.theme.TheFiveHrTheme
+import space.thefive.hr.ui.TestLocaleTheme
+import space.thefive.hr.ui.testText
 
 class PeoplePreviewTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun searchesAndOpensSampleProfile() {
         compose.setContent {
-            TheFiveHrTheme {
+            TestLocaleTheme {
                 Column(Modifier.verticalScroll(rememberScrollState())) { PeoplePreview() }
             }
         }
-        compose.onNodeWithText("Employees").performClick()
-        compose.onNodeWithContentDescription("Search employees").performTextInput("DEMO-002")
-        compose.onNodeWithText("Sample employee 2").performScrollTo().performClick()
+        compose.onNodeWithText(testText(R.string.people_title)).performClick()
+        compose.onNodeWithContentDescription(testText(R.string.people_search)).performTextInput("DEMO-002")
+        compose.onNodeWithText(testText(R.string.people_sample_two)).performScrollTo().performClick()
         compose.onNodeWithText("DEMO-002").performScrollTo().assertIsDisplayed()
     }
 }

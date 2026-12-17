@@ -6,7 +6,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import androidx.compose.ui.unit.dp
 import space.thefive.hr.foundation.R
 import space.thefive.hr.ui.components.*
@@ -84,7 +84,7 @@ fun SettingsPreview(employeeRole:Boolean,arabic:Boolean,onLanguage:()->Unit,
         }
         Text(stringResource(R.string.settings_bio_notice))
     }
-    if(sheet=="signout")AlertDialog(onDismissRequest={sheet=""},title={Text(stringResource(R.string.settings_signout))},
+    if(sheet=="signout")FiveHrAlertDialog(onDismissRequest={sheet=""},title={Text(stringResource(R.string.settings_signout))},
         text={Text(stringResource(R.string.settings_signout_question))},
         confirmButton={TextButton(onClick={sheet="";onExit()}){Text(stringResource(R.string.settings_signout),color=FiveHrTheme.colors.failed)}},
         dismissButton={TextButton(onClick={sheet=""}){Text(stringResource(R.string.att_cancel))}})

@@ -1,4 +1,5 @@
 package space.thefive.hr.ui.settings
+import space.thefive.hr.foundation.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -7,16 +8,19 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Rule
 import org.junit.Test
-import space.thefive.hr.ui.theme.TheFiveHrTheme
+import space.thefive.hr.ui.TestLocaleTheme
+import space.thefive.hr.ui.testText
+import space.thefive.hr.ui.awaitVisible
+import space.thefive.hr.ui.awaitNode
 class SettingsPreviewTest {
     @get:Rule val compose=createComposeRule()
     @Test fun employeeCannotSeeCompanySettings(){
-        compose.setContent { TheFiveHrTheme {
+        compose.setContent { TestLocaleTheme {
             Column(Modifier.verticalScroll(rememberScrollState())){SettingsPreview(true,false,{}, {}, {}, {})}
         } }
-        compose.onNodeWithText("Billing and plans").assertDoesNotExist()
-        compose.onNodeWithText("Sign out").performScrollTo().performClick()
-        compose.onNodeWithText("Exit the local preview?").assertIsDisplayed()
-        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText(testText(R.string.settings_billing)).assertDoesNotExist()
+        compose.onNodeWithText(testText(R.string.settings_signout)).performScrollTo().performClick()
+        compose.awaitVisible(testText(R.string.settings_signout_question)).assertIsDisplayed()
+        compose.onNodeWithText(testText(R.string.att_cancel)).performClick()
     }
 }

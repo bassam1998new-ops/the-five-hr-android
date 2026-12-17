@@ -7,7 +7,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import androidx.compose.ui.unit.dp
 import space.thefive.hr.foundation.R
 import space.thefive.hr.ui.components.*

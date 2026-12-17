@@ -1,4 +1,5 @@
 package space.thefive.hr.ui.documents
+import space.thefive.hr.foundation.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -7,16 +8,20 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Rule
 import org.junit.Test
-import space.thefive.hr.ui.theme.TheFiveHrTheme
+import space.thefive.hr.ui.TestLocaleTheme
+import space.thefive.hr.ui.testText
+import space.thefive.hr.ui.awaitVisible
+import space.thefive.hr.ui.awaitNode
 class DocumentsPreviewTest {
     @get:Rule val compose=createComposeRule()
     @Test fun employeeCannotUploadOrDelete(){
-        compose.setContent { TheFiveHrTheme {
+        compose.setContent { TestLocaleTheme {
             Column(Modifier.verticalScroll(rememberScrollState())){DocumentsPreview(true)}
         } }
-        compose.onNodeWithText("Upload document").assertDoesNotExist()
-        compose.onNodeWithText("Identity document").performScrollTo().performClick()
-        compose.onNodeWithText("Open file").assertIsNotEnabled()
-        compose.onNodeWithText("Delete document").assertDoesNotExist()
+        compose.onNodeWithText(testText(R.string.doc_upload)).assertDoesNotExist()
+        compose.onNodeWithText(testText(R.string.doc_id)).performScrollTo().performClick()
+        compose.awaitNode(testText(R.string.doc_open)).performScrollTo().assertIsNotEnabled()
+        compose.awaitVisible(testText(R.string.doc_open)).assertIsDisplayed()
+        compose.onNodeWithText(testText(R.string.doc_delete)).assertDoesNotExist()
     }
 }

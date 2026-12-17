@@ -11,7 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
+import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import androidx.compose.ui.unit.dp
 import space.thefive.hr.foundation.R
 import space.thefive.hr.ui.components.*
@@ -115,7 +115,7 @@ fun DinaSettingsPreview(employeeRole:Boolean) {
         Text(stringResource(R.string.dina_no_memory))
         Text(unavailable,style=FiveHrTheme.textStyles.small)
     }
-    if(sheet=="reset")AlertDialog(onDismissRequest={sheet=""},title={Text(stringResource(R.string.dina_reset))},
+    if(sheet=="reset")FiveHrAlertDialog(onDismissRequest={sheet=""},title={Text(stringResource(R.string.dina_reset))},
         text={Text(stringResource(R.string.dina_reset_local))},
         confirmButton={TextButton(onClick={language=0;typing=false;vibration=false;sheet=""}){Text(stringResource(R.string.dina_reset_action))}},
         dismissButton={TextButton(onClick={sheet=""}){Text(stringResource(R.string.att_cancel))}})

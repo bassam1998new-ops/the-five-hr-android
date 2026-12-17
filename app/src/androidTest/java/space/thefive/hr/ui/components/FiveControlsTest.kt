@@ -1,5 +1,8 @@
 package space.thefive.hr.ui.components
 
+import space.thefive.hr.foundation.R
+import space.thefive.hr.ui.TestLocaleTheme
+import space.thefive.hr.ui.testText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
@@ -18,7 +21,7 @@ class FiveControlsTest {
     @Test fun primaryActionInvokesCallback() {
         val clicks = mutableStateOf(0)
         compose.setContent {
-            MaterialTheme {
+            TestLocaleTheme {
                 FivePrimaryButton(label = "Continue", onClick = { clicks.value++ })
             }
         }
@@ -28,7 +31,7 @@ class FiveControlsTest {
 
     @Test fun disabledActionExplainsWhyAndFieldErrorStaysVisible() {
         compose.setContent {
-            MaterialTheme {
+            TestLocaleTheme {
                 FiveCard {
                     FiveSecondaryButton(label = "Save", onClick = {}, enabled = false,
                         disabledReason = "Complete the required field")

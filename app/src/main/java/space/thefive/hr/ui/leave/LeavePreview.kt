@@ -5,7 +5,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.ZoneOffset
@@ -92,7 +92,7 @@ fun LeavePreview(employeeRole:Boolean,initialRecordId:String?=null) {
             DateRangePicker(state=dateState,modifier=Modifier.height(400.dp))
         }
     }
-    if(discard)AlertDialog(onDismissRequest={discard=false},
+    if(discard)FiveHrAlertDialog(onDismissRequest={discard=false},
         title={Text(stringResource(R.string.leave_discard))},
         confirmButton={TextButton(onClick={clearForm()}){Text(stringResource(R.string.leave_discard_action))}},
         dismissButton={TextButton(onClick={discard=false}){Text(stringResource(R.string.leave_keep_editing))}})
