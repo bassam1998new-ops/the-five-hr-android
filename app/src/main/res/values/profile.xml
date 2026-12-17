@@ -1,0 +1,18 @@
+<resources>
+    <string name="profile_title">My profile</string>
+    <string name="profile_unlinked">Your account is not linked to an employee profile.</string>
+    <string name="profile_photo">Change profile photo</string>
+    <string name="profile_edit">Edit</string>
+    <string name="profile_name">Preferred name</string>
+    <string name="profile_name_required">Enter a name</string>
+    <string name="profile_phone">Phone number</string>
+    <string name="profile_emergency">Emergency contact name</string>
+    <string name="profile_emergency_phone">Emergency contact phone</string>
+    <string name="profile_address">Address</string>
+    <string name="profile_save">Save changes</string>
+    <string name="profile_company_fields">Company-managed details</string>
+    <string name="profile_role">Role</string>
+    <string name="profile_manager">Manager</string>
+    <string name="profile_hire_date">Hire date</string>
+    <string name="profile_managed">Managed by HR, read only</string>
+</resources>

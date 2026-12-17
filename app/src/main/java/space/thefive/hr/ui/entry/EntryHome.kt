@@ -23,6 +23,7 @@ import space.thefive.hr.ui.attendance.AttendancePreview
 import space.thefive.hr.ui.leave.LeavePreview
 import space.thefive.hr.ui.approvals.ApprovalsPreview
 import space.thefive.hr.ui.notifications.NotificationsPreview
+import space.thefive.hr.ui.profile.ProfilePreview
 import space.thefive.hr.ui.theme.FiveHrTheme
 
 @Composable
@@ -87,7 +88,7 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
             NavDestination("attendance",stringResource(R.string.attendance_title),"clock"),
             NavDestination("payroll",stringResource(R.string.review_payslips),"payroll"),
             NavDestination("leave",stringResource(R.string.review_leave),"more"),
-            NavDestination("settings",stringResource(R.string.review_me),"people"))
+            NavDestination("profile",stringResource(R.string.review_me),"people"))
         else listOf(
             NavDestination("home",stringResource(R.string.preview_home),"home"),
             NavDestination("people",stringResource(R.string.people_title),"people"),
@@ -102,6 +103,7 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
             "leave"->stringResource(R.string.review_leave)
             "approvals"->stringResource(R.string.approval_title)
             "notifications"->stringResource(R.string.review_notifications)
+            "profile"->stringResource(R.string.profile_title)
             "settings"->stringResource(R.string.review_settings)
             else->stringResource(R.string.review_dina)
         }
@@ -153,9 +155,11 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
                     "notifications"->NotificationsPreview(employeeRole,noticeReadMask,{noticeReadMask=it},
                         onNavigate={id,record->noticeTarget=record;noticeReturn=true;route=id},
                         onSettings={noticeReturn=true;route="settings"})
+                    "profile"->ProfilePreview{route="settings"}
                     "settings"->{
                         Text(title,style=FiveHrTheme.textStyles.screenTitle)
                         FiveCard{
+                            FiveSecondaryButton(stringResource(R.string.profile_title),{route="profile"})
                             Text(stringResource(R.string.review_sample_role),style=FiveHrTheme.textStyles.itemTitle)
                             FiveHrFilterStrip(listOf(stringResource(R.string.review_hr_role),stringResource(R.string.review_employee_role)),
                                 if(employeeRole)1 else 0){employeeRole=it==1;route="home"}
