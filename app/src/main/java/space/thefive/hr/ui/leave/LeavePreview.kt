@@ -1,6 +1,10 @@
 package space.thefive.hr.ui.leave
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,17 +26,17 @@ private val samples=listOf(
     SampleLeave("DEMO-L3",R.string.leave_annual,R.string.people_sample_one,R.string.leave_dates_three,2,"2")
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun LeavePreview(employeeRole:Boolean,initialRecordId:String?=null) {
     var state by rememberSaveable { mutableStateOf(PreviewState.Ready) }
-    var history by rememberSaveable { mutableIntStateOf(0) }
+    var history by rememberSaveable { mutableIntStateOf(if(samples.any{it.id==initialRecordId && it.status!=0}) 1 else 0) }
     var filter by rememberSaveable { mutableIntStateOf(0) }
     var sheet by rememberSaveable { mutableStateOf(initialRecordId ?: "") }
     var kind by rememberSaveable { mutableIntStateOf(0) }
     var start by rememberSaveable { mutableStateOf<Long?>(null) }
     var end by rememberSaveable { mutableStateOf<Long?>(null) }
-    var note by remember { mutableStateOf("") }
+    var note by rememberSaveable { mutableStateOf("") }
     var declineNote by remember { mutableStateOf("") }
     var cancelConfirm by rememberSaveable { mutableStateOf(false) }
     var discard by rememberSaveable { mutableStateOf(false) }
@@ -51,7 +55,7 @@ fun LeavePreview(employeeRole:Boolean,initialRecordId:String?=null) {
         if(state == PreviewState.Ready || state == PreviewState.Partial) FiveHrTopBarAction(stringResource(R.string.review_request_leave), {newForm()})
     }) {
     Text(stringResource(R.string.preview_sample_notice),style=FiveHrTheme.textStyles.small)
-    FiveHrSegmentedControl(listOf(stringResource(R.string.leave_live),stringResource(R.string.leave_history)),history){history=it}
+    FiveHrSegmentedControl(listOf(stringResource(R.string.leave_live),stringResource(R.string.leave_history)),history){history=it;filter=0}
     FiveHrStatePanel(state, message = when(state) { PreviewState.Empty, PreviewState.Zero -> stringResource(R.string.leave_empty); PreviewState.NoAccess -> stringResource(R.string.preview_access_explanation); else -> null }, onRetry = {state=PreviewState.Ready}, actionLabel = if(employeeRole) stringResource(R.string.review_request_leave) else null, onAction = if(employeeRole) {{newForm()}} else null){
         FiveHrNumberTiles(if(employeeRole)listOf(
             stringResource(R.string.leave_annual_left) to "12",
@@ -60,7 +64,10 @@ fun LeavePreview(employeeRole:Boolean,initialRecordId:String?=null) {
             else listOf(stringResource(R.string.leave_waiting) to "1",
                 stringResource(R.string.leave_approved_month) to "1",
                 stringResource(R.string.leave_out_today) to "0"))
-        FiveHrFilterStrip(listOf(stringResource(R.string.review_all))+labels,filter){filter=it}
+        val visibleFilters=if(history==1) listOf(0,2,3) else listOf(0,1,2,3)
+        FiveHrFilterStrip(visibleFilters.map{if(it==0) stringResource(R.string.review_all) else labels[it-1]},
+            visibleFilters.indexOf(filter).coerceAtLeast(0),
+            tags=visibleFilters.map{listOf("leave-filter-all","leave-filter-waiting","leave-filter-approved","leave-filter-declined")[it]}){filter=visibleFilters[it]}
         if(rows.isEmpty()) FiveHrStatePanel(if(employeeRole && filter == 0 && history == 0) PreviewState.Empty else PreviewState.Zero,
             stringResource(R.string.leave_empty),
             actionLabel = if(employeeRole && filter == 0 && history == 0) stringResource(R.string.review_request_leave) else null,
@@ -68,7 +75,11 @@ fun LeavePreview(employeeRole:Boolean,initialRecordId:String?=null) {
         else FiveHrGroupedList{
             rows.forEach{item->
                 val name=stringResource(item.person)
+                val target = item.id == initialRecordId
+                val requester=remember(item.id){BringIntoViewRequester()}
+                LaunchedEffect(target) { if(target) { withFrameNanos{}; requester.bringIntoView() } }
                 FiveHrGroupRow(stringResource(item.kind),stringResource(item.dates),
+                    modifier=Modifier.bringIntoViewRequester(requester).then(if(target) Modifier.background(FiveHrTheme.colors.brandTint) else Modifier),
                     onClick={sheet=item.id;cancelConfirm=false;declineNote=""},
                     start={if(employeeRole) FiveGlyph("clock") else FiveHrAvatar(name)},
                     end={FiveHrStatusDot(labels[item.status],when(item.status){
@@ -85,9 +96,12 @@ fun LeavePreview(employeeRole:Boolean,initialRecordId:String?=null) {
             Instant.ofEpochMilli(start!!).atZone(ZoneOffset.UTC).toLocalDate().toString()+" - "+
                 Instant.ofEpochMilli(end!!).atZone(ZoneOffset.UTC).toLocalDate().toString()
             else stringResource(R.string.leave_choose_dates)
-        FiveSecondaryButton(dateLabel,{sheet="dates"})
+        FiveHrGroupedList { FiveHrGroupRow(dateLabel, onClick={sheet="dates"}, start={FiveGlyph("calendar")}) }
         if(days!=null)Text(stringResource(R.string.leave_days_count,days.toString()))
-        FiveField(stringResource(R.string.leave_note),note,{note=it})
+        FiveHrTextareaField(stringResource(R.string.leave_note),note,{note=it})
+        FiveHrGroupRow(stringResource(R.string.detail_balance_impact),
+            if(days!=null && days>0 && kind==0 && employeeRole) stringResource(R.string.detail_sample_balance, (12-days).toString())
+            else stringResource(R.string.review_not_set))
         FivePrimaryButton(stringResource(R.string.leave_send),{},enabled=false,disabledReason=unavailable)
         FiveSecondaryButton(stringResource(R.string.att_cancel),{closeForm()})
     }
@@ -97,7 +111,7 @@ fun LeavePreview(employeeRole:Boolean,initialRecordId:String?=null) {
             confirmButton={TextButton(onClick={start=dateState.selectedStartDateMillis;end=dateState.selectedEndDateMillis;sheet="new"},
                 enabled=dateState.selectedStartDateMillis!=null&&dateState.selectedEndDateMillis!=null){Text(stringResource(R.string.leave_use_dates))}},
             dismissButton={TextButton(onClick={sheet="new"}){Text(stringResource(R.string.att_cancel))}}){
-            DateRangePicker(state=dateState,modifier=Modifier.height(400.dp))
+            DateRangePicker(state=dateState,modifier=Modifier.heightIn(min=360.dp,max=480.dp))
         }
     }
     if(discard) FiveHrDangerConfirm(stringResource(R.string.leave_discard),
@@ -106,7 +120,7 @@ fun LeavePreview(employeeRole:Boolean,initialRecordId:String?=null) {
     if(record!=null)FiveHrBottomSheet(stringResource(record.kind),{sheet="";cancelConfirm=false}){
         Text(stringResource(record.person),style=FiveHrTheme.textStyles.itemTitle)
         Text(stringResource(record.dates))
-        FiveHrStatusDot(labels[record.status])
+        FiveHrStatusDot(labels[record.status],when(record.status){0->FiveHrTheme.colors.attention;1->FiveHrTheme.colors.done;else->FiveHrTheme.colors.failed})
         Text(stringResource(R.string.leave_days_count,record.days))
         Text(stringResource(R.string.leave_note)+": "+stringResource(R.string.review_not_set))
         Text(stringResource(R.string.leave_attachment)+": "+stringResource(R.string.review_not_set))
@@ -118,7 +132,7 @@ fun LeavePreview(employeeRole:Boolean,initialRecordId:String?=null) {
                     onKeep={cancelConfirm=false}, onConfirm={}, enabled=false, disabledReason=unavailable)
             }else{
                 FivePrimaryButton(stringResource(R.string.leave_approve),{},enabled=false,disabledReason=unavailable)
-                FiveField(stringResource(R.string.leave_decline_reason),declineNote,{declineNote=it})
+                FiveHrTextareaField(stringResource(R.string.leave_decline_reason),declineNote,{declineNote=it})
                 FiveSecondaryButton(stringResource(R.string.leave_decline),{},enabled=false,disabledReason=unavailable)
             }
         }

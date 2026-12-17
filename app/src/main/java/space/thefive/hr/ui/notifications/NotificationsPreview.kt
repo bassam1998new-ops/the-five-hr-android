@@ -2,7 +2,6 @@ package space.thefive.hr.ui.notifications
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -24,7 +23,7 @@ private val notices=listOf(
 )
 
 @Composable
-fun NotificationsPreview(employeeRole:Boolean,readMask:Int,onReadMask:(Int)->Unit,onNavigate:(String,String?)->Unit,onSettings:()->Unit) {
+fun NotificationsPreview(employeeRole:Boolean,readMask:Int,onReadMask:(Int)->Unit,onNavigate:(String,String?)->Unit,onSettings:()->Unit,notificationsBlocked:Boolean=false) {
     var state by rememberSaveable { mutableStateOf(PreviewState.Ready) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var updateOpen by rememberSaveable { mutableStateOf(false) }
@@ -39,6 +38,7 @@ fun NotificationsPreview(employeeRole:Boolean,readMask:Int,onReadMask:(Int)->Uni
         FiveHrIconButton("settings", stringResource(R.string.notice_settings), onSettings)
     }) {
     Text(stringResource(R.string.preview_sample_notice),style=FiveHrTheme.textStyles.small)
+    if(notificationsBlocked) FiveHrMessage(stringResource(R.string.detail_notifications_blocked))
     FiveHrTabs(listOf(stringResource(R.string.review_all),stringResource(R.string.notice_unread)+" ("+unread+")",
         stringResource(R.string.notice_updates)),tab){tab=it}
     FiveHrStatePanel(state, message = when(state) { PreviewState.Empty, PreviewState.Zero -> stringResource(R.string.notice_caught_up); PreviewState.Error -> stringResource(R.string.notice_load_error); PreviewState.NoAccess -> stringResource(R.string.preview_access_explanation); else -> null }, onRetry = {state=PreviewState.Ready}){
@@ -54,12 +54,14 @@ fun NotificationsPreview(employeeRole:Boolean,readMask:Int,onReadMask:(Int)->Uni
                         onReadMask(readMask or (1 shl item.index))
                         if(item.update)updateOpen=true else onNavigate(item.route,item.recordId)
                     },start={
-                        if(item.index==1)FiveHrDinaPortrait{
-                            onReadMask(readMask or (1 shl item.index));onNavigate(item.route,item.recordId)
-                        }else Box(Modifier.size(30.dp).background(FiveHrTheme.colors.brand,FiveHrTheme.shapes.tile),contentAlignment=Alignment.Center){
-                            FiveGlyph(item.glyph,tint=FiveHrTheme.colors.surface)
+                        val c=FiveHrTheme.colors
+                        val tint=when(item.index){0->c.doneTint;1->c.attentionTint;2->c.brandTint;else->c.groupSurface}
+                        val ink=when(item.index){0->c.doneInk;1->c.attentionInk;2->c.brand;else->c.textQuiet}
+                        if(item.index==1)FiveHrDinaRowPortrait()
+                        else Box(Modifier.size(30.dp).background(tint,FiveHrTheme.shapes.tile),contentAlignment=Alignment.Center){
+                            FiveGlyph(item.glyph,tint=ink)
                         }
-                    },end={if(isUnread)FiveHrStatusDot(stringResource(R.string.notice_unread),FiveHrTheme.colors.brand)})
+                    },end={if(isUnread)FiveHrUnreadDot(stringResource(R.string.notice_unread))}, emphasized=isUnread)
                 }
             }
         }
@@ -67,6 +69,8 @@ fun NotificationsPreview(employeeRole:Boolean,readMask:Int,onReadMask:(Int)->Uni
     PreviewStates(state){state=it}
     }
     if(updateOpen)FiveHrBottomSheet(stringResource(R.string.notice_update_title),{updateOpen=false}){
+        Text(stringResource(R.string.notice_old_time),style=FiveHrTheme.textStyles.small)
         Text(stringResource(R.string.notice_update_body))
+        FiveSecondaryButton(stringResource(R.string.detail_close),{updateOpen=false})
     }
 }

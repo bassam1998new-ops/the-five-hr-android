@@ -63,6 +63,8 @@ fun FiveGlyph(name: String, modifier: Modifier = Modifier.size(20.dp),
                     lines(4f,16f,15f,5f,19f,9f,8f,20f,3f,21f,4f,16f)
                     lines(13f,7f,17f,11f); lines(15f,5f,17f,3f,21f,7f,19f,9f)
                 }
+                "document" -> { lines(5f,3f,15f,3f,20f,8f,20f,21f,5f,21f,5f,3f); lines(15f,3f,15f,8f,20f,8f); lines(8f,12f,17f,12f); lines(8f,16f,17f,16f) }
+                "calendar" -> { lines(3f,5f,21f,5f,21f,21f,3f,21f,3f,5f); lines(3f,10f,21f,10f); lines(8f,3f,8f,7f); lines(16f,3f,16f,7f) }
                 "camera" -> {
                     lines(3f,7f,8f,7f,10f,4f,14f,4f,16f,7f,21f,7f,21f,20f,3f,20f,3f,7f)
                     drawCircle(tint,4f*u,point(12f,13f),style=Stroke(1.8f*u))

@@ -118,13 +118,18 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
         if (ownChrome) {
             val chrome = object : PreviewChrome {
                 @Composable override fun Render(title: String, onBack: (() -> Unit)?,
-                    actions: @Composable RowScope.() -> Unit, content: @Composable () -> Unit) {
+                    actions: @Composable RowScope.() -> Unit, footer: (@Composable () -> Unit)?, content: @Composable () -> Unit) {
                     FiveHrScreenScaffold(topBar = { FiveHrTopBar(title, onBack ?: {backToRoot()}, actions) },
-                        bottomBar = { FiveHrBottomBar(tabs, route, ::navigate) }, toastHostState = toast) { padding ->
-                        Column(Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Text(stringResource(R.string.foundation_description), style = FiveHrTheme.textStyles.small)
-                            content()
+                        bottomBar = { if(footer==null) FiveHrBottomBar(tabs, route, ::navigate) }, toastHostState = toast) { padding ->
+                        Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
+                            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                Text(stringResource(R.string.foundation_description), style = FiveHrTheme.textStyles.small)
+                                content()
+                            }
+                            if(footer!=null) Surface(color=FiveHrTheme.colors.surface) {
+                                Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp)) { footer() }
+                            }
                         }
                     }
                 }

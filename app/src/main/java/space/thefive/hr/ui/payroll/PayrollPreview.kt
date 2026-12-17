@@ -30,7 +30,6 @@ fun PayrollPreview(employeeRole:Boolean,initialRecordId:String?=null) {
     val months=listOf(stringResource(R.string.att_month_oct),stringResource(R.string.att_month_sep))
     val unavailable=stringResource(R.string.review_not_connected)
     val selected=pay.firstOrNull{it.id==detail&&(!employeeRole||it.id==0)}
-    fun amount(value:String)=value
     BackHandler(selected!=null && sheet.isBlank()){detail=-1}
     Text(stringResource(R.string.preview_sample_notice),style=FiveHrTheme.textStyles.small)
     if(selected==null) {
@@ -82,7 +81,8 @@ fun PayrollPreview(employeeRole:Boolean,initialRecordId:String?=null) {
             Text(stringResource(R.string.pay_bank_transfer))
         }
         FiveHrNumberTiles(listOf(stringResource(R.string.pay_gross) to stringResource(R.string.pay_amount,
-            when(selected.id){0->"10,500";1->"9,300";else->"8,400"}),
+            java.text.NumberFormat.getIntegerInstance(java.util.Locale.US).format(
+                selected.base.replace(",","").toLong()+selected.bonus.replace(",","").toLong())),
             stringResource(R.string.pay_deductions) to stringResource(R.string.pay_amount,selected.deduct),
             stringResource(R.string.pay_net) to stringResource(R.string.pay_amount,selected.net)))
         FiveHrGroupedList(stringResource(R.string.pay_earnings)){
@@ -90,7 +90,7 @@ fun PayrollPreview(employeeRole:Boolean,initialRecordId:String?=null) {
             FiveHrGroupRow(stringResource(R.string.pay_bonus),end={Text(stringResource(R.string.pay_plus,selected.bonus),style=FiveHrTheme.textStyles.monoData)})
         }
         FiveHrGroupedList(stringResource(R.string.pay_deductions)){
-            FiveHrGroupRow(stringResource(R.string.pay_deductions),end={Text(stringResource(R.string.pay_minus,selected.deduct),style=FiveHrTheme.textStyles.monoData)})
+            FiveHrGroupRow(stringResource(R.string.detail_pay_other_deductions),end={Text(stringResource(R.string.pay_minus,selected.deduct),style=FiveHrTheme.textStyles.monoData)})
             FiveHrGroupRow(stringResource(R.string.pay_loans),end={Text(stringResource(R.string.pay_amount,"0"),style=FiveHrTheme.textStyles.monoData)})
         }
         if(employeeRole){
@@ -116,7 +116,7 @@ fun PayrollPreview(employeeRole:Boolean,initialRecordId:String?=null) {
                     onKeep={sheet=""}, onConfirm={}, enabled=false, disabledReason=unavailable)
             }
             else->{
-                FiveField(stringResource(R.string.pay_question),note,{note=it})
+                FiveHrTextareaField(stringResource(R.string.pay_question),note,{note=it})
                 FivePrimaryButton(stringResource(R.string.leave_send),{},enabled=false,disabledReason=unavailable)
             }
         }

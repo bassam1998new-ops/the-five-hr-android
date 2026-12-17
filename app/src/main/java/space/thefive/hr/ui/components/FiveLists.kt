@@ -11,6 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -50,14 +51,14 @@ fun FiveHrGroupedList(title: String? = null, content: @Composable ColumnScope.()
 
 @Composable
 fun FiveHrGroupRow(title:String,subtitle:String?=null,onClick:(()->Unit)?=null,
-    start:(@Composable ()->Unit)?=null,end:(@Composable ()->Unit)?=null, modifier: Modifier = Modifier) {
+    start:(@Composable ()->Unit)?=null,end:(@Composable ()->Unit)?=null, modifier: Modifier = Modifier, emphasized: Boolean = false) {
     Row(modifier.fillMaxWidth().heightIn(min=FiveHrSpacing.RowMinHeight)
         .then(if(onClick!=null) Modifier.clickable(role=Role.Button,onClick=onClick) else Modifier)
         .padding(horizontal=16.dp,vertical=8.dp),
         horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
         start?.invoke()
         Column(Modifier.weight(1f)) {
-            Text(title,style=FiveHrTheme.textStyles.itemTitle)
+            Text(title,style=if(emphasized) FiveHrTheme.textStyles.itemTitle.copy(fontWeight=androidx.compose.ui.text.font.FontWeight.Bold) else FiveHrTheme.textStyles.itemTitle)
             if(subtitle!=null) Text(subtitle,style=FiveHrTheme.textStyles.small,color=FiveHrTheme.colors.textQuiet)
         }
         end?.invoke()
@@ -93,10 +94,16 @@ fun FiveHrStatusMark(done:Boolean) {
 }
 
 @Composable
-fun FiveHrFilterStrip(options:List<String>,selected:Int,onSelect:(Int)->Unit) {
+fun FiveHrFilterStrip(options:List<String>,selected:Int,onSelect:(Int)->Unit) =
+    FiveHrFilterStrip(options, selected, emptyList(), onSelect)
+
+@Composable
+fun FiveHrFilterStrip(options:List<String>,selected:Int,tags:List<String>,onSelect:(Int)->Unit) {
+    require(tags.isEmpty() || tags.size == options.size)
     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         options.forEachIndexed { i,label ->
-            FilterChip(selected==i,{onSelect(i)},label={Text(label)},modifier=Modifier.heightIn(min=48.dp),
+            FilterChip(selected==i,{onSelect(i)},label={Text(label)},modifier=Modifier.heightIn(min=48.dp)
+                .then(tags.getOrNull(i)?.let { Modifier.testTag(it) } ?: Modifier),
                 shape=CircleShape,colors=FilterChipDefaults.filterChipColors(
                     selectedContainerColor=FiveHrTheme.colors.brand,
                     selectedLabelColor=FiveHrTheme.colors.surface,

@@ -56,17 +56,12 @@ fun AttendancePreview(embedded:Boolean=false,onExit:()->Unit={},employeeRole:Boo
                     stringResource(R.string.att_absent) to "0",
                     stringResource(if(employeeRole) R.string.att_hours else R.string.att_review) to "0"))
                 Text(stringResource(R.string.attendance_history),style=FiveHrTheme.textStyles.sectionTitle)
-                FiveHrStatePanel(PreviewState.Zero, stringResource(R.string.attendance_empty))
+                FiveHrGroupedList { FiveHrStatePanel(PreviewState.Zero, stringResource(R.string.attendance_empty)) }
             }else{
                 FiveCard{
-                    Text(stringResource(R.string.att_steps),style=FiveHrTheme.textStyles.itemTitle)
-                    listOf(R.string.att_location,R.string.attendance_qr,R.string.attendance_face).forEachIndexed{i,label->
-                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            Box(Modifier.size(28.dp).background(FiveHrTheme.colors.brandTint,FiveHrTheme.shapes.circle),contentAlignment=Alignment.Center){Text((i+1).toString())}
-                            Text(stringResource(label),color=FiveHrTheme.colors.brand)
-                        }
-                    }
-                    Text(stringResource(R.string.att_location_unverified),style=FiveHrTheme.textStyles.small)
+                    FiveHrWizardStepper(listOf(R.string.att_location,R.string.attendance_qr,R.string.attendance_face).map{stringResource(it)},
+                        current=0, blocked=true, caption=stringResource(R.string.att_steps))
+                    FiveHrMessage(stringResource(R.string.att_location_unverified), MessageTone.Info, onWhiteSurface=true)
                     FiveSecondaryButton(stringResource(R.string.att_recovery),{sheet="gps"})
                 }
                 FiveHrGroupedList(stringResource(R.string.attendance_methods)){
@@ -84,7 +79,7 @@ fun AttendancePreview(embedded:Boolean=false,onExit:()->Unit={},employeeRole:Boo
                             }
                             Text(stringResource(if(method==1)R.string.attendance_qr else R.string.attendance_face),style=FiveHrTheme.textStyles.itemTitle)
                         }
-                        Text(unavailable,style=FiveHrTheme.textStyles.small)
+                        FiveHrMessage(unavailable, MessageTone.Info, onWhiteSurface=true)
                         Text(stringResource(R.string.attendance_not_recorded))
                         if(method==2) FiveSecondaryButton(stringResource(R.string.att_camera_explanation),{sheet="camera"})
                     }
@@ -105,8 +100,8 @@ fun AttendancePreview(embedded:Boolean=false,onExit:()->Unit={},employeeRole:Boo
             FiveSecondaryButton(stringResource(R.string.att_scan_qr),{method=1;sheet=""})
             FiveSecondaryButton(stringResource(R.string.att_witness),{},enabled=false,disabledReason=unavailable)
         }else{
-            Text(stringResource(R.string.att_camera_notice),color=FiveHrTheme.colors.brand)
-            Box(Modifier.fillMaxWidth().height(120.dp).background(FiveHrTheme.colors.surface),contentAlignment=Alignment.Center){
+            FiveHrMessage(stringResource(R.string.att_camera_notice), MessageTone.Info, onWhiteSurface=true)
+            Box(Modifier.fillMaxWidth().height(120.dp).background(androidx.compose.ui.graphics.Color.White),contentAlignment=Alignment.Center){
                 Text(unavailable,style=FiveHrTheme.textStyles.small)
             }
             FiveSecondaryButton(stringResource(R.string.att_cancel),{sheet=""})

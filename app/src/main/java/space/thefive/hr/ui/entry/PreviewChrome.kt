@@ -10,17 +10,18 @@ import space.thefive.hr.ui.components.FiveHrTopBar
  * use the same title and actions without a second scrolling container. */
 interface PreviewChrome {
     @Composable fun Render(title: String, onBack: (() -> Unit)?,
-        actions: @Composable RowScope.() -> Unit, content: @Composable () -> Unit)
+        actions: @Composable RowScope.() -> Unit, footer: (@Composable () -> Unit)?, content: @Composable () -> Unit)
 }
 val LocalPreviewChrome = staticCompositionLocalOf<PreviewChrome?> { null }
 
 @Composable
 fun PreviewScreenFrame(title: String, onBack: (() -> Unit)? = null,
-    actions: @Composable RowScope.() -> Unit = {}, content: @Composable () -> Unit) {
+    actions: @Composable RowScope.() -> Unit = {}, footer: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
     val chrome = LocalPreviewChrome.current
-    if (chrome != null) chrome.Render(title, onBack, actions, content)
+    if (chrome != null) chrome.Render(title, onBack, actions, footer, content)
     else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         FiveHrTopBar(title, onBack, actions)
         content()
+        footer?.invoke()
     }
 }

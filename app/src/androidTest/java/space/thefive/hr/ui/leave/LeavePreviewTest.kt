@@ -30,4 +30,14 @@ class LeavePreviewTest {
         compose.awaitNode(testText(R.string.att_cancel)).performScrollTo().performClick()
         compose.onNodeWithText(testText(R.string.review_request_leave)).assertIsDisplayed()
     }
+
+    @Test fun historyHidesWaitingFilter() {
+        compose.setReadyContent { TestLocaleTheme {
+            Column(Modifier.verticalScroll(rememberScrollState())) { LeavePreview(employeeRole=true) }
+        } }
+        val waitingFilter=compose.onNodeWithTag("leave-filter-waiting")
+        waitingFilter.assert(hasText(testText(R.string.leave_waiting))).assertHasClickAction()
+        compose.onNode(hasText(testText(R.string.leave_history)) and hasClickAction()).performScrollTo().performClick()
+        waitingFilter.assertDoesNotExist()
+    }
 }

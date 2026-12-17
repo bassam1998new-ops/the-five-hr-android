@@ -46,7 +46,7 @@ fun DinaPreview(employeeRole:Boolean,onApprovals:()->Unit,onSettings:()->Unit) {
             FiveHrFilterStrip(suggestions,-1){draft=suggestions[it]}
         }else{
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){
-                Text(stringResource(R.string.dina_example_question),Modifier.fillMaxWidth(0.75f)
+                Text(stringResource(R.string.dina_example_question),Modifier.widthIn(max=280.dp)
                     .background(FiveHrTheme.colors.brandTint,FiveHrTheme.shapes.chatUserBubble).padding(12.dp))
             }
             Row(verticalAlignment=Alignment.Top,horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -57,12 +57,7 @@ fun DinaPreview(employeeRole:Boolean,onApprovals:()->Unit,onSettings:()->Unit) {
     }
     PreviewStates(state){state=it}
     FiveCard{
-        OutlinedTextField(draft,{draft=it},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),
-            placeholder={Text(stringResource(R.string.dina_input))},minLines=1,maxLines=6,
-            shape=FiveHrTheme.shapes.control,
-            colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=FiveHrTheme.colors.brand,
-                unfocusedBorderColor=FiveHrTheme.colors.lineStrong,focusedContainerColor=FiveHrTheme.colors.surface,
-                unfocusedContainerColor=FiveHrTheme.colors.surface))
+        FiveHrTextareaField(stringResource(R.string.dina_input),draft,{draft=it},maxLines=6)
         FivePrimaryButton(stringResource(R.string.dina_send),{},enabled=false,disabledReason=unavailable)
     }
     }
@@ -84,7 +79,7 @@ fun DinaSettingsPreview(employeeRole:Boolean) {
     Text(stringResource(R.string.preview_sample_notice),style=FiveHrTheme.textStyles.small)
     PreviewPanel(state,stringResource(R.string.dina_no_settings),{state=PreviewState.Ready}){
         FiveHrGroupedList(stringResource(R.string.dina_preferences)){
-            FiveHrGroupRow(stringResource(R.string.dina_language),onClick={sheet="language"})
+            FiveHrGroupRow(stringResource(R.string.dina_language),listOf(stringResource(R.string.dina_auto),"English",stringResource(R.string.review_arabic))[language],onClick={sheet="language"})
             FiveHrGroupRow(stringResource(R.string.dina_focus),unavailable)
             FiveHrGroupRow(stringResource(R.string.dina_typing),end={Switch(typing,{typing=it})})
             FiveHrGroupRow(stringResource(R.string.dina_vibration),end={Switch(vibration,{vibration=it})})

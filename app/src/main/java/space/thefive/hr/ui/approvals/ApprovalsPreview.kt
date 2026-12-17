@@ -1,6 +1,7 @@
 package space.thefive.hr.ui.approvals
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -44,11 +45,24 @@ fun ApprovalsPreview(employeeRole:Boolean,initialRecordId:String?=null) {
         if(rows.isEmpty()) FiveHrStatePanel(PreviewState.Zero, stringResource(R.string.approval_zero))
         else FiveHrGroupedList{
             rows.forEach{item->
-                FiveHrGroupRow(stringResource(item.title),stringResource(R.string.approval_sample_meta),
+                FiveHrGroupRow(stringResource(item.title),stringResource(when(item.id){
+                    "DEMO-A1"->R.string.detail_approval_leave
+                    "DEMO-A2"->R.string.detail_approval_attendance
+                    "DEMO-A3"->R.string.detail_approval_dina
+                    "DEMO-A4"->R.string.detail_approval_receipt
+                    else->R.string.detail_approval_access
+                }) + when(item.id){
+                    "DEMO-A1" -> " / " + stringResource(R.string.people_sample_one)
+                    "DEMO-A2" -> " / " + stringResource(R.string.people_sample_two)
+                    "DEMO-A5" -> " / " + stringResource(R.string.people_sample_three)
+                    else -> ""
+                },
                     onClick={selected=item.id;note=""},
                     start={if(item.category==3) FiveHrDinaRowPortrait() else FiveHrAvatar(stringResource(R.string.people_sample_one))},
                     modifier=Modifier.testTag("approval-row-"+item.id),
-                    end={FiveHrStatusMark(item.bucket==2)})
+                    end={FiveHrStatusDot(stringResource(when(item.bucket){
+                        0->R.string.leave_waiting;1->R.string.approval_to_check;else->R.string.leave_history
+                    }),when(item.bucket){0->FiveHrTheme.colors.attention;1->FiveHrTheme.colors.brand;else->FiveHrTheme.colors.done})})
             }
         }
     }
@@ -60,10 +74,11 @@ fun ApprovalsPreview(employeeRole:Boolean,initialRecordId:String?=null) {
             FiveCard{
                 Text(stringResource(R.string.approval_before),style=FiveHrTheme.textStyles.itemTitle)
                 Text(stringResource(R.string.approval_sample_before))
+                HorizontalDivider(color=FiveHrTheme.colors.line)
                 Text(stringResource(R.string.approval_after),style=FiveHrTheme.textStyles.itemTitle)
                 Text(stringResource(R.string.approval_sample_after))
             }
-            Text(stringResource(R.string.approval_stale),color=FiveHrTheme.colors.attentionInk)
+            FiveHrMessage(stringResource(R.string.approval_stale), MessageTone.Attention)
         }else if(record.bucket==1){
             Text(stringResource(R.string.approval_receipt_notice))
             FivePrimaryButton(stringResource(R.string.approval_checked),{},enabled=false,disabledReason=unavailable)

@@ -1,0 +1,16 @@
+<resources>
+    <string name="detail_balance_impact">Balance impact</string>
+    <string name="detail_sample_balance">Sample remaining annual leave: %1$s days</string>
+    <string name="detail_approval_leave">Sample employee &#183; annual leave</string>
+    <string name="detail_approval_attendance">Sample employee &#183; attendance review</string>
+    <string name="detail_approval_dina">Dina &#183; sample draft action</string>
+    <string name="detail_approval_receipt">Dina &#183; sample receipt</string>
+    <string name="detail_approval_access">Sample employee &#183; section access</string>
+    <string name="detail_notifications_blocked">Device notifications are turned off. Check your device settings.</string>
+    <string name="detail_close">Close</string>
+    <string name="detail_pay_other_deductions">Other deductions</string>
+    <string name="detail_job_title">Operations specialist (sample)</string>
+    <string name="detail_request_change">Request a change</string>
+    <string name="detail_settings_no_match">No settings match your search.</string>
+    <string name="detail_change_help">Ask your HR team to update your company-managed details. No request has been sent.</string>
+</resources>

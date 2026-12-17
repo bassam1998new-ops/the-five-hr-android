@@ -22,11 +22,11 @@ fun ProfilePreview(onSettings:()->Unit) {
     var contactHr by remember { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var discard by rememberSaveable { mutableStateOf(false) }
-    var name by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
-    var emergency by remember { mutableStateOf("") }
-    var emergencyPhone by remember { mutableStateOf("") }
-    var address by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var phone by rememberSaveable { mutableStateOf("") }
+    var emergency by rememberSaveable { mutableStateOf("") }
+    var emergencyPhone by rememberSaveable { mutableStateOf("") }
+    var address by rememberSaveable { mutableStateOf("") }
     val sample=stringResource(R.string.people_sample_one)
     val unavailable=stringResource(R.string.review_not_connected)
     fun reset(){name=sample;phone="";emergency="";emergencyPhone="";address="";editing=false;discard=false}
@@ -35,7 +35,13 @@ fun ProfilePreview(onSettings:()->Unit) {
     PreviewScreenFrame(stringResource(R.string.profile_title), onBack = if(editing) {{close()}} else null, actions = {
         if(!editing && (state == PreviewState.Ready || state == PreviewState.Partial))
             FiveHrIconButton("edit", stringResource(R.string.profile_edit)) {reset();editing=true}
-    }) {
+    }, footer = if(editing) {{
+        Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            FiveSecondaryButton(stringResource(R.string.att_cancel),{close()}, modifier=Modifier.weight(1f))
+            FivePrimaryButton(stringResource(R.string.profile_save),{},modifier=Modifier.weight(1f),
+                enabled=false,disabledReason=unavailable)
+        }
+    }} else null) {
     Text(stringResource(R.string.preview_sample_notice),style=FiveHrTheme.textStyles.small)
     FiveHrStatePanel(state, message = when(state) { PreviewState.Empty, PreviewState.Zero -> stringResource(R.string.profile_unlinked); PreviewState.NoAccess -> stringResource(R.string.preview_access_explanation); else -> null }, onRetry = {state=PreviewState.Ready}, actionLabel = stringResource(R.string.state_contact_hr), onAction = {contactHr = true}){
         FiveCard {
@@ -47,6 +53,7 @@ fun ProfilePreview(onSettings:()->Unit) {
                 }
                 Column(Modifier.weight(1f)){
                     Text(sample,style=FiveHrTheme.textStyles.sectionTitle)
+                    Text(stringResource(R.string.detail_job_title),style=FiveHrTheme.textStyles.itemTitle)
                     Text(stringResource(R.string.people_operations))
                     Text("DEMO-001",style=FiveHrTheme.textStyles.monoData)
                     FiveHrStatusDot(stringResource(R.string.people_active))
@@ -54,25 +61,30 @@ fun ProfilePreview(onSettings:()->Unit) {
             }
             if(editing)Text(unavailable,style=FiveHrTheme.textStyles.small)
         }
-        if(editing) FiveCard{
+        if(editing) Column(Modifier.widthIn(max=560.dp).fillMaxWidth()) { FiveCard{
             FiveField(stringResource(R.string.profile_name),name,{name=it},error=if(name.isBlank())stringResource(R.string.profile_name_required)else null)
             FiveField(stringResource(R.string.profile_phone),phone,{phone=it},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone))
             FiveField(stringResource(R.string.profile_emergency),emergency,{emergency=it})
             FiveField(stringResource(R.string.profile_emergency_phone),emergencyPhone,{emergencyPhone=it},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone))
             FiveField(stringResource(R.string.profile_address),address,{address=it})
-            FivePrimaryButton(stringResource(R.string.profile_save),{},enabled=false,disabledReason=unavailable)
-            FiveSecondaryButton(stringResource(R.string.att_cancel),{close()})
-        }
+        } }
         FiveHrGroupedList(stringResource(R.string.profile_company_fields)){
-            listOf(R.string.preview_email,R.string.profile_role,R.string.people_department,R.string.profile_manager,R.string.profile_hire_date,R.string.review_payroll).forEach{
-                FiveHrGroupRow(stringResource(it),stringResource(R.string.profile_managed))
+            listOf(R.string.preview_email to "demo@example.test",
+                R.string.profile_role to stringResource(R.string.review_employee_role),
+                R.string.people_department to stringResource(R.string.people_operations),
+                R.string.profile_manager to stringResource(R.string.people_sample_two),
+                R.string.profile_hire_date to "2024-10-01",
+                R.string.review_payroll to stringResource(R.string.review_not_set)).forEach{(label,value)->
+                FiveHrGroupRow(stringResource(label),value)
             }
+            Text(stringResource(R.string.profile_managed),style=FiveHrTheme.textStyles.small)
+            if(!editing) FiveSecondaryButton(stringResource(R.string.detail_request_change),{contactHr=true})
         }
-        FiveSecondaryButton(stringResource(R.string.review_settings),onSettings)
+        if(!editing) FiveSecondaryButton(stringResource(R.string.review_settings),onSettings)
     }
-    PreviewStates(state){state=it;if(editing)reset()}
+    if(!editing) PreviewStates(state){state=it}
     }
-    if(contactHr) FiveHrBottomSheet(stringResource(R.string.state_contact_hr), {contactHr=false}) { Text(stringResource(R.string.state_contact_hr_detail)) }
+    if(contactHr) FiveHrBottomSheet(stringResource(R.string.state_contact_hr), {contactHr=false}) { Text(stringResource(if(state==PreviewState.Empty) R.string.state_contact_hr_detail else R.string.detail_change_help)) }
     if(discard) FiveHrDangerConfirm(stringResource(R.string.leave_discard),
         confirmLabel=stringResource(R.string.leave_discard_action), keepLabel=stringResource(R.string.leave_keep_editing),
         onKeep={discard=false}, onConfirm={reset()})

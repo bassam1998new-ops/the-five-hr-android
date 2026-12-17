@@ -29,12 +29,14 @@ class ProfilePreviewTest {
             val chrome = remember {
                 object : PreviewChrome {
                     @Composable override fun Render(title: String, onBack: (() -> Unit)?,
-                        actions: @Composable RowScope.() -> Unit, content: @Composable () -> Unit) {
+                        actions: @Composable RowScope.() -> Unit, footer: (@Composable () -> Unit)?, content: @Composable () -> Unit) {
                         val toast = remember { SnackbarHostState() }
                         FiveHrScreenScaffold(topBar = { FiveHrTopBar(title, onBack ?: {}, actions) },
                             bottomBar = {}, toastHostState = toast) { padding ->
-                            Column(Modifier.fillMaxSize().padding(padding).imePadding()
-                                .verticalScroll(rememberScrollState()).padding(16.dp)) { content() }
+                            Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
+                                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)) { content() }
+                                footer?.invoke()
+                            }
                         }
                     }
                 }
@@ -43,8 +45,8 @@ class ProfilePreviewTest {
         } }
         compose.onNodeWithContentDescription(testText(R.string.profile_edit)).assertIsDisplayed().performClick()
         compose.onNodeWithContentDescription(testText(R.string.profile_name)).performTextReplacement("Sample edit")
-        compose.onNodeWithText(testText(R.string.profile_save)).performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithText(testText(R.string.att_cancel)).performScrollTo().performClick()
+        compose.onNodeWithText(testText(R.string.profile_save)).assertIsDisplayed().assertIsNotEnabled()
+        compose.onNodeWithText(testText(R.string.att_cancel)).assertIsDisplayed().performClick()
         compose.awaitVisible(testText(R.string.leave_discard)).assertIsDisplayed()
         compose.onNodeWithText(testText(R.string.leave_discard_action)).performClick()
         compose.onNodeWithContentDescription(testText(R.string.profile_edit)).assertIsDisplayed().assertIsEnabled()

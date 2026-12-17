@@ -27,33 +27,43 @@ fun SettingsPreview(employeeRole:Boolean,arabic:Boolean,onLanguage:()->Unit,
     Text(stringResource(R.string.preview_sample_notice),style=FiveHrTheme.textStyles.small)
     FiveField(stringResource(R.string.review_search),query,{query=it})
     PreviewPanel(state,stringResource(R.string.settings_empty),{state=PreviewState.Ready}){
-        FiveHrGroupedList(stringResource(R.string.settings_preferences)){
+        val profileIds=listOf(R.string.profile_title,R.string.settings_language,R.string.notice_settings,
+            R.string.settings_security,R.string.dina_settings_title,if(employeeRole)R.string.doc_mine else R.string.doc_title)
+        val companyIds=listOf(R.string.settings_company_profile,R.string.settings_week,R.string.settings_attendance_rules,
+            R.string.settings_payroll_rules,R.string.settings_leave_policies)
+        val teamIds=listOf(R.string.settings_access,R.string.settings_roles,R.string.settings_billing)
+        val roleId=if(employeeRole) R.string.review_employee_role else R.string.review_hr_role
+        val matches=(profileIds+(if(employeeRole) emptyList() else companyIds+teamIds)+
+            listOf(roleId,R.string.settings_signout)).map{settingMatches(query,it)}
+        if(matches.none{it}) FiveHrStatePanel(PreviewState.Empty,stringResource(R.string.detail_settings_no_match),
+            actionLabel=stringResource(R.string.people_clear),onAction={query=""})
+        if(profileIds.map{settingMatches(query,it)}.any{it}) FiveHrGroupedList(stringResource(R.string.settings_preferences)){
             if(settingMatches(query,R.string.profile_title))FiveHrGroupRow(stringResource(R.string.profile_title),onClick={onNavigate("profile")},start={FiveGlyph("people")})
             if(settingMatches(query,R.string.settings_language))FiveHrGroupRow(stringResource(R.string.settings_language),
                 if(arabic)stringResource(R.string.review_arabic) else "English",onClick={sheet="language"},start={FiveGlyph("more")})
             if(settingMatches(query,R.string.notice_settings))FiveHrGroupRow(stringResource(R.string.notice_settings),onClick={sheet="notifications"},start={FiveGlyph("bell")})
             if(settingMatches(query,R.string.settings_security))FiveHrGroupRow(stringResource(R.string.settings_security),onClick={sheet="security"},start={FiveGlyph("lock")})
-            if(settingMatches(query,R.string.dina_settings_title))FiveHrGroupRow(stringResource(R.string.dina_settings_title),onClick={onNavigate("dina-settings")})
-            if(settingMatches(query,R.string.doc_title))FiveHrGroupRow(stringResource(if(employeeRole)R.string.doc_mine else R.string.doc_title),onClick={onNavigate("documents")})
+            if(settingMatches(query,R.string.dina_settings_title))FiveHrGroupRow(stringResource(R.string.dina_settings_title),onClick={onNavigate("dina-settings")},start={FiveHrDinaRowPortrait()})
+            if(settingMatches(query,if(employeeRole)R.string.doc_mine else R.string.doc_title))FiveHrGroupRow(stringResource(if(employeeRole)R.string.doc_mine else R.string.doc_title),onClick={onNavigate("documents")},start={FiveGlyph("document")})
         }
         if(!employeeRole){
-            FiveHrGroupedList(stringResource(R.string.settings_company)){
+            if(companyIds.map{settingMatches(query,it)}.any{it}) FiveHrGroupedList(stringResource(R.string.settings_company)){
                 listOf(R.string.settings_company_profile,R.string.settings_week,R.string.settings_attendance_rules,R.string.settings_payroll_rules,R.string.settings_leave_policies).forEach{
                     if(settingMatches(query,it))FiveHrGroupRow(stringResource(it),unavailable)
                 }
             }
-            FiveHrGroupedList(stringResource(R.string.settings_team)){
-                if(settingMatches(query,R.string.settings_access))FiveHrGroupRow(stringResource(R.string.settings_access),onClick={onNavigate("approvals")})
+            if(teamIds.map{settingMatches(query,it)}.any{it}) FiveHrGroupedList(stringResource(R.string.settings_team)){
+                if(settingMatches(query,R.string.settings_access))FiveHrGroupRow(stringResource(R.string.settings_access),onClick={onNavigate("approvals")},start={FiveGlyph("lock")})
                 listOf(R.string.settings_roles,R.string.settings_billing).forEach{
                     if(settingMatches(query,it))FiveHrGroupRow(stringResource(it),unavailable)
                 }
             }
         }
-        FiveHrGroupedList(stringResource(R.string.review_sample_role)){
+        if(settingMatches(query,roleId)) FiveHrGroupedList(stringResource(R.string.review_sample_role)){
             FiveHrGroupRow(stringResource(if(employeeRole)R.string.review_employee_role else R.string.review_hr_role),
                 onClick={sheet="role"})
         }
-        FiveHrGroupedList{
+        if(settingMatches(query,R.string.settings_signout)) FiveHrGroupedList{
             FiveHrGroupRow(stringResource(R.string.settings_signout),onClick={sheet="signout"},start={FiveGlyph("lock",tint=FiveHrTheme.colors.failed)})
         }
     }

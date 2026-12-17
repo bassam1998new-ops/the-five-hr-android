@@ -62,7 +62,7 @@ fun DocumentsPreview(employeeRole:Boolean) {
         else FiveHrGroupedList{
             rows.forEach{item->
                 FiveHrGroupRow(stringResource(item.title),stringResource(item.owner)+" / "+stringResource(item.expiry),
-                    onClick={sheet=item.id;confirm=false},start={FiveGlyph("payroll")},
+                    onClick={sheet=item.id;confirm=false},start={FiveGlyph("document")},
                     end={FiveHrStatusDot(statuses[item.status],when(item.status){
                         0->FiveHrTheme.colors.done;1->FiveHrTheme.colors.attention;else->FiveHrTheme.colors.failed})})
             }
@@ -88,7 +88,8 @@ fun DocumentsPreview(employeeRole:Boolean) {
             FiveHrGroupRow(stringResource(R.string.doc_type),stringResource(selected.title))
             FiveHrGroupRow(stringResource(R.string.doc_expiry),stringResource(selected.expiry))
             FiveHrGroupRow(stringResource(R.string.doc_uploaded),stringResource(R.string.review_not_set))
-            FiveHrGroupRow(stringResource(R.string.doc_status),statuses[selected.status])
+            FiveHrGroupRow(stringResource(R.string.doc_status),end={FiveHrStatusDot(statuses[selected.status],
+                when(selected.status){0->FiveHrTheme.colors.done;1->FiveHrTheme.colors.attention;else->FiveHrTheme.colors.failed})})
         }
         FivePrimaryButton(stringResource(R.string.doc_open),{},enabled=false,disabledReason=unavailable)
         FiveSecondaryButton(stringResource(R.string.doc_download),{},enabled=false,disabledReason=unavailable)
