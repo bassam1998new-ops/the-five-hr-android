@@ -73,7 +73,7 @@ fun ProfilePreview(onSettings:()->Unit) {
     PreviewStates(state){state=it;if(editing)reset()}
     }
     if(contactHr) FiveHrBottomSheet(stringResource(R.string.state_contact_hr), {contactHr=false}) { Text(stringResource(R.string.state_contact_hr_detail)) }
-    if(discard)FiveHrAlertDialog(onDismissRequest={discard=false},title={Text(stringResource(R.string.leave_discard))},
-        confirmButton={TextButton(onClick={reset()}){Text(stringResource(R.string.leave_discard_action))}},
-        dismissButton={TextButton(onClick={discard=false}){Text(stringResource(R.string.leave_keep_editing))}})
+    if(discard) FiveHrDangerConfirm(stringResource(R.string.leave_discard),
+        confirmLabel=stringResource(R.string.leave_discard_action), keepLabel=stringResource(R.string.leave_keep_editing),
+        onKeep={discard=false}, onConfirm={reset()})
 }

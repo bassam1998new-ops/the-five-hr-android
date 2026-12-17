@@ -31,7 +31,7 @@ fun PayrollPreview(employeeRole:Boolean,initialRecordId:String?=null) {
     val unavailable=stringResource(R.string.review_not_connected)
     val selected=pay.firstOrNull{it.id==detail&&(!employeeRole||it.id==0)}
     fun amount(value:String)=value
-    BackHandler(selected!=null){detail=-1;sheet=""}
+    BackHandler(selected!=null && sheet.isBlank()){detail=-1}
     Text(stringResource(R.string.preview_sample_notice),style=FiveHrTheme.textStyles.small)
     if(selected==null) {
         PreviewPanel(state,stringResource(R.string.pay_empty),{state=PreviewState.Ready}){
@@ -111,9 +111,9 @@ fun PayrollPreview(employeeRole:Boolean,initialRecordId:String?=null) {
                 FiveSecondaryButton(stringResource(R.string.att_cancel),{sheet=""})
             }
             "remove"->{
-                Text(stringResource(R.string.pay_remove_question))
-                FiveSecondaryButton(stringResource(R.string.leave_keep),{sheet=""})
-                FivePrimaryButton(stringResource(R.string.pay_remove),{},enabled=false,disabledReason=unavailable)
+                FiveHrInlineConfirm(stringResource(R.string.pay_remove_question),
+                    stringResource(R.string.pay_remove), stringResource(R.string.leave_keep),
+                    onKeep={sheet=""}, onConfirm={}, enabled=false, disabledReason=unavailable)
             }
             else->{
                 FiveField(stringResource(R.string.pay_question),note,{note=it})

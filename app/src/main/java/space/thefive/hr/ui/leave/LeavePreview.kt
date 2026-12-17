@@ -42,7 +42,8 @@ fun LeavePreview(employeeRole:Boolean,initialRecordId:String?=null) {
     val rows=samples.filter{(!employeeRole||it.person==R.string.people_sample_one)&&(history==0||it.status!=0)&&(filter==0||it.status==filter-1)}
     val record=samples.firstOrNull{it.id==sheet&&(!employeeRole||it.person==R.string.people_sample_one)}
     fun clearForm(){kind=0;start=null;end=null;note="";sheet="";discard=false}
-    fun closeForm(){if(start!=null||end!=null||note.isNotBlank()||kind!=0)discard=true else clearForm()}
+    fun dirtyForm()=start!=null||end!=null||note.isNotBlank()||kind!=0
+    fun closeForm(){if(dirtyForm())discard=true else clearForm()}
     fun newForm(){kind=0;start=null;end=null;note="";sheet="new"}
     val days=if(start!=null&&end!=null)ChronoUnit.DAYS.between(Instant.ofEpochMilli(start!!).atZone(ZoneOffset.UTC).toLocalDate(),
         Instant.ofEpochMilli(end!!).atZone(ZoneOffset.UTC).toLocalDate())+1 else null
@@ -77,7 +78,8 @@ fun LeavePreview(employeeRole:Boolean,initialRecordId:String?=null) {
     }
     PreviewStates(state){state=it}
     }
-    if(sheet=="new")FiveHrBottomSheet(stringResource(R.string.review_request_leave),{closeForm()}){
+    if(sheet=="new")FiveHrBottomSheet(stringResource(R.string.review_request_leave),{closeForm()},
+        canDismiss={if(dirtyForm()){discard=true;false}else true}){
         FiveHrSelectField(stringResource(R.string.leave_type),kinds,kind){kind=it}
         val dateLabel=if(start!=null&&end!=null)
             Instant.ofEpochMilli(start!!).atZone(ZoneOffset.UTC).toLocalDate().toString()+" - "+
@@ -98,11 +100,10 @@ fun LeavePreview(employeeRole:Boolean,initialRecordId:String?=null) {
             DateRangePicker(state=dateState,modifier=Modifier.height(400.dp))
         }
     }
-    if(discard)FiveHrAlertDialog(onDismissRequest={discard=false},
-        title={Text(stringResource(R.string.leave_discard))},
-        confirmButton={TextButton(onClick={clearForm()}){Text(stringResource(R.string.leave_discard_action))}},
-        dismissButton={TextButton(onClick={discard=false}){Text(stringResource(R.string.leave_keep_editing))}})
-    if(record!=null)FiveHrBottomSheet(stringResource(record.kind),{sheet=""}){
+    if(discard) FiveHrDangerConfirm(stringResource(R.string.leave_discard),
+        confirmLabel=stringResource(R.string.leave_discard_action), keepLabel=stringResource(R.string.leave_keep_editing),
+        onKeep={discard=false}, onConfirm={clearForm()})
+    if(record!=null)FiveHrBottomSheet(stringResource(record.kind),{sheet="";cancelConfirm=false}){
         Text(stringResource(record.person),style=FiveHrTheme.textStyles.itemTitle)
         Text(stringResource(record.dates))
         FiveHrStatusDot(labels[record.status])
@@ -112,11 +113,9 @@ fun LeavePreview(employeeRole:Boolean,initialRecordId:String?=null) {
         if(record.status==0){
             if(employeeRole){
                 if(!cancelConfirm)FiveSecondaryButton(stringResource(R.string.leave_cancel_request),{cancelConfirm=true})
-                else {
-                    Text(stringResource(R.string.leave_cancel_question))
-                    FiveSecondaryButton(stringResource(R.string.leave_keep),{cancelConfirm=false})
-                    FivePrimaryButton(stringResource(R.string.leave_cancel_request),{},enabled=false,disabledReason=unavailable)
-                }
+                else FiveHrInlineConfirm(stringResource(R.string.leave_cancel_question),
+                    stringResource(R.string.leave_cancel_request), stringResource(R.string.leave_keep),
+                    onKeep={cancelConfirm=false}, onConfirm={}, enabled=false, disabledReason=unavailable)
             }else{
                 FivePrimaryButton(stringResource(R.string.leave_approve),{},enabled=false,disabledReason=unavailable)
                 FiveField(stringResource(R.string.leave_decline_reason),declineNote,{declineNote=it})

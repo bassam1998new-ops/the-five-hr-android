@@ -27,8 +27,15 @@ fun DocumentsPreview(employeeRole:Boolean) {
     var sheet by rememberSaveable { mutableStateOf("") }
     var type by rememberSaveable { mutableIntStateOf(0) }
     var owner by rememberSaveable { mutableIntStateOf(0) }
-    var expiry by remember { mutableStateOf("") }
+    var expiry by rememberSaveable { mutableStateOf("") }
     var confirm by rememberSaveable { mutableStateOf(false) }
+    var discardUpload by rememberSaveable { mutableStateOf(false) }
+    fun resetUpload() { type=0; owner=0; expiry=""; discardUpload=false; sheet="" }
+    fun dirtyUpload() = type!=0 || owner!=0 || expiry.isNotBlank()
+    fun closeUpload() {
+        if(dirtyUpload()) discardUpload=true
+        else resetUpload()
+    }
     val unavailable=stringResource(R.string.review_not_connected)
     val statuses=listOf(stringResource(R.string.doc_valid),stringResource(R.string.doc_expiring),stringResource(R.string.doc_expired))
     val visible=records.filter{!employeeRole||it.owner==R.string.people_sample_one}
@@ -39,7 +46,7 @@ fun DocumentsPreview(employeeRole:Boolean) {
     val selected=visible.firstOrNull{it.id==sheet}
     PreviewScreenFrame(stringResource(if(employeeRole) R.string.doc_mine else R.string.doc_title), actions = {
         if(!employeeRole && (state == PreviewState.Ready || state == PreviewState.Partial))
-            FiveHrTopBarAction(stringResource(R.string.doc_upload), {sheet="upload"})
+            FiveHrTopBarAction(stringResource(R.string.doc_upload), {resetUpload();sheet="upload"})
     }) {
     Text(stringResource(R.string.preview_sample_notice),style=FiveHrTheme.textStyles.small)
     FiveHrStatePanel(state, message = when(state) { PreviewState.Empty, PreviewState.Zero -> stringResource(R.string.doc_empty); PreviewState.NoAccess -> stringResource(R.string.preview_access_explanation); else -> null }, onRetry = {state=PreviewState.Ready}, actionLabel = if(!employeeRole) stringResource(R.string.people_clear) else null, onAction = if(!employeeRole) {{query="";filter=0;state=PreviewState.Ready}} else null){
@@ -63,13 +70,18 @@ fun DocumentsPreview(employeeRole:Boolean) {
     }
     PreviewStates(state){state=it;sheet=""}
     }
-    if(sheet=="upload"&&!employeeRole)FiveHrBottomSheet(stringResource(R.string.doc_upload),{sheet=""}){
+    if(sheet=="upload"&&!employeeRole)FiveHrBottomSheet(stringResource(R.string.doc_upload),{closeUpload()},
+        canDismiss={if(dirtyUpload()){discardUpload=true;false}else true}){
         FiveHrSelectField(stringResource(R.string.doc_type),listOf(stringResource(R.string.doc_contract),stringResource(R.string.doc_id)),type){type=it}
         FiveHrSelectField(stringResource(R.string.people_title),listOf(stringResource(R.string.people_sample_one),stringResource(R.string.people_sample_two)),owner){owner=it}
         FiveField(stringResource(R.string.doc_expiry),expiry,{expiry=it},hint="YYYY-MM-DD")
         FiveSecondaryButton(stringResource(R.string.doc_choose_file),{},enabled=false,disabledReason=unavailable)
         FivePrimaryButton(stringResource(R.string.doc_upload),{},enabled=false,disabledReason=unavailable)
+        FiveSecondaryButton(stringResource(R.string.att_cancel),{closeUpload()})
     }
+    if(discardUpload) FiveHrDangerConfirm(stringResource(R.string.leave_discard),
+        confirmLabel=stringResource(R.string.leave_discard_action), keepLabel=stringResource(R.string.leave_keep_editing),
+        onKeep={discardUpload=false}, onConfirm={resetUpload()})
     if(selected!=null)FiveHrBottomSheet(stringResource(selected.title),{sheet=""}){
         FiveHrGroupedList{
             FiveHrGroupRow(stringResource(R.string.doc_owner),stringResource(selected.owner))
@@ -83,11 +95,9 @@ fun DocumentsPreview(employeeRole:Boolean) {
         if(employeeRole&&selected.status!=0)FiveSecondaryButton(stringResource(R.string.doc_renew),{},enabled=false,disabledReason=unavailable)
         if(!employeeRole){
             if(!confirm)FiveSecondaryButton(stringResource(R.string.doc_delete),{confirm=true})
-            else{
-                Text(stringResource(R.string.doc_delete_question))
-                FiveSecondaryButton(stringResource(R.string.leave_keep),{confirm=false})
-                FivePrimaryButton(stringResource(R.string.doc_delete),{},enabled=false,disabledReason=unavailable)
-            }
+            else FiveHrInlineConfirm(stringResource(R.string.doc_delete_question),
+                stringResource(R.string.doc_delete), stringResource(R.string.leave_keep),
+                onKeep={confirm=false}, onConfirm={}, enabled=false, disabledReason=unavailable)
         }
     }
 }

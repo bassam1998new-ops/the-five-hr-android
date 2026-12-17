@@ -84,10 +84,9 @@ fun SettingsPreview(employeeRole:Boolean,arabic:Boolean,onLanguage:()->Unit,
         }
         Text(stringResource(R.string.settings_bio_notice))
     }
-    if(sheet=="signout")FiveHrAlertDialog(onDismissRequest={sheet=""},title={Text(stringResource(R.string.settings_signout))},
-        text={Text(stringResource(R.string.settings_signout_question))},
-        confirmButton={TextButton(onClick={sheet="";onExit()}){Text(stringResource(R.string.settings_signout),color=FiveHrTheme.colors.failed)}},
-        dismissButton={TextButton(onClick={sheet=""}){Text(stringResource(R.string.att_cancel))}})
+    if(sheet=="signout") FiveHrDangerConfirm(stringResource(R.string.settings_signout),
+        question=stringResource(R.string.settings_signout_question), confirmLabel=stringResource(R.string.settings_signout),
+        keepLabel=stringResource(R.string.att_cancel), onKeep={sheet=""}, onConfirm={sheet="";onExit()})
 }
 
 @Composable

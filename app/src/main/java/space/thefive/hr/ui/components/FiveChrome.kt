@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -177,9 +178,12 @@ fun FiveHrScreenScaffold(topBar: @Composable ()->Unit, bottomBar: @Composable ()
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FiveHrBottomSheet(title: String,onDismiss:()->Unit,content:@Composable ColumnScope.()->Unit) {
+fun FiveHrBottomSheet(title: String,onDismiss:()->Unit,
+    canDismiss: () -> Boolean = { true }, content:@Composable ColumnScope.()->Unit) {
+    val dismissGuard = rememberUpdatedState(canDismiss)
     ModalBottomSheet(onDismissRequest=onDismiss,
-        sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),
+        sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true,
+            confirmValueChange = { value -> value != SheetValue.Hidden || dismissGuard.value() }),
         containerColor=FiveHrTheme.colors.surface,
         shape=FiveHrTheme.shapes.bottomSheet,scrimColor=FiveHrTheme.colors.scrimOverlay) {
         FiveHrModalContent {

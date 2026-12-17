@@ -25,4 +25,21 @@ class DocumentsPreviewTest {
         compose.awaitVisible(testText(R.string.doc_open)).assertIsDisplayed()
         compose.onNodeWithText(testText(R.string.doc_delete)).assertDoesNotExist()
     }
+
+    @Test fun dirtyUploadRequiresExplicitDiscard() {
+        compose.setReadyContent { TestLocaleTheme {
+            Column(Modifier.verticalScroll(rememberScrollState())) { DocumentsPreview(false) }
+        } }
+        compose.onNode(hasText(testText(R.string.doc_upload)) and hasClickAction()).performClick()
+        val expiry = compose.onNodeWithContentDescription(testText(R.string.doc_expiry))
+        expiry.performScrollTo().performTextReplacement("2030-01-01")
+        compose.awaitNode(testText(R.string.att_cancel)).performScrollTo().performClick()
+        compose.awaitVisible(testText(R.string.leave_keep_editing)).performClick()
+        expiry.performScrollTo().assertTextContains("2030-01-01")
+        compose.awaitNode(testText(R.string.att_cancel)).performScrollTo().performClick()
+        compose.awaitVisible(testText(R.string.leave_discard_action)).performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithContentDescription(testText(R.string.doc_expiry)).fetchSemanticsNodes().isEmpty() }
+        compose.onNode(hasText(testText(R.string.doc_upload)) and hasClickAction()).performScrollTo().performClick()
+        compose.onNodeWithContentDescription(testText(R.string.doc_expiry)).assert(hasText("2030-01-01", substring = true).not())
+    }
 }

@@ -114,8 +114,8 @@ fun DinaSettingsPreview(employeeRole:Boolean) {
         Text(stringResource(R.string.dina_no_memory))
         Text(unavailable,style=FiveHrTheme.textStyles.small)
     }
-    if(sheet=="reset")FiveHrAlertDialog(onDismissRequest={sheet=""},title={Text(stringResource(R.string.dina_reset))},
-        text={Text(stringResource(R.string.dina_reset_local))},
-        confirmButton={TextButton(onClick={language=0;typing=false;vibration=false;sheet=""}){Text(stringResource(R.string.dina_reset_action))}},
-        dismissButton={TextButton(onClick={sheet=""}){Text(stringResource(R.string.att_cancel))}})
+    if(sheet=="reset") FiveHrDangerConfirm(stringResource(R.string.dina_reset),
+        question=stringResource(R.string.dina_reset_local), confirmLabel=stringResource(R.string.dina_reset_action),
+        keepLabel=stringResource(R.string.att_cancel), onKeep={sheet=""},
+        onConfirm={language=0;typing=false;vibration=false;sheet=""})
 }
