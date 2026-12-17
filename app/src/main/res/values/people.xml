@@ -1,0 +1,16 @@
+<resources>
+    <string name="people_title">Employees</string>
+    <string name="people_profile">Employee profile</string>
+    <string name="people_back">Back</string>
+    <string name="people_search">Search employees</string>
+    <string name="people_empty">No employees to show</string>
+    <string name="people_no_matches">No matching employees</string>
+    <string name="people_clear">Clear search</string>
+    <string name="people_sample_one">Sample employee 1</string>
+    <string name="people_sample_two">Sample employee 2</string>
+    <string name="people_sample_three">Sample employee 3</string>
+    <string name="people_operations">Operations</string>
+    <string name="people_finance">Finance</string>
+    <string name="people_department">Department</string>
+    <string name="people_active">Active (sample)</string>
+</resources>

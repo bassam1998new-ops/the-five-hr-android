@@ -52,7 +52,7 @@ fun EntryHome(modifier: Modifier = Modifier, content: @Composable () -> Unit = {
                     label = { Text(stringResource(R.string.preview_password)) },
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
-                    shape = MaterialTheme.shapes.medium,
+                    shape = MaterialTheme.shapes.small,
                     isError = attempted && password.isBlank(),
                     supportingText = { Text(stringResource(R.string.preview_password_hint)) })
                 FivePrimaryButton(stringResource(R.string.preview_enter), onClick = {
@@ -61,7 +61,7 @@ fun EntryHome(modifier: Modifier = Modifier, content: @Composable () -> Unit = {
                 })
             }
         } else {
-            Text(stringResource(R.string.preview_home), style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.preview_home), style = MaterialTheme.typography.headlineLarge)
             PreviewPanel(homeState, stringResource(R.string.preview_home_empty), onRetry = { homeState = PreviewState.Ready }) {
                 Text(stringResource(R.string.preview_sample_company), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.preview_sample_notice))

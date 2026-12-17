@@ -32,7 +32,7 @@ fun FivePrimaryButton(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Button(onClick = onClick, enabled = enabled,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            shape = MaterialTheme.shapes.medium) {
+            shape = MaterialTheme.shapes.small) {
             Text(label, style = MaterialTheme.typography.labelLarge)
         }
         if (!enabled) {
@@ -54,7 +54,7 @@ fun FiveSecondaryButton(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         OutlinedButton(onClick = onClick, enabled = enabled,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            shape = MaterialTheme.shapes.medium,
+            shape = MaterialTheme.shapes.small,
             colors = ButtonDefaults.outlinedButtonColors(
                 containerColor = MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.primary)) {
@@ -91,7 +91,7 @@ fun FiveField(
         value = value, onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
         label = { Text(label) }, enabled = enabled, isError = error != null,
-        singleLine = true, shape = MaterialTheme.shapes.medium,
+        singleLine = true, shape = MaterialTheme.shapes.small,
         textStyle = MaterialTheme.typography.bodyLarge,
         supportingText = if (error != null || hint != null) {
             { Text(error ?: requireNotNull(hint)) }
