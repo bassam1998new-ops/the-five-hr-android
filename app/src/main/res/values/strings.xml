@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">The Five HR</string>
+    <string name="foundation_status">Android foundation</string>
+    <string name="foundation_description">Local development build. No account or company data is connected.</string>
+</resources>
