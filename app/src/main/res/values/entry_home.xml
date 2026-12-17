@@ -1,0 +1,26 @@
+<resources>
+    <string name="preview_sign_in">Sign-in preview</string>
+    <string name="preview_email">Test email</string>
+    <string name="preview_email_hint">Use a fictional address ending in @example.test.</string>
+    <string name="preview_email_error">Enter a fictional test email.</string>
+    <string name="preview_enter">Open local preview</string>
+    <string name="preview_home">Home</string>
+    <string name="preview_home_empty">No company connected</string>
+    <string name="preview_no_backend">Company information will appear after a staging account is connected.</string>
+    <string name="preview_exit">Exit preview</string>
+    <string name="preview_password">Test password</string>
+    <string name="preview_password_hint">Use fictional text only. Nothing is sent or stored.</string>
+    <string name="preview_states">Preview states</string>
+    <string name="preview_ready">Sample</string>
+    <string name="preview_loading">Loading</string>
+    <string name="preview_empty">Empty</string>
+    <string name="preview_error">Error</string>
+    <string name="preview_retry">Try again</string>
+    <string name="preview_load_failed">Could not load the sample. Try again.</string>
+    <string name="preview_sample_company">Sample company</string>
+    <string name="preview_sample_notice">Fictional records for local UI testing.</string>
+    <string name="preview_people_count">Employees</string>
+    <string name="preview_requests_count">Pending requests</string>
+    <string name="preview_no_access">No access</string>
+    <string name="preview_access_explanation">You cannot open this section in the current sample.</string>
+</resources>
