@@ -116,7 +116,8 @@ fun FiveField(label: String, value: String, onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier, hint: String? = null, error: String? = null,
     enabled: Boolean = true, keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
-    trailingContent: (@Composable () -> Unit)? = null) {
+    trailingContent: (@Composable () -> Unit)? = null,
+    textDirection: androidx.compose.ui.text.style.TextDirection = androidx.compose.ui.text.style.TextDirection.Unspecified) {
     val c = FiveHrTheme.colors
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = FiveHrTheme.textStyles.smallBold, color = c.text)
@@ -124,7 +125,7 @@ fun FiveField(label: String, value: String, onValueChange: (String) -> Unit,
             modifier = Modifier.fillMaxWidth().heightIn(min = FiveHrSpacing.FieldHeight)
                 .semantics { contentDescription = label; if (error != null) error(error) },
             enabled = enabled, isError = error != null, singleLine = true,
-            shape = FiveHrTheme.shapes.control, textStyle = FiveHrTheme.textStyles.body,
+            shape = FiveHrTheme.shapes.control, textStyle = FiveHrTheme.textStyles.body.copy(textDirection = textDirection),
             keyboardOptions = keyboardOptions, visualTransformation = visualTransformation,
             trailingIcon = trailingContent,
             colors = OutlinedTextFieldDefaults.colors(

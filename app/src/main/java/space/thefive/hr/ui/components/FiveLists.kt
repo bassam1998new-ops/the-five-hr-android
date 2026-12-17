@@ -3,6 +3,7 @@ package space.thefive.hr.ui.components
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -51,7 +52,7 @@ fun FiveHrGroupedList(title: String? = null, content: @Composable ColumnScope.()
 
 @Composable
 fun FiveHrGroupRow(title:String,subtitle:String?=null,onClick:(()->Unit)?=null,
-    start:(@Composable ()->Unit)?=null,end:(@Composable ()->Unit)?=null, modifier: Modifier = Modifier, emphasized: Boolean = false) {
+    start:(@Composable ()->Unit)?=null,end:(@Composable ()->Unit)?=null, modifier: Modifier = Modifier, emphasized: Boolean = false, metadata: String? = null) {
     Row(modifier.fillMaxWidth().heightIn(min=FiveHrSpacing.RowMinHeight)
         .then(if(onClick!=null) Modifier.clickable(role=Role.Button,onClick=onClick) else Modifier)
         .padding(horizontal=16.dp,vertical=8.dp),
@@ -60,6 +61,8 @@ fun FiveHrGroupRow(title:String,subtitle:String?=null,onClick:(()->Unit)?=null,
         Column(Modifier.weight(1f)) {
             Text(title,style=if(emphasized) FiveHrTheme.textStyles.itemTitle.copy(fontWeight=androidx.compose.ui.text.font.FontWeight.Bold) else FiveHrTheme.textStyles.itemTitle)
             if(subtitle!=null) Text(subtitle,style=FiveHrTheme.textStyles.small,color=FiveHrTheme.colors.textQuiet)
+            if(metadata!=null) Text(metadata,style=FiveHrTheme.textStyles.small.copy(
+                textDirection=androidx.compose.ui.text.style.TextDirection.Content),color=FiveHrTheme.colors.textQuiet)
         }
         end?.invoke()
         if(onClick!=null) FiveGlyph("chevron",tint=FiveHrTheme.colors.textQuiet)
@@ -157,4 +160,16 @@ fun FiveHrSkeleton() {
             Box(Modifier.fillMaxWidth().height(56.dp).background(FiveHrTheme.colors.brandTint,FiveHrTheme.shapes.control))
         }
     }
+}
+
+@Composable
+fun FiveHrToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min=48.dp)
+        .toggleable(value=checked, role=Role.Switch, onValueChange=onChange)
+        .padding(horizontal=16.dp,vertical=8.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+        Text(label,Modifier.weight(1f),style=FiveHrTheme.textStyles.itemTitle)
+        Switch(checked=checked,onCheckedChange=null)
+    }
+    HorizontalDivider(color=FiveHrTheme.colors.lineRow)
 }

@@ -36,4 +36,16 @@ class SettingsPreviewTest {
         compose.onNodeWithText(testText(R.string.settings_preferences)).assertExists()
         compose.onNodeWithText(testText(R.string.settings_billing)).assertDoesNotExist()
     }
+
+    @Test fun entireNotificationRowTogglesOnce() {
+        compose.setReadyContent { TestLocaleTheme {
+            Column(Modifier.verticalScroll(rememberScrollState())) { SettingsPreview(true,false,{}, {}, {}, {}) }
+        } }
+        compose.onNodeWithText(testText(R.string.notice_settings)).performScrollTo().performClick()
+        val row=compose.onNode(hasText(testText(R.string.review_notifications)) and isToggleable())
+        compose.waitUntil(20000){runCatching{row.isDisplayed()}.getOrDefault(false)}
+        row.assertIsOn().performClick()
+        row.assertIsOff().performClick()
+        row.assertIsOn()
+    }
 }

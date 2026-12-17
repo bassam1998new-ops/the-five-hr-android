@@ -28,6 +28,6 @@ class NotificationsPreviewTest {
         }
         compose.onNodeWithText(testText(R.string.notice_mark_all)).performScrollTo().performClick()
         compose.onNodeWithText(testText(R.string.notice_mark_all)).assertIsNotEnabled()
-        compose.onNodeWithText(testText(R.string.notice_unread)+" (0)").assertIsDisplayed()
+        compose.onNodeWithText(testText(R.string.notice_tab_unread)+" (0)").assertIsDisplayed()
     }
 }

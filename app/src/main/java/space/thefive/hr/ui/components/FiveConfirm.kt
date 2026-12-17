@@ -6,6 +6,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
@@ -25,8 +27,9 @@ fun FiveHrSafeConfirmButton(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun FiveHrDangerAction(label: String, onClick: () -> Unit, enabled: Boolean = true) {
-    TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp),
+fun FiveHrDangerAction(label: String, onClick: () -> Unit, enabled: Boolean = true, description: String? = null) {
+    TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)
+        .then(if(description!=null) Modifier.semantics { contentDescription=description } else Modifier),
         colors = ButtonDefaults.textButtonColors(contentColor = FiveHrTheme.colors.failed,
             disabledContentColor = FiveHrTheme.colors.disabledText)) {
         Text(label, style = FiveHrTheme.textStyles.smallBold)

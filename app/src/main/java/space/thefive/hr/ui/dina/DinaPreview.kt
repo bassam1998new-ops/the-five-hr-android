@@ -9,6 +9,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
@@ -81,8 +83,8 @@ fun DinaSettingsPreview(employeeRole:Boolean) {
         FiveHrGroupedList(stringResource(R.string.dina_preferences)){
             FiveHrGroupRow(stringResource(R.string.dina_language),listOf(stringResource(R.string.dina_auto),"English",stringResource(R.string.review_arabic))[language],onClick={sheet="language"})
             FiveHrGroupRow(stringResource(R.string.dina_focus),unavailable)
-            FiveHrGroupRow(stringResource(R.string.dina_typing),end={Switch(typing,{typing=it})})
-            FiveHrGroupRow(stringResource(R.string.dina_vibration),end={Switch(vibration,{vibration=it})})
+            FiveHrToggleRow(stringResource(R.string.dina_typing),typing){typing=it}
+            FiveHrToggleRow(stringResource(R.string.dina_vibration),vibration){vibration=it}
         }
         FiveHrGroupedList(stringResource(R.string.dina_permissions)){
             FiveHrGroupRow(stringResource(R.string.dina_permissions_read),unavailable)
@@ -95,7 +97,8 @@ fun DinaSettingsPreview(employeeRole:Boolean) {
         FiveCard{
             Text(stringResource(R.string.dina_usage),style=FiveHrTheme.textStyles.itemTitle)
             Text(stringResource(R.string.dina_usage_sample),style=FiveHrTheme.textStyles.metricNumber)
-            LinearProgressIndicator(progress={0.24f},modifier=Modifier.fillMaxWidth(),color=FiveHrTheme.colors.brand,trackColor=FiveHrTheme.colors.brandTint)
+            val usageDescription=stringResource(R.string.a11y_usage,"120","500")
+            LinearProgressIndicator(progress={0.24f},modifier=Modifier.fillMaxWidth().semantics { contentDescription=usageDescription },color=FiveHrTheme.colors.brand,trackColor=FiveHrTheme.colors.brandTint)
             if(!employeeRole)Text(stringResource(R.string.dina_limit),style=FiveHrTheme.textStyles.small)
         }
         FiveSecondaryButton(stringResource(R.string.dina_reset),{sheet="reset"})

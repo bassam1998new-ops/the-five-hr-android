@@ -28,6 +28,8 @@ fun PayrollPreview(employeeRole:Boolean,initialRecordId:String?=null) {
     var sheet by rememberSaveable { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     val months=listOf(stringResource(R.string.att_month_oct),stringResource(R.string.att_month_sep))
+    val paydayMillis=java.time.LocalDate.of(2026,if(period==0) 10 else 9,28).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+    val payday=stringResource(R.string.a11y_payday_date,formatPickerDate(paydayMillis,fiveHrDateLocale()))
     val unavailable=stringResource(R.string.review_not_connected)
     val selected=pay.firstOrNull{it.id==detail&&(!employeeRole||it.id==0)}
     BackHandler(selected!=null && sheet.isBlank()){detail=-1}
@@ -51,7 +53,7 @@ fun PayrollPreview(employeeRole:Boolean,initialRecordId:String?=null) {
                 FiveHrNumberTiles(listOf(stringResource(R.string.pay_total) to stringResource(R.string.pay_amount,"27,200"),
                     stringResource(R.string.preview_people_count) to "3",
                     stringResource(R.string.pay_adjustments) to stringResource(R.string.pay_amount,"200"),
-                    stringResource(R.string.pay_payday) to "28"))
+                    stringResource(R.string.pay_payday) to payday))
                 FiveHrGroupedList(stringResource(R.string.review_attention)){
                     FiveHrGroupRow(stringResource(R.string.pay_profiles),end={FiveHrStatusMark(true)})
                     FiveHrGroupRow(stringResource(R.string.pay_attendance),end={FiveHrStatusMark(false)})
@@ -77,7 +79,7 @@ fun PayrollPreview(employeeRole:Boolean,initialRecordId:String?=null) {
             Text(stringResource(R.string.pay_amount,selected.net),style=FiveHrTheme.textStyles.metricNumber)
             FiveHrStatusDot(stringResource(if(employeeRole)R.string.pay_sample_paid else R.string.pay_sample_draft),
                 if(employeeRole)FiveHrTheme.colors.done else FiveHrTheme.colors.textQuiet)
-            Text(stringResource(R.string.pay_payday)+": 28")
+            Text(stringResource(R.string.pay_payday)+": "+payday)
             Text(stringResource(R.string.pay_bank_transfer))
         }
         FiveHrNumberTiles(listOf(stringResource(R.string.pay_gross) to stringResource(R.string.pay_amount,

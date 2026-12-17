@@ -1,10 +1,13 @@
 package space.thefive.hr.ui.documents
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import androidx.compose.ui.unit.dp
 import space.thefive.hr.foundation.R
@@ -19,23 +22,25 @@ private val records=listOf(
     SampleDoc("DEMO-D3",R.string.doc_contract,R.string.people_sample_two,3,R.string.doc_expiry_three,2)
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DocumentsPreview(employeeRole:Boolean) {
+fun DocumentsPreview(employeeRole:Boolean, initialPickerMonthMillis:Long?=null) {
     var state by rememberSaveable { mutableStateOf(PreviewState.Ready) }
     var filter by rememberSaveable { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
     var sheet by rememberSaveable { mutableStateOf("") }
     var type by rememberSaveable { mutableIntStateOf(0) }
     var owner by rememberSaveable { mutableIntStateOf(0) }
-    var expiry by rememberSaveable { mutableStateOf("") }
+    var expiry by rememberSaveable { mutableStateOf<Long?>(null) }
     var confirm by rememberSaveable { mutableStateOf(false) }
     var discardUpload by rememberSaveable { mutableStateOf(false) }
-    fun resetUpload() { type=0; owner=0; expiry=""; discardUpload=false; sheet="" }
-    fun dirtyUpload() = type!=0 || owner!=0 || expiry.isNotBlank()
+    fun resetUpload() { type=0; owner=0; expiry=null; discardUpload=false; sheet="" }
+    fun dirtyUpload() = type!=0 || owner!=0 || expiry!=null
     fun closeUpload() {
         if(dirtyUpload()) discardUpload=true
         else resetUpload()
     }
+    val dateLocale=fiveHrDateLocale()
     val unavailable=stringResource(R.string.review_not_connected)
     val statuses=listOf(stringResource(R.string.doc_valid),stringResource(R.string.doc_expiring),stringResource(R.string.doc_expired))
     val visible=records.filter{!employeeRole||it.owner==R.string.people_sample_one}
@@ -74,10 +79,28 @@ fun DocumentsPreview(employeeRole:Boolean) {
         canDismiss={if(dirtyUpload()){discardUpload=true;false}else true}){
         FiveHrSelectField(stringResource(R.string.doc_type),listOf(stringResource(R.string.doc_contract),stringResource(R.string.doc_id)),type){type=it}
         FiveHrSelectField(stringResource(R.string.people_title),listOf(stringResource(R.string.people_sample_one),stringResource(R.string.people_sample_two)),owner){owner=it}
-        FiveField(stringResource(R.string.doc_expiry),expiry,{expiry=it},hint="YYYY-MM-DD")
+        val expiryLabel=stringResource(R.string.doc_expiry)
+        Text(expiryLabel,style=FiveHrTheme.textStyles.smallBold)
+        FiveHrGroupedList {
+            FiveHrGroupRow(expiry?.let{formatPickerDate(it,dateLocale,includeYear=true)}
+                ?: stringResource(R.string.a11y_choose_expiry),onClick={sheet="expiry"},
+                start={FiveGlyph("calendar")},modifier=Modifier.testTag("document-expiry-date")
+                    .semantics { contentDescription=expiryLabel })
+        }
         FiveSecondaryButton(stringResource(R.string.doc_choose_file),{},enabled=false,disabledReason=unavailable)
         FivePrimaryButton(stringResource(R.string.doc_upload),{},enabled=false,disabledReason=unavailable)
         FiveSecondaryButton(stringResource(R.string.att_cancel),{closeUpload()})
+    }
+    if(sheet=="expiry"&&!employeeRole) {
+        val dateState=rememberDatePickerState(initialSelectedDateMillis=expiry,
+            initialDisplayedMonthMillis=expiry ?: initialPickerMonthMillis ?: System.currentTimeMillis())
+        DatePickerDialog(onDismissRequest={sheet="upload"},
+            confirmButton={TextButton(onClick={expiry=dateState.selectedDateMillis;sheet="upload"},
+                enabled=dateState.selectedDateMillis!=null,modifier=Modifier.testTag("document-expiry-confirm")) {
+                Text(stringResource(R.string.a11y_use_date))
+            }},dismissButton={TextButton(onClick={sheet="upload"}){Text(stringResource(R.string.att_cancel))}}) {
+            FiveHrModalContent { DatePicker(state=dateState) }
+        }
     }
     if(discardUpload) FiveHrDangerConfirm(stringResource(R.string.leave_discard),
         confirmLabel=stringResource(R.string.leave_discard_action), keepLabel=stringResource(R.string.leave_keep_editing),

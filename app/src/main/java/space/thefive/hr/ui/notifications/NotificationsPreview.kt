@@ -39,7 +39,7 @@ fun NotificationsPreview(employeeRole:Boolean,readMask:Int,onReadMask:(Int)->Uni
     }) {
     Text(stringResource(R.string.preview_sample_notice),style=FiveHrTheme.textStyles.small)
     if(notificationsBlocked) FiveHrMessage(stringResource(R.string.detail_notifications_blocked))
-    FiveHrTabs(listOf(stringResource(R.string.review_all),stringResource(R.string.notice_unread)+" ("+unread+")",
+    FiveHrTabs(listOf(stringResource(R.string.review_all),stringResource(R.string.notice_tab_unread)+" ("+unread+")",
         stringResource(R.string.notice_updates)),tab){tab=it}
     FiveHrStatePanel(state, message = when(state) { PreviewState.Empty, PreviewState.Zero -> stringResource(R.string.notice_caught_up); PreviewState.Error -> stringResource(R.string.notice_load_error); PreviewState.NoAccess -> stringResource(R.string.preview_access_explanation); else -> null }, onRetry = {state=PreviewState.Ready}){
         if(rows.isEmpty()) FiveHrStatePanel(PreviewState.Zero, stringResource(R.string.notice_caught_up))
@@ -49,7 +49,8 @@ fun NotificationsPreview(employeeRole:Boolean,readMask:Int,onReadMask:(Int)->Uni
                 group.forEach{item->
                     val isUnread=readMask and (1 shl item.index)==0
                     val title=stringResource(item.title)
-                    val detail=stringResource(item.body)+" - "+stringResource(if(older)R.string.notice_old_time else R.string.notice_recent_time)
+                    val detail=stringResource(item.body)
+                    val timestamp=stringResource(if(older)R.string.notice_old_time else R.string.notice_recent_time)
                     FiveHrGroupRow(title,detail,onClick={
                         onReadMask(readMask or (1 shl item.index))
                         if(item.update)updateOpen=true else onNavigate(item.route,item.recordId)
@@ -61,7 +62,7 @@ fun NotificationsPreview(employeeRole:Boolean,readMask:Int,onReadMask:(Int)->Uni
                         else Box(Modifier.size(30.dp).background(tint,FiveHrTheme.shapes.tile),contentAlignment=Alignment.Center){
                             FiveGlyph(item.glyph,tint=ink)
                         }
-                    },end={if(isUnread)FiveHrUnreadDot(stringResource(R.string.notice_unread))}, emphasized=isUnread)
+                    },end={if(isUnread)FiveHrUnreadDot(stringResource(R.string.notice_unread))}, emphasized=isUnread, metadata=timestamp)
                 }
             }
         }

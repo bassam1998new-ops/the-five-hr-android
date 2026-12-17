@@ -1,10 +1,15 @@
 package space.thefive.hr.ui.approvals
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.saveable.rememberSaveable
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
@@ -31,11 +36,21 @@ fun ApprovalsPreview(employeeRole:Boolean,initialRecordId:String?=null) {
     var note by remember { mutableStateOf("") }
     val unavailable=stringResource(R.string.review_not_connected)
     val buckets=if(employeeRole)listOf(stringResource(R.string.approval_needs_you),stringResource(R.string.approval_mine))
-        else listOf(stringResource(R.string.leave_waiting),stringResource(R.string.approval_to_check),stringResource(R.string.leave_history))
+        else listOf(stringResource(R.string.approval_waiting),stringResource(R.string.approval_to_check),stringResource(R.string.leave_history))
     val rows=entries.filter{(!employeeRole||it.id=="DEMO-A1")&&
         (if(employeeRole)bucket==1 else it.bucket==bucket)&&(category==0||it.category==category)}
     val record=if(state==PreviewState.Ready||state==PreviewState.Partial) rows.firstOrNull{it.id==selected} else null
-    PreviewScreenFrame(stringResource(R.string.approval_title)) {
+    val pendingCount=entries.count{it.bucket==0 && (!employeeRole || it.id=="DEMO-A1")}
+    PreviewScreenFrame(stringResource(R.string.approval_title),actions={
+        if(!employeeRole && (state==PreviewState.Ready || state==PreviewState.Partial)) {
+            val pendingLabel=stringResource(R.string.a11y_pending_count,pendingCount.toString())
+            Box(Modifier.background(FiveHrTheme.colors.brandTint,FiveHrTheme.shapes.circle)
+                .padding(horizontal=12.dp,vertical=6.dp).semantics(mergeDescendants=true) { contentDescription=pendingLabel },
+                contentAlignment=Alignment.Center) {
+                Text(pendingCount.toString(),style=FiveHrTheme.textStyles.smallBold,color=FiveHrTheme.colors.brand)
+            }
+        }
+    }) {
     Text(stringResource(R.string.preview_sample_notice),style=FiveHrTheme.textStyles.small)
     FiveHrSegmentedControl(buckets,bucket){bucket=it;selected=null}
     FiveHrFilterStrip(listOf(stringResource(R.string.review_all),stringResource(R.string.review_leave),
@@ -61,7 +76,7 @@ fun ApprovalsPreview(employeeRole:Boolean,initialRecordId:String?=null) {
                     start={if(item.category==3) FiveHrDinaRowPortrait() else FiveHrAvatar(stringResource(R.string.people_sample_one))},
                     modifier=Modifier.testTag("approval-row-"+item.id),
                     end={FiveHrStatusDot(stringResource(when(item.bucket){
-                        0->R.string.leave_waiting;1->R.string.approval_to_check;else->R.string.leave_history
+                        0->R.string.approval_waiting;1->R.string.approval_to_check;else->R.string.leave_history
                     }),when(item.bucket){0->FiveHrTheme.colors.attention;1->FiveHrTheme.colors.brand;else->FiveHrTheme.colors.done})})
             }
         }

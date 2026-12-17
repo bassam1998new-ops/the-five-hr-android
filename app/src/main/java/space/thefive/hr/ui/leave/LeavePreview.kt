@@ -9,6 +9,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import androidx.compose.ui.unit.dp
 import java.time.Instant
@@ -41,6 +43,7 @@ fun LeavePreview(employeeRole:Boolean,initialRecordId:String?=null) {
     var cancelConfirm by rememberSaveable { mutableStateOf(false) }
     var discard by rememberSaveable { mutableStateOf(false) }
     val unavailable=stringResource(R.string.review_not_connected)
+    val dateLocale=fiveHrDateLocale()
     val labels=listOf(stringResource(R.string.leave_waiting),stringResource(R.string.leave_approved),stringResource(R.string.leave_declined))
     val kinds=listOf(stringResource(R.string.leave_annual),stringResource(R.string.leave_sick))
     val rows=samples.filter{(!employeeRole||it.person==R.string.people_sample_one)&&(history==0||it.status!=0)&&(filter==0||it.status==filter-1)}
@@ -78,8 +81,13 @@ fun LeavePreview(employeeRole:Boolean,initialRecordId:String?=null) {
                 val target = item.id == initialRecordId
                 val requester=remember(item.id){BringIntoViewRequester()}
                 LaunchedEffect(target) { if(target) { withFrameNanos{}; requester.bringIntoView() } }
-                FiveHrGroupRow(stringResource(item.kind),stringResource(item.dates),
-                    modifier=Modifier.bringIntoViewRequester(requester).then(if(target) Modifier.background(FiveHrTheme.colors.brandTint) else Modifier),
+                val typeLabel=stringResource(item.kind)
+                val dateLabel=stringResource(item.dates)
+                val dayLabel=stringResource(R.string.leave_days_count,item.days)
+                val rowDescription=listOf(name,typeLabel,dateLabel,dayLabel,labels[item.status]).joinToString(", ")
+                FiveHrGroupRow(typeLabel,if(employeeRole) dateLabel else name+" / "+dateLabel,
+                    modifier=Modifier.bringIntoViewRequester(requester).then(if(target) Modifier.background(FiveHrTheme.colors.brandTint) else Modifier)
+                        .semantics(mergeDescendants=true) { contentDescription=rowDescription },
                     onClick={sheet=item.id;cancelConfirm=false;declineNote=""},
                     start={if(employeeRole) FiveGlyph("clock") else FiveHrAvatar(name)},
                     end={FiveHrStatusDot(labels[item.status],when(item.status){
@@ -93,8 +101,7 @@ fun LeavePreview(employeeRole:Boolean,initialRecordId:String?=null) {
         canDismiss={if(dirtyForm()){discard=true;false}else true}){
         FiveHrSelectField(stringResource(R.string.leave_type),kinds,kind){kind=it}
         val dateLabel=if(start!=null&&end!=null)
-            Instant.ofEpochMilli(start!!).atZone(ZoneOffset.UTC).toLocalDate().toString()+" - "+
-                Instant.ofEpochMilli(end!!).atZone(ZoneOffset.UTC).toLocalDate().toString()
+            formatPickerDate(start!!,dateLocale)+" - "+formatPickerDate(end!!,dateLocale)
             else stringResource(R.string.leave_choose_dates)
         FiveHrGroupedList { FiveHrGroupRow(dateLabel, onClick={sheet="dates"}, start={FiveGlyph("calendar")}) }
         if(days!=null)Text(stringResource(R.string.leave_days_count,days.toString()))
@@ -131,9 +138,15 @@ fun LeavePreview(employeeRole:Boolean,initialRecordId:String?=null) {
                     stringResource(R.string.leave_cancel_request), stringResource(R.string.leave_keep),
                     onKeep={cancelConfirm=false}, onConfirm={}, enabled=false, disabledReason=unavailable)
             }else{
-                FivePrimaryButton(stringResource(R.string.leave_approve),{},enabled=false,disabledReason=unavailable)
+                val requesterName=stringResource(record.person)
+                val approveLabel=stringResource(R.string.a11y_approve_request,requesterName)
+                FivePrimaryButton(stringResource(R.string.leave_approve),{},modifier=Modifier.semantics {
+                    contentDescription=approveLabel
+                },enabled=false,disabledReason=unavailable)
                 FiveHrTextareaField(stringResource(R.string.leave_decline_reason),declineNote,{declineNote=it})
-                FiveSecondaryButton(stringResource(R.string.leave_decline),{},enabled=false,disabledReason=unavailable)
+                FiveHrDangerAction(stringResource(R.string.leave_decline),{},enabled=false,
+                    description=stringResource(R.string.a11y_decline_request,requesterName))
+                Text(unavailable,style=FiveHrTheme.textStyles.small)
             }
         }
     }

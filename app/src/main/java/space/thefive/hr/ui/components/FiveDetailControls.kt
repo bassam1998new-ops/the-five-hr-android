@@ -64,3 +64,14 @@ fun FiveHrUnreadDot(label: String) {
     Box(Modifier.size(8.dp).background(FiveHrTheme.colors.brand, FiveHrTheme.shapes.circle)
         .semantics { contentDescription = label })
 }
+
+/** Picker timestamps are UTC calendar days, not instants in the device time zone. */
+fun formatPickerDate(millis: Long, locale: java.util.Locale, includeYear: Boolean = false): String =
+    java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneOffset.UTC).toLocalDate()
+        .format(java.time.format.DateTimeFormatter.ofPattern(if(includeYear) "d MMM uuuu" else "d MMM", locale)
+            .withDecimalStyle(java.time.format.DecimalStyle.STANDARD))
+
+@Composable
+fun fiveHrDateLocale(): java.util.Locale =
+    (LocalFiveHrResources.current ?: androidx.compose.ui.platform.LocalContext.current.resources)
+        .configuration.locales[0]

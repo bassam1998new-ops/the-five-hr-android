@@ -15,4 +15,5 @@
     <string name="notice_payroll_body">Sample payroll notification. No salary amounts are displayed.</string>
     <string name="notice_update_title">Product update</string>
     <string name="notice_update_body">This is an example product update in the local preview.</string>
+    <string name="notice_tab_unread">Unread</string>
 </resources>

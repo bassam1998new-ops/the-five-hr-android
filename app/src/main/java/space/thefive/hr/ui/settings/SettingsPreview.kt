@@ -79,10 +79,10 @@ fun SettingsPreview(employeeRole:Boolean,arabic:Boolean,onLanguage:()->Unit,
     if(sheet=="notifications")FiveHrBottomSheet(stringResource(R.string.notice_settings),{sheet=""}){
         Text(stringResource(R.string.settings_local_preferences))
         FiveHrGroupedList{
-            FiveHrGroupRow(stringResource(R.string.review_notifications),end={Switch(notify,{notify=it})})
-            FiveHrGroupRow(stringResource(R.string.settings_sound),end={Switch(sound,{sound=it})})
-            FiveHrGroupRow(stringResource(R.string.dina_typing),end={Switch(dinaSound,{dinaSound=it})})
-            FiveHrGroupRow(stringResource(R.string.dina_vibration),end={Switch(vibration,{vibration=it})})
+            FiveHrToggleRow(stringResource(R.string.review_notifications),notify){notify=it}
+            FiveHrToggleRow(stringResource(R.string.settings_sound),sound){sound=it}
+            FiveHrToggleRow(stringResource(R.string.dina_typing),dinaSound){dinaSound=it}
+            FiveHrToggleRow(stringResource(R.string.dina_vibration),vibration){vibration=it}
         }
         Text(unavailable,style=FiveHrTheme.textStyles.small)
     }

@@ -1,0 +1,9 @@
+<resources>
+    <string name="a11y_usage">%1$s of %2$s used (sample)</string>
+    <string name="a11y_pending_count">Waiting approvals: %1$s</string>
+    <string name="a11y_approve_request">Approve request by %1$s</string>
+    <string name="a11y_decline_request">Decline request by %1$s</string>
+    <string name="a11y_choose_expiry">Choose expiry date</string>
+    <string name="a11y_use_date">Use date</string>
+    <string name="a11y_payday_date">%1$s</string>
+</resources>

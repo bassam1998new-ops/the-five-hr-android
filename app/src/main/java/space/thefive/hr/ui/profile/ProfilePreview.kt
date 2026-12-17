@@ -63,10 +63,10 @@ fun ProfilePreview(onSettings:()->Unit) {
         }
         if(editing) Column(Modifier.widthIn(max=560.dp).fillMaxWidth()) { FiveCard{
             FiveField(stringResource(R.string.profile_name),name,{name=it},error=if(name.isBlank())stringResource(R.string.profile_name_required)else null)
-            FiveField(stringResource(R.string.profile_phone),phone,{phone=it},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone))
+            FiveField(stringResource(R.string.profile_phone),phone,{phone=it},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone),textDirection=androidx.compose.ui.text.style.TextDirection.Ltr)
             FiveField(stringResource(R.string.profile_emergency),emergency,{emergency=it})
-            FiveField(stringResource(R.string.profile_emergency_phone),emergencyPhone,{emergencyPhone=it},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone))
-            FiveField(stringResource(R.string.profile_address),address,{address=it})
+            FiveField(stringResource(R.string.profile_emergency_phone),emergencyPhone,{emergencyPhone=it},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone),textDirection=androidx.compose.ui.text.style.TextDirection.Ltr)
+            FiveHrTextareaField(stringResource(R.string.profile_address),address,{address=it})
         } }
         FiveHrGroupedList(stringResource(R.string.profile_company_fields)){
             listOf(R.string.preview_email to "demo@example.test",

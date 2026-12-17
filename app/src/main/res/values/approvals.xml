@@ -22,4 +22,5 @@
     <string name="approval_checked">I checked it by hand</string>
     <string name="approval_context">This is a fictional request. No server data is available.</string>
     <string name="approval_read_only">Read-only sample request</string>
+    <string name="approval_waiting">Waiting</string>
 </resources>
