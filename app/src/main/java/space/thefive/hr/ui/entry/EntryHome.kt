@@ -28,6 +28,7 @@ import space.thefive.hr.ui.documents.DocumentsPreview
 import space.thefive.hr.ui.payroll.PayrollPreview
 import space.thefive.hr.ui.dina.DinaPreview
 import space.thefive.hr.ui.dina.DinaSettingsPreview
+import space.thefive.hr.ui.settings.SettingsPreview
 import space.thefive.hr.ui.theme.FiveHrTheme
 
 @Composable
@@ -166,19 +167,9 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
                     "payroll"->PayrollPreview(employeeRole,noticeTarget)
                     "dina"->DinaPreview(employeeRole,{route="approvals"},{route="dina-settings"})
                     "dina-settings"->DinaSettingsPreview(employeeRole)
-                    "settings"->{
-                        Text(title,style=FiveHrTheme.textStyles.screenTitle)
-                        FiveCard{
-                            FiveSecondaryButton(stringResource(R.string.profile_title),{route="profile"})
-                            FiveSecondaryButton(stringResource(R.string.dina_settings_title),{route="dina-settings"})
-                            FiveSecondaryButton(stringResource(if(employeeRole)R.string.doc_mine else R.string.doc_title),{route="documents"})
-                            Text(stringResource(R.string.review_sample_role),style=FiveHrTheme.textStyles.itemTitle)
-                            FiveHrFilterStrip(listOf(stringResource(R.string.review_hr_role),stringResource(R.string.review_employee_role)),
-                                if(employeeRole)1 else 0){employeeRole=it==1;route="home"}
-                            FiveSecondaryButton(if(arabic)"EN" else stringResource(R.string.review_arabic),onLanguage)
-                            FiveSecondaryButton(stringResource(R.string.preview_exit),{exit()})
-                        }
-                    }
+                    "settings"->SettingsPreview(employeeRole,arabic,onLanguage,
+                        onRole={employeeRole=it;route="home"},
+                        onNavigate={navigate(it)},onExit={exit()})
                     else->FiveCard{
                         Text(title,style=FiveHrTheme.textStyles.sectionTitle)
                         Text(unavailable)

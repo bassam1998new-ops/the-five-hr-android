@@ -1,0 +1,24 @@
+<resources>
+    <string name="settings_empty">No settings available</string>
+    <string name="settings_preferences">Preferences</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_security">Security and sign-in</string>
+    <string name="settings_company">Company</string>
+    <string name="settings_company_profile">Company profile and logo</string>
+    <string name="settings_week">Working week and holidays</string>
+    <string name="settings_attendance_rules">Attendance and check-in rules</string>
+    <string name="settings_payroll_rules">Payroll rules and calendar</string>
+    <string name="settings_leave_policies">Leave policies</string>
+    <string name="settings_team">Team and access</string>
+    <string name="settings_access">Access requests</string>
+    <string name="settings_roles">Team roles and permissions</string>
+    <string name="settings_billing">Billing and plans</string>
+    <string name="settings_signout">Sign out</string>
+    <string name="settings_local_preferences">These controls only change the local preview.</string>
+    <string name="settings_sound">Notification sound</string>
+    <string name="settings_two_step">Two-step verification</string>
+    <string name="settings_sessions">Active sessions</string>
+    <string name="settings_biometrics">Biometric unlock</string>
+    <string name="settings_bio_notice">Biometrics can only unlock an existing verified session. No biometric prompt is available in this preview.</string>
+    <string name="settings_signout_question">Exit the local preview?</string>
+</resources>

@@ -27,7 +27,8 @@ class EntryHomeTest {
         compose.onNodeWithText(text(R.string.review_greeting)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.review_more)).performClick()
         compose.onNodeWithText(text(R.string.review_settings)).performClick()
-        compose.onNodeWithText(text(R.string.preview_exit)).performScrollTo().performClick()
+        compose.onNodeWithText(text(R.string.settings_signout)).performScrollTo().performClick()
+        compose.onNode(hasText(text(R.string.settings_signout)) and hasClickAction()).performClick()
         compose.onNode(hasText(text(R.string.review_sign_in)) and hasClickAction()).performScrollTo().assertIsDisplayed()
     }
 }
