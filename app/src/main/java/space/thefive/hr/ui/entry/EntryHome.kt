@@ -22,6 +22,7 @@ import space.thefive.hr.ui.people.PeoplePreview
 import space.thefive.hr.ui.attendance.AttendancePreview
 import space.thefive.hr.ui.leave.LeavePreview
 import space.thefive.hr.ui.approvals.ApprovalsPreview
+import space.thefive.hr.ui.notifications.NotificationsPreview
 import space.thefive.hr.ui.theme.FiveHrTheme
 
 @Composable
@@ -34,14 +35,18 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
     var keepSignedIn by remember { mutableStateOf(false) }
     var homeState by rememberSaveable { mutableStateOf(PreviewState.Ready) }
     var route by rememberSaveable { mutableStateOf("home") }
+    var noticeReadMask by rememberSaveable { mutableIntStateOf(0) }
+    var noticeTarget by remember { mutableStateOf<String?>(null) }
+    var noticeReturn by rememberSaveable { mutableStateOf(false) }
     var sheet by rememberSaveable { mutableStateOf("") }
     var employeeRole by rememberSaveable { mutableStateOf(false) }
     val toast=remember { SnackbarHostState() }
     val unavailable=stringResource(R.string.review_not_connected)
     val validEmail=email.endsWith("@example.test") && email.substringBefore("@").isNotBlank()
-    fun exit(){ entered=false; email=""; password=""; attempted=false; showPassword=false; keepSignedIn=false; route="home";sheet="";employeeRole=false;homeState=PreviewState.Ready }
-    fun navigate(id:String){ if(id=="more") sheet="more" else route=id }
-    BackHandler(entered && route!="home"){route="home"}
+    fun exit(){ entered=false; email=""; password=""; attempted=false; showPassword=false; keepSignedIn=false; route="home";sheet="";employeeRole=false;homeState=PreviewState.Ready;noticeReadMask=0;noticeTarget=null;noticeReturn=false }
+    fun navigate(id:String){ noticeTarget=null;noticeReturn=false;if(id=="more") sheet="more" else route=id }
+    fun backToRoot(){route=if(noticeReturn)"notifications" else "home";noticeTarget=null;noticeReturn=false}
+    BackHandler(entered && route!="home"){backToRoot()}
     if(!entered){
         Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement=Arrangement.spacedBy(16.dp)) {
@@ -96,13 +101,14 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
             "payroll"->stringResource(if(employeeRole)R.string.review_payslips else R.string.review_payroll)
             "leave"->stringResource(R.string.review_leave)
             "approvals"->stringResource(R.string.approval_title)
+            "notifications"->stringResource(R.string.review_notifications)
             "settings"->stringResource(R.string.review_settings)
             else->stringResource(R.string.review_dina)
         }
-        FiveHrScreenScaffold(topBar={FiveHrTopBar(title,if(route=="home")null else {{route="home"}}){
+        FiveHrScreenScaffold(topBar={FiveHrTopBar(title,if(route=="home")null else {{backToRoot()}}){
             if(route=="home"){
                 FiveHrIconButton("search",stringResource(R.string.review_search)){sheet="search"}
-                FiveHrIconButton("bell",stringResource(R.string.review_notifications)){sheet="notifications"}
+                FiveHrIconButton("bell",stringResource(R.string.review_notifications)){navigate("notifications")}
                 FiveHrDinaPortrait{route="dina"}
             }
         }},bottomBar={FiveHrBottomBar(tabs,route,::navigate)},toastHostState=toast){padding->
@@ -142,8 +148,11 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
                     }
                     "people"->PeoplePreview(embedded=true,onExit={route="home"})
                     "attendance"->AttendancePreview(embedded=true,onExit={route="home"},employeeRole=employeeRole)
-                    "leave"->LeavePreview(employeeRole)
-                    "approvals"->ApprovalsPreview(employeeRole)
+                    "leave"->LeavePreview(employeeRole,noticeTarget)
+                    "approvals"->ApprovalsPreview(employeeRole,noticeTarget)
+                    "notifications"->NotificationsPreview(employeeRole,noticeReadMask,{noticeReadMask=it},
+                        onNavigate={id,record->noticeTarget=record;noticeReturn=true;route=id},
+                        onSettings={noticeReturn=true;route="settings"})
                     "settings"->{
                         Text(title,style=FiveHrTheme.textStyles.screenTitle)
                         FiveCard{

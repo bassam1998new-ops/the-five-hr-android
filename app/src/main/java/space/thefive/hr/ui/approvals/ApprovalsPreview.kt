@@ -20,11 +20,11 @@ private val entries=listOf(
 )
 
 @Composable
-fun ApprovalsPreview(employeeRole:Boolean) {
+fun ApprovalsPreview(employeeRole:Boolean,initialRecordId:String?=null) {
     var state by rememberSaveable { mutableStateOf(PreviewState.Ready) }
     var bucket by rememberSaveable { mutableIntStateOf(0) }
     var category by rememberSaveable { mutableIntStateOf(0) }
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var selected by rememberSaveable { mutableStateOf(initialRecordId) }
     var note by remember { mutableStateOf("") }
     val unavailable=stringResource(R.string.review_not_connected)
     val buckets=if(employeeRole)listOf(stringResource(R.string.approval_needs_you),stringResource(R.string.approval_mine))

@@ -1,0 +1,68 @@
+package space.thefive.hr.ui.notifications
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import space.thefive.hr.foundation.R
+import space.thefive.hr.ui.components.*
+import space.thefive.hr.ui.entry.*
+import space.thefive.hr.ui.theme.FiveHrTheme
+
+private data class SampleNotice(val index:Int,val title:Int,val body:Int,val route:String,val recordId:String?,val glyph:String,val update:Boolean=false)
+private val notices=listOf(
+    SampleNotice(0,R.string.notice_leave_title,R.string.notice_leave_body,"leave","DEMO-L1","clock"),
+    SampleNotice(1,R.string.notice_approval_title,R.string.notice_approval_body,"approvals","DEMO-A3","people"),
+    SampleNotice(2,R.string.notice_payroll_title,R.string.notice_payroll_body,"payroll",null,"payroll"),
+    SampleNotice(3,R.string.notice_update_title,R.string.notice_update_body,"",null,"alert",true)
+)
+
+@Composable
+fun NotificationsPreview(employeeRole:Boolean,readMask:Int,onReadMask:(Int)->Unit,onNavigate:(String,String?)->Unit,onSettings:()->Unit) {
+    var state by rememberSaveable { mutableStateOf(PreviewState.Ready) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var updateOpen by rememberSaveable { mutableStateOf(false) }
+    val visible=notices.filter{!employeeRole||it.index!=1}
+    val unread=visible.count{readMask and (1 shl it.index)==0}
+    val rows=visible.filter{tab==0||tab==1&&readMask and (1 shl it.index)==0||tab==2&&it.update}
+    Text(stringResource(R.string.preview_sample_notice),style=FiveHrTheme.textStyles.small)
+    FiveHrTabs(listOf(stringResource(R.string.review_all),stringResource(R.string.notice_unread)+" ("+unread+")",
+        stringResource(R.string.notice_updates)),tab){tab=it}
+    FiveSecondaryButton(stringResource(R.string.notice_mark_all),{
+        onReadMask(visible.fold(readMask){mask,item->mask or (1 shl item.index)})
+    },enabled=unread>0,disabledReason=if(unread==0)stringResource(R.string.notice_caught_up) else null)
+    FiveSecondaryButton(stringResource(R.string.notice_settings),onSettings)
+    PreviewPanel(state,stringResource(R.string.notice_caught_up),{state=PreviewState.Ready}){
+        if(rows.isEmpty())FiveCard{Text(stringResource(R.string.notice_caught_up))}
+        else listOf(false,true).forEach{older->
+            val group=rows.filter{(it.index>=2)==older}
+            if(group.isNotEmpty())FiveHrGroupedList(stringResource(if(older)R.string.notice_earlier else R.string.attendance_today)){
+                group.forEach{item->
+                    val isUnread=readMask and (1 shl item.index)==0
+                    val title=stringResource(item.title)
+                    val detail=stringResource(item.body)+" - "+stringResource(if(older)R.string.notice_old_time else R.string.notice_recent_time)
+                    FiveHrGroupRow(title,detail,onClick={
+                        onReadMask(readMask or (1 shl item.index))
+                        if(item.update)updateOpen=true else onNavigate(item.route,item.recordId)
+                    },start={
+                        if(item.index==1)FiveHrDinaPortrait{
+                            onReadMask(readMask or (1 shl item.index));onNavigate(item.route,item.recordId)
+                        }else Box(Modifier.size(30.dp).background(FiveHrTheme.colors.brand,FiveHrTheme.shapes.tile),contentAlignment=Alignment.Center){
+                            FiveGlyph(item.glyph,tint=FiveHrTheme.colors.surface)
+                        }
+                    },end={if(isUnread)FiveHrStatusDot(stringResource(R.string.notice_unread),FiveHrTheme.colors.brand)})
+                }
+            }
+        }
+    }
+    PreviewStates(state){state=it}
+    if(updateOpen)FiveHrBottomSheet(stringResource(R.string.notice_update_title),{updateOpen=false}){
+        Text(stringResource(R.string.notice_update_body))
+    }
+}

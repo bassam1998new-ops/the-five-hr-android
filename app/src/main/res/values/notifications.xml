@@ -1,0 +1,18 @@
+<resources>
+    <string name="notice_unread">Unread</string>
+    <string name="notice_updates">Updates</string>
+    <string name="notice_mark_all">Mark all read</string>
+    <string name="notice_caught_up">You are all caught up.</string>
+    <string name="notice_settings">My notifications settings</string>
+    <string name="notice_earlier">Earlier</string>
+    <string name="notice_recent_time">2 h ago</string>
+    <string name="notice_old_time">17 Oct</string>
+    <string name="notice_leave_title">Leave request update</string>
+    <string name="notice_leave_body">Open the sample leave request.</string>
+    <string name="notice_approval_title">Dina proposal needs review</string>
+    <string name="notice_approval_body">Review the sample proposal before taking action.</string>
+    <string name="notice_payroll_title">New payslip ready</string>
+    <string name="notice_payroll_body">Sample payroll notification. No salary amounts are displayed.</string>
+    <string name="notice_update_title">Product update</string>
+    <string name="notice_update_body">This is an example product update in the local preview.</string>
+</resources>

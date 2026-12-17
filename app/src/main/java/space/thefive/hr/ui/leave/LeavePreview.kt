@@ -24,11 +24,11 @@ private val samples=listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LeavePreview(employeeRole:Boolean) {
+fun LeavePreview(employeeRole:Boolean,initialRecordId:String?=null) {
     var state by rememberSaveable { mutableStateOf(PreviewState.Ready) }
     var history by rememberSaveable { mutableIntStateOf(0) }
     var filter by rememberSaveable { mutableIntStateOf(0) }
-    var sheet by rememberSaveable { mutableStateOf("") }
+    var sheet by rememberSaveable { mutableStateOf(initialRecordId ?: "") }
     var kind by rememberSaveable { mutableIntStateOf(0) }
     var start by rememberSaveable { mutableStateOf<Long?>(null) }
     var end by rememberSaveable { mutableStateOf<Long?>(null) }
