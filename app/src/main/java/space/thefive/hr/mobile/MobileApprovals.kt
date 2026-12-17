@@ -7,6 +7,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
@@ -91,8 +93,15 @@ internal fun MobileApprovals(session: MobileSession, workplace: String, userId: 
         catch(_: Exception) { error = R.string.mobile_unavailable }
         finally { loading = false }
     }
+    val pendingLabel = stringResource(R.string.approval_waiting)
     BackHandler { onBack() }
-    FiveHrScreenScaffold(topBar = { FiveHrTopBar(stringResource(R.string.approval_title), onBack) },
+    FiveHrScreenScaffold(topBar = { FiveHrTopBar(stringResource(R.string.approval_title), onBack) {
+        data?.buckets?.firstOrNull()?.size?.takeIf { it > 0 }?.let { count ->
+            Badge(containerColor = FiveHrTheme.colors.brand, contentColor = FiveHrTheme.colors.surface) {
+                Text(if (count == 15) "15+" else count.toString(), modifier = Modifier.padding(horizontal = 4.dp).semantics { contentDescription = pendingLabel })
+            }
+        }
+    } },
         bottomBar = {}, toastHostState = toast) { insets ->
         Column(Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
