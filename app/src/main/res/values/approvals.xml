@@ -1,0 +1,25 @@
+<resources>
+    <string name="approval_title">Approvals</string>
+    <string name="approval_leave">Leave request</string>
+    <string name="approval_attendance">Attendance correction</string>
+    <string name="approval_dina">Dina action proposal</string>
+    <string name="approval_receipt">Receipt review</string>
+    <string name="approval_access">Access request</string>
+    <string name="approval_needs_you">Needs you</string>
+    <string name="approval_mine">Mine</string>
+    <string name="approval_to_check">To check</string>
+    <string name="approval_dina_actions">Dina actions</string>
+    <string name="approval_access_category">Access</string>
+    <string name="approval_payslip_help">Payslip help</string>
+    <string name="approval_zero">Nothing is waiting for your approval right now.</string>
+    <string name="approval_sample_meta">Fictional request &#183; 2 h ago</string>
+    <string name="approval_before">Before</string>
+    <string name="approval_after">After</string>
+    <string name="approval_sample_before">Sample status: draft</string>
+    <string name="approval_sample_after">Sample status: ready</string>
+    <string name="approval_stale">This sample proposal is not live-validated and cannot be confirmed.</string>
+    <string name="approval_receipt_notice">Review the receipt without replaying the original action.</string>
+    <string name="approval_checked">I checked it by hand</string>
+    <string name="approval_context">This is a fictional request. No server data is available.</string>
+    <string name="approval_read_only">Read-only sample request</string>
+</resources>

@@ -1,0 +1,72 @@
+package space.thefive.hr.ui.approvals
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.res.stringResource
+import space.thefive.hr.foundation.R
+import space.thefive.hr.ui.components.*
+import space.thefive.hr.ui.entry.*
+import space.thefive.hr.ui.theme.FiveHrTheme
+
+private data class SampleApproval(val id:String,val title:Int,val category:Int,val bucket:Int)
+private val entries=listOf(
+    SampleApproval("DEMO-A1",R.string.approval_leave,1,0),
+    SampleApproval("DEMO-A2",R.string.approval_attendance,2,0),
+    SampleApproval("DEMO-A3",R.string.approval_dina,3,0),
+    SampleApproval("DEMO-A4",R.string.approval_receipt,3,1),
+    SampleApproval("DEMO-A5",R.string.approval_access,4,2)
+)
+
+@Composable
+fun ApprovalsPreview(employeeRole:Boolean) {
+    var state by rememberSaveable { mutableStateOf(PreviewState.Ready) }
+    var bucket by rememberSaveable { mutableIntStateOf(0) }
+    var category by rememberSaveable { mutableIntStateOf(0) }
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var note by remember { mutableStateOf("") }
+    val unavailable=stringResource(R.string.review_not_connected)
+    val buckets=if(employeeRole)listOf(stringResource(R.string.approval_needs_you),stringResource(R.string.approval_mine))
+        else listOf(stringResource(R.string.leave_waiting),stringResource(R.string.approval_to_check),stringResource(R.string.leave_history))
+    val rows=entries.filter{(!employeeRole||it.id=="DEMO-A1")&&
+        (if(employeeRole)bucket==1 else it.bucket==bucket)&&(category==0||it.category==category)}
+    val record=rows.firstOrNull{it.id==selected}
+    Text(stringResource(R.string.preview_sample_notice),style=FiveHrTheme.textStyles.small)
+    FiveHrFilterStrip(buckets,bucket){bucket=it;selected=null}
+    FiveHrFilterStrip(listOf(stringResource(R.string.review_all),stringResource(R.string.review_leave),
+        stringResource(R.string.attendance_title),stringResource(R.string.approval_dina_actions),
+        stringResource(R.string.approval_access_category),stringResource(R.string.approval_payslip_help)),category){category=it;selected=null}
+    PreviewPanel(state,stringResource(R.string.approval_zero),{state=PreviewState.Ready}){
+        if(rows.isEmpty()) FiveCard { Text(stringResource(R.string.approval_zero)) }
+        else FiveHrGroupedList{
+            rows.forEach{item->
+                FiveHrGroupRow(stringResource(item.title),stringResource(R.string.approval_sample_meta),
+                    onClick={selected=item.id;note=""},
+                    start={if(item.category==3) FiveHrDinaPortrait{selected=item.id} else FiveHrAvatar(stringResource(R.string.people_sample_one))},
+                    end={FiveHrStatusMark(item.bucket==2)})
+            }
+        }
+    }
+    PreviewStates(state){state=it;selected=null}
+    if(record!=null)FiveHrBottomSheet(stringResource(record.title),{selected=null}){
+        Text(stringResource(R.string.approval_sample_meta),style=FiveHrTheme.textStyles.small)
+        if(record.category==3&&record.bucket==0){
+            FiveCard{
+                Text(stringResource(R.string.approval_before),style=FiveHrTheme.textStyles.itemTitle)
+                Text(stringResource(R.string.approval_sample_before))
+                Text(stringResource(R.string.approval_after),style=FiveHrTheme.textStyles.itemTitle)
+                Text(stringResource(R.string.approval_sample_after))
+            }
+            Text(stringResource(R.string.approval_stale),color=FiveHrTheme.colors.attentionInk)
+        }else if(record.bucket==1){
+            Text(stringResource(R.string.approval_receipt_notice))
+            FivePrimaryButton(stringResource(R.string.approval_checked),{},enabled=false,disabledReason=unavailable)
+        }else if(record.bucket==0&&!employeeRole){
+            Text(stringResource(R.string.approval_context))
+            FiveField(stringResource(R.string.leave_note),note,{note=it})
+            FivePrimaryButton(stringResource(R.string.leave_approve),{},enabled=false,disabledReason=unavailable)
+            FiveSecondaryButton(stringResource(R.string.leave_decline),{},enabled=false,disabledReason=unavailable)
+        }else Text(stringResource(R.string.approval_read_only))
+    }
+}

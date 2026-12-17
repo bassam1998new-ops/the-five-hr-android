@@ -21,6 +21,7 @@ import space.thefive.hr.ui.components.*
 import space.thefive.hr.ui.people.PeoplePreview
 import space.thefive.hr.ui.attendance.AttendancePreview
 import space.thefive.hr.ui.leave.LeavePreview
+import space.thefive.hr.ui.approvals.ApprovalsPreview
 import space.thefive.hr.ui.theme.FiveHrTheme
 
 @Composable
@@ -94,6 +95,7 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
             "attendance"->stringResource(R.string.attendance_title)
             "payroll"->stringResource(if(employeeRole)R.string.review_payslips else R.string.review_payroll)
             "leave"->stringResource(R.string.review_leave)
+            "approvals"->stringResource(R.string.approval_title)
             "settings"->stringResource(R.string.review_settings)
             else->stringResource(R.string.review_dina)
         }
@@ -141,6 +143,7 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
                     "people"->PeoplePreview(embedded=true,onExit={route="home"})
                     "attendance"->AttendancePreview(embedded=true,onExit={route="home"},employeeRole=employeeRole)
                     "leave"->LeavePreview(employeeRole)
+                    "approvals"->ApprovalsPreview(employeeRole)
                     "settings"->{
                         Text(title,style=FiveHrTheme.textStyles.screenTitle)
                         FiveCard{
@@ -169,6 +172,7 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
         FiveHrBottomSheet(title,{sheet=""}){
             when(current){
                 "more"->{
+                    FiveHrGroupRow(stringResource(R.string.approval_title),onClick={sheet="";route="approvals"})
                     FiveHrGroupRow(stringResource(R.string.review_leave),onClick={sheet="";route="leave"})
                     FiveHrGroupRow(stringResource(R.string.review_dina),onClick={sheet="";route="dina"})
                     FiveHrGroupRow(stringResource(R.string.review_settings),onClick={sheet="";route="settings"})
@@ -184,7 +188,7 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
                     FiveField(stringResource(R.string.review_search),search,{search=it})
                     listOf("people" to R.string.people_title,"attendance" to R.string.attendance_title,
                         "payroll" to R.string.review_payroll,"leave" to R.string.review_leave,
-                        "settings" to R.string.review_settings).filter { !employeeRole || it.first!="people" }.forEach{(id,label)->
+                        "approvals" to R.string.approval_title,"settings" to R.string.review_settings).filter { !employeeRole || it.first!="people" }.forEach{(id,label)->
                         val name=stringResource(label)
                         if(name.contains(search,ignoreCase=true)) FiveHrGroupRow(name,onClick={sheet="";route=id})
                     }
