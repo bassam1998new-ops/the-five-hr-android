@@ -1,0 +1,14 @@
+<resources>
+    <string name="mobile_role_owner">Owner</string>
+    <string name="mobile_role_hr">HR</string>
+    <string name="mobile_role_employee">Employee</string>
+    <string name="mobile_role_manager">Manager</string>
+    <string name="mobile_role_finance">Finance</string>
+    <string name="mobile_role_recruiter">Recruiter</string>
+    <string name="mobile_role_unknown">Role not available</string>
+    <string name="mobile_metrics_pending">Live metrics and activity are not connected yet.</string>
+    <string name="mobile_sections">Your permitted sections</string>
+    <string name="mobile_no_sections">No sections are currently available.</string>
+    <string name="mobile_home_denied">Home access is not available for this account.</string>
+    <string name="mobile_refresh_access">Refresh access</string>
+</resources>

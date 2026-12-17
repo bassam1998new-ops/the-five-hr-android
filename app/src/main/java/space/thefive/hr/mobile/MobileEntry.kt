@@ -17,32 +17,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import space.thefive.hr.foundation.BuildConfig
 import space.thefive.hr.foundation.R
 import space.thefive.hr.ui.components.*
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrTheme
-
-private data class VerifiedHome(val userId: String, val email: String, val workplace: String,
-    val company: String, val role: String, val aal: String, val capabilities: Map<String, Boolean>) {
-    companion object {
-        fun parse(body: String): VerifiedHome {
-            val json = JSONObject(body)
-            val user = json.getJSONObject("user")
-            val id = json.getString("orgId")
-            val workspaces = json.getJSONArray("workspaces")
-            require(workspaces.length() == 1 && workspaces.getJSONObject(0).getString("id") == id)
-            val caps = json.getJSONObject("capabilities")
-            val role = json.getString("role")
-            val aal = json.getString("aal")
-            require(aal == "aal1" || aal == "aal2")
-            return VerifiedHome(user.getString("id"), user.optString("email", ""),
-                id, workspaces.getJSONObject(0).getString("name"), role, aal,
-                caps.keys().asSequence().associateWith { caps.getBoolean(it) })
-        }
-    }
-}
 
 @Composable
 internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
@@ -96,6 +75,21 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         }
     }
 
+    if (home != null && !busy) {
+        MobileHome(checkNotNull(home), arabic, onLanguage, onRefresh = {
+            // Clear old capabilities before rechecking; do not expose stale grants.
+            home = null
+            busy = true
+            scope.launch {
+                try { load(checkNotNull(session)) }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) {
+                    withContext(Dispatchers.IO) { session?.signOut() }
+                    message = R.string.mobile_unavailable
+                } finally { busy = false }
+            }
+        }, onSignOut = { confirmSignOut = true })
+    } else {
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -142,27 +136,8 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                 }, enabled = email.trim().isNotEmpty() && password.isNotEmpty(),
                     disabledReason = stringResource(R.string.mobile_enter_credentials))
             }
-        } else {
-            val verified = home!!
-            FiveHrTopBar(verified.company)
-            Text(stringResource(R.string.review_greeting), style = FiveHrTheme.textStyles.screenTitle)
-            FiveCard {
-                Text(verified.email, style = FiveHrTheme.textStyles.itemTitle)
-                Text(verified.company)
-                Text(stringResource(R.string.profile_role) + ": " + verified.role)
-                Text(stringResource(R.string.mobile_verified))
-            }
-            if (message != 0) Text(stringResource(message), color = FiveHrTheme.colors.failed)
-            FiveHrGroupedList(stringResource(R.string.settings_preferences)) {
-                listOf("people" to R.string.people_title, "fingerprint" to R.string.attendance_title,
-                    "leaves" to R.string.review_leave, "payroll" to R.string.review_payroll,
-                    "ai" to R.string.review_dina, "settings" to R.string.review_settings).forEach { (key, label) ->
-                    if (verified.capabilities[key] == true)
-                        FiveHrGroupRow(stringResource(label), stringResource(R.string.mobile_later_slice))
-                }
-            }
-            FiveSecondaryButton(stringResource(R.string.settings_signout), { confirmSignOut = true })
         }
+    }
     }
     if (confirmSignOut && session != null) FiveHrAlertDialog(onDismissRequest = { confirmSignOut = false },
         title = { Text(stringResource(R.string.settings_signout)) },
