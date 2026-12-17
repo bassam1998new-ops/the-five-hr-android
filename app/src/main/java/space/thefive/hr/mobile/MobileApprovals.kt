@@ -7,6 +7,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
@@ -54,7 +56,7 @@ internal data class ApprovalLists(val buckets: List<List<ApprovalSummary>>) {
 }
 
 private fun statusLabel(value: String): Int = when(value) {
-    "waiting" -> R.string.leave_waiting
+    "waiting" -> R.string.approval_waiting
     "result_unknown" -> R.string.mobile_approval_unknown
     "needs_review" -> R.string.approval_to_check
     "approved" -> R.string.leave_approved
@@ -74,6 +76,7 @@ internal fun MobileApprovals(session: MobileSession, workplace: String, userId: 
     var tab by remember(workplace, userId) { mutableIntStateOf(0) }
     var loading by remember(workplace, userId) { mutableStateOf(true) }
     var error by remember(workplace, userId) { mutableIntStateOf(0) }
+    val dateLocale = fiveHrDateLocale()
     val toast = remember { SnackbarHostState() }
     LaunchedEffect(workplace, userId, attempt) {
         data = null; error = 0; loading = true
@@ -90,8 +93,15 @@ internal fun MobileApprovals(session: MobileSession, workplace: String, userId: 
         catch(_: Exception) { error = R.string.mobile_unavailable }
         finally { loading = false }
     }
+    val pendingLabel = stringResource(R.string.approval_waiting)
     BackHandler { onBack() }
-    FiveHrScreenScaffold(topBar = { FiveHrTopBar(stringResource(R.string.approval_title), onBack) },
+    FiveHrScreenScaffold(topBar = { FiveHrTopBar(stringResource(R.string.approval_title), onBack) {
+        data?.buckets?.firstOrNull()?.size?.takeIf { it > 0 }?.let { count ->
+            Badge(containerColor = FiveHrTheme.colors.brand, contentColor = FiveHrTheme.colors.surface) {
+                Text(if (count == 15) "15+" else count.toString(), modifier = Modifier.padding(horizontal = 4.dp).semantics { contentDescription = pendingLabel })
+            }
+        }
+    } },
         bottomBar = {}, toastHostState = toast) { insets ->
         Column(Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -102,7 +112,7 @@ internal fun MobileApprovals(session: MobileSession, workplace: String, userId: 
                 FiveHrStatePanel(if(error == R.string.mobile_access_denied) StatePanelState.NoAccess else StatePanelState.Error,
                     stringResource(error), onRetry = if(error != R.string.mobile_access_denied) {{attempt++}} else null)
             } else data?.let { lists ->
-                FiveHrTabs(listOf(stringResource(R.string.leave_waiting),stringResource(R.string.approval_to_check),
+                FiveHrSegmentedControl(listOf(stringResource(R.string.approval_waiting),stringResource(R.string.approval_to_check),
                     stringResource(R.string.leave_history)),tab){tab=it}
                 val rows = lists.buckets[tab]
                 if(rows.isEmpty()) FiveHrStatePanel(StatePanelState.Zero, stringResource(R.string.mobile_approval_empty))
@@ -115,9 +125,14 @@ internal fun MobileApprovals(session: MobileSession, workplace: String, userId: 
                         }
                         // Stable server action identifier, not model-generated description.
                         FiveHrGroupRow(row.action.replace('_',' '),
-                            row.requestedAt.take(10) + " / " + stringResource(risk),
+                            formatPickerDate(Instant.parse(row.requestedAt).toEpochMilli(), dateLocale) + " / " + stringResource(risk),
                             end = { Column {
-                                Text(stringResource(statusLabel(row.status)),style=FiveHrTheme.textStyles.small)
+                                FiveHrStatusDot(stringResource(statusLabel(row.status)), when(row.status) {
+                                    "approved" -> FiveHrTheme.colors.done
+                                    "declined" -> FiveHrTheme.colors.failed
+                                    "waiting", "needs_review", "result_unknown" -> FiveHrTheme.colors.attention
+                                    else -> FiveHrTheme.colors.textQuiet
+                                })
                                 if(row.check != null) Text(stringResource(statusLabel(row.check)),style=FiveHrTheme.textStyles.small)
                             } })
                     }

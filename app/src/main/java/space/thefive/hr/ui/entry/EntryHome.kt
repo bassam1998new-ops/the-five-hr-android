@@ -114,7 +114,7 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
             "settings"->stringResource(R.string.review_settings)
             else->stringResource(R.string.review_dina)
         }
-        val ownChrome = route in setOf("people","attendance","leave","approvals","notifications","profile","documents","dina")
+        val ownChrome = route in setOf("payroll","people","attendance","leave","approvals","notifications","profile","documents","dina")
         if (ownChrome) {
             val chrome = object : PreviewChrome {
                 @Composable override fun Render(title: String, onBack: (() -> Unit)?,

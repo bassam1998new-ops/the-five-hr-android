@@ -59,7 +59,7 @@ fun FiveHrGroupRow(title:String,subtitle:String?=null,onClick:(()->Unit)?=null,
         horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
         start?.invoke()
         Column(Modifier.weight(1f)) {
-            Text(title,style=if(emphasized) FiveHrTheme.textStyles.itemTitle.copy(fontWeight=androidx.compose.ui.text.font.FontWeight.Bold) else FiveHrTheme.textStyles.itemTitle)
+            Text(title,style=if(emphasized) FiveHrTheme.textStyles.itemTitle.copy(fontWeight=androidx.compose.ui.text.font.FontWeight.Bold) else FiveHrTheme.textStyles.itemTitle.copy(fontWeight=androidx.compose.ui.text.font.FontWeight.Normal))
             if(subtitle!=null) Text(subtitle,style=FiveHrTheme.textStyles.small,color=FiveHrTheme.colors.textQuiet)
             if(metadata!=null) Text(metadata,style=FiveHrTheme.textStyles.small.copy(
                 textDirection=androidx.compose.ui.text.style.TextDirection.Content),color=FiveHrTheme.colors.textQuiet)

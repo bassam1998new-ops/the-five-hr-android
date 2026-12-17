@@ -7,6 +7,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
@@ -63,6 +64,7 @@ internal fun MobileLeave(session: MobileSession, workspace: String,
     var attempt by remember(workspace) { mutableIntStateOf(0) }
     var loading by remember(workspace) { mutableStateOf(true) }
     var error by remember(workspace) { mutableIntStateOf(0) }
+    val dateLocale = fiveHrDateLocale()
     val toast = remember { SnackbarHostState() }
     LaunchedEffect(workspace, attempt) {
         list = null; error = 0; loading = true
@@ -100,9 +102,15 @@ internal fun MobileLeave(session: MobileSession, workspace: String,
                             val type = item.typeName ?: stringResource(R.string.leave_type)
                             val name = if(data.mine) type else item.employeeName ?: stringResource(R.string.mobile_leave_unknown_employee)
                             FiveHrGroupRow(name, (if(data.mine) "" else "$type / ") +
-                                item.startDate + " - " + item.endDate + " / " +
+                                formatPickerDate(LocalDate.parse(item.startDate).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli(), dateLocale) + " - " +
+                                formatPickerDate(LocalDate.parse(item.endDate).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli(), dateLocale) + " / " +
                                 stringResource(R.string.leave_days_count, item.days.toString()),
-                                end = { Text(stringResource(item.statusLabel), style=FiveHrTheme.textStyles.small) })
+                                end = { FiveHrStatusDot(stringResource(item.statusLabel), when(item.status) {
+                                    "approved" -> FiveHrTheme.colors.done
+                                    "rejected" -> FiveHrTheme.colors.failed
+                                    "pending", "more_info" -> FiveHrTheme.colors.attention
+                                    else -> FiveHrTheme.colors.textQuiet
+                                }) }, modifier = Modifier.semantics(mergeDescendants = true) {})
                         }
                     }
                     if(data.hasMore) Text(stringResource(R.string.mobile_leave_more), style = FiveHrTheme.textStyles.small)
