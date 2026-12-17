@@ -20,6 +20,7 @@ import space.thefive.hr.foundation.R
 import space.thefive.hr.ui.components.*
 import space.thefive.hr.ui.people.PeoplePreview
 import space.thefive.hr.ui.attendance.AttendancePreview
+import space.thefive.hr.ui.leave.LeavePreview
 import space.thefive.hr.ui.theme.FiveHrTheme
 
 @Composable
@@ -138,7 +139,8 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
                         PreviewStates(homeState){homeState=it}
                     }
                     "people"->PeoplePreview(embedded=true,onExit={route="home"})
-                    "attendance"->AttendancePreview(embedded=true,onExit={route="home"})
+                    "attendance"->AttendancePreview(embedded=true,onExit={route="home"},employeeRole=employeeRole)
+                    "leave"->LeavePreview(employeeRole)
                     "settings"->{
                         Text(title,style=FiveHrTheme.textStyles.screenTitle)
                         FiveCard{
