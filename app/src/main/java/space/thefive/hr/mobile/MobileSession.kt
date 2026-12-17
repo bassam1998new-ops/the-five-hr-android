@@ -1,0 +1,133 @@
+package space.thefive.hr.mobile
+
+import java.net.URI
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+class MobileConfig private constructor(val api: String, val auth: String, val publicKey: String) {
+    companion object {
+        fun parse(api: String, auth: String, publicKey: String): MobileConfig {
+            fun verified(value: String, expected: String): String {
+                val uri = URI(value.trim())
+                require(uri.scheme == "https" && uri.host == expected && uri.port == -1 &&
+                    uri.userInfo == null && uri.query == null && uri.fragment == null &&
+                    (uri.path.isEmpty() || uri.path == "/"))
+                return "https://" + expected
+            }
+            require(publicKey.isNotBlank() && publicKey.none { it.isWhitespace() })
+            // Accept only a publishable key or a legacy JWT whose declared role is anon.
+            // This is a local config sanity check, not a credential verification boundary.
+            require(publicKey.startsWith("sb_publishable_") || legacyAnon(publicKey))
+            return MobileConfig(verified(api, "staging.thefive.space"),
+                verified(auth, "supabase-staging.preview.thefive.space"), publicKey)
+        }
+        private fun legacyAnon(key: String): Boolean = runCatching {
+            val parts = key.split(".")
+            require(parts.size == 3)
+            val body = String(java.util.Base64.getUrlDecoder().decode(parts[1]), Charsets.UTF_8)
+            Regex(""""role"\s*:\s*"anon"""").containsMatchIn(body)
+        }.getOrDefault(false)
+    }
+}
+
+internal class SessionTokens(val access: String, val refresh: String)
+internal interface TokenStore {
+    fun read(): String?
+    fun save(refresh: String)
+    fun clear()
+}
+internal interface NativeAuth {
+    suspend fun signIn(email: String, password: String): SessionTokens
+    suspend fun refresh(refresh: String): SessionTokens
+    suspend fun revoke(tokens: SessionTokens)
+    suspend fun clearLocal()
+}
+internal class MobileHttpResult(val status: Int, val body: String)
+internal interface MeTransport {
+    suspend fun get(access: String, workplace: String?): MobileHttpResult
+}
+
+/** One mutex owns SDK refresh and persistent token rotation. A stale 401 can
+ * reuse a newer session, but never restart a signed-out or switched identity. */
+internal class MobileSession(
+    private val auth: NativeAuth,
+    private val store: TokenStore,
+    private val transport: MeTransport,
+) {
+    private val lock = Mutex()
+    private var tokens: SessionTokens? = null
+    private var epoch = 0L
+    private var persistent = false
+    private var workplace: String? = null
+
+    suspend fun signIn(email: String, password: String, remember: Boolean) = lock.withLock {
+        clearLocked()
+        val next = auth.signIn(email, password)
+        persistent = remember
+        try { install(next) } catch (e: Exception) { clearLocked(); throw e }
+    }
+
+    suspend fun restore(): Boolean = lock.withLock {
+        val saved = store.read() ?: return@withLock false
+        persistent = true
+        try { install(auth.refresh(saved)); true }
+        catch (e: Exception) { clearLocked(); throw e }
+    }
+
+    private fun install(next: SessionTokens) {
+        require(next.access.isNotBlank() && next.refresh.isNotBlank())
+        if (persistent) store.save(next.refresh) else store.clear()
+        tokens = next
+    }
+
+    suspend fun selectWorkspace(id: String) = lock.withLock { workplace = id }
+
+    suspend fun me(): MobileHttpResult {
+        val start = lock.withLock { Triple(tokens ?: error("signed_out"), epoch, workplace) }
+        val result = transport.get(start.first.access, start.third)
+        val final = if (result.status == 401) {
+            val fresh = lock.withLock {
+                check(epoch == start.second)
+                val current = tokens ?: error("signed_out")
+                if (current !== start.first) current
+                else try { auth.refresh(current.refresh).also { install(it) } }
+                catch (e: Exception) { clearLocked(); throw e }
+            }
+            transport.get(fresh.access, start.third)
+        } else result
+        return lock.withLock {
+            check(epoch == start.second)
+            if (final.status == 401) clearLocked()
+            final
+        }
+    }
+
+    suspend fun signOut(): Boolean = lock.withLock {
+        val previous = tokens
+        // Invalidate outstanding responses and remove persisted secrets BEFORE
+        // waiting for remote revocation. Always clear the SDK session.
+        epoch++
+        tokens = null
+        workplace = null
+        persistent = false
+        withContext(NonCancellable) {
+            try {
+                store.clear()
+                if (previous != null) auth.revoke(previous)
+                true
+            } catch (_: Exception) {
+                false
+            } finally { auth.clearLocal() }
+        }
+    }
+
+    private suspend fun clearLocked() {
+        epoch++
+        tokens = null
+        workplace = null
+        persistent = false
+        try { store.clear() } finally { auth.clearLocal() }
+    }
+}

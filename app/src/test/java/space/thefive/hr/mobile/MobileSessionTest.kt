@@ -1,0 +1,77 @@
+package space.thefive.hr.mobile
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.*
+import org.junit.Test
+
+class MobileSessionTest {
+    private class Store : TokenStore {
+        var value: String? = null
+        override fun read() = value
+        override fun save(refresh: String) { value = refresh }
+        override fun clear() { value = null }
+    }
+    private class Auth : NativeAuth {
+        var refreshes = 0
+        var failRevoke = false
+        var cleared = false
+        override suspend fun signIn(email: String, password: String) = SessionTokens("old", "initial")
+        override suspend fun refresh(refresh: String): SessionTokens {
+            refreshes++
+            return SessionTokens("new", "rotated")
+        }
+        override suspend fun revoke(tokens: SessionTokens) { if (failRevoke) error("offline") }
+        override suspend fun clearLocal() { cleared = true }
+    }
+    @Test fun concurrent401sRefreshOnlyOnce() = runTest {
+        val auth = Auth()
+        val store = Store()
+        val both = CompletableDeferred<Unit>()
+        var oldRequests = 0
+        val transport = object : MeTransport {
+            override suspend fun get(access: String, workplace: String?): MobileHttpResult {
+                if (access == "old") {
+                    oldRequests++
+                    if (oldRequests == 2) both.complete(Unit)
+                    both.await()
+                    return MobileHttpResult(401, "")
+                }
+                return MobileHttpResult(200, "{}")
+            }
+        }
+        val session = MobileSession(auth, store, transport)
+        session.signIn("fake@example.invalid", "fake", true)
+        val first = async { session.me() }
+        val second = async { session.me() }
+        assertEquals(200, first.await().status)
+        assertEquals(200, second.await().status)
+        assertEquals(1, auth.refreshes)
+        assertEquals("rotated", store.value)
+    }
+    @Test fun signOutClearsTokensEvenWhenOffline() = runTest {
+        val auth = Auth().apply { failRevoke = true }
+        val store = Store()
+        val session = MobileSession(auth, store, object : MeTransport {
+            override suspend fun get(access: String, workplace: String?) = MobileHttpResult(200, "{}")
+        })
+        session.signIn("fake@example.invalid", "fake", true)
+        assertNotNull(store.value)
+        assertFalse(session.signOut())
+        assertNull(store.value)
+        assertTrue(auth.cleared)
+        assertTrue(runCatching { session.me() }.isFailure)
+    }
+    @Test fun missingOrInsecureConfigFailsClosed() {
+        val key = "sb_publishable_fixture"
+        val api = "https://staging.thefive.space"
+        val auth = "https://supabase-staging.preview.thefive.space"
+        assertTrue(runCatching { MobileConfig.parse("", auth, key) }.isFailure)
+        assertTrue(runCatching { MobileConfig.parse(api, auth, "") }.isFailure)
+        assertTrue(runCatching { MobileConfig.parse("http://staging.thefive.space", auth, key) }.isFailure)
+        assertTrue(runCatching { MobileConfig.parse(api, "http://supabase-staging.preview.thefive.space", key) }.isFailure)
+        assertTrue(runCatching { MobileConfig.parse("https://thefive.space", auth, key) }.isFailure)
+        assertEquals(api, MobileConfig.parse(api, auth, key).api)
+    }
+}

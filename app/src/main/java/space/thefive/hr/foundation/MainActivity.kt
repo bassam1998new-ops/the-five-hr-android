@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import java.util.Locale
 import space.thefive.hr.ui.entry.EntryHome
+import space.thefive.hr.mobile.MobileEntry
 import space.thefive.hr.ui.components.LocalFiveHrResources
 import space.thefive.hr.ui.components.LocalFiveHrDirection
 import space.thefive.hr.ui.theme.TheFiveHrTheme
@@ -63,7 +64,8 @@ internal fun FoundationScreen() {
         LocalLayoutDirection provides if(arabic)LayoutDirection.Rtl else LayoutDirection.Ltr) {
         TheFiveHrTheme(fonts=brandFonts,isRtlOverride=arabic) {
             Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
-                EntryHome(arabic){arabic=!arabic}
+                if (BuildConfig.DEBUG && BuildConfig.LOCAL_PREVIEW) EntryHome(arabic){arabic=!arabic}
+                else MobileEntry(arabic){arabic=!arabic}
             }
         }
     }

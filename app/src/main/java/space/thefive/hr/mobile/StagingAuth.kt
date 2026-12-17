@@ -1,0 +1,71 @@
+package space.thefive.hr.mobile
+
+import io.github.jan.supabase.createSupabaseClient
+import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.auth.SignOutScope
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.providers.builtin.Email
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
+
+internal class StagingAuth(config: MobileConfig) : NativeAuth {
+    private val client = createSupabaseClient(config.auth, config.publicKey) {
+        install(Auth) {
+            autoLoadFromStorage = false
+            autoSaveToStorage = false
+            alwaysAutoRefresh = false
+            enableLifecycleCallbacks = false
+        }
+    }
+
+    override suspend fun signIn(email: String, password: String): SessionTokens {
+        client.auth.signInWith(Email) { this.email = email; this.password = password }
+        val session = checkNotNull(client.auth.currentSessionOrNull())
+        return SessionTokens(session.accessToken, session.refreshToken)
+    }
+
+    override suspend fun refresh(refresh: String): SessionTokens {
+        val session = client.auth.refreshSession(refresh)
+        client.auth.importSession(session, autoRefresh = false)
+        return SessionTokens(session.accessToken, session.refreshToken)
+    }
+
+    override suspend fun revoke(tokens: SessionTokens) {
+        client.auth.signOut(SignOutScope.LOCAL)
+    }
+
+    override suspend fun clearLocal() {
+        client.auth.clearSession()
+    }
+}
+
+internal class StagingMeTransport(private val config: MobileConfig) : MeTransport {
+    override suspend fun get(access: String, workplace: String?): MobileHttpResult = withContext(Dispatchers.IO) {
+        val connection = URL(config.api + "/api/mobile/v1/me").openConnection() as HttpURLConnection
+        try {
+            connection.instanceFollowRedirects = false
+            connection.connectTimeout = 12000
+            connection.readTimeout = 15000
+            connection.requestMethod = "GET"
+            connection.setRequestProperty("Authorization", "Bearer " + access)
+            if (workplace != null) connection.setRequestProperty("X-Workplace-Id", workplace)
+            connection.setRequestProperty("Accept", "application/json")
+            val status = connection.responseCode
+            // Never render arbitrary HTTP body or log it, particularly on errors.
+            val body = if (status == 200) connection.inputStream.bufferedReader().use { reader ->
+                val buffer = CharArray(16385)
+                var count = 0
+                while (count < buffer.size) {
+                    val n = reader.read(buffer, count, buffer.size - count)
+                    if (n < 0) break
+                    count += n
+                }
+                require(count < buffer.size)
+                String(buffer, 0, count)
+            } else ""
+            MobileHttpResult(status, body)
+        } finally { connection.disconnect() }
+    }
+}
