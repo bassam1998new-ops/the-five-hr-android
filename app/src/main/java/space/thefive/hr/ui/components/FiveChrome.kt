@@ -1,0 +1,138 @@
+package space.thefive.hr.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import space.thefive.hr.foundation.R
+import space.thefive.hr.ui.theme.FiveHrTheme
+import space.thefive.hr.ui.theme.FiveHrSpacing
+
+@Composable
+fun FiveGlyph(name: String, modifier: Modifier = Modifier.size(20.dp),
+    tint: Color = FiveHrTheme.colors.ink) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Canvas(modifier) {
+        val u = size.minDimension / 24f
+        fun point(x: Float, y: Float) = Offset(x*u,y*u)
+        fun lines(vararg xy: Float) {
+            for(i in 0 until xy.size-2 step 2) drawLine(tint,point(xy[i],xy[i+1]),
+                point(xy[i+2],xy[i+3]),1.8f*u,StrokeCap.Round)
+        }
+        scale(if (rtl && name in listOf("back","chevron")) -1f else 1f,1f) {
+            when(name) {
+                "back" -> { lines(19f,12f,5f,12f); lines(12f,5f,5f,12f,12f,19f) }
+                "chevron" -> lines(9f,6f,15f,12f,9f,18f)
+                "check" -> lines(5f,12f,10f,17f,19f,7f)
+                "search" -> { drawCircle(tint,6f*u,point(10f,10f),style=Stroke(1.8f*u)); lines(15f,15f,21f,21f) }
+                "bell" -> { lines(4f,18f,6f,15f,6f,9f,8f,5f,12f,3f,16f,5f,18f,9f,18f,15f,20f,18f,4f,18f); lines(10f,21f,14f,21f) }
+                "home" -> { lines(3f,11f,12f,3f,21f,11f); lines(6f,9f,6f,21f,18f,21f,18f,9f); lines(10f,21f,10f,15f,14f,15f,14f,21f) }
+                "people" -> { drawCircle(tint,3.5f*u,point(12f,7f),style=Stroke(1.8f*u)); lines(4f,21f,4f,18f,7f,14f,17f,14f,20f,18f,20f,21f) }
+                "clock" -> { drawCircle(tint,9f*u,point(12f,12f),style=Stroke(1.8f*u)); lines(12f,6f,12f,12f,16f,14f) }
+                "payroll" -> { lines(4f,6f,20f,6f,20f,18f,4f,18f,4f,6f); drawCircle(tint,3f*u,point(12f,12f),style=Stroke(1.8f*u)) }
+                "more" -> listOf(5f,12f,19f).forEach { drawCircle(tint,1.5f*u,point(it,12f)) }
+                "eye","eye-off" -> { lines(2f,12f,7f,7f,12f,5f,17f,7f,22f,12f,17f,17f,12f,19f,7f,17f,2f,12f); drawCircle(tint,3f*u,point(12f,12f),style=Stroke(1.8f*u)); if(name=="eye-off") lines(3f,3f,21f,21f) }
+                "empty" -> { lines(3f,7f,21f,7f,21f,20f,3f,20f,3f,7f); lines(6f,4f,18f,4f) }
+                "lock" -> { lines(5f,11f,19f,11f,19f,21f,5f,21f,5f,11f); lines(8f,11f,8f,7f,10f,4f,14f,4f,16f,7f,16f,11f) }
+                else -> { drawCircle(tint,9f*u,point(12f,12f),style=Stroke(1.8f*u)); lines(12f,6f,12f,13f); drawCircle(tint,1f*u,point(12f,17f)) }
+            }
+        }
+    }
+}
+
+@Composable
+fun FiveHrIconButton(glyph: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick, modifier = Modifier.size(48.dp).semantics { contentDescription = description }) {
+        androidx.compose.foundation.layout.Box(Modifier.size(24.dp), contentAlignment=Alignment.Center) {
+            FiveGlyph(glyph,Modifier.size(24.dp))
+        }
+    }
+}
+
+@Composable
+fun FiveHrDinaPortrait(onClick: () -> Unit) {
+    IconButton(onClick, modifier = Modifier.size(48.dp)) {
+        Image(painterResource(R.drawable.dina_guide), "Dina", Modifier.size(30.dp).clip(CircleShape))
+    }
+}
+
+@Composable
+fun FiveHrTopBar(title: String, onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {}) {
+    Column(Modifier.fillMaxWidth().background(FiveHrTheme.colors.surface)) {
+        Row(Modifier.fillMaxWidth().heightIn(min=FiveHrSpacing.TopBarHeight).padding(horizontal=8.dp),
+            verticalAlignment=Alignment.CenterVertically) {
+            if(onBack!=null) FiveHrIconButton("back", androidx.compose.ui.res.stringResource(R.string.people_back),onBack)
+            Text(title,Modifier.weight(1f).padding(start=8.dp),style=FiveHrTheme.textStyles.itemTitle)
+            actions()
+        }
+        HorizontalDivider(color=FiveHrTheme.colors.line)
+    }
+}
+
+data class NavDestination(val id: String, val label: String, val glyph: String)
+
+@Composable
+fun FiveHrBottomBar(destinations: List<NavDestination>, selected: String, onSelect: (String)->Unit) {
+    Column(Modifier.background(FiveHrTheme.colors.surface)) {
+        HorizontalDivider(color=FiveHrTheme.colors.line)
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().heightIn(min=FiveHrSpacing.BottomNavHeight)) {
+            destinations.forEach { item ->
+                NavigationBarItem(selected=item.id==selected,onClick={onSelect(item.id)},
+                    icon={FiveGlyph(item.glyph,Modifier.size(24.dp),if(item.id==selected) FiveHrTheme.colors.brand else FiveHrTheme.colors.textQuiet)},
+                    label={Text(item.label,style=FiveHrTheme.textStyles.smallBold,maxLines=1)},
+                    colors=NavigationBarItemDefaults.colors(indicatorColor=FiveHrTheme.colors.brandTint,
+                        selectedTextColor=FiveHrTheme.colors.brand,unselectedTextColor=FiveHrTheme.colors.textQuiet))
+            }
+        }
+    }
+}
+
+@Composable
+fun FiveHrToastHost(state: SnackbarHostState) {
+    SnackbarHost(state) { data ->
+        FiveCard(Modifier.padding(horizontal=16.dp,vertical=8.dp)) {
+            Text(data.visuals.message,style=FiveHrTheme.textStyles.smallBold)
+        }
+    }
+}
+
+@Composable
+fun FiveHrScreenScaffold(topBar: @Composable ()->Unit, bottomBar: @Composable ()->Unit,
+    toastHostState: SnackbarHostState, content: @Composable (PaddingValues)->Unit) {
+    Scaffold(topBar={Box(Modifier.statusBarsPadding()){topBar()}},bottomBar=bottomBar,
+        snackbarHost={FiveHrToastHost(toastHostState)},containerColor=FiveHrTheme.colors.page,
+        contentWindowInsets=WindowInsets.safeDrawing,content=content)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FiveHrBottomSheet(title: String,onDismiss:()->Unit,content:@Composable ColumnScope.()->Unit) {
+    ModalBottomSheet(onDismissRequest=onDismiss,containerColor=FiveHrTheme.colors.surface,
+        shape=FiveHrTheme.shapes.bottomSheet,scrimColor=FiveHrTheme.colors.scrimOverlay) {
+        Column(Modifier.fillMaxWidth().padding(20.dp).imePadding(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            Text(title,style=FiveHrTheme.textStyles.sectionTitle)
+            content()
+        }
+    }
+}

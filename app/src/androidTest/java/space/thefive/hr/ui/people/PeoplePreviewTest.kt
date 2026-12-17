@@ -6,6 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -24,7 +25,7 @@ class PeoplePreviewTest {
             }
         }
         compose.onNodeWithText("Employees").performClick()
-        compose.onNodeWithText("Search employees").performTextInput("DEMO-002")
+        compose.onNodeWithContentDescription("Search employees").performTextInput("DEMO-002")
         compose.onNodeWithText("Sample employee 2").performScrollTo().performClick()
         compose.onNodeWithText("DEMO-002").performScrollTo().assertIsDisplayed()
     }

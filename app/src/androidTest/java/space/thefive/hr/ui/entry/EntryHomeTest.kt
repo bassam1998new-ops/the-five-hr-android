@@ -1,10 +1,14 @@
 package space.thefive.hr.ui.entry
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performScrollTo
 import org.junit.Rule
 import org.junit.Test
 import space.thefive.hr.foundation.MainActivity
@@ -15,13 +19,15 @@ class EntryHomeTest {
 
     @Test fun localEntryRejectsMissingDataThenOpensHome() {
         fun text(id: Int) = compose.activity.getString(id)
-        compose.onNodeWithText(text(R.string.preview_enter)).performClick()
+        compose.onNode(hasText(text(R.string.review_sign_in)) and hasClickAction()).performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.preview_email_error)).assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.preview_email)).performTextInput("demo@example.test")
-        compose.onNodeWithText(text(R.string.preview_password)).performTextInput("fictional")
-        compose.onNodeWithText(text(R.string.preview_enter)).performClick()
-        compose.onNodeWithText(text(R.string.preview_home_empty)).assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.preview_exit)).performClick()
-        compose.onNodeWithText(text(R.string.preview_sign_in)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.preview_email)).performTextInput("demo@example.test")
+        compose.onNodeWithContentDescription(text(R.string.review_password)).performTextInput("fictional")
+        compose.onNode(hasText(text(R.string.review_sign_in)) and hasClickAction()).performScrollTo().performClick()
+        compose.onNodeWithText(text(R.string.review_greeting)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.review_more)).performClick()
+        compose.onNodeWithText(text(R.string.review_settings)).performClick()
+        compose.onNodeWithText(text(R.string.preview_exit)).performScrollTo().performClick()
+        compose.onNode(hasText(text(R.string.review_sign_in)) and hasClickAction()).performScrollTo().assertIsDisplayed()
     }
 }

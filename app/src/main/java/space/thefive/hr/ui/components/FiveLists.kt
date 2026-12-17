@@ -1,0 +1,153 @@
+package space.thefive.hr.ui.components
+
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import space.thefive.hr.ui.theme.FiveHrTheme
+import space.thefive.hr.ui.theme.FiveHrSpacing
+
+@Composable
+fun FiveHrNumberTiles(tiles: List<Pair<String,String>>) {
+    require(tiles.size in 2..4)
+    FiveCard {
+        tiles.chunked(2).forEachIndexed { index, group ->
+            if(index>0) HorizontalDivider(color=FiveHrTheme.colors.line)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                group.forEach { (label,value) ->
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                        Text(label,style=FiveHrTheme.textStyles.small,color=FiveHrTheme.colors.textQuiet)
+                        Text(value,style=FiveHrTheme.textStyles.metricNumber)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun FiveHrGroupedList(title: String? = null, content: @Composable ColumnScope.()->Unit) {
+    Column(Modifier.fillMaxWidth().background(FiveHrTheme.colors.groupSurface,FiveHrTheme.shapes.card)
+        .padding(FiveHrSpacing.GroupPadding),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        if(title!=null) Text(title,style=FiveHrTheme.textStyles.smallBold)
+        Column(Modifier.fillMaxWidth().clip(FiveHrTheme.shapes.control)
+            .background(FiveHrTheme.colors.surface),content=content)
+    }
+}
+
+@Composable
+fun FiveHrGroupRow(title:String,subtitle:String?=null,onClick:(()->Unit)?=null,
+    start:(@Composable ()->Unit)?=null,end:(@Composable ()->Unit)?=null) {
+    Row(Modifier.fillMaxWidth().heightIn(min=FiveHrSpacing.RowMinHeight)
+        .then(if(onClick!=null) Modifier.clickable(role=Role.Button,onClick=onClick) else Modifier)
+        .padding(horizontal=16.dp,vertical=8.dp),
+        horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
+        start?.invoke()
+        Column(Modifier.weight(1f)) {
+            Text(title,style=FiveHrTheme.textStyles.itemTitle)
+            if(subtitle!=null) Text(subtitle,style=FiveHrTheme.textStyles.small,color=FiveHrTheme.colors.textQuiet)
+        }
+        end?.invoke()
+        if(onClick!=null) FiveGlyph("chevron",tint=FiveHrTheme.colors.textQuiet)
+    }
+    HorizontalDivider(color=FiveHrTheme.colors.lineRow)
+}
+
+@Composable
+fun FiveHrAvatar(name:String,size:Dp=40.dp) {
+    val initials=name.split(" ").filter{it.isNotBlank()}.take(2).joinToString(""){it.take(1)}
+    Box(Modifier.size(size).background(FiveHrTheme.colors.brandTint,CircleShape),
+        contentAlignment=Alignment.Center) {
+        Text(initials,style=FiveHrTheme.textStyles.itemTitle,color=FiveHrTheme.colors.brand)
+    }
+}
+
+@Composable
+fun FiveHrStatusDot(label:String,color:Color=FiveHrTheme.colors.done) {
+    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.size(8.dp).background(color,CircleShape))
+        Text(label,style=FiveHrTheme.textStyles.smallBold)
+    }
+}
+
+@Composable
+fun FiveHrStatusMark(done:Boolean) {
+    Box(Modifier.size(24.dp).background(if(done) FiveHrTheme.colors.brandTint else FiveHrTheme.colors.attentionTint,
+        CircleShape),contentAlignment=Alignment.Center) {
+        FiveGlyph(if(done) "check" else "alert",Modifier.size(16.dp),
+            if(done) FiveHrTheme.colors.brand else FiveHrTheme.colors.attentionInk)
+    }
+}
+
+@Composable
+fun FiveHrFilterStrip(options:List<String>,selected:Int,onSelect:(Int)->Unit) {
+    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        options.forEachIndexed { i,label ->
+            FilterChip(selected==i,{onSelect(i)},label={Text(label)},modifier=Modifier.heightIn(min=48.dp),
+                shape=CircleShape,colors=FilterChipDefaults.filterChipColors(
+                    selectedContainerColor=FiveHrTheme.colors.brand,
+                    selectedLabelColor=FiveHrTheme.colors.surface,
+                    containerColor=FiveHrTheme.colors.surface))
+        }
+    }
+}
+
+@Composable
+fun FiveHrTabs(options:List<String>,selected:Int,onSelect:(Int)->Unit) {
+    Row(Modifier.horizontalScroll(rememberScrollState())) {
+        options.forEachIndexed { i,label ->
+            Column(Modifier.heightIn(min=48.dp).clickable(role=Role.Tab){onSelect(i)},
+                horizontalAlignment=Alignment.CenterHorizontally) {
+                Text(label,Modifier.padding(12.dp),style=FiveHrTheme.textStyles.smallBold,
+                    color=if(selected==i) FiveHrTheme.colors.brand else FiveHrTheme.colors.textQuiet)
+                HorizontalDivider(thickness=2.dp,color=if(selected==i) FiveHrTheme.colors.brand else FiveHrTheme.colors.line)
+            }
+        }
+    }
+}
+
+@Composable
+fun FiveHrSelectField(label:String,options:List<String>,selected:Int,onSelect:(Int)->Unit) {
+    var open by remember { mutableStateOf(false) }
+    Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        Text(label,style=FiveHrTheme.textStyles.smallBold)
+        FiveSecondaryButton(options[selected],{open=true})
+    }
+    if(open) FiveHrBottomSheet(label,{open=false}) {
+        options.forEachIndexed { i,item ->
+            FiveHrGroupRow(item,onClick={onSelect(i);open=false},
+                end=if(i==selected) {{ FiveGlyph("check",tint=FiveHrTheme.colors.brand) }} else null)
+        }
+    }
+}
+
+@Composable
+fun FiveHrSkeleton() {
+    val reduced=FiveHrTheme.motion.isReducedMotion
+    val alpha=if(reduced) 1f else {
+        val transition=rememberInfiniteTransition(label="skeleton")
+        val pulse by transition.animateFloat(1f,0.5f,infiniteRepeatable(
+            tween(FiveHrTheme.motion.skeletonPulseMs/2,easing=FiveHrTheme.motion.easePulse),
+            RepeatMode.Reverse),label="pulse")
+        pulse
+    }
+    Column(Modifier.fillMaxWidth().alpha(alpha),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.fillMaxWidth().height(72.dp).background(FiveHrTheme.colors.brandTint,FiveHrTheme.shapes.card))
+        repeat(3) {
+            Box(Modifier.fillMaxWidth().height(56.dp).background(FiveHrTheme.colors.brandTint,FiveHrTheme.shapes.control))
+        }
+    }
+}

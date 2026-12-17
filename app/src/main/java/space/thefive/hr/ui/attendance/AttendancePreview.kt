@@ -21,12 +21,12 @@ import space.thefive.hr.ui.theme.FiveHrSpacing
 import space.thefive.hr.ui.theme.FiveHrTheme
 
 @Composable
-fun AttendancePreview() {
-    var open by rememberSaveable { mutableStateOf(false) }
+fun AttendancePreview(embedded: Boolean = false, onExit: () -> Unit = {}) {
+    var open by rememberSaveable { mutableStateOf(embedded) }
     var checkin by rememberSaveable { mutableStateOf(false) }
     var state by rememberSaveable { mutableStateOf(PreviewState.Ready) }
     var method by rememberSaveable { mutableStateOf(0) }
-    fun back() { if (checkin) { checkin = false; method = 0 } else open = false }
+    fun back() { if (checkin) { checkin = false; method = 0 } else if (embedded) onExit() else open = false }
     BackHandler(open) { back() }
     if (!open) {
         FiveSecondaryButton(stringResource(R.string.attendance_title), onClick = { open = true })

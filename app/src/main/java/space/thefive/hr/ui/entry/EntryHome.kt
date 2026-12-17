@@ -1,77 +1,194 @@
 package space.thefive.hr.ui.entry
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import space.thefive.hr.foundation.R
-import space.thefive.hr.ui.components.FiveCard
-import space.thefive.hr.ui.components.FiveField
-import space.thefive.hr.ui.components.FivePrimaryButton
-import space.thefive.hr.ui.components.FiveSecondaryButton
+import space.thefive.hr.ui.components.*
+import space.thefive.hr.ui.people.PeoplePreview
+import space.thefive.hr.ui.attendance.AttendancePreview
+import space.thefive.hr.ui.theme.FiveHrTheme
 
 @Composable
-fun EntryHome(modifier: Modifier = Modifier, content: @Composable () -> Unit = {}) {
+fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
     var entered by rememberSaveable { mutableStateOf(false) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
     var attempted by remember { mutableStateOf(false) }
-    var homeState by rememberSaveable { mutableStateOf(PreviewState.Empty) }
-    val validEmail = email.endsWith("@example.test") && email.substringBefore("@").isNotBlank()
-    fun exit() { entered = false; email = ""; password = ""; attempted = false; homeState = PreviewState.Empty }
-    BackHandler(entered) { exit() }
-    Column(modifier.imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
-        Text(stringResource(R.string.foundation_description), style = MaterialTheme.typography.bodyMedium)
-        if (!entered) {
-            Text(stringResource(R.string.preview_sign_in), style = MaterialTheme.typography.titleLarge)
+    var keepSignedIn by remember { mutableStateOf(false) }
+    var homeState by rememberSaveable { mutableStateOf(PreviewState.Ready) }
+    var route by rememberSaveable { mutableStateOf("home") }
+    var sheet by rememberSaveable { mutableStateOf("") }
+    var employeeRole by rememberSaveable { mutableStateOf(false) }
+    val toast=remember { SnackbarHostState() }
+    val unavailable=stringResource(R.string.review_not_connected)
+    val validEmail=email.endsWith("@example.test") && email.substringBefore("@").isNotBlank()
+    fun exit(){ entered=false; email=""; password=""; attempted=false; showPassword=false; keepSignedIn=false; route="home";sheet="";employeeRole=false;homeState=PreviewState.Ready }
+    fun navigate(id:String){ if(id=="more") sheet="more" else route=id }
+    BackHandler(entered && route!="home"){route="home"}
+    if(!entered){
+        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement=Arrangement.spacedBy(16.dp)) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                Text(stringResource(R.string.app_name),Modifier.weight(1f),style=FiveHrTheme.textStyles.itemTitle)
+                TextButton(onClick=onLanguage,modifier=Modifier.heightIn(min=48.dp)){Text(if(arabic)"EN" else stringResource(R.string.review_arabic))}
+            }
+            Text(stringResource(R.string.review_sign_in),style=FiveHrTheme.textStyles.screenTitle)
+            Text(stringResource(R.string.foundation_description),style=FiveHrTheme.textStyles.small)
             FiveCard {
-                FiveField(label = stringResource(R.string.preview_email), value = email,
-                    onValueChange = { email = it },
-                    error = if (attempted && !validEmail) stringResource(R.string.preview_email_error) else null,
-                    hint = stringResource(R.string.preview_email_hint))
-                OutlinedTextField(value = password, onValueChange = { password = it },
-                    label = { Text(stringResource(R.string.preview_password)) },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    shape = MaterialTheme.shapes.small,
-                    isError = attempted && password.isBlank(),
-                    supportingText = { Text(stringResource(R.string.preview_password_hint)) })
-                FivePrimaryButton(stringResource(R.string.preview_enter), onClick = {
-                    attempted = true
-                    if (validEmail && password.isNotBlank()) { password = ""; email = ""; entered = true }
+                FiveField(stringResource(R.string.preview_email),email,{email=it},
+                    hint=stringResource(R.string.preview_email_hint),
+                    error=if(attempted&&!validEmail)stringResource(R.string.preview_email_error)else null,
+                    keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email,imeAction=ImeAction.Next))
+                FiveField(stringResource(R.string.review_password),password,{password=it},
+                    hint=stringResource(R.string.preview_password_hint),
+                    error=if(attempted&&password.isBlank())stringResource(R.string.review_password_error)else null,
+                    keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password,imeAction=ImeAction.Done),
+                    visualTransformation=if(showPassword)VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingContent={FiveHrIconButton(if(showPassword)"eye-off" else "eye",
+                        stringResource(if(showPassword)R.string.review_hide_password else R.string.review_show_password)){showPassword=!showPassword}})
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    Checkbox(keepSignedIn,{keepSignedIn=it})
+                    Text(stringResource(R.string.review_keep_signed_in),Modifier.weight(1f),style=FiveHrTheme.textStyles.small)
+                    TextButton(onClick={sheet="forgot"},modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.review_forgot))}
+                }
+                FivePrimaryButton(stringResource(R.string.review_sign_in),onClick={
+                    attempted=true
+                    if(validEmail&&password.isNotBlank()){password="";email="";entered=true}
                 })
+                FiveSecondaryButton(stringResource(R.string.review_google),{},enabled=false,disabledReason=unavailable)
             }
-        } else {
-            Text(stringResource(R.string.preview_home), style = MaterialTheme.typography.headlineLarge)
-            PreviewPanel(homeState, stringResource(R.string.preview_home_empty), onRetry = { homeState = PreviewState.Ready }) {
-                Text(stringResource(R.string.preview_sample_company), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.preview_sample_notice))
-                Text(stringResource(R.string.preview_people_count) + ": 3")
-                Text(stringResource(R.string.preview_requests_count) + ": 1")
+            TextButton(onClick={sheet="create"},modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.review_create_account))}
+        }
+    } else {
+        val tabs=if(employeeRole)listOf(
+            NavDestination("home",stringResource(R.string.preview_home),"home"),
+            NavDestination("attendance",stringResource(R.string.attendance_title),"clock"),
+            NavDestination("payroll",stringResource(R.string.review_payslips),"payroll"),
+            NavDestination("leave",stringResource(R.string.review_leave),"more"),
+            NavDestination("settings",stringResource(R.string.review_me),"people"))
+        else listOf(
+            NavDestination("home",stringResource(R.string.preview_home),"home"),
+            NavDestination("people",stringResource(R.string.people_title),"people"),
+            NavDestination("attendance",stringResource(R.string.attendance_title),"clock"),
+            NavDestination("payroll",stringResource(R.string.review_payroll),"payroll"),
+            NavDestination("more",stringResource(R.string.review_more),"more"))
+        val title=when(route){
+            "home"->stringResource(R.string.preview_sample_company)
+            "people"->stringResource(R.string.people_title)
+            "attendance"->stringResource(R.string.attendance_title)
+            "payroll"->stringResource(if(employeeRole)R.string.review_payslips else R.string.review_payroll)
+            "leave"->stringResource(R.string.review_leave)
+            "settings"->stringResource(R.string.review_settings)
+            else->stringResource(R.string.review_dina)
+        }
+        FiveHrScreenScaffold(topBar={FiveHrTopBar(title,if(route=="home")null else {{route="home"}}){
+            if(route=="home"){
+                FiveHrIconButton("search",stringResource(R.string.review_search)){sheet="search"}
+                FiveHrIconButton("bell",stringResource(R.string.review_notifications)){sheet="notifications"}
+                FiveHrDinaPortrait{route="dina"}
             }
-            Text(stringResource(R.string.preview_no_backend))
-            content()
-            FiveSecondaryButton(stringResource(R.string.preview_exit), onClick = { exit() })
-            PreviewStates(homeState) { homeState = it }
+        }},bottomBar={FiveHrBottomBar(tabs,route,::navigate)},toastHostState=toast){padding->
+            Column(Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement=Arrangement.spacedBy(16.dp)){
+                Text(stringResource(R.string.foundation_description),style=FiveHrTheme.textStyles.small)
+                when(route){
+                    "home"->{
+                        Text(stringResource(R.string.review_greeting),style=FiveHrTheme.textStyles.screenTitle)
+                        Text(stringResource(R.string.review_sample_date),style=FiveHrTheme.textStyles.small)
+                        PreviewPanel(homeState,stringResource(R.string.preview_home_empty),{homeState=PreviewState.Ready}){
+                            FiveHrNumberTiles(if(employeeRole)listOf(
+                                stringResource(R.string.review_checked_in) to "0",stringResource(R.string.review_leave_days) to "12")
+                                else listOf(stringResource(R.string.review_checked_in) to "2",
+                                    stringResource(R.string.preview_requests_count) to "1",
+                                    stringResource(R.string.review_days_payday) to "8",
+                                    stringResource(R.string.preview_people_count) to "3"))
+                            FiveHrGroupedList(stringResource(R.string.review_attention)){
+                                FiveHrGroupRow(stringResource(R.string.review_pending_leave),onClick={route="leave"},
+                                    start={FiveHrStatusMark(false)})
+                            }
+                            FiveCard{
+                                Text(stringResource(R.string.review_quick_actions),style=FiveHrTheme.textStyles.itemTitle)
+                                FivePrimaryButton(stringResource(if(employeeRole)R.string.attendance_checkin else R.string.people_title),
+                                    {route=if(employeeRole)"attendance" else "people"})
+                                FiveSecondaryButton(stringResource(if(employeeRole)R.string.review_request_leave else R.string.review_payroll),
+                                    {route=if(employeeRole)"leave" else "payroll"})
+                                FiveSecondaryButton(stringResource(R.string.review_dina),{route="dina"})
+                            }
+                            FiveHrGroupedList(stringResource(R.string.review_activity)){
+                                FiveHrGroupRow(stringResource(R.string.people_sample_one),stringResource(R.string.review_sample_activity),
+                                    start={FiveHrAvatar(stringResource(R.string.people_sample_one))},
+                                    end={FiveHrStatusDot(stringResource(R.string.people_active))})
+                            }
+                        }
+                        PreviewStates(homeState){homeState=it}
+                    }
+                    "people"->PeoplePreview(embedded=true,onExit={route="home"})
+                    "attendance"->AttendancePreview(embedded=true,onExit={route="home"})
+                    "settings"->{
+                        Text(title,style=FiveHrTheme.textStyles.screenTitle)
+                        FiveCard{
+                            Text(stringResource(R.string.review_sample_role),style=FiveHrTheme.textStyles.itemTitle)
+                            FiveHrFilterStrip(listOf(stringResource(R.string.review_hr_role),stringResource(R.string.review_employee_role)),
+                                if(employeeRole)1 else 0){employeeRole=it==1;route="home"}
+                            FiveSecondaryButton(if(arabic)"EN" else stringResource(R.string.review_arabic),onLanguage)
+                            FiveSecondaryButton(stringResource(R.string.preview_exit),{exit()})
+                        }
+                    }
+                    else->FiveCard{
+                        Text(title,style=FiveHrTheme.textStyles.sectionTitle)
+                        Text(unavailable)
+                    }
+                }
+            }
+        }
+    }
+    if(sheet.isNotBlank()){
+        val current=sheet
+        val title=stringResource(when(current){
+            "forgot"->R.string.review_forgot;"create"->R.string.review_create_account
+            "more"->R.string.review_more;"search"->R.string.review_search
+            else->R.string.review_notifications
+        })
+        FiveHrBottomSheet(title,{sheet=""}){
+            when(current){
+                "more"->{
+                    FiveHrGroupRow(stringResource(R.string.review_leave),onClick={sheet="";route="leave"})
+                    FiveHrGroupRow(stringResource(R.string.review_dina),onClick={sheet="";route="dina"})
+                    FiveHrGroupRow(stringResource(R.string.review_settings),onClick={sheet="";route="settings"})
+                }
+                "forgot"->{
+                    var recoveryEmail by remember {mutableStateOf("")}
+                    FiveField(stringResource(R.string.preview_email),recoveryEmail,{recoveryEmail=it},
+                        keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email))
+                    FivePrimaryButton(stringResource(R.string.review_reset_link),{},enabled=false,disabledReason=unavailable)
+                }
+                "search"->{
+                    var search by remember {mutableStateOf("")}
+                    FiveField(stringResource(R.string.review_search),search,{search=it})
+                    listOf("people" to R.string.people_title,"attendance" to R.string.attendance_title,
+                        "payroll" to R.string.review_payroll,"leave" to R.string.review_leave,
+                        "settings" to R.string.review_settings).filter { !employeeRole || it.first!="people" }.forEach{(id,label)->
+                        val name=stringResource(label)
+                        if(name.contains(search,ignoreCase=true)) FiveHrGroupRow(name,onClick={sheet="";route=id})
+                    }
+                }
+                else->Text(unavailable)
+            }
         }
     }
 }

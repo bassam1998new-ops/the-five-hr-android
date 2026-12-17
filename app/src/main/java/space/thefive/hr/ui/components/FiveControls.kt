@@ -1,100 +1,130 @@
 package space.thefive.hr.ui.components
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import space.thefive.hr.ui.theme.FiveHrElevation
+import space.thefive.hr.ui.theme.FiveHrSpacing
+import space.thefive.hr.ui.theme.FiveHrTheme
 
-/** All colors, typography and shapes come from the enclosing MaterialTheme. */
+enum class ButtonFeedbackStatus { Idle, Busy, Done, Failed }
+
 @Composable
-fun FivePrimaryButton(
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    disabledReason: String? = null,
-) {
-    require(enabled || !disabledReason.isNullOrBlank())
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Button(onClick = onClick, enabled = enabled,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            shape = MaterialTheme.shapes.small) {
-            Text(label, style = MaterialTheme.typography.labelLarge)
-        }
-        if (!enabled) {
-            Text(requireNotNull(disabledReason), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
+fun FivePrimaryButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+    enabled: Boolean = true, disabledReason: String? = null,
+    status: ButtonFeedbackStatus = ButtonFeedbackStatus.Idle) {
+    FiveHrButton(label, onClick, modifier, enabled, disabledReason, status)
 }
 
 @Composable
-fun FiveSecondaryButton(
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    disabledReason: String? = null,
-) {
+fun FiveSecondaryButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+    enabled: Boolean = true, disabledReason: String? = null,
+    status: ButtonFeedbackStatus = ButtonFeedbackStatus.Idle) {
+    FiveHrButton(label, onClick, modifier, enabled, disabledReason, status, secondary = true)
+}
+
+@Composable
+fun FiveHrButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+    enabled: Boolean = true, disabledReason: String? = null,
+    status: ButtonFeedbackStatus = ButtonFeedbackStatus.Idle, secondary: Boolean = false) {
     require(enabled || !disabledReason.isNullOrBlank())
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        OutlinedButton(onClick = onClick, enabled = enabled,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            shape = MaterialTheme.shapes.small,
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.primary)) {
-            Text(label, style = MaterialTheme.typography.labelLarge)
+    val colors = FiveHrTheme.colors
+    val motion = FiveHrTheme.motion
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) motion.buttonPressScale else 1f,
+        tween(motion.quickMs), label = "press")
+    val shake = remember { Animatable(0f) }
+    LaunchedEffect(status, motion.isReducedMotion) {
+        if (status == ButtonFeedbackStatus.Failed && !motion.isReducedMotion) {
+            shake.animateTo(0f, keyframes {
+                durationMillis = motion.buttonShakeMs
+                0f at 0; -6f at 60; 6f at 120; -4f at 180; 4f at 240; 0f at 360
+            })
         }
-        if (!enabled) {
-            Text(requireNotNull(disabledReason), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    val busy = status == ButtonFeedbackStatus.Busy
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(FiveHrSpacing.Space1)) {
+        Button(onClick = onClick, enabled = enabled && !busy, interactionSource = interaction,
+            modifier = Modifier.fillMaxWidth().heightIn(min = FiveHrSpacing.ButtonHeightPhone)
+                .graphicsLayer { scaleX = scale; scaleY = scale; translationX = shake.value.dp.toPx() },
+            shape = FiveHrTheme.shapes.control,
+            border = if (secondary) BorderStroke(1.dp, colors.lineStrong) else null,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (status == ButtonFeedbackStatus.Failed) colors.failed else if (secondary) colors.surface else colors.brand,
+                contentColor = if (secondary && status != ButtonFeedbackStatus.Failed) colors.brand else colors.surface,
+                disabledContainerColor = if (busy) (if (secondary) colors.surface else colors.brand) else colors.disabledFill,
+                disabledContentColor = if (busy) (if (secondary) colors.brand else colors.surface) else colors.disabledText),
+            contentPadding = PaddingValues(horizontal = FiveHrSpacing.ButtonPaddingHorizontal, vertical = 12.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                Row(Modifier.alpha(if (busy) 0f else 1f), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (status == ButtonFeedbackStatus.Done) FiveGlyph("check", tint = LocalContentColor.current)
+                    Text(label, style = FiveHrTheme.textStyles.buttonLabel)
+                }
+                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp,
+                    color = LocalContentColor.current)
+            }
         }
+        if (!enabled) Text(requireNotNull(disabledReason), style = FiveHrTheme.textStyles.small,
+            color = colors.disabledText)
     }
 }
 
 @Composable
 fun FiveCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Card(modifier = modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
-            content = content)
+    val colors = FiveHrTheme.colors
+    val shape = FiveHrTheme.shapes.card
+    Card(modifier = modifier.fillMaxWidth().shadow(FiveHrElevation.Card, shape,
+        ambientColor = colors.shadowBase.copy(alpha = FiveHrElevation.CardShadowAlpha),
+        spotColor = colors.shadowBase.copy(alpha = FiveHrElevation.CardShadowAlpha)),
+        shape = shape, colors = CardDefaults.cardColors(containerColor = colors.surface),
+        border = BorderStroke(1.dp, colors.line),
+        elevation = CardDefaults.cardElevation(defaultElevation = FiveHrElevation.Card)) {
+        Column(Modifier.padding(FiveHrSpacing.CardPadding),
+            verticalArrangement = Arrangement.spacedBy(FiveHrSpacing.Space3), content = content)
     }
 }
 
 @Composable
-fun FiveField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    hint: String? = null,
-    error: String? = null,
-    enabled: Boolean = true,
-) {
-    OutlinedTextField(
-        value = value, onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
-        label = { Text(label) }, enabled = enabled, isError = error != null,
-        singleLine = true, shape = MaterialTheme.shapes.small,
-        textStyle = MaterialTheme.typography.bodyLarge,
-        supportingText = if (error != null || hint != null) {
-            { Text(error ?: requireNotNull(hint)) }
-        } else null,
-    )
+fun FiveField(label: String, value: String, onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier, hint: String? = null, error: String? = null,
+    enabled: Boolean = true, keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    trailingContent: (@Composable () -> Unit)? = null) {
+    val c = FiveHrTheme.colors
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = FiveHrTheme.textStyles.smallBold, color = c.text)
+        OutlinedTextField(value = value, onValueChange = onValueChange,
+            modifier = Modifier.fillMaxWidth().heightIn(min = FiveHrSpacing.FieldHeight)
+                .semantics { contentDescription = label },
+            enabled = enabled, isError = error != null, singleLine = true,
+            shape = FiveHrTheme.shapes.control, textStyle = FiveHrTheme.textStyles.body,
+            keyboardOptions = keyboardOptions, visualTransformation = visualTransformation,
+            trailingIcon = trailingContent,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = c.surface, unfocusedContainerColor = c.surface,
+                errorContainerColor = c.surface, disabledContainerColor = c.disabledFill,
+                unfocusedBorderColor = c.lineStrong, focusedBorderColor = c.brand,
+                errorBorderColor = c.failed, disabledBorderColor = c.lineStrong))
+        if (error != null) Row(horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            FiveGlyph("alert", Modifier.size(16.dp), c.failed)
+            Text(error, style = FiveHrTheme.textStyles.small, color = c.failed)
+        } else if (hint != null) Text(hint, style = FiveHrTheme.textStyles.small, color = c.textQuiet)
+    }
 }
