@@ -24,6 +24,7 @@ import space.thefive.hr.ui.leave.LeavePreview
 import space.thefive.hr.ui.approvals.ApprovalsPreview
 import space.thefive.hr.ui.notifications.NotificationsPreview
 import space.thefive.hr.ui.profile.ProfilePreview
+import space.thefive.hr.ui.documents.DocumentsPreview
 import space.thefive.hr.ui.theme.FiveHrTheme
 
 @Composable
@@ -104,6 +105,7 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
             "approvals"->stringResource(R.string.approval_title)
             "notifications"->stringResource(R.string.review_notifications)
             "profile"->stringResource(R.string.profile_title)
+            "documents"->stringResource(if(employeeRole)R.string.doc_mine else R.string.doc_title)
             "settings"->stringResource(R.string.review_settings)
             else->stringResource(R.string.review_dina)
         }
@@ -156,10 +158,12 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
                         onNavigate={id,record->noticeTarget=record;noticeReturn=true;route=id},
                         onSettings={noticeReturn=true;route="settings"})
                     "profile"->ProfilePreview{route="settings"}
+                    "documents"->DocumentsPreview(employeeRole)
                     "settings"->{
                         Text(title,style=FiveHrTheme.textStyles.screenTitle)
                         FiveCard{
                             FiveSecondaryButton(stringResource(R.string.profile_title),{route="profile"})
+                            FiveSecondaryButton(stringResource(if(employeeRole)R.string.doc_mine else R.string.doc_title),{route="documents"})
                             Text(stringResource(R.string.review_sample_role),style=FiveHrTheme.textStyles.itemTitle)
                             FiveHrFilterStrip(listOf(stringResource(R.string.review_hr_role),stringResource(R.string.review_employee_role)),
                                 if(employeeRole)1 else 0){employeeRole=it==1;route="home"}
@@ -186,6 +190,7 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
             when(current){
                 "more"->{
                     FiveHrGroupRow(stringResource(R.string.approval_title),onClick={sheet="";route="approvals"})
+                    FiveHrGroupRow(stringResource(R.string.doc_title),onClick={sheet="";route="documents"})
                     FiveHrGroupRow(stringResource(R.string.review_leave),onClick={sheet="";route="leave"})
                     FiveHrGroupRow(stringResource(R.string.review_dina),onClick={sheet="";route="dina"})
                     FiveHrGroupRow(stringResource(R.string.review_settings),onClick={sheet="";route="settings"})
@@ -201,7 +206,7 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
                     FiveField(stringResource(R.string.review_search),search,{search=it})
                     listOf("people" to R.string.people_title,"attendance" to R.string.attendance_title,
                         "payroll" to R.string.review_payroll,"leave" to R.string.review_leave,
-                        "approvals" to R.string.approval_title,"settings" to R.string.review_settings).filter { !employeeRole || it.first!="people" }.forEach{(id,label)->
+                        "documents" to R.string.doc_title,"approvals" to R.string.approval_title,"settings" to R.string.review_settings).filter { !employeeRole || it.first!="people" }.forEach{(id,label)->
                         val name=stringResource(label)
                         if(name.contains(search,ignoreCase=true)) FiveHrGroupRow(name,onClick={sheet="";route=id})
                     }

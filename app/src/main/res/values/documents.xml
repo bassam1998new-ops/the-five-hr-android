@@ -1,0 +1,29 @@
+<resources>
+    <string name="doc_title">Documents</string>
+    <string name="doc_mine">My documents</string>
+    <string name="doc_contract">Employment contract</string>
+    <string name="doc_id">Identity document</string>
+    <string name="doc_expiry_one">17 Oct 2027</string>
+    <string name="doc_expiry_two">17 Nov 2026</string>
+    <string name="doc_expiry_three">1 Oct 2026</string>
+    <string name="doc_valid">Valid</string>
+    <string name="doc_expiring">Expiring soon</string>
+    <string name="doc_expired">Expired</string>
+    <string name="doc_empty">No documents yet</string>
+    <string name="doc_upload">Upload document</string>
+    <string name="doc_total">Total documents</string>
+    <string name="doc_pending">Pending renewal</string>
+    <string name="doc_contracts">Contracts</string>
+    <string name="doc_ids">IDs</string>
+    <string name="doc_type">Document type</string>
+    <string name="doc_expiry">Expiry date</string>
+    <string name="doc_choose_file">Choose file</string>
+    <string name="doc_owner">Owner</string>
+    <string name="doc_uploaded">Uploaded date</string>
+    <string name="doc_status">Status</string>
+    <string name="doc_open">Open file</string>
+    <string name="doc_download">Download</string>
+    <string name="doc_renew">Request renewal</string>
+    <string name="doc_delete">Delete document</string>
+    <string name="doc_delete_question">Delete this document?</string>
+</resources>
