@@ -90,4 +90,8 @@ class MobilePeopleTest {
             override suspend fun people(access:String,workplace:String,page:Int) = MobileHttpResult(200,list(workspace="foreign"))
         })
         compose.setReadyContent { TestLocaleTheme { MobilePeople(session,org,"fixture-user",{}, {}) } }
-        compose.awaitVisible(testText(R.string.mobi
+        compose.awaitVisible(testText(R.string.mobile_unavailable)).assertIsDisplayed()
+        compose.onNodeWithTag(tag).assertDoesNotExist()
+        compose.onNodeWithText("Fixture colleague").assertDoesNotExist()
+    }
+}
