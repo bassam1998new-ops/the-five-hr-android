@@ -25,6 +25,7 @@ import space.thefive.hr.ui.approvals.ApprovalsPreview
 import space.thefive.hr.ui.notifications.NotificationsPreview
 import space.thefive.hr.ui.profile.ProfilePreview
 import space.thefive.hr.ui.documents.DocumentsPreview
+import space.thefive.hr.ui.payroll.PayrollPreview
 import space.thefive.hr.ui.theme.FiveHrTheme
 
 @Composable
@@ -159,6 +160,7 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
                         onSettings={noticeReturn=true;route="settings"})
                     "profile"->ProfilePreview{route="settings"}
                     "documents"->DocumentsPreview(employeeRole)
+                    "payroll"->PayrollPreview(employeeRole,noticeTarget)
                     "settings"->{
                         Text(title,style=FiveHrTheme.textStyles.screenTitle)
                         FiveCard{

@@ -1,0 +1,35 @@
+<resources>
+    <string name="pay_empty">No payroll records yet</string>
+    <string name="pay_net">Net pay</string>
+    <string name="pay_amount">EGP %1$s</string>
+    <string name="pay_plus">+ EGP %1$s</string>
+    <string name="pay_minus">- EGP %1$s</string>
+    <string name="pay_sample_paid">Paid (sample)</string>
+    <string name="pay_sample_draft">Draft (sample)</string>
+    <string name="pay_breakdown">View breakdown</string>
+    <string name="pay_download">Download PDF</string>
+    <string name="pay_past">Past periods</string>
+    <string name="pay_period">Period</string>
+    <string name="pay_total">Total net pay</string>
+    <string name="pay_adjustments">Adjustments</string>
+    <string name="pay_payday">Payday</string>
+    <string name="pay_profiles">Pay profiles</string>
+    <string name="pay_attendance">Attendance hours need review</string>
+    <string name="pay_run">Employees in run</string>
+    <string name="pay_approve">Approve payroll</string>
+    <string name="pay_approval_blocked">Attendance review and staging connection are required.</string>
+    <string name="pay_review_confirm">Preview approval confirmation</string>
+    <string name="pay_bank_transfer">Bank transfer (sample)</string>
+    <string name="pay_gross">Gross earnings</string>
+    <string name="pay_deductions">Deductions</string>
+    <string name="pay_earnings">Earnings</string>
+    <string name="pay_base">Base salary</string>
+    <string name="pay_bonus">Bonuses</string>
+    <string name="pay_loans">Loan repayments</string>
+    <string name="pay_help">Ask about this payslip</string>
+    <string name="pay_adjustment">Add adjustment</string>
+    <string name="pay_remove">Remove from run</string>
+    <string name="pay_confirm_message">Approve and lock payroll for 3 employees (EGP 27,200)? This cannot be undone. This is a sample; no write is possible.</string>
+    <string name="pay_remove_question">Remove this employee from the run?</string>
+    <string name="pay_question">Your question</string>
+</resources>

@@ -19,7 +19,7 @@ private data class SampleNotice(val index:Int,val title:Int,val body:Int,val rou
 private val notices=listOf(
     SampleNotice(0,R.string.notice_leave_title,R.string.notice_leave_body,"leave","DEMO-L1","clock"),
     SampleNotice(1,R.string.notice_approval_title,R.string.notice_approval_body,"approvals","DEMO-A3","people"),
-    SampleNotice(2,R.string.notice_payroll_title,R.string.notice_payroll_body,"payroll",null,"payroll"),
+    SampleNotice(2,R.string.notice_payroll_title,R.string.notice_payroll_body,"payroll","DEMO-P1","payroll"),
     SampleNotice(3,R.string.notice_update_title,R.string.notice_update_body,"",null,"alert",true)
 )
 
