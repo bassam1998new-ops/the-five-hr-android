@@ -102,6 +102,36 @@ class MobileSessionTest {
         assertTrue(stale.await().isFailure)
     }
 
+    @Test fun approvalsUseVerifiedWorkspaceAndSharedRefresh() = runTest {
+        val auth = Auth()
+        val store = Store()
+        val both = CompletableDeferred<Unit>()
+        var oldRequests = 0
+        val transport = object : MeTransport {
+            private suspend fun respond(access: String, workplace: String?): MobileHttpResult {
+                assertEquals("own-org", workplace)
+                if (access == "old") {
+                    oldRequests++
+                    if (oldRequests == 2) both.complete(Unit)
+                    both.await()
+                    return MobileHttpResult(401, "")
+                }
+                return MobileHttpResult(200, "{}")
+            }
+            override suspend fun get(access: String, workplace: String?) = respond(access, workplace)
+            override suspend fun approvals(access: String, workplace: String) = respond(access, workplace)
+        }
+        val session = MobileSession(auth, store, transport)
+        session.signIn("fake@example.invalid", "fake", true)
+        assertTrue(runCatching { session.approvals() }.isFailure)
+        session.selectWorkspace("own-org")
+        val first = async { session.me() }
+        val second = async { session.approvals() }
+        assertEquals(200, first.await().status)
+        assertEquals(200, second.await().status)
+        assertEquals(1, auth.refreshes)
+    }
+
     @Test fun signOutClearsTokensEvenWhenOffline() = runTest {
         val auth = Auth().apply { failRevoke = true }
         val store = Store()

@@ -42,6 +42,7 @@ internal enum class HomeSection(val key: String, val label: Int, val glyph: Stri
     Attendance("fingerprint", R.string.attendance_title, "clock"),
     Leave("leaves", R.string.review_leave, "clock"),
     Payroll("payroll", R.string.review_payroll, "payroll"),
+    Approvals("approvals", R.string.approval_title, "check"),
     Dina("ai", R.string.review_dina, "more"),
     Settings("settings", R.string.review_settings, "more"),
 }

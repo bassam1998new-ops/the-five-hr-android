@@ -21,6 +21,12 @@ class VerifiedHomeTest {
         assertEquals(listOf(HomeSection.Leave), value.sections)
     }
 
+    @Test fun approvalsRequireTheirOwnExplicitCapability() {
+        assertFalse(HomeSection.Approvals in home("owner", mapOf("home" to true, "ai" to true)).sections)
+        assertEquals(listOf(HomeSection.Approvals),
+            home("hr", mapOf("home" to true, "approvals" to true)).sections)
+    }
+
     @Test fun ownerLabelNeverGrantsSections() {
         val value = home("owner", mapOf("home" to true, "people" to false, "unknown" to true))
         assertTrue(value.sections.isEmpty())

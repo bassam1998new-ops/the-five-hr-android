@@ -42,6 +42,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
     var busy by remember { mutableStateOf(session != null) }
     var message by remember { mutableIntStateOf(0) }
     var showLeave by remember { mutableStateOf(false) }
+    var showApprovals by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
 
     suspend fun load(active: MobileSession) {
@@ -79,6 +80,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
     fun refreshHome() {
         // Clear old capabilities before rechecking; do not expose stale grants.
         showLeave = false
+        showApprovals = false
         home = null
         busy = true
         scope.launch {
@@ -95,11 +97,15 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         val verified = checkNotNull(home)
         if (showLeave && verified.homeAllowed && HomeSection.Leave in verified.sections && session != null) {
             MobileLeave(session, verified.workplace, onBack = { refreshHome() }, onSessionRejected = {
-                showLeave = false; home = null; message = R.string.mobile_signin_error
+                showLeave = false; showApprovals = false; home = null; message = R.string.mobile_signin_error
+            })
+        } else if (showApprovals && verified.homeAllowed && HomeSection.Approvals in verified.sections && session != null) {
+            MobileApprovals(session, verified.workplace, verified.userId, onBack = { refreshHome() }, onSessionRejected = {
+                showApprovals = false; home = null; message = R.string.mobile_signin_error
             })
         } else {
             MobileHome(verified, arabic, onLanguage, onRefresh = { refreshHome() },
-                onSignOut = { confirmSignOut = true }, onLeave = { showLeave = true })
+                onSignOut = { confirmSignOut = true }, onLeave = { showLeave = true }, onApprovals = { showApprovals = true })
         }
     } else {
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -155,7 +161,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         title = { Text(stringResource(R.string.settings_signout)) },
         text = { Text(stringResource(R.string.mobile_signout_question)) },
         confirmButton = { TextButton(onClick = {
-            confirmSignOut = false; busy = true; showLeave = false; home = null; email = ""; password = ""
+            confirmSignOut = false; busy = true; showLeave = false; showApprovals = false; home = null; email = ""; password = ""
             scope.launch {
                 try {
                     val revoked = withContext(Dispatchers.IO) { session.signOut() }

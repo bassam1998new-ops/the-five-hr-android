@@ -1,0 +1,13 @@
+<resources>
+    <string name="mobile_approvals_read_only">Dina approvals - read only</string>
+    <string name="mobile_approval_empty">No items in this list.</string>
+    <string name="mobile_approval_limit">Up to 15 items per list. Older records may not be shown.</string>
+    <string name="mobile_approval_unknown">Result not verified</string>
+    <string name="mobile_approval_expired">Expired</string>
+    <string name="mobile_approval_verified">Verified</string>
+    <string name="mobile_approval_progress">In progress</string>
+    <string name="mobile_approval_hand">Checked by hand</string>
+    <string name="mobile_approval_critical">Critical risk</string>
+    <string name="mobile_approval_high">High impact</string>
+    <string name="mobile_approval_standard">Standard risk</string>
+</resources>

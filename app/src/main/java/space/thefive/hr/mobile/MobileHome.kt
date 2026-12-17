@@ -16,7 +16,7 @@ import space.thefive.hr.ui.theme.FiveHrTheme
  * has no metric, activity or approval records; keep those explicitly unavailable. */
 @Composable
 internal fun MobileHome(verified: VerifiedHome, arabic: Boolean, onLanguage: () -> Unit,
-    onRefresh: () -> Unit, onSignOut: () -> Unit, onLeave: () -> Unit) {
+    onRefresh: () -> Unit, onSignOut: () -> Unit, onLeave: () -> Unit, onApprovals: () -> Unit) {
     val toast = remember { SnackbarHostState() }
     FiveHrScreenScaffold(
         topBar = { FiveHrTopBar(verified.company) {
@@ -43,10 +43,19 @@ internal fun MobileHome(verified: VerifiedHome, arabic: Boolean, onLanguage: () 
                 if (verified.sections.isNotEmpty()) {
                     FiveHrGroupedList(stringResource(R.string.mobile_sections)) {
                         verified.sections.forEach { section ->
-                            val connected = section == HomeSection.Leave
+                            val action = when(section) {
+                                HomeSection.Leave -> onLeave
+                                HomeSection.Approvals -> onApprovals
+                                else -> null
+                            }
+                            val description = when(section) {
+                                HomeSection.Leave -> R.string.mobile_leave_read_only
+                                HomeSection.Approvals -> R.string.mobile_approvals_read_only
+                                else -> R.string.mobile_later_slice
+                            }
                             FiveHrGroupRow(stringResource(section.label),
-                                stringResource(if (connected) R.string.mobile_leave_read_only else R.string.mobile_later_slice),
-                                onClick = if (connected) onLeave else null,
+                                stringResource(description),
+                                onClick = action,
                                 start = { FiveGlyph(section.glyph) })
                         }
                     }

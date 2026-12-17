@@ -48,6 +48,9 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
     override suspend fun leave(access: String, workplace: String): MobileHttpResult =
         read("/api/mobile/v1/leave", access, workplace)
 
+    override suspend fun approvals(access: String, workplace: String): MobileHttpResult =
+        read("/api/mobile/v1/approvals", access, workplace)
+
     private suspend fun read(path: String, access: String, workplace: String?): MobileHttpResult = withContext(Dispatchers.IO) {
         val connection = URL(config.api + path).openConnection() as HttpURLConnection
         try {

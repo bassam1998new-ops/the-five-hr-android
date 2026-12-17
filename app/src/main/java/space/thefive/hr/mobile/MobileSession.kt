@@ -48,6 +48,7 @@ internal class MobileHttpResult(val status: Int, val body: String)
 internal interface MeTransport {
     suspend fun get(access: String, workplace: String?): MobileHttpResult
     suspend fun leave(access: String, workplace: String): MobileHttpResult = error("leave_unavailable")
+    suspend fun approvals(access: String, workplace: String): MobileHttpResult = error("approvals_unavailable")
 }
 
 /** One mutex owns SDK refresh and persistent token rotation. A stale 401 can
@@ -94,6 +95,10 @@ internal class MobileSession(
 
     suspend fun leave(): MobileHttpResult = read { token, org ->
         transport.leave(token, checkNotNull(org))
+    }
+
+    suspend fun approvals(): MobileHttpResult = read { token, org ->
+        transport.approvals(token, checkNotNull(org))
     }
 
     private suspend fun read(fetch: suspend (String, String?) -> MobileHttpResult): MobileHttpResult {
