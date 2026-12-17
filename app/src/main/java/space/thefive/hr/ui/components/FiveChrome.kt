@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.res.painterResource
@@ -122,9 +123,13 @@ fun FiveHrToastHost(state: SnackbarHostState) {
 @Composable
 fun FiveHrScreenScaffold(topBar: @Composable ()->Unit, bottomBar: @Composable ()->Unit,
     toastHostState: SnackbarHostState, content: @Composable (PaddingValues)->Unit) {
-    Scaffold(topBar={Box(Modifier.statusBarsPadding()){topBar()}},bottomBar=bottomBar,
+    val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    Scaffold(topBar={Box(Modifier.fillMaxWidth().background(FiveHrTheme.colors.surface).statusBarsPadding()){topBar()}},
+        bottomBar={if (!keyboardVisible) bottomBar()},
         snackbarHost={FiveHrToastHost(toastHostState)},containerColor=FiveHrTheme.colors.page,
-        contentWindowInsets=WindowInsets.safeDrawing,content=content)
+        contentWindowInsets=WindowInsets.safeDrawing) { padding ->
+        Box(Modifier.fillMaxSize().consumeWindowInsets(padding)) { content(padding) }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

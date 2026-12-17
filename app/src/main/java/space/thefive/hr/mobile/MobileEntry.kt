@@ -43,6 +43,8 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
     var message by remember { mutableIntStateOf(0) }
     var showLeave by remember { mutableStateOf(false) }
     var showApprovals by remember { mutableStateOf(false) }
+    var showAccountSettings by remember { mutableStateOf(false) }
+    var showRecovery by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
 
     suspend fun load(active: MobileSession) {
@@ -81,6 +83,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         // Clear old capabilities before rechecking; do not expose stale grants.
         showLeave = false
         showApprovals = false
+        showAccountSettings = false
         home = null
         busy = true
         scope.launch {
@@ -95,7 +98,9 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
 
     if (home != null && !busy) {
         val verified = checkNotNull(home)
-        if (showLeave && verified.homeAllowed && HomeSection.Leave in verified.sections && session != null) {
+        if (showAccountSettings) {
+            MobileAccountSettings(verified, onBack = { showAccountSettings = false }, onSignOut = { confirmSignOut = true })
+        } else if (showLeave && verified.homeAllowed && HomeSection.Leave in verified.sections && session != null) {
             MobileLeave(session, verified.workplace, onBack = { refreshHome() }, onSessionRejected = {
                 showLeave = false; showApprovals = false; home = null; message = R.string.mobile_signin_error
             })
@@ -105,7 +110,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
             })
         } else {
             MobileHome(verified, arabic, onLanguage, onRefresh = { refreshHome() },
-                onSignOut = { confirmSignOut = true }, onLeave = { showLeave = true }, onApprovals = { showApprovals = true })
+                onAccountSettings = { showAccountSettings = true }, onLeave = { showLeave = true }, onApprovals = { showApprovals = true })
         }
     } else {
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -135,7 +140,8 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                         stringResource(if (show) R.string.review_hide_password else R.string.review_show_password)) { show = !show } })
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(rememberMe, { rememberMe = it })
-                    Text(stringResource(R.string.review_keep_signed_in))
+                    Text(stringResource(R.string.review_keep_signed_in), Modifier.weight(1f), style = FiveHrTheme.textStyles.small)
+                    TextButton(onClick = { showRecovery = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.review_forgot)) }
                 }
                 FivePrimaryButton(stringResource(R.string.review_sign_in), {
                     val submittedEmail = email.trim()
@@ -153,15 +159,20 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                     }
                 }, enabled = email.trim().isNotEmpty() && password.isNotEmpty(),
                     disabledReason = stringResource(R.string.mobile_enter_credentials))
+                FiveSecondaryButton(stringResource(R.string.review_google), {}, enabled = false,
+                    disabledReason = stringResource(R.string.review_not_connected))
             }
         }
     }
+    }
+    if (showRecovery) FiveHrBottomSheet(stringResource(R.string.review_forgot), { showRecovery = false }) {
+        Text(stringResource(R.string.foundation_recovery_web))
     }
     if (confirmSignOut && session != null) FiveHrAlertDialog(onDismissRequest = { confirmSignOut = false },
         title = { Text(stringResource(R.string.settings_signout)) },
         text = { Text(stringResource(R.string.mobile_signout_question)) },
         confirmButton = { TextButton(onClick = {
-            confirmSignOut = false; busy = true; showLeave = false; showApprovals = false; home = null; email = ""; password = ""
+            confirmSignOut = false; busy = true; showLeave = false; showApprovals = false; showAccountSettings = false; home = null; email = ""; password = ""
             scope.launch {
                 try {
                     val revoked = withContext(Dispatchers.IO) { session.signOut() }

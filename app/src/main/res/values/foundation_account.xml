@@ -1,0 +1,4 @@
+<resources>
+    <string name="foundation_account_settings">Account</string>
+    <string name="foundation_recovery_web">Password recovery is available on the staging website. It is not connected in this app yet.</string>
+</resources>

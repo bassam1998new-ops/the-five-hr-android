@@ -144,7 +144,7 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
                                 FivePrimaryButton(stringResource(if(employeeRole)R.string.attendance_checkin else R.string.people_title),
                                     {route=if(employeeRole)"attendance" else "people"})
                                 FiveSecondaryButton(stringResource(if(employeeRole)R.string.review_request_leave else R.string.review_payroll),
-                                    {route=if(employeeRole)"leave" else "payroll"})
+                                    {route=if(employeeRole)"leave" else "payroll"}, tinted = true)
                                 FiveSecondaryButton(stringResource(R.string.review_dina),{route="dina"})
                             }
                             FiveHrGroupedList(stringResource(R.string.review_activity)){

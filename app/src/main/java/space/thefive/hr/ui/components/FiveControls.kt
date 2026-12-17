@@ -14,6 +14,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.error
+import space.thefive.hr.foundation.R
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -33,14 +36,14 @@ fun FivePrimaryButton(label: String, onClick: () -> Unit, modifier: Modifier = M
 @Composable
 fun FiveSecondaryButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     enabled: Boolean = true, disabledReason: String? = null,
-    status: ButtonFeedbackStatus = ButtonFeedbackStatus.Idle) {
-    FiveHrButton(label, onClick, modifier, enabled, disabledReason, status, secondary = true)
+    status: ButtonFeedbackStatus = ButtonFeedbackStatus.Idle, tinted: Boolean = false) {
+    FiveHrButton(label, onClick, modifier, enabled, disabledReason, status, secondary = true, tinted = tinted)
 }
 
 @Composable
 fun FiveHrButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     enabled: Boolean = true, disabledReason: String? = null,
-    status: ButtonFeedbackStatus = ButtonFeedbackStatus.Idle, secondary: Boolean = false) {
+    status: ButtonFeedbackStatus = ButtonFeedbackStatus.Idle, secondary: Boolean = false, tinted: Boolean = false) {
     require(enabled || !disabledReason.isNullOrBlank())
     val colors = FiveHrTheme.colors
     val motion = FiveHrTheme.motion
@@ -58,17 +61,25 @@ fun FiveHrButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifi
         }
     }
     val busy = status == ButtonFeedbackStatus.Busy
+    val feedback = when(status) {
+        ButtonFeedbackStatus.Idle -> null
+        ButtonFeedbackStatus.Busy -> fiveHrStringResource(R.string.foundation_button_busy)
+        ButtonFeedbackStatus.Done -> fiveHrStringResource(R.string.foundation_button_done)
+        ButtonFeedbackStatus.Failed -> fiveHrStringResource(R.string.foundation_button_failed)
+    }
+    val secondaryFill = if (tinted) colors.brandTint else colors.surface
     Column(modifier, verticalArrangement = Arrangement.spacedBy(FiveHrSpacing.Space1)) {
         Button(onClick = onClick, enabled = enabled && !busy, interactionSource = interaction,
             modifier = Modifier.fillMaxWidth().heightIn(min = FiveHrSpacing.ButtonHeightPhone)
-                .graphicsLayer { scaleX = scale; scaleY = scale; translationX = shake.value.dp.toPx() },
+                .graphicsLayer { scaleX = scale; scaleY = scale; translationX = shake.value.dp.toPx() }
+                .semantics { if (feedback != null) stateDescription = feedback },
             shape = FiveHrTheme.shapes.control,
-            border = if (secondary) BorderStroke(1.dp, colors.lineStrong) else null,
+            border = if (secondary && !tinted) BorderStroke(1.dp, colors.lineStrong) else null,
             colors = ButtonDefaults.buttonColors(
-                containerColor = if (status == ButtonFeedbackStatus.Failed) colors.failed else if (secondary) colors.surface else colors.brand,
+                containerColor = if (status == ButtonFeedbackStatus.Failed) colors.failed else if (secondary) secondaryFill else colors.brand,
                 contentColor = if (secondary && status != ButtonFeedbackStatus.Failed) colors.brand else colors.surface,
-                disabledContainerColor = if (busy) (if (secondary) colors.surface else colors.brand) else colors.disabledFill,
-                disabledContentColor = if (busy) (if (secondary) colors.brand else colors.surface) else colors.disabledText),
+                disabledContainerColor = if (busy && enabled) (if (secondary) secondaryFill else colors.brand) else colors.disabledFill,
+                disabledContentColor = if (busy && enabled) (if (secondary) colors.brand else colors.surface) else colors.disabledText),
             contentPadding = PaddingValues(horizontal = FiveHrSpacing.ButtonPaddingHorizontal, vertical = 12.dp)) {
             Box(contentAlignment = Alignment.Center) {
                 Row(Modifier.alpha(if (busy) 0f else 1f), verticalAlignment = Alignment.CenterVertically,
@@ -94,7 +105,7 @@ fun FiveCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() 
         spotColor = colors.shadowBase.copy(alpha = FiveHrElevation.CardShadowAlpha)),
         shape = shape, colors = CardDefaults.cardColors(containerColor = colors.surface),
         border = BorderStroke(1.dp, colors.line),
-        elevation = CardDefaults.cardElevation(defaultElevation = FiveHrElevation.Card)) {
+        elevation = CardDefaults.cardElevation(defaultElevation = FiveHrElevation.Flat)) {
         Column(Modifier.padding(FiveHrSpacing.CardPadding),
             verticalArrangement = Arrangement.spacedBy(FiveHrSpacing.Space3), content = content)
     }
@@ -111,7 +122,7 @@ fun FiveField(label: String, value: String, onValueChange: (String) -> Unit,
         Text(label, style = FiveHrTheme.textStyles.smallBold, color = c.text)
         OutlinedTextField(value = value, onValueChange = onValueChange,
             modifier = Modifier.fillMaxWidth().heightIn(min = FiveHrSpacing.FieldHeight)
-                .semantics { contentDescription = label },
+                .semantics { contentDescription = label; if (error != null) error(error) },
             enabled = enabled, isError = error != null, singleLine = true,
             shape = FiveHrTheme.shapes.control, textStyle = FiveHrTheme.textStyles.body,
             keyboardOptions = keyboardOptions, visualTransformation = visualTransformation,

@@ -4,10 +4,12 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import space.thefive.hr.foundation.R
 
 /**
  * Font families for The Five HR Android app.
@@ -18,13 +20,8 @@ import androidx.compose.ui.unit.sp
  * - Arabic headings & UI (AR): Cairo (400, 600, 700, 800) — same sizes as EN; digits stay 0–9
  * - Identifiers & compact data (EN + AR): Spline Sans Mono (400, 600, 700)
  *
- * Default uses platform sans-serif/monospace so this theme module compiles before TTF font assets
- * are added to `android/app/src/main/res/font/`. Once bundled, construct [FiveHrFontFamilies] with:
- * - `poppins_regular`, `poppins_semibold`, `poppins_bold`, `poppins_extrabold`
- * - `mulish_regular`, `mulish_semibold`, `mulish_bold`, `mulish_extrabold`
- * - `cairo_regular`, `cairo_semibold`, `cairo_bold`, `cairo_extrabold`
- * - `spline_sans_mono_regular`, `spline_sans_mono_semibold`, `spline_sans_mono_bold`
- * and pass it to [TheFiveHrTheme].
+ * Bundled, OFL-licensed static fonts are the default for every theme instance.
+ * The license notices live in assets/licenses.
  */
 @Immutable
 data class FiveHrFontFamilies(
@@ -34,7 +31,16 @@ data class FiveHrFontFamilies(
     val mono: FontFamily = FontFamily.Monospace,
 ) {
     companion object {
-        val Default = FiveHrFontFamilies()
+        val Default = FiveHrFontFamilies(
+            display = FontFamily(Font(R.font.poppins_400, FontWeight.Normal), Font(R.font.poppins_600, FontWeight.SemiBold),
+                Font(R.font.poppins_700, FontWeight.Bold), Font(R.font.poppins_800, FontWeight.ExtraBold)),
+            ui = FontFamily(Font(R.font.mulish_400, FontWeight.Normal), Font(R.font.mulish_600, FontWeight.SemiBold),
+                Font(R.font.mulish_700, FontWeight.Bold), Font(R.font.mulish_800, FontWeight.ExtraBold)),
+            arabic = FontFamily(Font(R.font.cairo_400, FontWeight.Normal), Font(R.font.cairo_600, FontWeight.SemiBold),
+                Font(R.font.cairo_700, FontWeight.Bold), Font(R.font.cairo_800, FontWeight.ExtraBold)),
+            mono = FontFamily(Font(R.font.spline_sans_mono_400, FontWeight.Normal),
+                Font(R.font.spline_sans_mono_600, FontWeight.SemiBold), Font(R.font.spline_sans_mono_700, FontWeight.Bold)),
+        )
     }
 }
 

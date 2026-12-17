@@ -1,0 +1,5 @@
+<resources>
+    <string name="foundation_button_busy">&#1580;&#1575;&#1585;&#1613; &#1575;&#1604;&#1578;&#1606;&#1601;&#1610;&#1584;</string>
+    <string name="foundation_button_done">&#1578;&#1605;</string>
+    <string name="foundation_button_failed">&#1578;&#1593;&#1584;&#1585; &#1575;&#1604;&#1578;&#1606;&#1601;&#1610;&#1584;</string>
+</resources>

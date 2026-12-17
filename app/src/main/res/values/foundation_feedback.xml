@@ -1,0 +1,5 @@
+<resources>
+    <string name="foundation_button_busy">Working</string>
+    <string name="foundation_button_done">Done</string>
+    <string name="foundation_button_failed">Failed</string>
+</resources>

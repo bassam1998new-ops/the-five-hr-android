@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -27,6 +30,18 @@ class FiveControlsTest {
         }
         compose.onNodeWithText("Continue").performClick()
         compose.runOnIdle { assertEquals(1, clicks.value) }
+    }
+
+    @Test fun busyButtonExposesFeedbackAndCannotRepeatAction() {
+        val clicks = mutableStateOf(0)
+        compose.setContent {
+            TestLocaleTheme {
+                FiveSecondaryButton("Save", { clicks.value++ }, status = ButtonFeedbackStatus.Busy, tinted = true)
+            }
+        }
+        compose.onNodeWithText("Save").assertIsNotEnabled().assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, testText(R.string.foundation_button_busy)))
+        compose.runOnIdle { assertEquals(0, clicks.value) }
     }
 
     @Test fun disabledActionExplainsWhyAndFieldErrorStaysVisible() {

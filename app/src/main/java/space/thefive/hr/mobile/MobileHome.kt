@@ -16,15 +16,26 @@ import space.thefive.hr.ui.theme.FiveHrTheme
  * has no metric, activity or approval records; keep those explicitly unavailable. */
 @Composable
 internal fun MobileHome(verified: VerifiedHome, arabic: Boolean, onLanguage: () -> Unit,
-    onRefresh: () -> Unit, onSignOut: () -> Unit, onLeave: () -> Unit, onApprovals: () -> Unit) {
+    onRefresh: () -> Unit, onAccountSettings: () -> Unit, onLeave: () -> Unit, onApprovals: () -> Unit) {
     val toast = remember { SnackbarHostState() }
+    val connected = verified.sections.filter { verified.homeAllowed &&
+        (it == HomeSection.Leave || it == HomeSection.Approvals) }
+    val destinations = listOf(NavDestination("home", stringResource(R.string.preview_home), "home")) +
+        connected.map { NavDestination(it.key, stringResource(it.label), it.glyph) } +
+        NavDestination("account", stringResource(R.string.foundation_account_settings), "more")
     FiveHrScreenScaffold(
         topBar = { FiveHrTopBar(verified.company) {
             TextButton(onClick = onLanguage, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(if (arabic) "EN" else stringResource(R.string.review_arabic))
             }
         } },
-        bottomBar = {}, toastHostState = toast,
+        bottomBar = { FiveHrBottomBar(destinations, "home") { id ->
+            when(id) {
+                HomeSection.Leave.key -> if(HomeSection.Leave in connected) onLeave()
+                HomeSection.Approvals.key -> if(HomeSection.Approvals in connected) onApprovals()
+                "account" -> onAccountSettings()
+            }
+        } }, toastHostState = toast,
     ) { insets ->
         Column(Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -65,8 +76,7 @@ internal fun MobileHome(verified: VerifiedHome, arabic: Boolean, onLanguage: () 
             } else {
                 FiveCard { Text(stringResource(R.string.mobile_home_denied), color = FiveHrTheme.colors.failed) }
             }
-            FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), onRefresh)
-            FiveSecondaryButton(stringResource(R.string.settings_signout), onSignOut)
+            FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), onRefresh, tinted = true)
         }
     }
 }
