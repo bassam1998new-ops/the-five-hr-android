@@ -31,3 +31,9 @@
 | Title (HR / Emp) | Payroll / Payslips | الرواتب / كشوف المرتبات |
 | Approve CTA | Approve payroll | اعتماد الرواتب |
 | Critical confirm | Approve and lock payroll for 24 employees (EGP 342,800)? This cannot be undone. | اعتماد وقفل الرواتب لـ 24 موظفاً (342,800 ج.م)؟ لا يمكن التراجع عن هذا الإجراء. |
+
+## Arabic / RTL & Accessibility
+- **RTL mirroring:** Period selector, `FiveHrNumberTiles`, readiness rows, and payslip rows mirror. In 2D horizontal worksheet cards, the employee name column pins to the start edge (right in AR) and scrolls toward the end edge; numbers stay end-aligned for decimal alignment.
+- **Cairo type & numerals:** Arabic labels use Cairo; all money figures (`EGP 18,450` / `18,450 ج.م`), deductions (`- EGP 900`), headcounts, and dates strictly use tabular Latin digits `0-9` (`tnum, lnum`) with LTR bidi isolation on signed amounts so `-` stays next to the figure.
+- **TalkBack & semantics:** Payroll totals read label + currency + amount cleanly (`Total net pay: 342,800 Egyptian pounds`). Disabled `Approve payroll` announces exact blocker `disabledReason`. `FiveHrCriticalConfirm` announces irreversible warning assertively before confirmation.
+- **Touch targets & contrast:** Period pill, overflow menu, employee rows (`>= 56.dp`), `Approve payroll` (`52.dp`), and `Download PDF` (`48.dp`) all meet `48.dp`. Contrast on tabular figures (`ink` #0F1733 on `#FFFFFF` = 17.5:1) and danger ink (`#86281E` on `#FDECEC` = 7.5:1) exceeds WCAG 2.2 AA.

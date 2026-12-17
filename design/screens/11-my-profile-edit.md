@@ -30,3 +30,9 @@
 | Save CTA | Save changes | حفظ التغييرات |
 | Read-only hint | Managed by HR | يُدار من قِبل الموارد البشرية |
 | Discard title | Discard unsaved changes? | هل تريد تجاهل التغييرات غير المحفوظة؟ |
+
+## Arabic / RTL & Accessibility
+- **RTL mirroring:** TopBar back arrow mirrors; `Edit` action sits at trailing edge. Form labels, hints, and errors align to start; read-only HR rows place label at start and `Managed by HR` subtitle aligned to start. Avatar photo picker badge sits at bottom-end.
+- **Cairo type & numerals:** Arabic labels and editable text use Cairo (`16sp` inputs >= mobile typing floor, `14sp` labels/hints). Employee code stays in `Spline Sans Mono` (`monoData`); phone numbers (`+20 10 1234 5678`) use LTR bidi isolation with Latin digits `0-9`.
+- **TalkBack & semantics:** Avatar edit button announces `Change profile photo` / `تغيير الصورة الشخصية`. Read-only company fields announce `Managed by HR, read only` / `يُدار من قِبل الموارد البشرية، للعرض فقط`. Discard dialog focuses safe `Keep editing` action first.
+- **Touch targets & contrast:** Avatar camera button, Edit action, every input (`48.dp`), `Save changes` (`52.dp`), and `Request a change` all enforce `>= 48.dp`. Validation errors (`failed` #D93A3A on `#FFFFFF` = 4.9:1) pair text with `16.dp` alert icon.

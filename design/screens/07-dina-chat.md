@@ -36,3 +36,9 @@
 | Confirm write | Confirm change | تأكيد التعديل |
 | Saved | Saved | تم الحفظ |
 | Stop | Stop | إيقاف |
+
+## Arabic / RTL & Accessibility
+- **RTL mirroring:** User bubble (`chatUserBubble`) aligns to trailing edge (left in AR) and its `4.dp` corner tail mirrors automatically via logical `RoundedCornerShape`. Dina portrait stays at start edge (right in AR) and never mirrors. Composer Send icon (`arrow`) mirrors in RTL; Stop square does not.
+- **Cairo type & numerals:** Arabic messages and composer input use Cairo (`16sp` body, `14sp` chips, `>= 16sp` input). Embedded HR/payroll numbers, dates, and charts keep Latin digits `0-9` (`tnum, lnum`).
+- **TalkBack & semantics:** Streaming replies announce politely on completion (never spam per-token). `Send` / `Stop` button updates `contentDescription` (`Send message` / `Stop response`, `إرسال الرسالة` / `إيقاف الرد`). Proposed change cards announce `Before` and `After` values clearly; `Saved` announces only after real server write.
+- **Touch targets & contrast:** History, New chat, composer attachment/voice, Send/Stop (`48.dp`), suggestion chips (`48.dp` tap box), and Confirm/Cancel buttons all clear `48.dp`. `ink` (#0F1733) on `brandTint` (#EEF0FC) user bubble = 15.3:1 contrast.

@@ -32,3 +32,9 @@
 | Segments | Waiting / To check / History | قيد الانتظار / للمراجعة / السجل |
 | Zero state | Nothing is waiting for your approval right now. | لا توجد طلبات بانتظار موافقتك الآن. |
 | Actions | Approve / Decline / Confirm | موافقة / رفض / تأكيد |
+
+## Arabic / RTL & Accessibility
+- **RTL mirroring:** `FiveHrSegmentedControl` (`Waiting` / `To check` / `History`), category `FiveHrFilterChip` strip, and approval rows mirror. Trailing `FiveHrStatusMark` stays at end; checkmarks never flip, chevrons (`chevRight`) flip.
+- **Cairo type & numerals:** Arabic titles, requester names, and before -> after labels use Cairo (`16sp` item, `14sp` metadata). Relative timestamps (`منذ ساعتين` / `2 h ago`), dates, and money diffs keep Latin digits `0-9` (`tnum, lnum`).
+- **TalkBack & semantics:** Each row merges requester, action summary, timestamp, and status (`Waiting for approval` / `بانتظار الموافقة`). Stale Dina proposals announce `Proposal is out of date and cannot be confirmed` (`هذا المقترح قديم ولا يمكن تأكيده`) with `LiveRegionMode.Polite`.
+- **Touch targets & contrast:** Segmented tabs, filter chips, list rows (`>= 56.dp`), and bottom-sheet Approve/Decline/Confirm buttons (`52.dp`) all meet `>= 48.dp`. Contrast on amber `attentionInk` (#8A5A00) on `attentionTint` (#FFF4E0) = 5.6:1.

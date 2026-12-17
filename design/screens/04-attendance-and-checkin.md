@@ -33,3 +33,9 @@
 | Primary CTA | Check in / Check out | تسجيل الحضور / تسجيل الانصراف |
 | Views | Calendar / By person | التقويم / حسب الموظف |
 | Pending | Pending HR review (not counted yet) | بانتظار مراجعة الموارد البشرية (غير محتسب بعد) |
+
+## Arabic / RTL & Accessibility
+- **RTL mirroring:** `FiveHrWizardStepper` progress bar fills from right to left in Arabic; step connectors run start-to-end. `FiveHrSegmentedControl` (`Calendar` / `By person`) thumb glides smoothly in RTL. Camera preview and live face oval never mirror; Cancel button sits at logical start (`48.dp`).
+- **Cairo type & numerals:** Arabic labels and check-in guidance use Cairo (`16sp` body, `14sp` hints). 24-hour times (`09:04`, `17:30`), durations (`8h 26m`), and dates always render tabular Latin digits `0-9` (`tnum, lnum`).
+- **TalkBack & semantics:** Live check-in status announces state and time together (`Checked in at 09:04, Present`). Pending HR punches explicitly announce `not counted yet` / `غير محتسب بعد`. Camera SDK guidance announces step changes politely; recording indicator announces `Recording` only when SDK is actively recording.
+- **Touch targets & contrast:** Month picker pill, Check in/out (`52.dp`), Cancel during camera opening (`>= 48.dp`), filter chips, and daily log rows (`>= 56.dp`) all clear `48.dp`. White camera surface (#FFFFFF) with `brand` (#0011A8, 11.7:1) guidance and `failed` (#D93A3A, 4.9:1) recording dot.

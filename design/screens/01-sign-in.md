@@ -35,3 +35,9 @@
 | Primary CTA | Sign in | تسجيل الدخول |
 | Google CTA | Continue with Google | المتابعة باستخدام Google |
 | Error | Email or password did not match. Check both and try again. | البريد الإلكتروني أو كلمة المرور غير صحيحة. تأكد منهما وحاول مرة أخرى. |
+
+## Arabic / RTL & Accessibility
+- **RTL mirroring:** Top row mirrors (wordmark stays on start edge and never flips; EN/العربية toggle sits at end). All field labels, placeholders, error messages, and links align to start. Recovery sheet slides vertically (direction-neutral).
+- **Cairo type & numerals:** Arabic uses Cairo at exact V2 sizes (`32sp` title, `16sp` body/inputs, `14sp` hints/errors, `0em` tracking). Email and password inputs stay LTR text-aligned when typing Latin characters; digits in OTP/recovery codes stay Latin `0-9` (`tnum, lnum`).
+- **TalkBack & semantics:** Password visibility icon announces `Show password` / `Hide password` (`إظهار كلمة المرور` / `إخفاء كلمة المرور`). Inline errors set `error(msg)` semantics and `LiveRegionMode.Assertive` on submit failure. Disabled Sign in button announces its `disabledReason`.
+- **Touch targets & contrast:** Language toggle, visibility icon, checkbox row, `Forgot password?` link, and buttons all enforce `>= 48.dp`. Contrast >= 4.5:1: `ink` (#0F1733) on `surface` (#FFFFFF) = 17.5:1; `textQuiet` (#5B6480) on `#FFFFFF` = 5.9:1; `failed` (#D93A3A) on `#FFFFFF` = 4.9:1; white on `brand` (#0011A8) = 11.7:1.

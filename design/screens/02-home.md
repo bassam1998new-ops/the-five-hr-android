@@ -32,3 +32,9 @@ Card order strictly follows `DESIGN.md`: **what this is -> numbers -> what needs
 | Activity group | Today in your company | اليوم في شركتك |
 | Employee CTA | Check in | تسجيل الحضور |
 | Empty CTA | Add employee | إضافة موظف |
+
+## Arabic / RTL & Accessibility
+- **RTL mirroring:** TopBar mirrors (company name at start; Search, Notifications, Dina at end). `FiveHrNumberTiles` flow start-to-end; `FiveHrGroupRow` icon tiles sit at start and trailing chevrons (`chevRight`) mirror. Wordmark, avatars, Dina portrait, and checkmarks never mirror.
+- **Cairo type & numerals:** Greeting (`32sp`), section titles (`22sp`), KPI figures (`26sp` bold), and row titles (`16sp`) switch to Cairo in Arabic (`0em` tracking). Dates (`17 أكتوبر 2026`), counts, and money (`18,450 ج.م`) always render Latin digits `0-9` with `tnum, lnum`.
+- **TalkBack & semantics:** Each KPI tile merges label + value into one node (`Checked in today: 18`). Bell icon announces unread count (`Notifications, 3 unread` / `الإشعارات، 3 غير مقروءة`). Dina button announces `Ask Dina` / `اسأل دينا`. Status dots merge with their word (`Present`) so colour is never sole signal.
+- **Touch targets & contrast:** Every TopBar icon, bottom tab, quick-action button, and grouped row is `>= 48.dp` (rows `>= 56.dp`). High contrast maintained on `#F3F6FC` canvas, `#FFFFFF` cards, and `#FFF4E0` / `#8A5A00` attention badges (5.6:1).

@@ -32,3 +32,9 @@
 | Segments | Live / History | الحالية / السجل |
 | Actions | Approve / Decline | موافقة / رفض |
 | Cancel confirm | Cancel this leave request? | هل تريد إلغاء طلب الإجازة؟ |
+
+## Arabic / RTL & Accessibility
+- **RTL mirroring:** `FiveHrSegmentedControl` (`Live` / `History`), `FiveHrFilterChip` strip, and request rows mirror cleanly. Date picker calendar arrows flip direction in RTL; `FiveHrInlineConfirm` places safe `Keep` and red `Cancel request` side-by-side logically.
+- **Cairo type & numerals:** Arabic copy in Cairo at V2 sizes (`26sp` balance tiles, `16sp` leave type/employee name, `14sp` date range). Day counts and date ranges (`17 أكتوبر - 19 أكتوبر، 3 أيام`) keep Latin digits `0-9` (`tnum, lnum`).
+- **TalkBack & semantics:** Request rows announce requester, leave type, date range, day count, and status word together. Opening `FiveHrInlineConfirm` moves accessibility focus to the safe `Keep` button first. Approve/Decline buttons carry full context (`Approve leave for Sara Ahmed` / `الموافقة على إجازة سارة أحمد`).
+- **Touch targets & contrast:** `Request leave` CTA, segmented pills, filter chips, calendar day cells, and Approve/Decline buttons all enforce `>= 48.dp`. Attention (`#8A5A00` on `#FFF4E0` = 5.6:1), Done (`#205A2B` on `#E7F6EE` = 7.4:1), and Failed (`#86281E` on `#FDECEC` = 7.5:1) exceed AA.

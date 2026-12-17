@@ -31,3 +31,9 @@
 | Upload CTA | Upload document | رفع مستند |
 | Statuses | Valid / Expiring soon / Expired | ساري / ينتهي قريباً / منتهي الصلاحية |
 | Open / Renewal | Open file / Request renewal | فتح الملف / طلب تجديد |
+
+## Arabic / RTL & Accessibility
+- **RTL mirroring:** Search field, filter chips, document rows, and detail metadata rows mirror cleanly. Icon tile sits at start; status dot + mirrored `chevRight` sit at end. `FiveHrInlineConfirm` for delete mirrors button order logically.
+- **Cairo type & numerals:** Arabic document names, categories, and status labels use Cairo (`16sp` title, `14sp` metadata). Expiry dates (`17 أكتوبر 2026`), file sizes (`1.4 MB`), and summary tile counts stay Latin digits `0-9` (`tnum, lnum`).
+- **TalkBack & semantics:** Each row merges document title, owner, expiry date, and status (`Expiring soon` / `ينتهي قريباً`). `Open file` announces file type (`Open PDF file` / `فتح ملف PDF`). `FiveHrInlineConfirm` moves focus to safe `Keep` button on open.
+- **Touch targets & contrast:** Upload CTA, search field, filter chips, document rows (`>= 56.dp`), and detail sheet actions (`Open file`, `Download`, `Request renewal`) all clear `>= 48.dp`. Status tones (`attentionInk` 5.6:1, `failedInk` 7.5:1) exceed AA.

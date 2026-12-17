@@ -43,3 +43,9 @@
 | Language row | Language | اللغة |
 | Access requests | Access requests | طلبات الصلاحيات |
 | Sign out | Sign out | تسجيل الخروج |
+
+## Arabic / RTL & Accessibility
+- **RTL mirroring:** All `FiveHrGroupedList` icon tiles sit at start, labels align to start, and trailing `chevRight` mirrors. `FiveHrSwitch` (52x32) slides toward start when ON in Arabic. `Sign out` `logout` icon mirrors.
+- **Cairo type & numerals:** Section headings (`14sp` bold), row titles (`16sp` bold), and subtitles (`14sp`) use Cairo in Arabic (`0em` tracking). Pending counts, dates, and plan/billing figures keep Latin digits `0-9` (`tnum, lnum`).
+- **TalkBack & semantics:** `FiveHrSwitch` rows merge title + subtitle + `Role.Switch` toggle state so tapping anywhere on the row or switch toggles cleanly and announces `On` / `Off` (`مفعّل` / `متوقف`). Unavailable rows announce `disabled` + `unavailableReason`. Language sheet announces instant RTL switch.
+- **Touch targets & contrast:** Every settings row (`>= 56.dp`), switch (`48.dp` vertical tap area), search icon, and confirmation button meets `>= 48.dp`. `disabledText` (#6B7390) on `surface` (#FFFFFF) = 4.7:1 (passes AA even for muted unavailable explanations).

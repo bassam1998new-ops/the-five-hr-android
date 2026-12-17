@@ -30,3 +30,9 @@
 | Tabs | All / Unread / Updates | الكل / غير مقروءة / التحديثات |
 | Empty | You are all caught up. | لا توجد إشعارات جديدة. |
 | Error | We could not load your notifications. | تعذر تحميل الإشعارات. |
+
+## Arabic / RTL & Accessibility
+- **RTL mirroring:** TopBar back arrow (`hrBack`) mirrors; `Mark all read` and Settings icon sit at trailing edge. Notification icon tiles sit at start; unread dot sits at end. Date group headers align to start.
+- **Cairo type & numerals:** Arabic notification titles and bodies use Cairo (`16sp` title, `14sp` body). Unread badge counts and timestamps (`17 أكتوبر` / `2 h ago`) keep Latin digits `0-9` (`tnum, lnum`).
+- **TalkBack & semantics:** Unread rows explicitly include `Unread` / `غير مقروء` in merged semantics (never rely on the `8.dp` blue dot alone). `Mark all read` announces updated state politely when pressed and announces `disabledReason` when 0 unread.
+- **Touch targets & contrast:** Back button, `Mark all read`, Settings gear, tab items, and every notification row (`>= 56.dp`) enforce `>= 48.dp`. Unread title `ink` (#0F1733, 17.5:1) vs read `text` (#2B3350, 12.6:1) both exceed AAA.

@@ -34,3 +34,9 @@
 | Groups | Preferences / Permissions / Memory / Usage | التفضيلات / الصلاحيات / الذاكرة / الاستخدام |
 | Haptics | Typing sound / Send vibration | صوت الكتابة / اهتزاز الإرسال |
 | Reset | Reset my Dina preferences | إعادة ضبط إعدادات دينا |
+
+## Arabic / RTL & Accessibility
+- **RTL mirroring:** TopBar back arrow mirrors; `FiveHrDinaPortrait` never mirrors. All `FiveHrGroupedList` rows, `FiveHrSwitch` travel (52x32), and `FiveHrFillBar` progress origin (fills right-to-left in AR) mirror automatically.
+- **Cairo type & numerals:** Arabic section headers and preference labels use Cairo (`16sp` item, `14sp` quiet). Credit meter numbers (`120 / 500`) and dates keep tabular Latin digits `0-9` (`tnum, lnum`).
+- **TalkBack & semantics:** Toggle rows merge label, description, and `Role.Switch` state (`Send vibration, Off` / `اهتزاز الإرسال، متوقف`). Credit meter announces exact count and percentage (`120 of 500 credits used`). Reset dialog moves focus to safe `Cancel` button first.
+- **Touch targets & contrast:** Back button, every settings row (`>= 56.dp`), switches (`48.dp` hit area), memory delete triggers, and `Reset my Dina preferences` all enforce `>= 48.dp`. High contrast maintained across `#F2F2F7` groups and `#FFFFFF` rows.

@@ -30,3 +30,9 @@
 | Download CTA | Download PDF | تحميل PDF |
 | Help CTA | Ask about this payslip | استفسار عن هذا الكشف |
 | Unavailable | This payslip is not available. | كشف المرتب هذا غير متاح. |
+
+## Arabic / RTL & Accessibility
+- **RTL mirroring:** TopBar back arrow mirrors; Download/Share icon sits at trailing edge. `FiveHrNumberTiles` flow start-to-end; earnings and deductions rows place line-item label at start and tabular amount at end.
+- **Cairo type & numerals:** Arabic headings and line items use Cairo (`26sp` net pay, `16sp` items, `14sp` metadata). Every monetary amount (`18,450 ج.م`, `- 900 ج.م`) and date uses tabular Latin digits `0-9` (`tnum, lnum`) with LTR bidi isolation on signed amounts.
+- **TalkBack & semantics:** Each earnings/deductions row merges label and full spoken currency (`Base salary: 16,000 Egyptian pounds` / `الراتب الأساسي: 16,000 جنيه مصري`). `Download PDF` announces download progress and completion via `LiveRegionMode.Polite`.
+- **Touch targets & contrast:** Back button, TopBar Share/Download icon, `Download PDF` (`52.dp`), and `Ask about this payslip` (`48.dp`) all meet `>= 48.dp`. `ink` (#0F1733, 17.5:1) and `failedInk` (#86281E, 7.5:1) ensure crisp readability at up to 2.0x fontScale.

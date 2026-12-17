@@ -39,3 +39,9 @@
 | Add CTA | Add employee | إضافة موظف |
 | Tabs | Overview / Attendance / Leave / Payroll / Documents | نظرة عامة / الحضور / الإجازات / الرواتب / المستندات |
 | Denied | You do not have access to People. | لا تملك صلاحية الوصول إلى الموظفين. |
+
+## Arabic / RTL & Accessibility
+- **RTL mirroring:** TopBar back arrow (`hrBack`) and row chevrons (`chevRight`) mirror. Search icon sits at start of `FiveHrSearchField`; filter chips scroll right-to-left. Definition rows place label at start and value at end; `FiveHrTabs` scroll start-to-end.
+- **Cairo type & numerals:** Arabic directory uses Cairo (`22sp` header, `16sp` employee names, `14sp` roles/metadata). Employee codes (`DEMO-001`) stay in `Spline Sans Mono` (`monoData`) with LTR Latin digits `0-9`; phone numbers (`+20 10 1234 5678`) use LTR bidi isolation so `+` stays on the left.
+- **TalkBack & semantics:** Directory rows merge avatar description, name, role, and status into one focusable node. Filter chips announce selected state (`Selected, Needs setup`). Unavailable tabs remain focusable and announce their `disabledReason`. Absent fields read `Not set` / `غير محدد` instead of blank.
+- **Touch targets & contrast:** Back button, overflow menu, filter chips, tab items, phone/email actions, and `Show more` all enforce `>= 48.dp`. `doneInk` (#205A2B) on `doneTint` (#E7F6EE) = 7.4:1; `infoInk` (#1D4980) on `infoTint` (#E9F1FB) = 7.9:1.
