@@ -114,6 +114,36 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
             "settings"->stringResource(R.string.review_settings)
             else->stringResource(R.string.review_dina)
         }
+        val ownChrome = route in setOf("people","attendance","leave","approvals","notifications","profile","documents","dina")
+        if (ownChrome) {
+            val chrome = object : PreviewChrome {
+                @Composable override fun Render(title: String, onBack: (() -> Unit)?,
+                    actions: @Composable RowScope.() -> Unit, content: @Composable () -> Unit) {
+                    FiveHrScreenScaffold(topBar = { FiveHrTopBar(title, onBack ?: {backToRoot()}, actions) },
+                        bottomBar = { FiveHrBottomBar(tabs, route, ::navigate) }, toastHostState = toast) { padding ->
+                        Column(Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Text(stringResource(R.string.foundation_description), style = FiveHrTheme.textStyles.small)
+                            content()
+                        }
+                    }
+                }
+            }
+            CompositionLocalProvider(LocalPreviewChrome provides chrome) {
+                when(route) {
+                    "people" -> PeoplePreview(embedded=true,onExit={backToRoot()})
+                    "attendance" -> AttendancePreview(embedded=true,onExit={backToRoot()},employeeRole=employeeRole)
+                    "leave" -> LeavePreview(employeeRole,noticeTarget)
+                    "approvals" -> ApprovalsPreview(employeeRole,noticeTarget)
+                    "notifications" -> NotificationsPreview(employeeRole,noticeReadMask,{noticeReadMask=it},
+                        onNavigate={id,record->noticeTarget=record;noticeReturn=true;route=id},
+                        onSettings={noticeReturn=true;route="settings"})
+                    "profile" -> ProfilePreview{route="settings"}
+                    "documents" -> DocumentsPreview(employeeRole)
+                    "dina" -> DinaPreview(employeeRole,{route="approvals"},{route="dina-settings"})
+                }
+            }
+        } else {
         FiveHrScreenScaffold(topBar={FiveHrTopBar(title,if(route=="home")null else {{backToRoot()}}){
             if(route=="home"){
                 FiveHrIconButton("search",stringResource(R.string.review_search)){sheet="search"}
@@ -155,17 +185,7 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
                         }
                         PreviewStates(homeState){homeState=it}
                     }
-                    "people"->PeoplePreview(embedded=true,onExit={route="home"})
-                    "attendance"->AttendancePreview(embedded=true,onExit={route="home"},employeeRole=employeeRole)
-                    "leave"->LeavePreview(employeeRole,noticeTarget)
-                    "approvals"->ApprovalsPreview(employeeRole,noticeTarget)
-                    "notifications"->NotificationsPreview(employeeRole,noticeReadMask,{noticeReadMask=it},
-                        onNavigate={id,record->noticeTarget=record;noticeReturn=true;route=id},
-                        onSettings={noticeReturn=true;route="settings"})
-                    "profile"->ProfilePreview{route="settings"}
-                    "documents"->DocumentsPreview(employeeRole)
                     "payroll"->PayrollPreview(employeeRole,noticeTarget)
-                    "dina"->DinaPreview(employeeRole,{route="approvals"},{route="dina-settings"})
                     "dina-settings"->DinaSettingsPreview(employeeRole)
                     "settings"->SettingsPreview(employeeRole,arabic,onLanguage,
                         onRole={employeeRole=it;route="home"},
@@ -176,6 +196,7 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
                     }
                 }
             }
+        }
         }
     }
     if(sheet.isNotBlank()){

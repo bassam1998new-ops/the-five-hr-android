@@ -64,3 +64,19 @@ fun androidx.compose.ui.test.junit4.ComposeTestRule.awaitNode(label: String): an
     waitUntil(20000) { runCatching { onAllNodesWithText(label).fetchSemanticsNodes().size == 1 }.getOrDefault(false) }
     return node
 }
+
+/** Wait for the actual Compose root, then its initial idle frame before using finders.
+ * For activity-owned content, call this after the activity has launched. */
+fun androidx.compose.ui.test.junit4.ComposeTestRule.awaitContentReady() {
+    waitForIdle()
+    waitUntil(20000) {
+        runCatching { onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            .getOrDefault(false)
+    }
+    waitForIdle()
+}
+
+fun androidx.compose.ui.test.junit4.ComposeContentTestRule.setReadyContent(content: @Composable () -> Unit) {
+    setContent(content)
+    awaitContentReady()
+}

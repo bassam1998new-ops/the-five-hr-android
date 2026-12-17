@@ -25,13 +25,11 @@ fun DinaPreview(employeeRole:Boolean,onApprovals:()->Unit,onSettings:()->Unit) {
     var history by rememberSaveable { mutableStateOf(false) }
     var thread by rememberSaveable { mutableStateOf(false) }
     val unavailable=stringResource(R.string.review_not_connected)
+    PreviewScreenFrame(stringResource(R.string.review_dina), actions = {
+        FiveHrIconButton("clock", stringResource(R.string.dina_history)){history=true}
+        FiveHrIconButton("settings", stringResource(R.string.dina_settings_title),onSettings)
+    }) {
     Text(stringResource(R.string.preview_sample_notice),style=FiveHrTheme.textStyles.small)
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
-        Image(painterResource(R.drawable.dina_guide),stringResource(R.string.review_dina),Modifier.size(32.dp).clip(CircleShape))
-        Text(stringResource(R.string.review_dina),Modifier.weight(1f),style=FiveHrTheme.textStyles.sectionTitle)
-        FiveHrIconButton("clock",stringResource(R.string.dina_history)){history=true}
-        FiveHrIconButton("more",stringResource(R.string.dina_settings_title),onSettings)
-    }
     FiveHrGroupedList{
         FiveHrGroupRow(stringResource(R.string.dina_new_chat),onClick={draft="";thread=false;state=PreviewState.Ready})
         FiveHrGroupRow(stringResource(R.string.approval_title),onClick=onApprovals)
@@ -66,6 +64,7 @@ fun DinaPreview(employeeRole:Boolean,onApprovals:()->Unit,onSettings:()->Unit) {
                 unfocusedBorderColor=FiveHrTheme.colors.lineStrong,focusedContainerColor=FiveHrTheme.colors.surface,
                 unfocusedContainerColor=FiveHrTheme.colors.surface))
         FivePrimaryButton(stringResource(R.string.dina_send),{},enabled=false,disabledReason=unavailable)
+    }
     }
     if(history)FiveHrBottomSheet(stringResource(R.string.dina_history),{history=false}){
         FiveHrGroupedList{

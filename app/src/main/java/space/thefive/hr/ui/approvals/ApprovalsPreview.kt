@@ -34,8 +34,9 @@ fun ApprovalsPreview(employeeRole:Boolean,initialRecordId:String?=null) {
     val rows=entries.filter{(!employeeRole||it.id=="DEMO-A1")&&
         (if(employeeRole)bucket==1 else it.bucket==bucket)&&(category==0||it.category==category)}
     val record=if(state==PreviewState.Ready||state==PreviewState.Partial) rows.firstOrNull{it.id==selected} else null
+    PreviewScreenFrame(stringResource(R.string.approval_title)) {
     Text(stringResource(R.string.preview_sample_notice),style=FiveHrTheme.textStyles.small)
-    FiveHrFilterStrip(buckets,bucket){bucket=it;selected=null}
+    FiveHrSegmentedControl(buckets,bucket){bucket=it;selected=null}
     FiveHrFilterStrip(listOf(stringResource(R.string.review_all),stringResource(R.string.review_leave),
         stringResource(R.string.attendance_title),stringResource(R.string.approval_dina_actions),
         stringResource(R.string.approval_access_category),stringResource(R.string.approval_payslip_help)),category){category=it;selected=null}
@@ -52,6 +53,7 @@ fun ApprovalsPreview(employeeRole:Boolean,initialRecordId:String?=null) {
         }
     }
     PreviewStates(state){state=it;selected=null}
+    }
     if(record!=null)FiveHrBottomSheet(stringResource(record.title),{selected=null}){
         Text(stringResource(R.string.approval_sample_meta),style=FiveHrTheme.textStyles.small)
         if(record.category==3&&record.bucket==0){

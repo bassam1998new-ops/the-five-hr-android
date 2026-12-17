@@ -3,6 +3,7 @@ package space.thefive.hr.mobile
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import space.thefive.hr.ui.setReadyContent
 import org.junit.Rule
 import org.junit.Test
 import org.junit.Assert.assertEquals
@@ -18,7 +19,7 @@ class MobileFoundationTest {
         val signOut = mutableStateOf(0)
         val fixture = VerifiedHome("fixture", "fixture@example.invalid", "org", "Fixture",
             "employee", "aal1", mapOf("home" to true, "leave-mine" to true))
-        compose.setContent {
+        compose.setReadyContent {
             TestLocaleTheme {
                 if (account.value) MobileAccountSettings(fixture, { account.value = false }, { signOut.value++ })
                 else MobileHome(fixture, false, {}, {}, { account.value = true }, {}, {})

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onAllNodesWithText
+import space.thefive.hr.ui.setReadyContent
 import org.junit.Rule
 import org.junit.Test
 import space.thefive.hr.ui.TestLocaleTheme
@@ -21,7 +22,7 @@ import space.thefive.hr.ui.testText
 class AttendancePreviewTest {
     @get:Rule val compose = createComposeRule()
     @Test fun previewNeverRecordsAttendance() {
-        compose.setContent {
+        compose.setReadyContent {
             TestLocaleTheme {
                 Column(Modifier.verticalScroll(rememberScrollState())) { AttendancePreview(embedded=true) }
             }

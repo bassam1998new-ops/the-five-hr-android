@@ -7,6 +7,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import space.thefive.hr.ui.setReadyContent
 import org.junit.Rule
 import org.junit.Test
 import space.thefive.hr.ui.TestLocaleTheme
@@ -18,7 +19,7 @@ class LeavePreviewTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun requestFormCannotSendWithoutStaging() {
-        compose.setContent {
+        compose.setReadyContent {
             TestLocaleTheme {
                 Column(Modifier.verticalScroll(rememberScrollState())) { LeavePreview(employeeRole=true) }
             }

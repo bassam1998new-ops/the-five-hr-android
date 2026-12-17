@@ -4,6 +4,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Assert.assertEquals
+import space.thefive.hr.ui.setReadyContent
 import org.junit.Rule
 import org.junit.Test
 import space.thefive.hr.foundation.R
@@ -17,7 +18,7 @@ class FiveStatePanelTest {
     @Test fun statesKeepRowsOnlyWhenReadyOrPartial() {
         val state = mutableStateOf(StatePanelState.Ready)
         val retries = mutableStateOf(0)
-        compose.setContent {
+        compose.setReadyContent {
             TestLocaleTheme {
                 TheFiveHrTheme(reduceMotionOverride = true) {
                     FiveHrStatePanel(state.value, onRetry = { retries.value++ }) {
@@ -46,7 +47,7 @@ class FiveStatePanelTest {
         val state = mutableStateOf(StatePanelState.Empty)
         val grantors = mutableStateOf(emptyList<String>())
         val calls = mutableStateOf(0)
-        compose.setContent {
+        compose.setReadyContent {
             TestLocaleTheme {
                 FiveHrStatePanel(state.value, actionLabel = "Create fixture", onAction = { calls.value++ },
                     grantors = grantors.value, onRequestAccess = { calls.value++ }) {

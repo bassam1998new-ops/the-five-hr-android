@@ -3,6 +3,7 @@ package space.thefive.hr.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -49,6 +50,22 @@ fun FiveGlyph(name: String, modifier: Modifier = Modifier.size(20.dp),
                 "check" -> lines(5f,12f,10f,17f,19f,7f)
                 "search" -> { drawCircle(tint,6f*u,point(10f,10f),style=Stroke(1.8f*u)); lines(15f,15f,21f,21f) }
                 "bell" -> { lines(4f,18f,6f,15f,6f,9f,8f,5f,12f,3f,16f,5f,18f,9f,18f,15f,20f,18f,4f,18f); lines(10f,21f,14f,21f) }
+                "settings" -> {
+                    drawCircle(tint,3.5f*u,point(12f,12f),style=Stroke(1.8f*u))
+                    drawCircle(tint,8f*u,point(12f,12f),style=Stroke(1.8f*u))
+                    lines(12f,1f,12f,4f); lines(12f,20f,12f,23f)
+                    lines(1f,12f,4f,12f); lines(20f,12f,23f,12f)
+                    lines(4f,4f,6f,6f); lines(18f,18f,20f,20f)
+                    lines(4f,20f,6f,18f); lines(18f,6f,20f,4f)
+                }
+                "edit" -> {
+                    lines(4f,16f,15f,5f,19f,9f,8f,20f,3f,21f,4f,16f)
+                    lines(13f,7f,17f,11f); lines(15f,5f,17f,3f,21f,7f,19f,9f)
+                }
+                "camera" -> {
+                    lines(3f,7f,8f,7f,10f,4f,14f,4f,16f,7f,21f,7f,21f,20f,3f,20f,3f,7f)
+                    drawCircle(tint,4f*u,point(12f,13f),style=Stroke(1.8f*u))
+                }
                 "home" -> { lines(3f,11f,12f,3f,21f,11f); lines(6f,9f,6f,21f,18f,21f,18f,9f); lines(10f,21f,10f,15f,14f,15f,14f,21f) }
                 "people" -> { drawCircle(tint,3.5f*u,point(12f,7f),style=Stroke(1.8f*u)); lines(4f,21f,4f,18f,7f,14f,17f,14f,20f,18f,20f,21f) }
                 "clock" -> { drawCircle(tint,9f*u,point(12f,12f),style=Stroke(1.8f*u)); lines(12f,6f,12f,12f,16f,14f) }
@@ -64,11 +81,28 @@ fun FiveGlyph(name: String, modifier: Modifier = Modifier.size(20.dp),
 }
 
 @Composable
-fun FiveHrIconButton(glyph: String, description: String, onClick: () -> Unit) {
-    IconButton(onClick, modifier = Modifier.size(48.dp).semantics { contentDescription = description }) {
-        androidx.compose.foundation.layout.Box(Modifier.size(24.dp), contentAlignment=Alignment.Center) {
-            FiveGlyph(glyph,Modifier.size(24.dp))
+fun FiveHrIconButton(glyph: String, description: String, onClick: () -> Unit) =
+    FiveHrIconButton(glyph, description, onClick, enabled = true)
+
+@Composable
+fun FiveHrIconButton(glyph: String, description: String, onClick: () -> Unit,
+    enabled: Boolean, modifier: Modifier = Modifier) {
+    IconButton(onClick, enabled = enabled,
+        modifier = modifier.size(48.dp).semantics { contentDescription = description }) {
+        Box(Modifier.size(24.dp), contentAlignment=Alignment.Center) {
+            FiveGlyph(glyph,Modifier.size(24.dp),tint=if(enabled) FiveHrTheme.colors.ink else FiveHrTheme.colors.disabledText)
         }
+    }
+}
+
+@Composable
+fun FiveHrTopBarAction(label: String, onClick: () -> Unit, enabled: Boolean = true) {
+    TextButton(onClick = onClick, enabled = enabled,
+        modifier = Modifier.widthIn(max = 144.dp).heightIn(min = 48.dp),
+        shape = FiveHrTheme.shapes.control,
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
+        Text(label, style = FiveHrTheme.textStyles.smallBold,
+            color = if(enabled) FiveHrTheme.colors.brand else FiveHrTheme.colors.disabledText)
     }
 }
 
@@ -94,7 +128,8 @@ fun FiveHrTopBar(title: String, onBack: (() -> Unit)? = null,
         Row(Modifier.fillMaxWidth().heightIn(min=FiveHrSpacing.TopBarHeight).padding(horizontal=8.dp),
             verticalAlignment=Alignment.CenterVertically) {
             if(onBack!=null) FiveHrIconButton("back", fiveHrStringResource(R.string.people_back),onBack)
-            Text(title,Modifier.weight(1f).padding(start=8.dp),style=FiveHrTheme.textStyles.itemTitle)
+            Text(title,Modifier.weight(1f).padding(start=8.dp),style=FiveHrTheme.textStyles.itemTitle,
+                maxLines=2, overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             actions()
         }
         HorizontalDivider(color=FiveHrTheme.colors.line)

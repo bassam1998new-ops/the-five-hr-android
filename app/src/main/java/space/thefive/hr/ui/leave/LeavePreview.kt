@@ -46,9 +46,11 @@ fun LeavePreview(employeeRole:Boolean,initialRecordId:String?=null) {
     fun newForm(){kind=0;start=null;end=null;note="";sheet="new"}
     val days=if(start!=null&&end!=null)ChronoUnit.DAYS.between(Instant.ofEpochMilli(start!!).atZone(ZoneOffset.UTC).toLocalDate(),
         Instant.ofEpochMilli(end!!).atZone(ZoneOffset.UTC).toLocalDate())+1 else null
+    PreviewScreenFrame(stringResource(R.string.review_leave), actions = {
+        if(state == PreviewState.Ready || state == PreviewState.Partial) FiveHrTopBarAction(stringResource(R.string.review_request_leave), {newForm()})
+    }) {
     Text(stringResource(R.string.preview_sample_notice),style=FiveHrTheme.textStyles.small)
-    if(state == PreviewState.Ready || state == PreviewState.Partial) FivePrimaryButton(stringResource(R.string.review_request_leave),{newForm()})
-    FiveHrFilterStrip(listOf(stringResource(R.string.leave_live),stringResource(R.string.leave_history)),history){history=it}
+    FiveHrSegmentedControl(listOf(stringResource(R.string.leave_live),stringResource(R.string.leave_history)),history){history=it}
     FiveHrStatePanel(state, message = when(state) { PreviewState.Empty, PreviewState.Zero -> stringResource(R.string.leave_empty); PreviewState.NoAccess -> stringResource(R.string.preview_access_explanation); else -> null }, onRetry = {state=PreviewState.Ready}, actionLabel = if(employeeRole) stringResource(R.string.review_request_leave) else null, onAction = if(employeeRole) {{newForm()}} else null){
         FiveHrNumberTiles(if(employeeRole)listOf(
             stringResource(R.string.leave_annual_left) to "12",
@@ -74,6 +76,7 @@ fun LeavePreview(employeeRole:Boolean,initialRecordId:String?=null) {
         }
     }
     PreviewStates(state){state=it}
+    }
     if(sheet=="new")FiveHrBottomSheet(stringResource(R.string.review_request_leave),{closeForm()}){
         FiveHrSelectField(stringResource(R.string.leave_type),kinds,kind){kind=it}
         val dateLabel=if(start!=null&&end!=null)

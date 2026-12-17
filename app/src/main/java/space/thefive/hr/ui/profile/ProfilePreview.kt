@@ -32,11 +32,19 @@ fun ProfilePreview(onSettings:()->Unit) {
     fun reset(){name=sample;phone="";emergency="";emergencyPhone="";address="";editing=false;discard=false}
     fun close(){if(name!=sample||phone.isNotBlank()||emergency.isNotBlank()||emergencyPhone.isNotBlank()||address.isNotBlank())discard=true else reset()}
     BackHandler(editing){close()}
+    PreviewScreenFrame(stringResource(R.string.profile_title), onBack = if(editing) {{close()}} else null, actions = {
+        if(!editing && (state == PreviewState.Ready || state == PreviewState.Partial))
+            FiveHrIconButton("edit", stringResource(R.string.profile_edit)) {reset();editing=true}
+    }) {
     Text(stringResource(R.string.preview_sample_notice),style=FiveHrTheme.textStyles.small)
     FiveHrStatePanel(state, message = when(state) { PreviewState.Empty, PreviewState.Zero -> stringResource(R.string.profile_unlinked); PreviewState.NoAccess -> stringResource(R.string.preview_access_explanation); else -> null }, onRetry = {state=PreviewState.Ready}, actionLabel = stringResource(R.string.state_contact_hr), onAction = {contactHr = true}){
         FiveCard {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                FiveHrAvatar(sample,64.dp)
+                Box {
+                    FiveHrAvatar(sample,64.dp)
+                    if(editing) FiveHrIconButton("camera", stringResource(R.string.profile_photo), {}, enabled=false,
+                        modifier=Modifier.align(Alignment.BottomEnd).offset(x=8.dp,y=8.dp))
+                }
                 Column(Modifier.weight(1f)){
                     Text(sample,style=FiveHrTheme.textStyles.sectionTitle)
                     Text(stringResource(R.string.people_operations))
@@ -44,8 +52,7 @@ fun ProfilePreview(onSettings:()->Unit) {
                     FiveHrStatusDot(stringResource(R.string.people_active))
                 }
             }
-            if(editing)FiveSecondaryButton(stringResource(R.string.profile_photo),{},enabled=false,disabledReason=unavailable)
-            else FivePrimaryButton(stringResource(R.string.profile_edit),{reset();editing=true})
+            if(editing)Text(unavailable,style=FiveHrTheme.textStyles.small)
         }
         if(editing) FiveCard{
             FiveField(stringResource(R.string.profile_name),name,{name=it},error=if(name.isBlank())stringResource(R.string.profile_name_required)else null)
@@ -64,6 +71,7 @@ fun ProfilePreview(onSettings:()->Unit) {
         FiveSecondaryButton(stringResource(R.string.review_settings),onSettings)
     }
     PreviewStates(state){state=it;if(editing)reset()}
+    }
     if(contactHr) FiveHrBottomSheet(stringResource(R.string.state_contact_hr), {contactHr=false}) { Text(stringResource(R.string.state_contact_hr_detail)) }
     if(discard)FiveHrAlertDialog(onDismissRequest={discard=false},title={Text(stringResource(R.string.leave_discard))},
         confirmButton={TextButton(onClick={reset()}){Text(stringResource(R.string.leave_discard_action))}},

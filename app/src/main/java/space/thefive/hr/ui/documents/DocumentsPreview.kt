@@ -37,8 +37,11 @@ fun DocumentsPreview(employeeRole:Boolean) {
             (filter==0||filter<=2&&it.status==filter||filter>=3&&it.category==filter)
     }
     val selected=visible.firstOrNull{it.id==sheet}
+    PreviewScreenFrame(stringResource(if(employeeRole) R.string.doc_mine else R.string.doc_title), actions = {
+        if(!employeeRole && (state == PreviewState.Ready || state == PreviewState.Partial))
+            FiveHrTopBarAction(stringResource(R.string.doc_upload), {sheet="upload"})
+    }) {
     Text(stringResource(R.string.preview_sample_notice),style=FiveHrTheme.textStyles.small)
-    if(!employeeRole && (state == PreviewState.Ready || state == PreviewState.Partial)) FivePrimaryButton(stringResource(R.string.doc_upload),{sheet="upload"})
     FiveHrStatePanel(state, message = when(state) { PreviewState.Empty, PreviewState.Zero -> stringResource(R.string.doc_empty); PreviewState.NoAccess -> stringResource(R.string.preview_access_explanation); else -> null }, onRetry = {state=PreviewState.Ready}, actionLabel = if(!employeeRole) stringResource(R.string.people_clear) else null, onAction = if(!employeeRole) {{query="";filter=0;state=PreviewState.Ready}} else null){
         if(!employeeRole){
             FiveHrNumberTiles(listOf(stringResource(R.string.doc_total) to "3",statuses[1] to "1",statuses[2] to "1",stringResource(R.string.doc_pending) to "0"))
@@ -59,6 +62,7 @@ fun DocumentsPreview(employeeRole:Boolean) {
         }
     }
     PreviewStates(state){state=it;sheet=""}
+    }
     if(sheet=="upload"&&!employeeRole)FiveHrBottomSheet(stringResource(R.string.doc_upload),{sheet=""}){
         FiveHrSelectField(stringResource(R.string.doc_type),listOf(stringResource(R.string.doc_contract),stringResource(R.string.doc_id)),type){type=it}
         FiveHrSelectField(stringResource(R.string.people_title),listOf(stringResource(R.string.people_sample_one),stringResource(R.string.people_sample_two)),owner){owner=it}

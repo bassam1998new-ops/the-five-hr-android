@@ -15,6 +15,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertEquals
+import space.thefive.hr.ui.setReadyContent
 import org.junit.Rule
 import org.junit.Test
 
@@ -23,7 +24,7 @@ class FiveControlsTest {
 
     @Test fun primaryActionInvokesCallback() {
         val clicks = mutableStateOf(0)
-        compose.setContent {
+        compose.setReadyContent {
             TestLocaleTheme {
                 FivePrimaryButton(label = "Continue", onClick = { clicks.value++ })
             }
@@ -34,7 +35,7 @@ class FiveControlsTest {
 
     @Test fun busyButtonExposesFeedbackAndCannotRepeatAction() {
         val clicks = mutableStateOf(0)
-        compose.setContent {
+        compose.setReadyContent {
             TestLocaleTheme {
                 FiveSecondaryButton("Save", { clicks.value++ }, status = ButtonFeedbackStatus.Busy, tinted = true)
             }
@@ -45,7 +46,7 @@ class FiveControlsTest {
     }
 
     @Test fun disabledActionExplainsWhyAndFieldErrorStaysVisible() {
-        compose.setContent {
+        compose.setReadyContent {
             TestLocaleTheme {
                 FiveCard {
                     FiveSecondaryButton(label = "Save", onClick = {}, enabled = false,

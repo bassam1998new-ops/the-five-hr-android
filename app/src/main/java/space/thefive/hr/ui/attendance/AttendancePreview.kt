@@ -31,13 +31,13 @@ fun AttendancePreview(embedded:Boolean=false,onExit:()->Unit={},employeeRole:Boo
     if(!open){FiveSecondaryButton(stringResource(R.string.attendance_title),{open=true});return}
     val months=listOf(stringResource(R.string.att_month_oct),stringResource(R.string.att_month_sep),stringResource(R.string.att_month_aug))
     val unavailable=stringResource(R.string.attendance_unavailable)
-    Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
-        if(!embedded||checkin) FiveHrTopBar(stringResource(if(checkin) R.string.attendance_checkin else R.string.attendance_title),{back()})
+    PreviewScreenFrame(stringResource(if(checkin) R.string.attendance_checkin else R.string.attendance_title), {back()}, actions = {
+        if(!checkin) FiveHrTopBarAction(months[month], {sheet="month"})
+    }) {
         Text(stringResource(R.string.preview_sample_notice),style=FiveHrTheme.textStyles.small)
         if(!checkin){
-            FiveHrSelectField(stringResource(R.string.att_month),months,month){month=it}
             if(!employeeRole){
-                FiveHrFilterStrip(listOf(stringResource(R.string.att_calendar),stringResource(R.string.att_by_person)),view){view=it}
+                FiveHrSegmentedControl(listOf(stringResource(R.string.att_calendar),stringResource(R.string.att_by_person)),view){view=it}
                 FiveField(stringResource(R.string.people_search),query,{query=it})
                 FiveHrFilterStrip(listOf(stringResource(R.string.review_all),stringResource(R.string.att_review),stringResource(R.string.att_evidence),stringResource(R.string.att_absent)),filter){filter=it}
             }
@@ -93,7 +93,12 @@ fun AttendancePreview(embedded:Boolean=false,onExit:()->Unit={},employeeRole:Boo
         }
         PreviewStates(state){state=it;if(it!=PreviewState.Ready&&it!=PreviewState.Partial)method=0}
     }
-    if(sheet!="") FiveHrBottomSheet(stringResource(if(sheet=="gps")R.string.att_recovery else R.string.att_camera_explanation),{sheet=""}){
+    if(sheet=="month") FiveHrBottomSheet(stringResource(R.string.att_month), {sheet=""}) {
+        months.forEachIndexed { index, label ->
+            FiveHrGroupRow(label, onClick={month=index;sheet=""}, end={if(index==month) FiveGlyph("check")})
+        }
+    }
+    else if(sheet!="") FiveHrBottomSheet(stringResource(if(sheet=="gps")R.string.att_recovery else R.string.att_camera_explanation),{sheet=""}){
         if(sheet=="gps"){
             Text(stringResource(R.string.att_location_unverified))
             FiveSecondaryButton(stringResource(R.string.att_retry_gps),{},enabled=false,disabledReason=unavailable)

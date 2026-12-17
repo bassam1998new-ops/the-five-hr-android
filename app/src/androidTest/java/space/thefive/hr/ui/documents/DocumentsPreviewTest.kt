@@ -6,6 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import space.thefive.hr.ui.setReadyContent
 import org.junit.Rule
 import org.junit.Test
 import space.thefive.hr.ui.TestLocaleTheme
@@ -15,7 +16,7 @@ import space.thefive.hr.ui.awaitNode
 class DocumentsPreviewTest {
     @get:Rule val compose=createComposeRule()
     @Test fun employeeCannotUploadOrDelete(){
-        compose.setContent { TestLocaleTheme {
+        compose.setReadyContent { TestLocaleTheme {
             Column(Modifier.verticalScroll(rememberScrollState())){DocumentsPreview(true)}
         } }
         compose.onNodeWithText(testText(R.string.doc_upload)).assertDoesNotExist()

@@ -31,13 +31,16 @@ fun NotificationsPreview(employeeRole:Boolean,readMask:Int,onReadMask:(Int)->Uni
     val visible=notices.filter{!employeeRole||it.index!=1}
     val unread=visible.count{readMask and (1 shl it.index)==0}
     val rows=visible.filter{tab==0||tab==1&&readMask and (1 shl it.index)==0||tab==2&&it.update}
+    PreviewScreenFrame(stringResource(R.string.review_notifications), actions = {
+        if(state == PreviewState.Ready || state == PreviewState.Partial)
+            FiveHrTopBarAction(stringResource(R.string.notice_mark_all), {
+                onReadMask(visible.fold(readMask){mask,item->mask or (1 shl item.index)})
+            }, enabled = unread > 0)
+        FiveHrIconButton("settings", stringResource(R.string.notice_settings), onSettings)
+    }) {
     Text(stringResource(R.string.preview_sample_notice),style=FiveHrTheme.textStyles.small)
     FiveHrTabs(listOf(stringResource(R.string.review_all),stringResource(R.string.notice_unread)+" ("+unread+")",
         stringResource(R.string.notice_updates)),tab){tab=it}
-    if(state == PreviewState.Ready || state == PreviewState.Partial) FiveSecondaryButton(stringResource(R.string.notice_mark_all),{
-        onReadMask(visible.fold(readMask){mask,item->mask or (1 shl item.index)})
-    },enabled=unread>0,disabledReason=if(unread==0)stringResource(R.string.notice_caught_up) else null)
-    FiveSecondaryButton(stringResource(R.string.notice_settings),onSettings)
     FiveHrStatePanel(state, message = when(state) { PreviewState.Empty, PreviewState.Zero -> stringResource(R.string.notice_caught_up); PreviewState.Error -> stringResource(R.string.notice_load_error); PreviewState.NoAccess -> stringResource(R.string.preview_access_explanation); else -> null }, onRetry = {state=PreviewState.Ready}){
         if(rows.isEmpty()) FiveHrStatePanel(PreviewState.Zero, stringResource(R.string.notice_caught_up))
         else listOf(false,true).forEach{older->
@@ -62,6 +65,7 @@ fun NotificationsPreview(employeeRole:Boolean,readMask:Int,onReadMask:(Int)->Uni
         }
     }
     PreviewStates(state){state=it}
+    }
     if(updateOpen)FiveHrBottomSheet(stringResource(R.string.notice_update_title),{updateOpen=false}){
         Text(stringResource(R.string.notice_update_body))
     }

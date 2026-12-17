@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollTo
+import space.thefive.hr.ui.awaitContentReady
 import org.junit.Rule
 import org.junit.Test
 import space.thefive.hr.foundation.MainActivity
@@ -24,6 +25,7 @@ class EntryHomeTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun localEntryRejectsMissingDataThenOpensHome() {
+        compose.awaitContentReady()
         val arabic = compose.activity.resources.configuration.locales[0].language == "ar"
         if (arabic != (testLocale().language == "ar")) compose.onNodeWithText(if(arabic) "EN" else "\u0627\u0644\u0639\u0631\u0628\u064a\u0629").performClick()
         fun text(id: Int) = testText(id)

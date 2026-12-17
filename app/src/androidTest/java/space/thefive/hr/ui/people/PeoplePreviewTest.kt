@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import space.thefive.hr.ui.setReadyContent
 import org.junit.Rule
 import org.junit.Test
 import space.thefive.hr.ui.TestLocaleTheme
@@ -21,7 +22,7 @@ class PeoplePreviewTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun searchesAndOpensSampleProfile() {
-        compose.setContent {
+        compose.setReadyContent {
             TestLocaleTheme {
                 Column(Modifier.verticalScroll(rememberScrollState())) { PeoplePreview() }
             }

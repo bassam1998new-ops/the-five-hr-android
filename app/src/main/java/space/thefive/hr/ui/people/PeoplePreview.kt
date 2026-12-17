@@ -44,8 +44,7 @@ fun PeoplePreview(embedded:Boolean=false,onExit:()->Unit={},canViewPayroll:Boole
             (department==0||dept==departments[department]) &&
             (filter==0||filter==1&&it.status==1||filter==2&&it.status==1||filter==3&&it.status==2)
     }
-    Column(verticalArrangement=Arrangement.spacedBy(FiveHrSpacing.Space3)){
-        if(!embedded||record!=null) FiveHrTopBar(if(record==null)stringResource(R.string.people_title) else stringResource(record.name),{back()})
+    PreviewScreenFrame(if(record==null)stringResource(R.string.people_title) else stringResource(record.name), {back()}) {
         Text(stringResource(R.string.preview_sample_notice),style=FiveHrTheme.textStyles.small)
         if(record==null && state in listOf(PreviewState.Ready,PreviewState.Partial)){
             FiveHrNumberTiles(listOf(stringResource(R.string.review_active_employees) to "1",

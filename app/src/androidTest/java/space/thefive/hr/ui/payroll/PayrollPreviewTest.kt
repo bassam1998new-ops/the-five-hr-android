@@ -6,6 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import space.thefive.hr.ui.setReadyContent
 import org.junit.Rule
 import org.junit.Test
 import space.thefive.hr.ui.TestLocaleTheme
@@ -13,7 +14,7 @@ import space.thefive.hr.ui.testText
 class PayrollPreviewTest {
     @get:Rule val compose=createComposeRule()
     @Test fun employeeSeesOwnSamplePayslip(){
-        compose.setContent { TestLocaleTheme {
+        compose.setReadyContent { TestLocaleTheme {
             Column(Modifier.verticalScroll(rememberScrollState())){PayrollPreview(true)}
         } }
         compose.onNodeWithText(testText(R.string.pay_breakdown)).performScrollTo().performClick()
