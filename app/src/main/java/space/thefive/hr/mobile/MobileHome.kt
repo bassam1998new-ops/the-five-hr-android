@@ -74,7 +74,7 @@ internal fun MobileHome(verified: VerifiedHome, arabic: Boolean, onLanguage: () 
                     FiveCard { Text(stringResource(R.string.mobile_no_sections)) }
                 }
             } else {
-                FiveCard { Text(stringResource(R.string.mobile_home_denied), color = FiveHrTheme.colors.failed) }
+                FiveHrStatePanel(StatePanelState.NoAccess, stringResource(R.string.mobile_home_denied))
             }
             FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), onRefresh, tinted = true)
         }

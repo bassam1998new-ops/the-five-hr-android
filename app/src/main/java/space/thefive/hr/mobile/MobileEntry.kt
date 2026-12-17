@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -124,17 +125,16 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         if (session == null) {
             FiveCard { Text(stringResource(R.string.mobile_config_error)); Text(stringResource(R.string.mobile_config_detail)) }
         } else if (busy) {
-            CircularProgressIndicator()
-            Text(stringResource(R.string.mobile_connecting))
+            FiveHrStatePanel(StatePanelState.Loading, stringResource(R.string.mobile_connecting))
         } else if (home == null) {
             Text(stringResource(R.string.review_sign_in), style = FiveHrTheme.textStyles.screenTitle)
             Text(stringResource(R.string.mobile_staging), style = FiveHrTheme.textStyles.small)
             if (message != 0) Text(stringResource(message), color = FiveHrTheme.colors.failed)
             FiveCard {
                 FiveField(stringResource(R.string.preview_email), email, { email = it },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next))
                 FiveField(stringResource(R.string.review_password), password, { password = it },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                     visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingContent = { FiveHrIconButton(if (show) "eye-off" else "eye",
                         stringResource(if (show) R.string.review_hide_password else R.string.review_show_password)) { show = !show } })
@@ -168,10 +168,11 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
     if (showRecovery) FiveHrBottomSheet(stringResource(R.string.review_forgot), { showRecovery = false }) {
         Text(stringResource(R.string.foundation_recovery_web))
     }
-    if (confirmSignOut && session != null) FiveHrAlertDialog(onDismissRequest = { confirmSignOut = false },
-        title = { Text(stringResource(R.string.settings_signout)) },
-        text = { Text(stringResource(R.string.mobile_signout_question)) },
-        confirmButton = { TextButton(onClick = {
+    if (confirmSignOut && session != null) FiveHrDangerConfirm(title = stringResource(R.string.settings_signout),
+        question = stringResource(R.string.mobile_signout_question),
+        confirmLabel = stringResource(R.string.settings_signout),
+        keepLabel = stringResource(R.string.att_cancel), onKeep = { confirmSignOut = false },
+        onConfirm = {
             confirmSignOut = false; busy = true; showLeave = false; showApprovals = false; showAccountSettings = false; home = null; email = ""; password = ""
             scope.launch {
                 try {
@@ -181,6 +182,5 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                 catch (_: Exception) { message = R.string.mobile_revocation_unknown }
                 finally { busy = false }
             }
-        }) { Text(stringResource(R.string.settings_signout)) } },
-        dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text(stringResource(R.string.att_cancel)) } })
+        })
 }

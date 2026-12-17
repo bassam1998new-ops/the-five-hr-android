@@ -28,7 +28,7 @@ internal fun MobileAccountSettings(verified: VerifiedHome, onBack: () -> Unit, o
             }
             FiveHrGroupedList(stringResource(R.string.foundation_account_settings)) {
                 FiveHrGroupRow(stringResource(R.string.settings_signout), onClick = onSignOut,
-                    start = { FiveGlyph("lock") })
+                    start = { FiveGlyph("lock", tint = FiveHrTheme.colors.failed) })
             }
         }
     }
