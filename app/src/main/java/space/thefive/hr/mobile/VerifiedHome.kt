@@ -38,6 +38,7 @@ internal data class VerifiedHome(val userId: String, val email: String, val work
         (it == HomeSection.Leave && capabilities["leave-mine"] == true) }
 }
 internal enum class HomeSection(val key: String, val label: Int, val glyph: String) {
+    Documents("documents", R.string.mobile_documents_title, "file"),
     People("people", R.string.people_title, "people"),
     Attendance("fingerprint", R.string.attendance_title, "clock"),
     Leave("leaves", R.string.review_leave, "clock"),
