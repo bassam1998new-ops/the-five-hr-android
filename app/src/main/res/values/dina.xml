@@ -1,0 +1,36 @@
+<resources>
+    <string name="dina_history">History</string>
+    <string name="dina_settings_title">Dina settings</string>
+    <string name="dina_new_chat">New chat</string>
+    <string name="dina_welcome">Welcome to Dina</string>
+    <string name="dina_welcome_body">Explore the local preview. Dina is not connected to company data.</string>
+    <string name="dina_suggest_attendance">Show attendance</string>
+    <string name="dina_suggest_leave">Show my leave</string>
+    <string name="dina_suggest_pay">Show payroll</string>
+    <string name="dina_suggest_people">Show employees</string>
+    <string name="dina_example_question">Show my attendance (example)</string>
+    <string name="dina_example_notice">Example thread only. No AI response has been generated.</string>
+    <string name="dina_input">Ask Dina about people, attendance, leave, or payroll...</string>
+    <string name="dina_send">Send message</string>
+    <string name="dina_example_thread">Sample attendance thread</string>
+    <string name="dina_no_settings">No preferences available</string>
+    <string name="dina_preferences">Preferences</string>
+    <string name="dina_language">Response language</string>
+    <string name="dina_focus">Focus record</string>
+    <string name="dina_typing">Typing sound</string>
+    <string name="dina_vibration">Send vibration</string>
+    <string name="dina_permissions">Permissions</string>
+    <string name="dina_permissions_read">Session permissions</string>
+    <string name="dina_confirm_rule">HR and payroll changes require human confirmation.</string>
+    <string name="dina_memory">Memory</string>
+    <string name="dina_manage_memory">Manage saved memories</string>
+    <string name="dina_company_knowledge">Company knowledge</string>
+    <string name="dina_usage">Usage</string>
+    <string name="dina_usage_sample">120 / 500 (sample)</string>
+    <string name="dina_limit">Monthly limit is managed by the Owner.</string>
+    <string name="dina_reset">Reset my Dina preferences</string>
+    <string name="dina_auto">Auto (follow app)</string>
+    <string name="dina_no_memory">No saved memories in this preview.</string>
+    <string name="dina_reset_local">Reset the local preview preferences only?</string>
+    <string name="dina_reset_action">Reset</string>
+</resources>

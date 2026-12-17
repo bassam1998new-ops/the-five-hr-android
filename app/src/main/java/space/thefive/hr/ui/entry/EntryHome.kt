@@ -26,6 +26,8 @@ import space.thefive.hr.ui.notifications.NotificationsPreview
 import space.thefive.hr.ui.profile.ProfilePreview
 import space.thefive.hr.ui.documents.DocumentsPreview
 import space.thefive.hr.ui.payroll.PayrollPreview
+import space.thefive.hr.ui.dina.DinaPreview
+import space.thefive.hr.ui.dina.DinaSettingsPreview
 import space.thefive.hr.ui.theme.FiveHrTheme
 
 @Composable
@@ -105,6 +107,7 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
             "leave"->stringResource(R.string.review_leave)
             "approvals"->stringResource(R.string.approval_title)
             "notifications"->stringResource(R.string.review_notifications)
+            "dina-settings"->stringResource(R.string.dina_settings_title)
             "profile"->stringResource(R.string.profile_title)
             "documents"->stringResource(if(employeeRole)R.string.doc_mine else R.string.doc_title)
             "settings"->stringResource(R.string.review_settings)
@@ -161,10 +164,13 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
                     "profile"->ProfilePreview{route="settings"}
                     "documents"->DocumentsPreview(employeeRole)
                     "payroll"->PayrollPreview(employeeRole,noticeTarget)
+                    "dina"->DinaPreview(employeeRole,{route="approvals"},{route="dina-settings"})
+                    "dina-settings"->DinaSettingsPreview(employeeRole)
                     "settings"->{
                         Text(title,style=FiveHrTheme.textStyles.screenTitle)
                         FiveCard{
                             FiveSecondaryButton(stringResource(R.string.profile_title),{route="profile"})
+                            FiveSecondaryButton(stringResource(R.string.dina_settings_title),{route="dina-settings"})
                             FiveSecondaryButton(stringResource(if(employeeRole)R.string.doc_mine else R.string.doc_title),{route="documents"})
                             Text(stringResource(R.string.review_sample_role),style=FiveHrTheme.textStyles.itemTitle)
                             FiveHrFilterStrip(listOf(stringResource(R.string.review_hr_role),stringResource(R.string.review_employee_role)),
