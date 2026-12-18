@@ -1,0 +1,120 @@
+package space.thefive.hr.mobile
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import org.json.JSONObject
+import java.time.LocalDate
+import java.time.ZoneOffset
+import space.thefive.hr.foundation.R
+import space.thefive.hr.ui.components.*
+import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
+import space.thefive.hr.ui.theme.FiveHrTheme
+
+internal data class MobileDocument(val id: String, val name: String, val docType: String,
+    val expiresAt: LocalDate?, val status: String)
+internal data class MobileDocumentsPage(val items: List<MobileDocument>, val hasMore: Boolean) {
+    companion object {
+        fun parse(body: String, workplace: String, page: Int): MobileDocumentsPage {
+            val json = JSONObject(body)
+            require(json.get("orgId") == workplace && json.get("page") == page && page in 1..99999)
+            require(json.get("pageSize") == 25)
+            val more = json.get("hasMore") as Boolean
+            val rows = json.getJSONArray("items")
+            require(rows.length() <= 25 && (!more || rows.length() == 25))
+            val items = (0 until rows.length()).map {
+                val row = rows.getJSONObject(it)
+                require(row.keys().asSequence().toSet() == setOf("id","name","docType","expiresAt","status","daysUntil"))
+                val id = row.get("id") as String
+                require(mobilePeopleId.matches(id))
+                val status = row.get("status") as String
+                require(status in setOf("none","valid","expiring","expired"))
+                MobileDocument(id, row.get("name") as String, row.get("docType") as String,
+                    if(row.isNull("expiresAt")) null else LocalDate.parse(row.get("expiresAt") as String), status)
+            }
+            require(items.map { it.id }.distinct().size == items.size)
+            return MobileDocumentsPage(items, more)
+        }
+    }
+}
+
+@Composable
+private fun DocumentStatus(status: String) {
+    val label = when(status) {
+        "expired" -> R.string.mobile_documents_expired
+        "expiring" -> R.string.mobile_documents_expiring
+        "valid" -> R.string.mobile_documents_valid
+        else -> R.string.mobile_documents_no_expiry
+    }
+    val color = when(status) {
+        "expired" -> FiveHrTheme.colors.failed
+        "expiring" -> FiveHrTheme.colors.attention
+        else -> FiveHrTheme.colors.done
+    }
+    FiveHrStatusDot(stringResource(label), color)
+}
+
+@Composable
+internal fun MobileDocuments(session: MobileSession, workplace: String, userId: String,
+    onBack: () -> Unit, onSessionRejected: () -> Unit) {
+    var page by remember(workplace,userId) { mutableIntStateOf(1) }
+    var attempt by remember(workplace,userId) { mutableIntStateOf(0) }
+    var data by remember(workplace,userId,page,attempt) { mutableStateOf<MobileDocumentsPage?>(null) }
+    var loading by remember(workplace,userId,page,attempt) { mutableStateOf(true) }
+    var error by remember(workplace,userId,page,attempt) { mutableIntStateOf(0) }
+    val toast = remember { SnackbarHostState() }
+    val scroll = rememberScrollState()
+    LaunchedEffect(workplace,userId,page,attempt) {
+        try {
+            scroll.scrollTo(0)
+            val response = session.docs(page)
+            when(response.status) {
+                200 -> data = MobileDocumentsPage.parse(response.body,workplace,page)
+                401 -> onSessionRejected()
+                403 -> error = R.string.mobile_access_denied
+                429 -> error = R.string.mobile_rate_limited
+                else -> error = R.string.mobile_unavailable
+            }
+        } catch(e: CancellationException) { throw e }
+        catch(_: Exception) { error = R.string.mobile_unavailable }
+        finally { loading = false }
+    }
+    BackHandler { onBack() }
+    FiveHrScreenScaffold(topBar = { FiveHrTopBar(stringResource(R.string.mobile_documents_title), onBack) },
+        bottomBar = {}, toastHostState = toast) { insets ->
+        Column(Modifier.fillMaxSize().padding(insets).verticalScroll(scroll).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(stringResource(R.string.mobile_documents_read_only), style = FiveHrTheme.textStyles.small)
+            if(loading) FiveHrStatePanel(StatePanelState.Loading, stringResource(R.string.mobile_connecting))
+            else if(error != 0) FiveHrStatePanel(
+                if(error == R.string.mobile_access_denied) StatePanelState.NoAccess else StatePanelState.Error,
+                stringResource(error), onRetry = if(error == R.string.mobile_access_denied) null else {{ attempt++ }})
+            else data?.let { result ->
+                if(result.items.isEmpty()) FiveHrStatePanel(StatePanelState.Empty,stringResource(R.string.mobile_documents_empty))
+                else FiveHrGroupedList {
+                    result.items.forEach { row ->
+                        val date = row.expiresAt?.let {
+                            formatPickerDate(it.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),fiveHrDateLocale(),true)
+                        }
+                        FiveHrGroupRow(row.name, date, end = { DocumentStatus(row.status) },
+                            modifier = Modifier.testTag("mobile-document-" + row.id))
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.SpaceBetween) {
+                    if(page > 1) TextButton(onClick={page--},modifier=Modifier.heightIn(min=48.dp)) { Text(stringResource(R.string.mobile_people_previous)) }
+                    Text(stringResource(R.string.mobile_people_page,page.toString()),style=FiveHrTheme.textStyles.smallBold)
+                    if(result.hasMore && page < 99999) TextButton(onClick={page++},modifier=Modifier.heightIn(min=48.dp)) { Text(stringResource(R.string.mobile_people_next)) }
+                }
+                FiveSecondaryButton(stringResource(R.string.mobile_refresh_access),{attempt++})
+            }
+        }
+    }
+}

@@ -1,0 +1,9 @@
+<resources>
+    <string name="mobile_documents_title">Documents</string>
+    <string name="mobile_documents_read_only">Your documents. Read only.</string>
+    <string name="mobile_documents_empty">No documents yet.</string>
+    <string name="mobile_documents_expired">Expired</string>
+    <string name="mobile_documents_expiring">Expiring soon</string>
+    <string name="mobile_documents_valid">Valid</string>
+    <string name="mobile_documents_no_expiry">No expiry</string>
+</resources>

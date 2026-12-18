@@ -1,0 +1,9 @@
+<resources>
+    <string name="mobile_documents_title">المستندات</string>
+    <string name="mobile_documents_read_only">مستنداتك. للقراءة فقط.</string>
+    <string name="mobile_documents_empty">لا توجد مستندات بعد.</string>
+    <string name="mobile_documents_expired">منتهي الصلاحية</string>
+    <string name="mobile_documents_expiring">ينتهي قريبًا</string>
+    <string name="mobile_documents_valid">ساري</string>
+    <string name="mobile_documents_no_expiry">بلا تاريخ انتهاء</string>
+</resources>

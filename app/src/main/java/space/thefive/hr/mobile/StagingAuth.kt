@@ -51,6 +51,10 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
     override suspend fun approvals(access: String, workplace: String): MobileHttpResult =
         read("/api/mobile/v1/approvals", access, workplace)
 
+    override suspend fun docs(access: String, workplace: String, page: Int): MobileHttpResult {
+        require(page in 1..99999)
+        return read("/api/mobile/v1/documents?page=" + page, access, workplace)
+    }
     override suspend fun people(access: String, workplace: String, page: Int): MobileHttpResult {
         require(page in 1..MOBILE_PEOPLE_MAX_PAGE)
         return read("/api/mobile/v1/people?page=" + page, access, workplace)
