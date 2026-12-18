@@ -23,6 +23,7 @@ internal data class VerifiedHome(val userId: String, val email: String, val work
         }
     }
     val homeAllowed: Boolean get() = capabilities["home"] == true
+    val profileAllowed: Boolean get() = capabilities["profile"] == true
     val roleLabel: Int get() = when(role) {
         "owner", "admin" -> R.string.mobile_role_owner
         "hr", "accountant" -> R.string.mobile_role_hr

@@ -44,6 +44,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
     var rememberMe by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(session != null) }
     var message by remember { mutableIntStateOf(0) }
+    var showProfile by remember { mutableStateOf(false) }
     var showDocuments by remember { mutableStateOf(false) }
     var showPeople by remember { mutableStateOf(false) }
     var showLeave by remember { mutableStateOf(false) }
@@ -86,7 +87,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
 
     fun refreshHome() {
         // Clear old capabilities before rechecking; do not expose stale grants.
-        showDocuments = false; showPeople = false
+        showProfile = false; showDocuments = false; showPeople = false
         showLeave = false
         showApprovals = false
         showAccountSettings = false
@@ -106,6 +107,11 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         val verified = checkNotNull(home)
         if (showAccountSettings) {
             MobileAccountSettings(verified, onBack = { showAccountSettings = false }, onSignOut = { confirmSignOut = true })
+        } else if (showProfile && verified.profileAllowed && session != null) {
+            MobileProfile(session, verified.workplace, verified.userId, onBack = { refreshHome() }, onSessionRejected = {
+                showProfile = false; showDocuments = false; showPeople = false; showLeave = false
+                showApprovals = false; showAccountSettings = false; home = null; message = R.string.mobile_signin_error
+            })
         } else if (showDocuments && verified.homeAllowed && HomeSection.Documents in verified.sections && session != null) {
             MobileDocuments(session, verified.workplace, verified.userId, onBack = { refreshHome() }, onSessionRejected = {
                 showDocuments = false; home = null; message = R.string.mobile_signin_error
@@ -124,7 +130,8 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
             })
         } else {
             MobileHome(verified, arabic, onLanguage, onRefresh = { refreshHome() },
-                onAccountSettings = { showAccountSettings = true }, onLeave = { showLeave = true }, onApprovals = { showApprovals = true }, onPeople = { showPeople = true }, onDocuments = { showDocuments = true })
+                onAccountSettings = { showAccountSettings = true }, onLeave = { showLeave = true }, onApprovals = { showApprovals = true }, onPeople = { showPeople = true }, onDocuments = { showDocuments = true },
+                onProfile = { showProfile = true })
         }
     } else {
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -188,7 +195,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         confirmLabel = stringResource(R.string.settings_signout),
         keepLabel = stringResource(R.string.att_cancel), onKeep = { confirmSignOut = false },
         onConfirm = {
-            confirmSignOut = false; busy = true; showDocuments = false; showPeople = false; showLeave = false; showApprovals = false; showAccountSettings = false; home = null; email = ""; password = ""; emailTouched = false; passwordTouched = false
+            confirmSignOut = false; busy = true; showProfile = false; showDocuments = false; showPeople = false; showLeave = false; showApprovals = false; showAccountSettings = false; home = null; email = ""; password = ""; emailTouched = false; passwordTouched = false
             scope.launch {
                 try {
                     val revoked = withContext(Dispatchers.IO) { session.signOut() }
