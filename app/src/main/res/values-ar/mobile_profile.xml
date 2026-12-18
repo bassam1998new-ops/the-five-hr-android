@@ -1,0 +1,10 @@
+<resources>
+    <string name="mobile_profile_title">ملفي الشخصي</string>
+    <string name="mobile_profile_name">الاسم</string>
+    <string name="mobile_profile_position">المسمى الوظيفي</string>
+    <string name="mobile_profile_department">القسم</string>
+    <string name="mobile_profile_branch">الفرع</string>
+    <string name="mobile_profile_start_date">تاريخ بدء العمل</string>
+    <string name="mobile_profile_work_email">البريد الإلكتروني للعمل</string>
+    <string name="mobile_profile_not_provided">غير متوفر</string>
+</resources>

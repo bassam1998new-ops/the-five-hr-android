@@ -1,0 +1,10 @@
+<resources>
+    <string name="mobile_profile_title">My profile</string>
+    <string name="mobile_profile_name">Name</string>
+    <string name="mobile_profile_position">Position</string>
+    <string name="mobile_profile_department">Department</string>
+    <string name="mobile_profile_branch">Branch</string>
+    <string name="mobile_profile_start_date">Start date</string>
+    <string name="mobile_profile_work_email">Work email</string>
+    <string name="mobile_profile_not_provided">Not provided</string>
+</resources>

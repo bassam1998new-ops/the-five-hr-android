@@ -16,7 +16,7 @@ import space.thefive.hr.ui.theme.FiveHrTheme
  * has no metric, activity or approval records; keep those explicitly unavailable. */
 @Composable
 internal fun MobileHome(verified: VerifiedHome, arabic: Boolean, onLanguage: () -> Unit,
-    onRefresh: () -> Unit, onAccountSettings: () -> Unit, onLeave: () -> Unit, onApprovals: () -> Unit, onPeople: () -> Unit, onDocuments: () -> Unit) {
+    onRefresh: () -> Unit, onAccountSettings: () -> Unit, onLeave: () -> Unit, onApprovals: () -> Unit, onPeople: () -> Unit, onDocuments: () -> Unit, onProfile: () -> Unit) {
     val toast = remember { SnackbarHostState() }
     val connected = verified.sections.filter { verified.homeAllowed &&
         (it == HomeSection.Documents || it == HomeSection.People || it == HomeSection.Leave || it == HomeSection.Approvals) }
@@ -47,6 +47,12 @@ internal fun MobileHome(verified: VerifiedHome, arabic: Boolean, onLanguage: () 
                 Text(verified.company)
                 Text(stringResource(R.string.profile_role) + ": " + stringResource(verified.roleLabel))
                 Text(stringResource(R.string.mobile_verified))
+            }
+            if (verified.profileAllowed) {
+                FiveHrGroupedList {
+                    FiveHrGroupRow(stringResource(R.string.mobile_profile_title), onClick = onProfile,
+                        start = { FiveGlyph("people") })
+                }
             }
             if (verified.homeAllowed) {
                 FiveCard {

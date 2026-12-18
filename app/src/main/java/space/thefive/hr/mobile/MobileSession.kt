@@ -49,6 +49,7 @@ internal interface MeTransport {
     suspend fun get(access: String, workplace: String?): MobileHttpResult
     suspend fun leave(access: String, workplace: String): MobileHttpResult = error("leave_unavailable")
     suspend fun approvals(access: String, workplace: String): MobileHttpResult = error("approvals_unavailable")
+    suspend fun profile(access: String, workplace: String): MobileHttpResult = error("profile_unavailable")
     suspend fun docs(access: String, workplace: String, page: Int): MobileHttpResult = error("documents_unavailable")
     suspend fun people(access: String, workplace: String, page: Int): MobileHttpResult = error("people_unavailable")
     suspend fun person(access: String, workplace: String, id: String): MobileHttpResult = error("person_unavailable")
@@ -102,6 +103,10 @@ internal class MobileSession(
 
     suspend fun approvals(): MobileHttpResult = read { token, org ->
         transport.approvals(token, checkNotNull(org))
+    }
+
+    suspend fun profile(): MobileHttpResult = read { token, org ->
+        transport.profile(token, checkNotNull(org))
     }
 
     suspend fun docs(page: Int): MobileHttpResult {
