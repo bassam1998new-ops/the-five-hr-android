@@ -58,6 +58,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
     var mfaNeeded by remember { mutableStateOf(false) }
     var mfaCode by remember { mutableStateOf("") }
     var showNotifications by remember { mutableStateOf(false) }
+    var showDina by remember { mutableStateOf(false) }
     var unreadNotifications by remember { mutableIntStateOf(0) }
 
     suspend fun load(active: MobileSession) {
@@ -108,6 +109,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         showApprovals = false
         showAccountSettings = false
         showNotifications = false
+        showDina = false
         home = null
         busy = true
         scope.launch {
@@ -122,7 +124,11 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
 
     if (home != null && !busy) {
         val verified = checkNotNull(home)
-        if (showNotifications && session != null) {
+        if (showDina && session != null) {
+            MobileDina(session, verified.workplace, verified.userId, arabic,
+                onBack = { showDina = false; refreshHome() },
+                onSessionRejected = { showDina = false; home = null; message = R.string.mobile_signin_error })
+        } else if (showNotifications && session != null) {
             MobileNotifications(session, verified.workplace, verified.userId,
                 onBack = { showNotifications = false; refreshHome() },
                 onOpenSection = { section ->
@@ -181,7 +187,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
             MobileHome(verified, arabic, onLanguage, onRefresh = { refreshHome() },
                 onAccountSettings = { showAccountSettings = true }, onLeave = { showLeave = true }, onApprovals = { showApprovals = true }, onPeople = { showPeople = true }, onDocuments = { showDocuments = true }, onAttendance = { showAttendance = true }, onPayroll = { showPayroll = true },
                 onProfile = { showProfile = true }, onNotifications = { showNotifications = true },
-                unread = unreadNotifications)
+                unread = unreadNotifications, onDina = { showDina = true })
         }
     } else {
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -277,7 +283,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         confirmLabel = stringResource(R.string.settings_signout),
         keepLabel = stringResource(R.string.att_cancel), onKeep = { confirmSignOut = false },
         onConfirm = {
-            confirmSignOut = false; busy = true; mfaNeeded = false; mfaCode = ""; showNotifications = false; unreadNotifications = 0; showProfile = false; showDocuments = false; showAttendance = false; showPeople = false; showLeave = false; showApprovals = false; showAccountSettings = false; home = null; email = ""; password = ""; emailTouched = false; passwordTouched = false
+            confirmSignOut = false; busy = true; mfaNeeded = false; mfaCode = ""; showNotifications = false; showDina = false; unreadNotifications = 0; showProfile = false; showDocuments = false; showAttendance = false; showPeople = false; showLeave = false; showApprovals = false; showAccountSettings = false; home = null; email = ""; password = ""; emailTouched = false; passwordTouched = false
             scope.launch {
                 try {
                     val revoked = withContext(Dispatchers.IO) { session.signOut() }

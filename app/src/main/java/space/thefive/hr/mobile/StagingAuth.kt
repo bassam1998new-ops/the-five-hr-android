@@ -9,6 +9,7 @@ import kotlinx.serialization.json.Json
 import org.json.JSONObject
 import io.github.jan.supabase.auth.providers.builtin.Email
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
@@ -140,6 +141,42 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
     override suspend fun markAllNotificationsRead(access: String, workplace: String): MobileHttpResult =
         request("/api/mobile/v1/notifications/read", access, workplace, method = "POST",
             body = JSONObject().put("all", true).toString(), idempotencyKey = null)
+
+    /** The chat answer is a `text/event-stream` of `data:` JSON frames. */
+    override suspend fun dinaStream(access: String, workplace: String, body: String,
+        onEvent: (DinaEvent) -> Unit): Int = runInterruptible(Dispatchers.IO) {
+        val connection = URL(config.api + "/api/ai/stream").openConnection() as HttpURLConnection
+        try {
+            connection.instanceFollowRedirects = false
+            connection.connectTimeout = 12000
+            connection.readTimeout = 180000
+            connection.requestMethod = "POST"
+            connection.setRequestProperty("Authorization", "Bearer " + access)
+            connection.setRequestProperty("X-Workplace-Id", workplace)
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("Accept", "text/event-stream")
+            connection.doOutput = true
+            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val status = connection.responseCode
+            if (status != 200) {
+                connection.errorStream?.close()
+                return@runInterruptible status
+            }
+            connection.inputStream.bufferedReader().use { reader ->
+                val frame = StringBuilder()
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    if (line.isEmpty()) {
+                        if (frame.isNotEmpty()) { parseDinaFrame(frame.toString())?.let(onEvent); frame.setLength(0) }
+                        continue
+                    }
+                    if (line.startsWith("data:")) frame.append(line.removePrefix("data:").trim())
+                }
+                if (frame.isNotEmpty()) parseDinaFrame(frame.toString())?.let(onEvent)
+            }
+            status
+        } finally { connection.disconnect() }
+    }
 
     override suspend fun payslips(access: String, workplace: String): MobileHttpResult =
         request("/api/mobile/v1/payslips", access, workplace)

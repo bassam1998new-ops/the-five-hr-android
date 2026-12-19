@@ -92,6 +92,8 @@ internal interface MeTransport {
         error("notification_read_unavailable")
     suspend fun markAllNotificationsRead(access: String, workplace: String): MobileHttpResult =
         error("notification_read_unavailable")
+    suspend fun dinaStream(access: String, workplace: String, body: String, onEvent: (DinaEvent) -> Unit): Int =
+        error("dina_unavailable")
 }
 
 /** One mutex owns SDK refresh and persistent token rotation. A stale 401 can
@@ -181,6 +183,18 @@ internal class MobileSession(
     suspend fun requestLeave(request: LeaveRequest, key: String): MobileHttpResult {
         require(mobilePunchKey.matches(key))
         return read { token, org -> transport.requestLeave(token, checkNotNull(org), request.toJson(), key) }
+    }
+
+    /** One Dina turn. The answer arrives as events; a cancelled job stops the read. */
+    suspend fun dinaStream(text: String, chatId: String?, requestKey: String, locale: String,
+        onEvent: (DinaEvent) -> Unit): Int {
+        val body = dinaRequestBody(text, chatId, requestKey, locale)
+        val start = lock.withLock { Triple(tokens ?: error("signed_out"), epoch, workplace) }
+        val status = transport.dinaStream(start.first.access, checkNotNull(start.third), body, onEvent)
+        lock.withLock {
+            if (status == 401) clearLocked()
+        }
+        return status
     }
 
     suspend fun notifications(filter: String = "all"): MobileHttpResult {
