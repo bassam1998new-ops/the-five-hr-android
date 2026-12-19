@@ -1,12 +1,14 @@
 package space.thefive.hr.mobile
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -126,18 +128,33 @@ private fun TodayStatus(today: AttendanceToday) {
 }
 
 @Composable
+private fun statusColour(status: String): androidx.compose.ui.graphics.Color = when(status) {
+    "present" -> FiveHrTheme.colors.done
+    "absent" -> FiveHrTheme.colors.failed
+    "leave" -> FiveHrTheme.colors.brand
+    "unverified", "remote" -> FiveHrTheme.colors.attention
+    else -> FiveHrTheme.colors.textQuiet
+}
+
+/** "09:04" plus minutes reads as "8:06" on the row, the same as the web. */
+private fun durationLabel(minutes: Int): String = (minutes / 60).toString() + ":" +
+    (minutes % 60).toString().padStart(2, '0')
+
+@Composable
 internal fun MobileAttendance(session: MobileSession, workplace: String, userId: String,
     onBack: () -> Unit, onSessionRejected: () -> Unit, onCheckin: (PunchKind) -> Unit) {
-    val month = remember { LocalDate.now().toString().substring(0, 7) }
-    var attempt by remember(workplace, userId) { mutableIntStateOf(0) }
-    var data by remember(workplace, userId, attempt) { mutableStateOf<AttendanceMonth?>(null) }
-    var loading by remember(workplace, userId, attempt) { mutableStateOf(true) }
-    var error by remember(workplace, userId, attempt) { mutableIntStateOf(0) }
-    var retryKey by remember(workplace, userId) { mutableIntStateOf(0) }
+    val thisMonth = remember { LocalDate.now().toString().substring(0, 7) }
+    var month by remember(workplace) { mutableStateOf(thisMonth) }
+    var attempt by remember(workplace) { mutableIntStateOf(0) }
+    var data by remember(workplace) { mutableStateOf<AttendanceMonth?>(null) }
+    var loading by remember(workplace) { mutableStateOf(true) }
+    var error by remember(workplace) { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val scroll = rememberScrollState()
 
-    LaunchedEffect(workplace, userId, attempt, retryKey) {
+    LaunchedEffect(workplace, userId, month, attempt) {
+        loading = true
+        error = 0
         try {
             val response = session.attendance(month)
             when(response.status) {
@@ -158,14 +175,18 @@ internal fun MobileAttendance(session: MobileSession, workplace: String, userId:
         bottomBar = {}, toastHostState = remember { SnackbarHostState() }) { insets ->
         Column(Modifier.fillMaxSize().padding(insets).verticalScroll(scroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if(loading) FiveHrStatePanel(StatePanelState.Loading, stringResource(R.string.mobile_connecting))
+            MonthSwitcher(month, thisMonth == month,
+                onPrevious = { month = shiftMonth(month, -1) },
+                onNext = { month = shiftMonth(month, 1) })
+            if(loading && data == null) FiveHrStatePanel(StatePanelState.Loading, stringResource(R.string.mobile_connecting))
             else if(error != 0) FiveHrStatePanel(
                 if(error == R.string.mobile_access_denied) StatePanelState.NoAccess else StatePanelState.Error,
                 stringResource(error),
                 onRetry = if(error == R.string.mobile_access_denied || error == R.string.mobile_attendance_not_ready) null else {{ attempt++ }})
             else data?.let { month ->
                 FiveCard {
-                    Text(month.month, style = FiveHrTheme.textStyles.small)
+                    Text(stringResource(R.string.mobile_home_today), style = FiveHrTheme.textStyles.smallBold,
+                        color = FiveHrTheme.colors.textQuiet)
                     TodayStatus(month.today)
                     val next = month.today.nextPunch
                     if(next == null) Text(stringResource(R.string.mobile_attendance_done_today),
@@ -175,6 +196,10 @@ internal fun MobileAttendance(session: MobileSession, workplace: String, userId:
                         { onCheckin(next) },
                         modifier = Modifier.fillMaxWidth().testTag("mobile-attendance-checkin"))
                 }
+                if(month.month == thisMonth || month.days.isNotEmpty()) {
+                    AttendanceCalendar(month)
+                    AttendanceLegend()
+                }
                 FiveHrNumberTiles(listOf(
                     stringResource(R.string.mobile_attendance_present) to month.summary.present.toString(),
                     stringResource(R.string.mobile_attendance_absent) to month.summary.absent.toString(),
@@ -183,20 +208,115 @@ internal fun MobileAttendance(session: MobileSession, workplace: String, userId:
                 if(month.days.isEmpty()) FiveHrStatePanel(StatePanelState.Empty, stringResource(R.string.mobile_attendance_empty))
                 else FiveHrGroupedList(stringResource(R.string.mobile_attendance_log)) {
                     month.days.forEach { day ->
-                        FiveHrGroupRow(day.date.toString(),
-                            listOfNotNull(day.clockIn, day.clockOut).joinToString(" - ").ifBlank { null }
-                                ?: day.minutes?.let { stringResource(R.string.mobile_attendance_minutes, it.toString()) },
-                            end = { FiveHrStatusDot(stringResource(day.statusLabel),
-                                when(day.status) {
-                                    "present" -> FiveHrTheme.colors.done
-                                    "unverified" -> FiveHrTheme.colors.attention
-                                    "absent" -> FiveHrTheme.colors.failed
-                                    else -> FiveHrTheme.colors.textQuiet
-                                }) })
+                        val clocks = listOfNotNull(day.clockIn, day.clockOut)
+                        FiveHrGroupRow(dayLabel(day.date),
+                            when {
+                                clocks.isNotEmpty() -> clocks.joinToString(" - ") +
+                                    (day.minutes?.let { "  ·  " + durationLabel(it) } ?: "")
+                                day.minutes != null && day.minutes > 0 -> durationLabel(day.minutes)
+                                else -> null
+                            },
+                            end = { FiveHrStatusDot(stringResource(day.statusLabel), statusColour(day.status)) })
                     }
                 }
                 FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
             }
         }
+    }
+}
+
+/** "‹ August" and "September ›", with the month in the middle. */
+@Composable
+private fun MonthSwitcher(month: String, atThisMonth: Boolean, onPrevious: () -> Unit, onNext: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        TextButton(onClick = onPrevious, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text("\u2039 " + monthName(shiftMonth(month, -1), short = true))
+        }
+        Text(monthName(month, short = false), Modifier.weight(1f),
+            style = FiveHrTheme.textStyles.itemTitle,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        TextButton(onClick = onNext, enabled = !atThisMonth, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(if(atThisMonth) "" else monthName(shiftMonth(month, 1), short = true) + " \u203a")
+        }
+    }
+}
+
+/** The month's days as the web draws them: Saturday first, a dot per state. */
+@Composable
+private fun AttendanceCalendar(month: AttendanceMonth) {
+    val first = runCatching { java.time.LocalDate.parse(month.month + "-01") }.getOrNull() ?: return
+    val byDate: Map<String, AttendanceDay> = month.days.associateBy { it.date.toString() }
+    val leading = (first.dayOfWeek.value - java.time.DayOfWeek.SATURDAY.value + 7) % 7
+    val cells: List<java.time.LocalDate?> = List(leading) { null } +
+        (0 until first.lengthOfMonth()).map { first.plusDays(it.toLong()) }
+    Column(Modifier.fillMaxWidth().clip(FiveHrTheme.shapes.card)
+        .background(FiveHrTheme.colors.surface).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            weekdayHeaders().forEach { label ->
+                Text(label, Modifier.weight(1f), style = FiveHrTheme.textStyles.small,
+                    color = FiveHrTheme.colors.textQuiet,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
+        cells.chunked(7).forEach { week ->
+            Row(Modifier.fillMaxWidth()) {
+                week.forEach { date ->
+                    Box(Modifier.weight(1f).heightIn(min = 34.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        if(date != null) {
+                            val status = byDate[date.toString()]?.status
+                            Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                Text(date.dayOfMonth.toString(), style = FiveHrTheme.textStyles.small,
+                                    color = FiveHrTheme.colors.text)
+                                Box(Modifier.size(5.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(if(status == null) androidx.compose.ui.graphics.Color.Transparent
+                                    else statusColour(status)))
+                            }
+                        }
+                    }
+                }
+                repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AttendanceLegend() {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        listOf(
+            stringResource(R.string.mobile_attendance_present) to "present",
+            stringResource(R.string.mobile_attendance_absent) to "absent",
+            stringResource(R.string.mobile_attendance_leave) to "leave",
+            stringResource(R.string.mobile_attendance_weekend) to "weekend",
+        ).forEach { (label, status) ->
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.size(6.dp).clip(androidx.compose.foundation.shape.CircleShape).background(statusColour(status)))
+                Text(label, style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
+            }
+        }
+    }
+}
+
+internal fun shiftMonth(month: String, delta: Long): String =
+    runCatching { java.time.YearMonth.parse(month).plusMonths(delta).toString() }.getOrDefault(month)
+
+@Composable
+internal fun monthName(month: String, short: Boolean): String = runCatching {
+    java.time.YearMonth.parse(month).format(java.time.format.DateTimeFormatter.ofPattern(
+        if(short) "MMMM" else "MMMM yyyy", fiveHrDateLocale()))
+}.getOrDefault(month)
+
+@Composable
+private fun dayLabel(date: java.time.LocalDate): String =
+    date.format(java.time.format.DateTimeFormatter.ofPattern("EEE d", fiveHrDateLocale()))
+
+@Composable
+private fun weekdayHeaders(): List<String> {
+    val locale = fiveHrDateLocale()
+    val start = java.time.DayOfWeek.SATURDAY
+    return (0L until 7L).map {
+        start.plus(it).getDisplayName(java.time.format.TextStyle.SHORT, locale)
     }
 }
