@@ -86,37 +86,34 @@ class MobileWalkthroughTest {
         "employee", "aal1", mapOf("home" to true, "leave-mine" to true, "attendance" to true,
             "payroll" to true, "people" to true, "documents" to true, "approvals" to true, "ai" to true))
 
-    @Test fun walkEveryScreenAndSaveAPictureOfIt() {
+    private fun shot(name: String, screen: @androidx.compose.runtime.Composable () -> Unit) {
+        compose.setReadyContent { TestLocaleTheme { screen() } }
+        Screenshot.capture(compose, testLocale().language + "-" + name)
+    }
+
+    @Test fun homeScreen() {
+        shot("01-home") { MobileHome(home(), testLocale().language == "ar", {}, {}, {}, {}, {}, {}, {}, {},
+            onAttendance = {}, onPayroll = {}, onNotifications = {}, unread = 2, onDina = {}) }
+    }
+
+    @Test fun notificationsScreen() {
         val session = session()
-        val verified = home()
-        val tag = testLocale().language
-
-        compose.setReadyContent { TestLocaleTheme {
-            MobileHome(verified, tag == "ar", {}, {}, {}, {}, {}, {}, {}, {},
-                onAttendance = {}, onPayroll = {}, onNotifications = {}, unread = 2, onDina = {})
-        } }
-        Screenshot.capture(compose, "$tag-01-home")
-
-        compose.setReadyContent { TestLocaleTheme {
-            MobileNotifications(session, org, "fixture-user", {}, {}, {})
-        } }
-        Screenshot.capture(compose, "$tag-02-notifications")
+        shot("02-notifications") { MobileNotifications(session, org, "fixture-user", {}, {}, {}) }
         compose.onNodeWithText("Payslip ready").performClick()
-        Screenshot.capture(compose, "$tag-03-notification-open")
+        Screenshot.capture(compose, testLocale().language + "-03-notification-open")
+    }
 
-        compose.setReadyContent { TestLocaleTheme {
-            MobilePayroll(session, org, "fixture-user", {}, {})
-        } }
-        Screenshot.capture(compose, "$tag-04-payroll")
+    @Test fun payrollScreen() {
+        val session = session()
+        shot("04-payroll") { MobilePayroll(session, org, "fixture-user", {}, {}) }
+    }
 
-        compose.setReadyContent { TestLocaleTheme {
-            MobileProfile(session, org, "fixture-user", {}, {})
-        } }
-        Screenshot.capture(compose, "$tag-05-profile")
+    @Test fun profileScreen() {
+        val session = session()
+        shot("05-profile") { MobileProfile(session, org, "fixture-user", {}, {}) }
+    }
 
-        compose.setReadyContent { TestLocaleTheme {
-            MobileAccountSettings(verified, {}, {})
-        } }
-        Screenshot.capture(compose, "$tag-06-settings")
+    @Test fun settingsScreen() {
+        shot("06-settings") { MobileAccountSettings(home(), {}, {}) }
     }
 }
