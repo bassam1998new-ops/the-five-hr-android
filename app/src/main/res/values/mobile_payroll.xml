@@ -1,0 +1,15 @@
+<resources>
+    <string name="mobile_payroll_mine">Your payslips</string>
+    <string name="mobile_payroll_preparing">%1$s is being prepared</string>
+    <string name="mobile_payroll_payday">Usually ready by day %1$s</string>
+    <string name="mobile_payroll_paid">Paid</string>
+    <string name="mobile_payroll_net">Net %1$s %2$s</string>
+    <string name="mobile_payroll_empty">No paid payslip yet.</string>
+    <string name="mobile_payslip_title">Payslip</string>
+    <string name="mobile_payslip_lines">Details</string>
+    <string name="mobile_payslip_open">Open payslip</string>
+    <string name="mobile_payslip_opening">Preparing the PDF&#8230;</string>
+    <string name="mobile_payslip_missing">That payslip is not available.</string>
+    <string name="mobile_payslip_unavailable">Could not get the payslip. Try again.</string>
+    <string name="mobile_payslip_no_viewer">No PDF viewer is installed on this phone.</string>
+</resources>

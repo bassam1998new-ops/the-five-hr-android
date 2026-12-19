@@ -45,6 +45,7 @@ internal interface NativeAuth {
     suspend fun clearLocal()
 }
 internal class MobileHttpResult(val status: Int, val body: String)
+internal class MobileBytesResult(val status: Int, val bytes: ByteArray)
 internal interface MeTransport {
     suspend fun get(access: String, workplace: String?): MobileHttpResult
     suspend fun leave(access: String, workplace: String): MobileHttpResult = error("leave_unavailable")
@@ -57,6 +58,11 @@ internal interface MeTransport {
         error("attendance_unavailable")
     suspend fun requestLeave(access: String, workplace: String, body: String, key: String): MobileHttpResult =
         error("leave_write_unavailable")
+    suspend fun payslips(access: String, workplace: String): MobileHttpResult = error("payslips_unavailable")
+    suspend fun payslipDetail(access: String, workplace: String, period: String): MobileHttpResult =
+        error("payslip_detail_unavailable")
+    suspend fun payslipPdf(access: String, workplace: String, period: String): MobileBytesResult =
+        error("payslip_pdf_unavailable")
     suspend fun checkinLocation(access: String, workplace: String, body: String): MobileHttpResult =
         error("checkin_location_unavailable")
     suspend fun officeCode(access: String, workplace: String, body: String): MobileHttpResult =
@@ -151,6 +157,18 @@ internal class MobileSession(
         return read { token, org -> transport.requestLeave(token, checkNotNull(org), request.toJson(), key) }
     }
 
+    suspend fun payslips(): MobileHttpResult = read { token, org -> transport.payslips(token, checkNotNull(org)) }
+
+    suspend fun payslipDetail(period: String): MobileHttpResult {
+        require(mobileMonthPattern.matches(period))
+        return read { token, org -> transport.payslipDetail(token, checkNotNull(org), period) }
+    }
+
+    suspend fun payslipPdf(period: String): MobileBytesResult {
+        require(mobileMonthPattern.matches(period))
+        return readBytes { token, org -> transport.payslipPdf(token, checkNotNull(org), period) }
+    }
+
     suspend fun checkinLocation(fix: CheckinFix): MobileHttpResult =
         read { token, org -> transport.checkinLocation(token, checkNotNull(org), fix.toJson()) }
 
@@ -185,6 +203,26 @@ internal class MobileSession(
 
 
 
+
+    private suspend fun readBytes(fetch: suspend (String, String?) -> MobileBytesResult): MobileBytesResult {
+        val start = lock.withLock { Triple(tokens ?: error("signed_out"), epoch, workplace) }
+        val result = fetch(start.first.access, start.third)
+        val final = if (result.status == 401) {
+            val fresh = lock.withLock {
+                check(epoch == start.second && workplace == start.third)
+                val current = tokens ?: error("signed_out")
+                if (current !== start.first) current
+                else try { auth.refresh(current.refresh).also { install(it) } }
+                catch (e: Exception) { clearLocked(); throw e }
+            }
+            fetch(fresh.access, start.third)
+        } else result
+        return lock.withLock {
+            check(epoch == start.second && workplace == start.third)
+            if (final.status == 401) clearLocked()
+            final
+        }
+    }
 
     private suspend fun read(fetch: suspend (String, String?) -> MobileHttpResult): MobileHttpResult {
         val start = lock.withLock { Triple(tokens ?: error("signed_out"), epoch, workplace) }

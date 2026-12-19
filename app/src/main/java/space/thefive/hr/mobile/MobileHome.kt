@@ -16,11 +16,11 @@ import space.thefive.hr.ui.theme.FiveHrTheme
  * has no metric, activity or approval records; keep those explicitly unavailable. */
 @Composable
 internal fun MobileHome(verified: VerifiedHome, arabic: Boolean, onLanguage: () -> Unit,
-    onRefresh: () -> Unit, onAccountSettings: () -> Unit, onLeave: () -> Unit, onApprovals: () -> Unit, onPeople: () -> Unit, onDocuments: () -> Unit, onProfile: () -> Unit, onAttendance: () -> Unit) {
+    onRefresh: () -> Unit, onAccountSettings: () -> Unit, onLeave: () -> Unit, onApprovals: () -> Unit, onPeople: () -> Unit, onDocuments: () -> Unit, onProfile: () -> Unit, onAttendance: () -> Unit, onPayroll: () -> Unit) {
     val toast = remember { SnackbarHostState() }
     val connected = verified.sections.filter { verified.homeAllowed &&
         (it == HomeSection.Attendance || it == HomeSection.Documents || it == HomeSection.People ||
-            it == HomeSection.Leave || it == HomeSection.Approvals) }
+            it == HomeSection.Leave || it == HomeSection.Approvals || it == HomeSection.Payroll) }
     val destinations = listOf(NavDestination("home", stringResource(R.string.preview_home), "home")) +
         connected.map { NavDestination(it.key, stringResource(it.label), it.glyph) } +
         NavDestination("account", stringResource(R.string.foundation_account_settings), "more")
@@ -33,6 +33,7 @@ internal fun MobileHome(verified: VerifiedHome, arabic: Boolean, onLanguage: () 
         bottomBar = { FiveHrBottomBar(destinations, "home") { id ->
             when(id) {
                 HomeSection.Attendance.key -> if(HomeSection.Attendance in connected) onAttendance()
+                HomeSection.Payroll.key -> if(HomeSection.Payroll in connected) onPayroll()
                 HomeSection.Documents.key -> if(HomeSection.Documents in connected) onDocuments()
                 HomeSection.People.key -> if(HomeSection.People in connected) onPeople()
                 HomeSection.Leave.key -> if(HomeSection.Leave in connected) onLeave()
@@ -66,6 +67,7 @@ internal fun MobileHome(verified: VerifiedHome, arabic: Boolean, onLanguage: () 
                         verified.sections.forEach { section ->
                             val action = when(section) {
                                 HomeSection.Attendance -> onAttendance
+                                HomeSection.Payroll -> onPayroll
                                 HomeSection.Documents -> onDocuments
                                 HomeSection.People -> onPeople
                                 HomeSection.Leave -> onLeave
@@ -74,6 +76,7 @@ internal fun MobileHome(verified: VerifiedHome, arabic: Boolean, onLanguage: () 
                             }
                             val description = when(section) {
                                 HomeSection.Attendance -> R.string.mobile_attendance_read_only
+                                HomeSection.Payroll -> R.string.mobile_payroll_mine
                                 HomeSection.Documents -> R.string.mobile_documents_read_only
                                 HomeSection.People -> R.string.mobile_people_read_only
                                 HomeSection.Leave -> R.string.mobile_leave_read_only

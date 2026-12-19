@@ -72,6 +72,15 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
         return request("/api/mobile/v1/attendance?month=" + month, access, workplace)
     }
 
+    override suspend fun payslips(access: String, workplace: String): MobileHttpResult =
+        request("/api/mobile/v1/payslips", access, workplace)
+
+    override suspend fun payslipDetail(access: String, workplace: String, period: String): MobileHttpResult =
+        request("/api/mobile/v1/payslips/" + period, access, workplace)
+
+    override suspend fun payslipPdf(access: String, workplace: String, period: String): MobileBytesResult =
+        requestBytes("/api/mobile/v1/payslips/" + period + "/pdf", access, workplace)
+
     override suspend fun checkinLocation(access: String, workplace: String, body: String): MobileHttpResult =
         request("/api/mobile/v1/attendance/location", access, workplace, method = "POST", body = body)
 
@@ -106,6 +115,30 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
         return request("/api/mobile/v1/leave/" + id + "/decision", access, workplace, method = "POST",
             body = body, idempotencyKey = key)
     }
+
+    /** A payslip PDF is bytes, not JSON. Nothing is parsed and nothing is logged. */
+    private suspend fun requestBytes(path: String, access: String, workplace: String?): MobileBytesResult =
+        withContext(Dispatchers.IO) {
+            val connection = URL(config.api + path).openConnection() as HttpURLConnection
+            try {
+                connection.instanceFollowRedirects = false
+                connection.connectTimeout = 12000
+                connection.readTimeout = 30000
+                connection.requestMethod = "GET"
+                connection.setRequestProperty("Authorization", "Bearer " + access)
+                if (workplace != null) connection.setRequestProperty("X-Workplace-Id", workplace)
+                connection.setRequestProperty("Accept", "application/pdf")
+                val status = connection.responseCode
+                if (status != 200) {
+                    connection.errorStream?.close()
+                    return@withContext MobileBytesResult(status, ByteArray(0))
+                }
+                val bytes = connection.inputStream.use { it.readBytes() }
+                require(bytes.size in 5..20_000_000)
+                require(bytes[0] == 0x25.toByte() && bytes[1] == 0x50.toByte())
+                MobileBytesResult(status, bytes)
+            } finally { connection.disconnect() }
+        }
 
     private suspend fun read(path: String, access: String, workplace: String?): MobileHttpResult =
         request(path, access, workplace)

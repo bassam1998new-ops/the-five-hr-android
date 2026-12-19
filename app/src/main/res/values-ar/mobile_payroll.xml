@@ -1,0 +1,15 @@
+<resources>
+    <string name="mobile_payroll_mine">قسائم الراتب</string>
+    <string name="mobile_payroll_preparing">%1$s قيد الإعداد</string>
+    <string name="mobile_payroll_payday">تكون جاهزة عادة يوم %1$s</string>
+    <string name="mobile_payroll_paid">مدفوع</string>
+    <string name="mobile_payroll_net">الصافي %1$s %2$s</string>
+    <string name="mobile_payroll_empty">لا توجد قسيمة راتب مدفوعة بعد.</string>
+    <string name="mobile_payslip_title">قسيمة الراتب</string>
+    <string name="mobile_payslip_lines">التفاصيل</string>
+    <string name="mobile_payslip_open">فتح القسيمة</string>
+    <string name="mobile_payslip_opening">جارٍ تجهيز الملف&#8230;</string>
+    <string name="mobile_payslip_missing">هذه القسيمة غير متاحة.</string>
+    <string name="mobile_payslip_unavailable">تعذر جلب القسيمة. حاول مرة أخرى.</string>
+    <string name="mobile_payslip_no_viewer">لا يوجد تطبيق لعرض ملفات PDF على هذا الهاتف.</string>
+</resources>
