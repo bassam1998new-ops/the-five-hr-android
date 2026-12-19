@@ -115,13 +115,13 @@ internal fun MobileDocuments(session: MobileSession, workplace: String, userId: 
                         val meta = row.docType + " · " + when {
                             row.status == "expired" && date != null -> stringResource(R.string.mobile_documents_expired_on, date)
                             date != null -> stringResource(R.string.mobile_documents_expires, date)
-                            else -> stringResource(R.string.mobile_documents_no_expiry)
+                            else -> stringResource(R.string.mobile_documents_no_expiry).lowercase()
                         }
                         FiveHrGroupRow(row.name, meta, end = { DocumentStatus(row.status) },
                             modifier = Modifier.testTag("mobile-document-" + row.id))
                     }
                 }
-                Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.SpaceBetween) {
+                if(page > 1 || result.hasMore) Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.SpaceBetween) {
                     if(page > 1) TextButton(onClick={page--},modifier=Modifier.heightIn(min=48.dp)) { Text(stringResource(R.string.mobile_people_previous)) }
                     Text(stringResource(R.string.mobile_people_page,page.toString()),style=FiveHrTheme.textStyles.smallBold)
                     if(result.hasMore && page < 99999) TextButton(onClick={page++},modifier=Modifier.heightIn(min=48.dp)) { Text(stringResource(R.string.mobile_people_next)) }
