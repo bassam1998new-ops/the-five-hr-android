@@ -127,7 +127,7 @@ private fun TodayStatus(today: AttendanceToday) {
 
 @Composable
 internal fun MobileAttendance(session: MobileSession, workplace: String, userId: String,
-    onBack: () -> Unit, onSessionRejected: () -> Unit) {
+    onBack: () -> Unit, onSessionRejected: () -> Unit, onCheckin: (PunchKind) -> Unit) {
     val month = remember { LocalDate.now().toString().substring(0, 7) }
     var attempt by remember(workplace, userId) { mutableIntStateOf(0) }
     var data by remember(workplace, userId, attempt) { mutableStateOf<AttendanceMonth?>(null) }
@@ -167,8 +167,13 @@ internal fun MobileAttendance(session: MobileSession, workplace: String, userId:
                 FiveCard {
                     Text(month.month, style = FiveHrTheme.textStyles.small)
                     TodayStatus(month.today)
-                    if(month.today.status == "checked_out")
-                        Text(stringResource(R.string.mobile_attendance_done_today), style = FiveHrTheme.textStyles.small)
+                    val next = month.today.nextPunch
+                    if(next == null) Text(stringResource(R.string.mobile_attendance_done_today),
+                        style = FiveHrTheme.textStyles.small)
+                    else FivePrimaryButton(
+                        stringResource(if(next == PunchKind.In) R.string.mobile_attendance_check_in else R.string.mobile_attendance_check_out),
+                        { onCheckin(next) },
+                        modifier = Modifier.fillMaxWidth().testTag("mobile-attendance-checkin"))
                 }
                 FiveHrNumberTiles(listOf(
                     stringResource(R.string.mobile_attendance_present) to month.summary.present.toString(),

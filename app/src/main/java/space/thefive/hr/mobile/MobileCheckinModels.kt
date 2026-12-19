@@ -78,6 +78,25 @@ internal data class AttemptStarted(val attemptId: String, val liveness: Liveness
     }
 }
 
+/** The server's own verdict on the reading. Only "inside" may open a face capture. */
+internal data class LocationAssessment(val status: String, val placeId: String?, val distanceM: Double?,
+    val accuracyM: Double?, val requiredAccuracyM: Double?) {
+    val inside: Boolean get() = status == "inside"
+    companion object {
+        fun parse(body: String): LocationAssessment {
+            val row = JSONObject(body).getJSONObject("assessment")
+            val status = row.getString("status")
+            require(status in setOf("inside", "uncertain", "outside", "stale", "unavailable"))
+            fun number(key: String): Double? = if(row.isNull(key)) null else row.getDouble(key).also {
+                require(it.isFinite() && it >= 0)
+            }
+            return LocationAssessment(status,
+                if(row.isNull("placeId")) null else row.getString("placeId"),
+                number("distanceM"), number("accuracyM"), number("requiredAccuracyM"))
+        }
+    }
+}
+
 internal data class AttemptResult(val attemptId: String, val status: String, val reason: String?) {
     val counted: Boolean get() = status == "present"
     val pending: Boolean get() = status == "pending" || status == "processing"
