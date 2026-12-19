@@ -10,4 +10,16 @@
     <string name="mobile_documents_expired_on">expired %1$s</string>
     <string name="mobile_documents_alert">Your %1$s expires in %2$d days.</string>
     <string name="mobile_documents_alert_body">Upload the new one so HR can update your record.</string>
+    <string name="mobile_documents_upload">Upload a document</string>
+    <string name="mobile_documents_upload_type">What is it?</string>
+    <string name="mobile_documents_upload_expiry">Expiry date (optional)</string>
+    <string name="mobile_documents_upload_choose">Choose a file</string>
+    <string name="mobile_documents_uploading">Uploading…</string>
+    <string name="mobile_documents_upload_failed">That upload did not go through. Try again.</string>
+    <string name="mobile_documents_upload_refused">The file or the date was not accepted.</string>
+    <string name="mobile_documents_type_national_id">National ID</string>
+    <string name="mobile_documents_type_passport">Passport</string>
+    <string name="mobile_documents_type_visa">Visa</string>
+    <string name="mobile_documents_type_certificate">Certificate</string>
+    <string name="mobile_documents_type_other">Other</string>
 </resources>

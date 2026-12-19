@@ -107,6 +107,10 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
     override suspend fun home(access: String, workplace: String): MobileHttpResult =
         read("/api/mobile/v1/home", access, workplace)
 
+    override suspend fun uploadDocument(access: String, workplace: String, docType: String, expiresAt: String?,
+        filename: String, mime: String, bytes: ByteArray): MobileHttpResult =
+        upload("/api/mobile/v1/documents/upload", access, workplace, docType, expiresAt, filename, mime, bytes)
+
     override suspend fun leave(access: String, workplace: String): MobileHttpResult =
         read("/api/mobile/v1/leave", access, workplace)
 
@@ -230,6 +234,48 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
     }
 
     /** A payslip PDF is bytes, not JSON. Nothing is parsed and nothing is logged. */
+    /** One multipart POST. The boundary is ours, the fields are fixed, and nothing about the
+     * person, the organisation or the storage path travels from here. */
+    private suspend fun upload(path: String, access: String, workplace: String, docType: String,
+        expiresAt: String?, filename: String, mime: String, bytes: ByteArray): MobileHttpResult =
+        withContext(Dispatchers.IO) {
+            val boundary = "fivehr-" + java.util.UUID.randomUUID().toString()
+            val connection = URL(config.api + path).openConnection() as HttpURLConnection
+            try {
+                connection.instanceFollowRedirects = false
+                connection.connectTimeout = 15000
+                connection.readTimeout = 60000
+                connection.requestMethod = "POST"
+                connection.doOutput = true
+                connection.setRequestProperty("Authorization", "Bearer " + access)
+                connection.setRequestProperty("X-Workplace-Id", workplace)
+                connection.setRequestProperty("Accept", "application/json")
+                connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary)
+                connection.outputStream.use { out ->
+                    fun field(name: String, value: String) {
+                        out.write(("--" + boundary + "\r\n").toByteArray())
+                        out.write(("Content-Disposition: form-data; name=\"" + name + "\"\r\n\r\n").toByteArray())
+                        out.write(value.toByteArray(Charsets.UTF_8))
+                        out.write("\r\n".toByteArray())
+                    }
+                    field("docType", docType)
+                    if (expiresAt != null) field("expiresAt", expiresAt)
+                    out.write(("--" + boundary + "\r\n").toByteArray())
+                    out.write(("Content-Disposition: form-data; name=\"file\"; filename=\"" +
+                        filename.replace("\"", "") + "\"\r\n").toByteArray())
+                    out.write(("Content-Type: " + mime + "\r\n\r\n").toByteArray())
+                    out.write(bytes)
+                    out.write("\r\n".toByteArray())
+                    out.write(("--" + boundary + "--\r\n").toByteArray())
+                }
+                val status = connection.responseCode
+                val body = if (status == 200) connection.inputStream.bufferedReader().use { it.readText() } else ""
+                MobileHttpResult(status, body)
+            } finally {
+                connection.disconnect()
+            }
+        }
+
     private suspend fun requestBytes(path: String, access: String, workplace: String?): MobileBytesResult =
         withContext(Dispatchers.IO) {
             val connection = URL(config.api + path).openConnection() as HttpURLConnection

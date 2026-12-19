@@ -1,6 +1,9 @@
 package space.thefive.hr.mobile
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -11,6 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -72,6 +78,37 @@ internal fun MobileDocuments(session: MobileSession, workplace: String, userId: 
     var loading by remember(workplace,userId,page,attempt) { mutableStateOf(true) }
     var error by remember(workplace,userId,page,attempt) { mutableIntStateOf(0) }
     val toast = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var showUpload by remember(workplace) { mutableStateOf(false) }
+    var docType by remember(workplace) { mutableStateOf("other") }
+    var expiry by remember(workplace) { mutableStateOf("") }
+    var uploading by remember(workplace) { mutableStateOf(false) }
+    var uploadError by remember(workplace) { mutableIntStateOf(0) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        uploading = true
+        uploadError = 0
+        scope.launch {
+            try {
+                val bytes: ByteArray? = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                }
+                val name = uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "document"
+                val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+                if (bytes == null || bytes.isEmpty()) { uploadError = R.string.mobile_documents_upload_failed; return@launch }
+                val response = session.uploadDocument(docType, expiry.takeIf { it.isNotBlank() }, name, mime, bytes)
+                when (response.status) {
+                    200 -> { showUpload = false; expiry = ""; attempt++ }
+                    401 -> onSessionRejected()
+                    400 -> uploadError = R.string.mobile_documents_upload_refused
+                    else -> uploadError = R.string.mobile_documents_upload_failed
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { uploadError = R.string.mobile_documents_upload_failed }
+            finally { uploading = false }
+        }
+    }
     val scroll = rememberScrollState()
     LaunchedEffect(workplace,userId,page,attempt) {
         try {
@@ -106,6 +143,9 @@ internal fun MobileDocuments(session: MobileSession, workplace: String, userId: 
                             style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
                     }
                 }
+                FivePrimaryButton(stringResource(R.string.mobile_documents_upload),
+                    { uploadError = 0; showUpload = true },
+                    modifier = Modifier.fillMaxWidth().testTag("mobile-documents-upload"))
                 if(result.items.isEmpty()) FiveHrStatePanel(StatePanelState.Empty,stringResource(R.string.mobile_documents_empty))
                 else FiveHrGroupedList {
                     result.items.forEach { row ->
@@ -132,4 +172,39 @@ internal fun MobileDocuments(session: MobileSession, workplace: String, userId: 
             }
         }
     }
+    if (showUpload) {
+        FiveHrBottomSheet(stringResource(R.string.mobile_documents_upload), onDismiss = { if (!uploading) showUpload = false },
+            canDismiss = { !uploading }) {
+            Text(stringResource(R.string.mobile_documents_upload_type), style = FiveHrTheme.textStyles.smallBold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("national_id", "passport", "visa", "certificate", "other").forEach { type ->
+                    TextButton(onClick = { docType = type }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(docTypeLabel(type), style = FiveHrTheme.textStyles.smallBold,
+                            color = if (docType == type) FiveHrTheme.colors.brand else FiveHrTheme.colors.textQuiet)
+                    }
+                }
+            }
+            FiveField(stringResource(R.string.mobile_documents_upload_expiry), expiry, { expiry = it.take(10) })
+            if (uploadError != 0) Text(stringResource(uploadError), color = FiveHrTheme.colors.failed,
+                style = FiveHrTheme.textStyles.small)
+            FivePrimaryButton(stringResource(if (uploading) R.string.mobile_documents_uploading else R.string.mobile_documents_upload_choose),
+                { picker.launch(arrayOf("application/pdf", "image/*")) },
+                modifier = Modifier.fillMaxWidth().testTag("mobile-documents-choose"),
+                enabled = !uploading,
+                disabledReason = if (uploading) stringResource(R.string.mobile_documents_uploading) else null,
+                status = if (uploading) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
+            FiveSecondaryButton(stringResource(R.string.mobile_leave_cancel), { showUpload = false }, enabled = !uploading,
+                disabledReason = if (uploading) stringResource(R.string.mobile_documents_uploading) else null)
+        }
+    }
+}
+
+/** The register's own words for a type, so what the person picks is what HR sees. */
+@Composable
+internal fun docTypeLabel(type: String): String = when (type) {
+    "national_id" -> stringResource(R.string.mobile_documents_type_national_id)
+    "passport" -> stringResource(R.string.mobile_documents_type_passport)
+    "visa" -> stringResource(R.string.mobile_documents_type_visa)
+    "certificate" -> stringResource(R.string.mobile_documents_type_certificate)
+    else -> stringResource(R.string.mobile_documents_type_other)
 }

@@ -93,7 +93,9 @@ class MobileScreenshotTest {
     private fun profile() = JSONObject().put("orgId", org).put("item", JSONObject()
         .put("name", "Fixture person").put("position", "Designer").put("department", "Design")
         .put("branch", "Cairo").put("startDate", "2024-01-01").put("workEmail", "fixture@example.invalid")
-        .put("phone", "+201000000000")).toString()
+        .put("phone", "+201000000000").put("managerName", "Omar Farouk").put("code", "EMP-0042")
+        .put("paymentMethod", "bank").put("account", "····4521")
+        .put("emergency", JSONObject().put("name", "Mona Adel").put("phone", "+201200000000"))).toString()
 
     private fun leave() = JSONObject().put("orgId", org).put("view", "mine").put("hasMore", false)
         .put("balances", JSONArray()
@@ -190,6 +192,15 @@ class MobileScreenshotTest {
         "employee", "aal1", mapOf("home" to true, "leave-mine" to true, "attendance" to true,
             "payroll" to true, "people" to true, "documents" to true, "approvals" to true, "ai" to true))
 
+    /** A registry with no host: the screen may ask for a file picker, and nothing is picked here. */
+    private val resultOwner = object : androidx.activity.result.ActivityResultRegistryOwner {
+        override val activityResultRegistry = object : androidx.activity.result.ActivityResultRegistry() {
+            override fun <I, O> onLaunch(requestCode: Int,
+                contract: androidx.activity.result.contract.ActivityResultContract<I, O>, input: I,
+                options: androidx.core.app.ActivityOptionsCompat?) = Unit
+        }
+    }
+
     /** The app's own theme and resources, in English, at a fixed phone size. */
     @Composable
     private fun AppTheme(content: @Composable () -> Unit) {
@@ -202,6 +213,7 @@ class MobileScreenshotTest {
             })
         }
         CompositionLocalProvider(
+            androidx.activity.compose.LocalActivityResultRegistryOwner provides resultOwner,
             LocalContext provides local,
             LocalConfiguration provides local.resources.configuration,
             LocalFiveHrResources provides local.resources,

@@ -57,6 +57,8 @@ internal class MobileBytesResult(val status: Int, val bytes: ByteArray)
 internal interface MeTransport {
     suspend fun get(access: String, workplace: String?): MobileHttpResult
     suspend fun home(access: String, workplace: String): MobileHttpResult = error("home_unavailable")
+  suspend fun uploadDocument(access: String, workplace: String, docType: String, expiresAt: String?,
+    filename: String, mime: String, bytes: ByteArray): MobileHttpResult = error("document_upload_unavailable")
   suspend fun leave(access: String, workplace: String): MobileHttpResult = error("leave_unavailable")
     suspend fun approvals(access: String, workplace: String): MobileHttpResult = error("approvals_unavailable")
     suspend fun profile(access: String, workplace: String): MobileHttpResult = error("profile_unavailable")
@@ -155,6 +157,14 @@ internal class MobileSession(
 
     suspend fun home(): MobileHttpResult = read { token, org ->
         transport.home(token, checkNotNull(org))
+    }
+
+    /** One document, as the web's upload sheet sends it: type, optional expiry, the file. */
+    suspend fun uploadDocument(docType: String, expiresAt: String?, filename: String, mime: String,
+        bytes: ByteArray): MobileHttpResult {
+        require(docType in setOf("national_id", "passport", "visa", "certificate", "other"))
+        require(filename.isNotBlank() && bytes.isNotEmpty())
+        return read { token, org -> transport.uploadDocument(token, checkNotNull(org), docType, expiresAt, filename, mime, bytes) }
     }
 
     suspend fun leave(): MobileHttpResult = read { token, org ->

@@ -9,4 +9,11 @@
     <string name="mobile_profile_not_provided">Not provided</string>
     <string name="mobile_profile_contact">Contact</string>
     <string name="mobile_profile_ask_hr">To change your name, title, bank or manager, ask HR.</string>
+    <string name="mobile_profile_manager">Manager</string>
+    <string name="mobile_profile_code">Employee ID</string>
+    <string name="mobile_profile_pay">Pay</string>
+    <string name="mobile_profile_bank">Bank account</string>
+    <string name="mobile_profile_method">Payment method</string>
+    <string name="mobile_profile_bank_transfer">Bank transfer</string>
+    <string name="mobile_profile_wallet">Wallet</string>
 </resources>

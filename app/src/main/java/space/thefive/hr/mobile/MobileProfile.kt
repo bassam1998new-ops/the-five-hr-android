@@ -30,6 +30,12 @@ internal data class MobileProfileItem(
     val startDate: LocalDate?,
     val workEmail: String?,
     val phone: String? = null,
+    val managerName: String? = null,
+    val code: String? = null,
+    val paymentMethod: String? = null,
+    val account: String? = null,
+    val emergencyName: String? = null,
+    val emergencyPhone: String? = null,
 ) {
     companion object {
         fun parse(body: String, workplace: String): MobileProfileItem {
@@ -39,14 +45,20 @@ internal data class MobileProfileItem(
             val item = json.getJSONObject("item")
             // Only the fields this screen knows: an unexpected key means the server and the app
             // disagree, and showing it could put a field we never meant to show on the screen.
-            val allowed = setOf("name", "position", "department", "branch", "startDate", "workEmail", "phone")
+            val allowed = setOf("name", "position", "department", "branch", "startDate", "workEmail", "phone",
+                "managerName", "code", "paymentMethod", "account", "emergency")
             require(item.keys().asSequence().all { it in allowed })
             require(item.has("name"))
             fun optional(key: String): String? =
                 if (!item.has(key) || item.isNull(key)) null else item.get(key) as String
+            val emergency = if (item.has("emergency") && !item.isNull("emergency")) item.getJSONObject("emergency") else null
+            fun emergencyField(key: String): String? =
+                if (emergency == null || emergency.isNull(key)) null else emergency.optString(key).takeIf { it.isNotBlank() }
             return MobileProfileItem(item.get("name") as String, optional("position"),
                 optional("department"), optional("branch"), optional("startDate")?.let { LocalDate.parse(it) },
-                optional("workEmail"), optional("phone"))
+                optional("workEmail"), optional("phone"),
+                optional("managerName"), optional("code"), optional("paymentMethod"), optional("account"),
+                emergencyField("name"), emergencyField("phone"))
         }
     }
 }
@@ -115,7 +127,9 @@ internal fun MobileProfile(session: MobileSession, workplace: String, userId: St
                     }
                 }
                 FiveHrGroupedList {
+                    item.managerName?.let { ProfileField(R.string.mobile_profile_manager, it) }
                     ProfileField(R.string.mobile_profile_start_date, date)
+                    item.code?.let { ProfileField(R.string.mobile_profile_code, it) }
                     ProfileField(R.string.mobile_profile_branch, item.branch)
                 }
                 FiveHrGroupedList(stringResource(R.string.mobile_profile_contact)) {
@@ -124,6 +138,17 @@ internal fun MobileProfile(session: MobileSession, workplace: String, userId: St
                         end = { Text(stringResource(R.string.mobile_profile_edit),
                             style = FiveHrTheme.textStyles.smallBold, color = FiveHrTheme.colors.brand) })
                     ProfileField(R.string.mobile_profile_work_email, item.workEmail)
+                }
+                if(item.emergencyName != null || item.emergencyPhone != null) {
+                    FiveHrGroupedList(stringResource(R.string.mobile_profile_emergency)) {
+                        FiveHrGroupRow(item.emergencyName ?: "—", item.emergencyPhone)
+                    }
+                }
+                if(item.account != null || item.paymentMethod != null) {
+                    FiveHrGroupedList(stringResource(R.string.mobile_profile_pay)) {
+                        item.account?.let { ProfileField(R.string.mobile_profile_bank, it) }
+                        item.paymentMethod?.let { ProfileField(R.string.mobile_profile_method, methodLabel(it)) }
+                    }
                 }
                 Text(stringResource(R.string.mobile_profile_ask_hr), style = FiveHrTheme.textStyles.small,
                     color = FiveHrTheme.colors.textQuiet)
@@ -180,4 +205,12 @@ internal fun profileContactBody(phone: String, emergencyName: String, emergencyP
     val body = JSONObject()
     return if(cleanPhone.isNotEmpty() && cleanName.isEmpty()) body.put("phone", cleanPhone).toString()
     else body.put("emergency", JSONObject().put("name", cleanName).put("phone", cleanEmergencyPhone)).toString()
+}
+
+/** The stored method, in the words the web uses. */
+@Composable
+private fun methodLabel(method: String): String = when(method) {
+    "bank" -> stringResource(R.string.mobile_profile_bank_transfer)
+    "wallet" -> stringResource(R.string.mobile_profile_wallet)
+    else -> method
 }
