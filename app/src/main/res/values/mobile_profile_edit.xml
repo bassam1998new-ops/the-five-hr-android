@@ -1,0 +1,13 @@
+<resources>
+    <string name="mobile_profile_edit">Edit my details</string>
+    <string name="mobile_profile_edit_detail">Your phone and emergency contact. Everything else is managed by HR.</string>
+    <string name="mobile_profile_phone">Phone number</string>
+    <string name="mobile_profile_emergency">Emergency contact</string>
+    <string name="mobile_profile_emergency_name">Name</string>
+    <string name="mobile_profile_emergency_phone">Phone number</string>
+    <string name="mobile_profile_save">Save changes</string>
+    <string name="mobile_profile_saved">Saved</string>
+    <string name="mobile_profile_invalid">Check the number and try again.</string>
+    <string name="mobile_profile_nothing_changed">Nothing to save yet.</string>
+    <string name="mobile_profile_unavailable">Your details were not saved. Try again.</string>
+</resources>

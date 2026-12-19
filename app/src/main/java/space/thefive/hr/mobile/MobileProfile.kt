@@ -8,7 +8,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
@@ -26,6 +29,7 @@ internal data class MobileProfileItem(
     val branch: String?,
     val startDate: LocalDate?,
     val workEmail: String?,
+    val phone: String? = null,
 ) {
     companion object {
         fun parse(body: String, workplace: String): MobileProfileItem {
@@ -33,12 +37,12 @@ internal data class MobileProfileItem(
             require(json.keys().asSequence().toSet() == setOf("orgId", "item"))
             require(json.get("orgId") == workplace)
             val item = json.getJSONObject("item")
-            require(item.keys().asSequence().toSet() ==
-                setOf("name", "position", "department", "branch", "startDate", "workEmail"))
-            fun optional(key: String): String? = if (item.isNull(key)) null else item.get(key) as String
+            require(item.has("name"))
+            fun optional(key: String): String? =
+                if (!item.has(key) || item.isNull(key)) null else item.get(key) as String
             return MobileProfileItem(item.get("name") as String, optional("position"),
                 optional("department"), optional("branch"), optional("startDate")?.let { LocalDate.parse(it) },
-                optional("workEmail"))
+                optional("workEmail"), optional("phone"))
         }
     }
 }
@@ -56,10 +60,18 @@ private fun ProfileField(label: Int, value: String?) {
 @Composable
 internal fun MobileProfile(session: MobileSession, workplace: String, userId: String,
     onBack: () -> Unit, onSessionRejected: () -> Unit) {
+    val scope = rememberCoroutineScope()
     var attempt by remember(session, workplace, userId) { mutableIntStateOf(0) }
     var profile by remember(session, workplace, userId, attempt) { mutableStateOf<MobileProfileItem?>(null) }
     var loading by remember(session, workplace, userId, attempt) { mutableStateOf(true) }
     var error by remember(session, workplace, userId, attempt) { mutableIntStateOf(0) }
+    var editing by remember(session, workplace, userId) { mutableStateOf(false) }
+    var saving by remember(session, workplace, userId) { mutableStateOf(false) }
+    var saveError by remember(session, workplace, userId) { mutableIntStateOf(0) }
+    var saved by remember(session, workplace, userId) { mutableStateOf(false) }
+    var phone by remember(session, workplace, userId, profile) { mutableStateOf(profile?.phone ?: "") }
+    var emergencyName by remember(session, workplace, userId) { mutableStateOf("") }
+    var emergencyPhone by remember(session, workplace, userId) { mutableStateOf("") }
     val toast = remember { SnackbarHostState() }
     LaunchedEffect(session, workplace, userId, attempt) {
         try {
@@ -96,8 +108,61 @@ internal fun MobileProfile(session: MobileSession, workplace: String, userId: St
                     ProfileField(R.string.mobile_profile_start_date, date)
                     ProfileField(R.string.mobile_profile_work_email, item.workEmail)
                 }
-                FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
+                FiveSecondaryButton(stringResource(R.string.mobile_profile_edit), {
+                    saveError = 0; saved = false; phone = item.phone ?: ""
+                    editing = true
+                })
+                FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ }, tinted = true)
             }
         }
     }
+    if (editing) {
+        FiveHrBottomSheet(stringResource(R.string.mobile_profile_edit), onDismiss = { if(!saving) editing = false }) {
+            Text(stringResource(R.string.mobile_profile_edit_detail), style = FiveHrTheme.textStyles.small)
+            FiveField(stringResource(R.string.mobile_profile_phone), phone, { phone = it.take(40) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+            Text(stringResource(R.string.mobile_profile_emergency), style = FiveHrTheme.textStyles.smallBold)
+            FiveField(stringResource(R.string.mobile_profile_emergency_name), emergencyName, { emergencyName = it.take(120) })
+            FiveField(stringResource(R.string.mobile_profile_emergency_phone), emergencyPhone, { emergencyPhone = it.take(40) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+            if(saveError != 0) Text(stringResource(saveError), color = FiveHrTheme.colors.failed,
+                style = FiveHrTheme.textStyles.small)
+            if(saved) Text(stringResource(R.string.mobile_profile_saved), color = FiveHrTheme.colors.done,
+                style = FiveHrTheme.textStyles.small)
+            FivePrimaryButton(stringResource(R.string.mobile_profile_save), {
+                val body = profileContactBody(phone, emergencyName, emergencyPhone) ?: run {
+                    saveError = R.string.mobile_profile_nothing_changed; return@FivePrimaryButton
+                }
+                saving = true; saveError = 0; saved = false
+                scope.launch {
+                    try {
+                        val response = session.updateProfileContact(body)
+                        when(response.status) {
+                            200 -> { saved = true; editing = false; attempt++ }
+                            401 -> onSessionRejected()
+                            400 -> saveError = R.string.mobile_profile_invalid
+                            403 -> saveError = R.string.mobile_access_denied
+                            503 -> saveError = R.string.mobile_profile_unavailable
+                            else -> saveError = R.string.mobile_profile_unavailable
+                        }
+                    } catch(e: CancellationException) { throw e }
+                    catch(_: Exception) { saveError = R.string.mobile_profile_unavailable }
+                    finally { saving = false }
+                }
+            }, enabled = !saving, status = if(saving) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
+        }
+    }
+}
+
+/** Exactly one self-service change per call, or null when nothing was typed. */
+internal fun profileContactBody(phone: String, emergencyName: String, emergencyPhone: String): String? {
+    val cleanPhone = phone.trim()
+    val cleanName = emergencyName.trim()
+    val cleanEmergencyPhone = emergencyPhone.trim()
+    if(cleanPhone.isEmpty() && cleanName.isEmpty() && cleanEmergencyPhone.isEmpty()) return null
+    require(cleanPhone.isEmpty() || (cleanPhone.length in 6..40)) { "profile_phone_invalid" }
+    require(cleanName.isEmpty() == cleanEmergencyPhone.isEmpty()) { "profile_emergency_incomplete" }
+    val body = JSONObject()
+    return if(cleanPhone.isNotEmpty() && cleanName.isEmpty()) body.put("phone", cleanPhone).toString()
+    else body.put("emergency", JSONObject().put("name", cleanName).put("phone", cleanEmergencyPhone)).toString()
 }
