@@ -57,6 +57,10 @@ internal interface MeTransport {
         error("attendance_unavailable")
     suspend fun punch(access: String, workplace: String, kind: String, key: String, month: String): MobileHttpResult =
         error("punch_unavailable")
+    suspend fun requestLeave(access: String, workplace: String, body: String, key: String): MobileHttpResult =
+        error("leave_write_unavailable")
+    suspend fun decideLeave(access: String, workplace: String, id: String, body: String, key: String): MobileHttpResult =
+        error("leave_decision_unavailable")
 }
 
 /** One mutex owns SDK refresh and persistent token rotation. A stale 401 can
@@ -129,6 +133,17 @@ internal class MobileSession(
     suspend fun attendance(month: String): MobileHttpResult {
         require(mobileMonthPattern.matches(month))
         return read { token, org -> transport.attendance(token, checkNotNull(org), month) }
+    }
+
+    suspend fun requestLeave(request: LeaveRequest, key: String): MobileHttpResult {
+        require(mobilePunchKey.matches(key))
+        return read { token, org -> transport.requestLeave(token, checkNotNull(org), request.toJson(), key) }
+    }
+
+    suspend fun decideLeave(id: String, decision: LeaveDecision, key: String): MobileHttpResult {
+        require(id.isNotBlank() && id.length <= 64 && id.none { it.isWhitespace() })
+        require(mobilePunchKey.matches(key))
+        return read { token, org -> transport.decideLeave(token, checkNotNull(org), id, decision.toJson(), key) }
     }
 
     /** A punch is a write. A 401 refresh resends it, which is safe: the server

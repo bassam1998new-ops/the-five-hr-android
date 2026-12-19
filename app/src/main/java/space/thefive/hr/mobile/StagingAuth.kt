@@ -81,11 +81,24 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
             method = "POST", idempotencyKey = key)
     }
 
+    override suspend fun requestLeave(access: String, workplace: String, body: String,
+        key: String): MobileHttpResult {
+        require(mobilePunchKey.matches(key))
+        return request("/api/mobile/v1/leave", access, workplace, method = "POST", body = body, idempotencyKey = key)
+    }
+
+    override suspend fun decideLeave(access: String, workplace: String, id: String, body: String,
+        key: String): MobileHttpResult {
+        require(mobilePunchKey.matches(key))
+        return request("/api/mobile/v1/leave/" + id + "/decision", access, workplace, method = "POST",
+            body = body, idempotencyKey = key)
+    }
+
     private suspend fun read(path: String, access: String, workplace: String?): MobileHttpResult =
         request(path, access, workplace)
 
     private suspend fun request(path: String, access: String, workplace: String?, method: String = "GET",
-        idempotencyKey: String? = null): MobileHttpResult = withContext(Dispatchers.IO) {
+        body: String = "{}", idempotencyKey: String? = null): MobileHttpResult = withContext(Dispatchers.IO) {
         val connection = URL(config.api + path).openConnection() as HttpURLConnection
         try {
             connection.instanceFollowRedirects = false
@@ -102,7 +115,7 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
             }
             if (workplace != null) connection.setRequestProperty("X-Workplace-Id", workplace)
             connection.setRequestProperty("Accept", "application/json")
-            if (method != "GET") connection.outputStream.use { it.write("{}".toByteArray(Charsets.UTF_8)) }
+            if (method != "GET") connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             val status = connection.responseCode
             // Never render arbitrary HTTP body or log it, particularly on errors.
             val body = if (status == 200) connection.inputStream.bufferedReader().use { reader ->

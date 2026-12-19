@@ -1,0 +1,21 @@
+<resources>
+    <string name="mobile_leave_request">Request leave</string>
+    <string name="mobile_leave_start">First day</string>
+    <string name="mobile_leave_end">Last day</string>
+    <string name="mobile_leave_reason">Reason</string>
+    <string name="mobile_leave_reason_hint">Optional, up to 500 characters</string>
+    <string name="mobile_leave_send">Send request</string>
+    <string name="mobile_leave_sending">Sending&#8230;</string>
+    <string name="mobile_leave_cancel">Cancel</string>
+    <string name="mobile_leave_type_annual">Annual</string>
+    <string name="mobile_leave_type_sick">Sick</string>
+    <string name="mobile_leave_type_unpaid">Unpaid</string>
+    <string name="mobile_leave_type_required">Choose a leave type.</string>
+    <string name="mobile_leave_end_before_start">The last day is before the first day.</string>
+    <string name="mobile_leave_too_long">A request cannot be longer than one year.</string>
+    <string name="mobile_leave_too_old">The first day is more than 90 days ago.</string>
+    <string name="mobile_leave_too_far">The first day is more than a year away.</string>
+    <string name="mobile_leave_reason_long">Keep the reason under 500 characters.</string>
+    <string name="mobile_leave_date_format">Use the date format 2026-12-19.</string>
+    <string name="mobile_leave_not_ready">Leave requests are not available on staging yet.</string>
+</resources>
