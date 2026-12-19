@@ -48,6 +48,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
     var showDocuments by remember { mutableStateOf(false) }
     var showAttendance by remember { mutableStateOf(false) }
     var checkinKind by remember { mutableStateOf<PunchKind?>(null) }
+    var showPayroll by remember { mutableStateOf(false) }
     var showPeople by remember { mutableStateOf(false) }
     var showLeave by remember { mutableStateOf(false) }
     var showApprovals by remember { mutableStateOf(false) }
@@ -118,6 +119,10 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
             MobileDocuments(session, verified.workplace, verified.userId, onBack = { refreshHome() }, onSessionRejected = {
                 showDocuments = false; home = null; message = R.string.mobile_signin_error
             })
+        } else if (showPayroll && verified.homeAllowed && HomeSection.Payroll in verified.sections && session != null) {
+            MobilePayroll(session, verified.workplace, verified.userId, onBack = { refreshHome() }, onSessionRejected = {
+                showPayroll = false; home = null; message = R.string.mobile_signin_error
+            })
         } else if (checkinKind != null && session != null) {
             MobileCheckin(session, verified.workplace, verified.userId, checkNotNull(checkinKind),
                 onFinished = { checkinKind = null; refreshHome() },
@@ -144,7 +149,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
             })
         } else {
             MobileHome(verified, arabic, onLanguage, onRefresh = { refreshHome() },
-                onAccountSettings = { showAccountSettings = true }, onLeave = { showLeave = true }, onApprovals = { showApprovals = true }, onPeople = { showPeople = true }, onDocuments = { showDocuments = true }, onAttendance = { showAttendance = true },
+                onAccountSettings = { showAccountSettings = true }, onLeave = { showLeave = true }, onApprovals = { showApprovals = true }, onPeople = { showPeople = true }, onDocuments = { showDocuments = true }, onAttendance = { showAttendance = true }, onPayroll = { showPayroll = true },
                 onProfile = { showProfile = true })
         }
     } else {
