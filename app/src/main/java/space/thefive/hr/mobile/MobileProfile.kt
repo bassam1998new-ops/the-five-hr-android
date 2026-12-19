@@ -37,6 +37,10 @@ internal data class MobileProfileItem(
             require(json.keys().asSequence().toSet() == setOf("orgId", "item"))
             require(json.get("orgId") == workplace)
             val item = json.getJSONObject("item")
+            // Only the fields this screen knows: an unexpected key means the server and the app
+            // disagree, and showing it could put a field we never meant to show on the screen.
+            val allowed = setOf("name", "position", "department", "branch", "startDate", "workEmail", "phone")
+            require(item.keys().asSequence().all { it in allowed })
             require(item.has("name"))
             fun optional(key: String): String? =
                 if (!item.has(key) || item.isNull(key)) null else item.get(key) as String
