@@ -59,6 +59,8 @@ class MobileScreenshotTest {
             override suspend fun teams(access: String, workplace: String) = MobileHttpResult(200, teamsJson())
             override suspend fun workplace(access: String, workplace: String) = MobileHttpResult(200, officeJson().toString())
             override suspend fun hiring(access: String, workplace: String) = MobileHttpResult(200, hiringJson().toString())
+            override suspend fun payrollOverview(access: String, workplace: String) =
+                MobileHttpResult(200, payrollOverviewJson().toString())
             override suspend fun teamMessages(access: String, workplace: String, id: String, before: String?) =
                 MobileHttpResult(200, teamMessagesJson(id))
             override suspend fun notifications(access: String, workplace: String, filter: String) =
@@ -175,6 +177,15 @@ class MobileScreenshotTest {
             .put(JSONObject().put("id", "3c3c3c3c-4b4b-4c4c-8d4d-5e5e5e5e5e5e").put("name", "Medical certificate")
                 .put("docType", "medical").put("expiresAt", "2026-09-01").put("status", "expired")
                 .put("daysUntil", -109))).toString()
+
+    private fun payrollOverviewJson() = JSONObject().put("period", "2026-12")
+        .put("current", JSONObject().put("id", "run-dec").put("period", "2026-12").put("status", "draft")
+            .put("people", 24).put("net", 486350.5).put("currency", "EGP").put("paidAt", JSONObject.NULL))
+        .put("completed", JSONArray()
+            .put(JSONObject().put("id", "run-nov").put("period", "2026-11").put("status", "paid")
+                .put("people", 24).put("net", 481900.0).put("currency", "EGP").put("paidAt", "2026-11-30T09:00:00Z"))
+            .put(JSONObject().put("id", "run-oct").put("period", "2026-10").put("status", "paid")
+                .put("people", 23).put("net", 470250.75).put("currency", "EGP").put("paidAt", "2026-10-30T09:00:00Z")))
 
     private fun hiringJson() = JSONObject().put("allowed", true).put("reason", JSONObject.NULL)
         .put("stages", JSONArray()
@@ -362,6 +373,11 @@ class MobileScreenshotTest {
         compose.onNodeWithTag("mobile-checkin-start").performClick()
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/14-check-in-verifying.png")
+    }
+
+    @Test fun payrollHrScreen() {
+        val session = session()
+        shot("20-payroll-hr") { MobilePayrollHr(session, org, user, {}, {}) }
     }
 
     @Test fun hiringScreen() {

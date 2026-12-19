@@ -52,7 +52,7 @@ internal fun MobileHome(verified: VerifiedHome, session: MobileSession, arabic: 
     onPeople: () -> Unit, onDocuments: () -> Unit, onProfile: () -> Unit, onAttendance: () -> Unit,
     onPayroll: () -> Unit, onNotifications: () -> Unit, unread: Int, onDina: () -> Unit,
     onSessionRejected: () -> Unit, onCheckin: (PunchKind) -> Unit, onTeams: () -> Unit,
-    onOffice: () -> Unit = {}, onHiring: () -> Unit = {}) {
+    onOffice: () -> Unit = {}, onHiring: () -> Unit = {}, onPayrollHr: () -> Unit = {}) {
     val toast = remember { SnackbarHostState() }
     val connected = verified.sections.filter {
         verified.homeAllowed &&
@@ -180,6 +180,11 @@ internal fun MobileHome(verified: VerifiedHome, session: MobileSession, arabic: 
                 FiveHrGroupRow(stringResource(R.string.mobile_hiring_title),
                     stringResource(R.string.mobile_hiring_section), onClick = onHiring,
                     start = { FiveGlyph("people") })
+            }
+            if (verified.role in setOf("owner", "admin", "hr", "accountant", "finance")) {
+                FiveHrGroupRow(stringResource(R.string.mobile_payroll_hr_title),
+                    stringResource(R.string.mobile_payroll_hr_section), onClick = onPayrollHr,
+                    start = { FiveGlyph("payroll") })
             }
             if (verified.profileAllowed) {
                 FiveSecondaryButton(stringResource(R.string.mobile_profile_title), onProfile, tinted = true)

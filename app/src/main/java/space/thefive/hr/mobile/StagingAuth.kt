@@ -113,6 +113,9 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
     override suspend fun teamMessages(access: String, workplace: String, id: String, before: String?): MobileHttpResult =
         read("/api/mobile/v1/teams/" + id + "/messages" + (before?.let { "?before=" + it } ?: ""), access, workplace)
 
+    override suspend fun payrollOverview(access: String, workplace: String): MobileHttpResult =
+        read("/api/mobile/v1/payroll/overview", access, workplace)
+
     override suspend fun hiring(access: String, workplace: String): MobileHttpResult =
         read("/api/mobile/v1/hiring", access, workplace)
 

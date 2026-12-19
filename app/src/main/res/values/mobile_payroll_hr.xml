@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_payroll_hr_title">Payroll</string>
+    <string name="mobile_payroll_hr_preparing">Being prepared</string>
+    <string name="mobile_payroll_hr_no_run">No run yet</string>
+    <string name="mobile_payroll_hr_period">Period %1$s</string>
+    <string name="mobile_payroll_hr_people">%1$d people on this run</string>
+    <string name="mobile_payroll_hr_paid">Paid</string>
+    <string name="mobile_payroll_hr_paid_on">Paid %1$s</string>
+    <string name="mobile_payroll_hr_none_paid">Nothing paid yet.</string>
+    <string name="mobile_payroll_hr_web">Starting, approving and paying a run stay on the web for now.</string>
+    <string name="mobile_payroll_hr_status_draft">Draft, being prepared</string>
+    <string name="mobile_payroll_hr_status_reviewed">Reviewed</string>
+    <string name="mobile_payroll_hr_status_approved">Approved, waiting to be paid</string>
+    <string name="mobile_payroll_hr_status_paid">Paid</string>
+    <string name="mobile_payroll_hr_section">The run and what was paid</string>
+</resources>
