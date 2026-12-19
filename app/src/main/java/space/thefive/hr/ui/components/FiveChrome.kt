@@ -181,6 +181,11 @@ fun FiveHrScreenScaffold(topBar: @Composable ()->Unit, bottomBar: @Composable ()
         bottomBar={if (!keyboardVisible) bottomBar()},
         snackbarHost={FiveHrToastHost(toastHostState)},containerColor=FiveHrTheme.colors.page,
         contentWindowInsets=WindowInsets.safeDrawing) { padding ->
+        val debugDensity = LocalDensity.current
+        println("SCAFFOLD top=" + with(debugDensity) { padding.calculateTopPadding().toPx() } +
+            " bottom=" + with(debugDensity) { padding.calculateBottomPadding().toPx() } +
+            " ime=" + WindowInsets.ime.getBottom(debugDensity) +
+            " status=" + WindowInsets.statusBars.getTop(debugDensity))
         Box(Modifier.fillMaxSize().consumeWindowInsets(padding)) { content(padding) }
     }
 }

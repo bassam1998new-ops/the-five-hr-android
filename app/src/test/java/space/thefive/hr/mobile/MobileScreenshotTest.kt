@@ -291,7 +291,11 @@ class MobileScreenshotTest {
 
     @Test fun dinaScreen() {
         val session = session()
-        shot("11-dina") { MobileDina(session, org, user, false, {}, {}) }
+        compose.setContent { AppTheme { MobileDina(session, org, user, false, {}, {}) } }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(3000)
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/11-dina.png")
     }
 
     @Test fun checkinLandingScreen() {

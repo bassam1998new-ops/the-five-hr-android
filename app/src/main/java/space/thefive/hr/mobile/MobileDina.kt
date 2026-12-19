@@ -100,7 +100,9 @@ internal fun MobileDina(session: MobileSession, workplace: String, userId: Strin
             }
         } },
         bottomBar = {
-            Column(Modifier.fillMaxWidth().background(FiveHrTheme.colors.surface)
+            // A bottom bar is measured with the whole screen available; without a cap this
+            // composer takes all of it and leaves the conversation no height at all.
+            Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).background(FiveHrTheme.colors.surface)
                 .navigationBarsPadding().imePadding().padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if(error != 0) Text(stringResource(error), color = FiveHrTheme.colors.failed,
@@ -115,9 +117,11 @@ internal fun MobileDina(session: MobileSession, workplace: String, userId: Strin
                     if(streaming) {
                         FiveSecondaryButton(stringResource(R.string.mobile_dina_stop), onClick = { stop() })
                     } else {
-                        FivePrimaryButton(stringResource(R.string.mobile_dina_send), { send() },
-                            enabled = input.isNotBlank(),
-                            disabledReason = if(input.isBlank()) stringResource(R.string.mobile_dina_type_first) else null)
+                        Box(Modifier.width(92.dp)) {
+                            FivePrimaryButton(stringResource(R.string.mobile_dina_send), { send() },
+                                enabled = input.isNotBlank(),
+                                disabledReason = if(input.isBlank()) stringResource(R.string.mobile_dina_type_first) else null)
+                        }
                     }
                 }
             }
@@ -131,7 +135,7 @@ internal fun MobileDina(session: MobileSession, workplace: String, userId: Strin
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.size(48.dp).background(FiveHrTheme.colors.brandTint, androidx.compose.foundation.shape.CircleShape),
                         contentAlignment = Alignment.Center) {
-                        FiveGlyph("sparkle", tint = FiveHrTheme.colors.brand)
+                        Text("D", style = FiveHrTheme.textStyles.itemTitle, color = FiveHrTheme.colors.brand)
                     }
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.mobile_dina_hello), style = FiveHrTheme.textStyles.sectionTitle,
@@ -144,8 +148,7 @@ internal fun MobileDina(session: MobileSession, workplace: String, userId: Strin
                     val suggestions = listOf(R.string.mobile_dina_ask_leave, R.string.mobile_dina_ask_attendance,
                         R.string.mobile_dina_ask_payroll).map { stringResource(it) }
                     suggestions.forEach { suggestion ->
-                        FiveHrGroupRow(suggestion, onClick = { input = suggestion },
-                            start = { FiveGlyph("sparkle", tint = FiveHrTheme.colors.brand) })
+                        FiveHrGroupRow(suggestion, onClick = { input = suggestion })
                     }
                 }
             }
