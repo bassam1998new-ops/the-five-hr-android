@@ -58,7 +58,8 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
           # The emulator action runs this script one LINE at a time through `sh -c`, so the
-          # whole capture has to be a single line: a for-loop split over lines is a syntax error.
+          # whole capture has to be a single line. Each screen is captured three times because
+          # the first Gradle call spends time installing the app before the screen appears.
           script: >-
             set +e;
             mkdir -p shots-${{ matrix.locale }};
@@ -68,8 +69,10 @@ jobs:
             "-Pandroid.testInstrumentationRunnerArguments.uiLocale=${{ matrix.locale }}"
             "-Pandroid.testInstrumentationRunnerArguments.class=space.thefive.hr.ui.mobile.MobileWalkthroughTest#$screen" &
             GRADLE_PID=$!;
-            sleep 55;
-            timeout 15 adb -s emulator-5554 exec-out screencap -p > shots-${{ matrix.locale }}/${{ matrix.locale }}-$screen.png || true;
+            for attempt in a b c; do
+            sleep 30;
+            timeout 15 adb -s emulator-5554 exec-out screencap -p > shots-${{ matrix.locale }}/${{ matrix.locale }}-$screen-$attempt.png || true;
+            done;
             wait $GRADLE_PID || STATUS=1;
             done;
             ls -l shots-${{ matrix.locale }};
