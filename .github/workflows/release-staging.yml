@@ -5,9 +5,6 @@ name: Staging APK
 on:
   workflow_dispatch:
     inputs:
-      tag:
-        description: "Release tag, for example v0.2.0-staging"
-        required: true
       notes:
         description: "What changed in this build"
         required: false
@@ -53,10 +50,12 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ inputs.tag }}
           NOTES: ${{ inputs.notes }}
         run: |
-          NAME="the-five-hr-staging-${TAG}.apk"
+          # One tag and one file name, so the download link a phone already has keeps working
+          # after every rebuild.
+          TAG="staging-latest"
+          NAME="the-five-hr-staging.apk"
           cp "$APK" "$NAME"
           NOTES_FILE=$(mktemp)
           {
