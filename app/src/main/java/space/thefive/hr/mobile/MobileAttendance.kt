@@ -60,22 +60,33 @@ internal data class AttendanceToday(val status: String, val checkedInAt: String?
     }
 }
 
-internal data class AttendanceDay(val date: LocalDate, val status: String, val clockIn: String?, val clockOut: String?) {
+internal val mobileAttendanceDayStatuses = setOf("present", "absent", "leave", "weekend", "upcoming",
+    "not_recorded", "unverified", "remote", "not_started")
+
+internal data class AttendanceDay(val date: LocalDate, val status: String, val clockIn: String?,
+    val clockOut: String?, val minutes: Int?) {
     val statusLabel: Int get() = when(status) {
         "present" -> R.string.mobile_attendance_present
-        "pending" -> R.string.mobile_attendance_pending
         "absent" -> R.string.mobile_attendance_absent
+        "leave" -> R.string.mobile_attendance_leave
+        "weekend" -> R.string.mobile_attendance_weekend
+        "unverified" -> R.string.mobile_attendance_pending
+        "remote" -> R.string.mobile_attendance_remote
+        "upcoming" -> R.string.mobile_attendance_upcoming
+        "not_recorded" -> R.string.mobile_attendance_not_recorded
+        "not_started" -> R.string.mobile_attendance_not_started
         else -> R.string.mobile_attendance_unknown
     }
 }
 
-internal data class AttendanceSummary(val present: Int, val late: Int, val absent: Int, val hours: String) {
+internal data class AttendanceSummary(val present: Int, val absent: Int, val leave: Int,
+    val unverified: Int, val hours: String) {
     companion object {
         fun parse(row: JSONObject): AttendanceSummary {
             fun count(key: String): Int = row.getInt(key).also { require(it in 0..MOBILE_ATTENDANCE_MAX_DAYS) }
             val hours = row.getString("hours")
             require(hours.length <= 16 && hours.none { it.isLetter() && it.code > 127 })
-            return AttendanceSummary(count("present"), count("late"), count("absent"), hours)
+            return AttendanceSummary(count("present"), count("absent"), count("leave"), count("unverified"), hours)
         }
     }
 }
@@ -98,11 +109,12 @@ internal data class AttendanceMonth(val month: String, val today: AttendanceToda
                     require(it.toString().startsWith(month))
                 }
                 val status = row.getString("status")
-                require(status in setOf("present", "pending", "absent"))
+                require(status in mobileAttendanceDayStatuses)
                 fun clock(key: String): String? = if(row.isNull(key)) null else row.getString(key).also {
                     require(mobileClockPattern.matches(it))
                 }
-                AttendanceDay(date, status, clock("in"), clock("out"))
+                val minutes = if(row.isNull("minutes")) null else row.getInt("minutes").also { require(it in 0..1440) }
+                AttendanceDay(date, status, clock("in"), clock("out"), minutes)
             }
             require(days.map { it.date }.distinct().size == days.size)
             require(days.zipWithNext().all { (a, b) -> a.date.isAfter(b.date) })
@@ -129,9 +141,6 @@ internal fun MobileAttendance(session: MobileSession, workplace: String, userId:
     var data by remember(workplace, userId, attempt) { mutableStateOf<AttendanceMonth?>(null) }
     var loading by remember(workplace, userId, attempt) { mutableStateOf(true) }
     var error by remember(workplace, userId, attempt) { mutableIntStateOf(0) }
-    var busy by remember(workplace, userId) { mutableStateOf(false) }
-    var punchAttempt by remember(workplace, userId) { mutableStateOf<PunchAttempt?>(null) }
-    var punchError by remember(workplace, userId) { mutableIntStateOf(0) }
     var retryKey by remember(workplace, userId) { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val scroll = rememberScrollState()
@@ -152,32 +161,6 @@ internal fun MobileAttendance(session: MobileSession, workplace: String, userId:
         finally { loading = false }
     }
 
-    fun punch(kind: PunchKind) {
-        if(busy) return
-        val pending = punchAttempt?.takeIf { it.kind == kind } ?: PunchAttempt.new(kind).also { punchAttempt = it }
-        busy = true
-        punchError = 0
-        scope.launch {
-            try {
-                val response = session.punch(pending, month)
-                when(response.status) {
-                    200 -> {
-                        punchAttempt = null
-                        data = AttendanceMonth.parse(response.body, workplace, month)
-                    }
-                    401 -> onSessionRejected()
-                    403 -> punchError = R.string.mobile_access_denied
-                    404 -> punchError = R.string.mobile_attendance_not_ready
-                    409 -> { punchAttempt = null; punchError = R.string.mobile_attendance_already }
-                    429 -> punchError = R.string.mobile_rate_limited
-                    else -> punchError = R.string.mobile_unavailable
-                }
-            } catch(e: CancellationException) { throw e }
-            catch(_: Exception) { punchError = R.string.mobile_unavailable }
-            finally { busy = false }
-        }
-    }
-
     BackHandler { onBack() }
     FiveHrScreenScaffold(topBar = { FiveHrTopBar(stringResource(R.string.attendance_title), onBack) },
         bottomBar = {}, toastHostState = remember { SnackbarHostState() }) { insets ->
@@ -192,32 +175,26 @@ internal fun MobileAttendance(session: MobileSession, workplace: String, userId:
                 FiveCard {
                     Text(month.month, style = FiveHrTheme.textStyles.small)
                     TodayStatus(month.today)
-                    val next = month.today.nextPunch
-                    if(next == null) Text(stringResource(R.string.mobile_attendance_done_today), style = FiveHrTheme.textStyles.small)
-                    else FivePrimaryButton(
-                        stringResource(if(next == PunchKind.In) R.string.mobile_attendance_check_in else R.string.mobile_attendance_check_out),
-                        { punch(next) },
-                        modifier = Modifier.fillMaxWidth().testTag("mobile-attendance-punch"),
-                        enabled = !busy,
-                        disabledReason = if(busy) stringResource(R.string.mobile_attendance_working) else null,
-                        status = if(busy) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
-                    if(punchError != 0) Text(stringResource(punchError), color = FiveHrTheme.colors.failed)
+                    if(month.today.status == "checked_out")
+                        Text(stringResource(R.string.mobile_attendance_done_today), style = FiveHrTheme.textStyles.small)
                 }
                 FiveHrNumberTiles(listOf(
                     stringResource(R.string.mobile_attendance_present) to month.summary.present.toString(),
-                    stringResource(R.string.mobile_attendance_late) to month.summary.late.toString(),
                     stringResource(R.string.mobile_attendance_absent) to month.summary.absent.toString(),
+                    stringResource(R.string.mobile_attendance_leave) to month.summary.leave.toString(),
                     stringResource(R.string.mobile_attendance_hours) to month.summary.hours))
                 if(month.days.isEmpty()) FiveHrStatePanel(StatePanelState.Empty, stringResource(R.string.mobile_attendance_empty))
                 else FiveHrGroupedList(stringResource(R.string.mobile_attendance_log)) {
                     month.days.forEach { day ->
                         FiveHrGroupRow(day.date.toString(),
-                            listOfNotNull(day.clockIn, day.clockOut).joinToString(" - ").ifBlank { null },
+                            listOfNotNull(day.clockIn, day.clockOut).joinToString(" - ").ifBlank { null }
+                                ?: day.minutes?.let { stringResource(R.string.mobile_attendance_minutes, it.toString()) },
                             end = { FiveHrStatusDot(stringResource(day.statusLabel),
                                 when(day.status) {
                                     "present" -> FiveHrTheme.colors.done
-                                    "pending" -> FiveHrTheme.colors.attention
-                                    else -> FiveHrTheme.colors.failed
+                                    "unverified" -> FiveHrTheme.colors.attention
+                                    "absent" -> FiveHrTheme.colors.failed
+                                    else -> FiveHrTheme.colors.textQuiet
                                 }) })
                     }
                 }

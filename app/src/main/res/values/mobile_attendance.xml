@@ -18,4 +18,10 @@
     <string name="mobile_attendance_log">Daily log</string>
     <string name="mobile_attendance_not_ready">Attendance is not available on staging yet.</string>
     <string name="mobile_attendance_already">That was already recorded. The list is refreshed.</string>
+    <string name="mobile_attendance_leave">On leave</string>
+    <string name="mobile_attendance_weekend">Weekend</string>
+    <string name="mobile_attendance_remote">Remote</string>
+    <string name="mobile_attendance_upcoming">Upcoming</string>
+    <string name="mobile_attendance_not_recorded">Not recorded</string>
+    <string name="mobile_attendance_minutes">%1$s min</string>
 </resources>

@@ -18,4 +18,10 @@
     <string name="mobile_attendance_log">السجل اليومي</string>
     <string name="mobile_attendance_not_ready">الحضور غير متاح على بيئة الاختبار بعد.</string>
     <string name="mobile_attendance_already">تم التسجيل بالفعل. تم تحديث القائمة.</string>
+    <string name="mobile_attendance_leave">في إجازة</string>
+    <string name="mobile_attendance_weekend">عطلة</string>
+    <string name="mobile_attendance_remote">عن بعد</string>
+    <string name="mobile_attendance_upcoming">قادم</string>
+    <string name="mobile_attendance_not_recorded">غير مسجل</string>
+    <string name="mobile_attendance_minutes">%1$s دقيقة</string>
 </resources>
