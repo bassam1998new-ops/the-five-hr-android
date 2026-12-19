@@ -55,10 +55,18 @@ internal interface MeTransport {
     suspend fun person(access: String, workplace: String, id: String): MobileHttpResult = error("person_unavailable")
     suspend fun attendance(access: String, workplace: String, month: String): MobileHttpResult =
         error("attendance_unavailable")
-    suspend fun punch(access: String, workplace: String, kind: String, key: String, month: String): MobileHttpResult =
-        error("punch_unavailable")
     suspend fun requestLeave(access: String, workplace: String, body: String, key: String): MobileHttpResult =
         error("leave_write_unavailable")
+    suspend fun checkinLocation(access: String, workplace: String, body: String): MobileHttpResult =
+        error("checkin_location_unavailable")
+    suspend fun officeCode(access: String, workplace: String, body: String): MobileHttpResult =
+        error("office_code_unavailable")
+    suspend fun startAttempt(access: String, workplace: String, body: String): MobileHttpResult =
+        error("attempt_unavailable")
+    suspend fun confirmAttempt(access: String, workplace: String, id: String): MobileHttpResult =
+        error("confirm_unavailable")
+    suspend fun commitAttempt(access: String, workplace: String, id: String): MobileHttpResult =
+        error("commit_unavailable")
     suspend fun leaveTypes(access: String, workplace: String): MobileHttpResult = error("leave_types_unavailable")
     suspend fun leaveWorkdays(access: String, workplace: String, body: String): MobileHttpResult =
         error("leave_workdays_unavailable")
@@ -143,6 +151,27 @@ internal class MobileSession(
         return read { token, org -> transport.requestLeave(token, checkNotNull(org), request.toJson(), key) }
     }
 
+    suspend fun checkinLocation(fix: CheckinFix): MobileHttpResult =
+        read { token, org -> transport.checkinLocation(token, checkNotNull(org), fix.toJson()) }
+
+    suspend fun officeCode(code: String, kind: PunchKind): MobileHttpResult {
+        require(code.isNotBlank() && code.length == 43 && code.all { it.isLetterOrDigit() || it == '_' || it == '-' })
+        return read { token, org -> transport.officeCode(token, checkNotNull(org), OfficeCodeRequest(code, kind).toJson()) }
+    }
+
+    suspend fun startAttempt(request: AttemptStart): MobileHttpResult =
+        read { token, org -> transport.startAttempt(token, checkNotNull(org), request.toJson()) }
+
+    suspend fun confirmAttempt(id: String): MobileHttpResult {
+        require(mobilePunchKey.matches(id))
+        return read { token, org -> transport.confirmAttempt(token, checkNotNull(org), id) }
+    }
+
+    suspend fun commitAttempt(id: String): MobileHttpResult {
+        require(mobilePunchKey.matches(id))
+        return read { token, org -> transport.commitAttempt(token, checkNotNull(org), id) }
+    }
+
     suspend fun leaveTypes(): MobileHttpResult = read { token, org -> transport.leaveTypes(token, checkNotNull(org)) }
 
     suspend fun leaveWorkdays(request: LeaveRequest): MobileHttpResult =
@@ -154,16 +183,8 @@ internal class MobileSession(
         return read { token, org -> transport.decideLeave(token, checkNotNull(org), id, decision.toJson(), key) }
     }
 
-    /** A punch is a write. A 401 refresh resends it, which is safe: the server
-     * rejected the request on authentication, so nothing was recorded, and the
-     * same idempotency key travels with both attempts. */
-    suspend fun punch(attempt: PunchAttempt, month: String): MobileHttpResult {
-        require(mobileMonthPattern.matches(month))
-        require(mobilePunchKey.matches(attempt.key))
-        return read { token, org ->
-            transport.punch(token, checkNotNull(org), attempt.kind.path, attempt.key, month)
-        }
-    }
+
+
 
     private suspend fun read(fetch: suspend (String, String?) -> MobileHttpResult): MobileHttpResult {
         val start = lock.withLock { Triple(tokens ?: error("signed_out"), epoch, workplace) }

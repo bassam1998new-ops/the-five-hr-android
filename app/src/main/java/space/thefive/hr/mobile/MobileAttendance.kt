@@ -24,17 +24,9 @@ internal val mobileClockPattern = Regex("([01][0-9]|2[0-3]):[0-5][0-9]")
 internal const val MOBILE_ATTENDANCE_MAX_DAYS = 31
 internal val mobilePunchKey = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 
-internal enum class PunchKind(val path: String) {
-    In("check-in"),
-    Out("check-out"),
-}
-
-/** A punch is a write. The same idempotency key is reused until the server answers,
- * so a retry after a lost response cannot record a second punch. */
-internal data class PunchAttempt(val kind: PunchKind, val key: String) {
-    companion object {
-        fun new(kind: PunchKind) = PunchAttempt(kind, UUID.randomUUID().toString())
-    }
+internal enum class PunchKind(val code: String) {
+    In("in"),
+    Out("out"),
 }
 
 internal data class AttendanceToday(val status: String, val checkedInAt: String?, val checkedOutAt: String?) {
