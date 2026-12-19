@@ -22,7 +22,7 @@ class MobileFoundationTest {
         compose.setReadyContent {
             TestLocaleTheme {
                 if (account.value) MobileAccountSettings(fixture, { account.value = false }, { signOut.value++ })
-                else MobileHome(fixture, false, {}, {}, { account.value = true }, {}, {}, {}, {}, {})
+                else MobileHome(fixture, false, {}, {}, { account.value = true }, {}, {}, {}, {}, {}, onAttendance = {}, onPayroll = {}, onNotifications = {}, unread = 0, onDina = {})
             }
         }
         compose.onNodeWithText(testText(R.string.settings_signout)).assertDoesNotExist()

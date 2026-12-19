@@ -116,7 +116,7 @@ class MobileProfileTest {
             TestLocaleTheme {
                 val fixture = VerifiedHome("user", "fixture@example.invalid", org, "Fixture",
                     "employee", "aal1", mapOf("home" to true, "profile" to allowed.value))
-                MobileHome(fixture, false, {}, {}, {}, {}, {}, {}, {}, { opened.set(true) })
+                MobileHome(fixture, false, {}, {}, {}, {}, {}, {}, {}, { opened.set(true) }, onAttendance = {}, onPayroll = {}, onNotifications = {}, unread = 0, onDina = {})
             }
         }
         val title = testText(R.string.mobile_profile_title)
