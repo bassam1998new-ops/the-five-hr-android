@@ -57,6 +57,9 @@ internal class MobileBytesResult(val status: Int, val bytes: ByteArray)
 internal interface MeTransport {
     suspend fun get(access: String, workplace: String?): MobileHttpResult
     suspend fun home(access: String, workplace: String): MobileHttpResult = error("home_unavailable")
+  suspend fun teams(access: String, workplace: String): MobileHttpResult = error("teams_unavailable")
+  suspend fun teamMessages(access: String, workplace: String, id: String, before: String?): MobileHttpResult =
+    error("teams_unavailable")
   suspend fun uploadDocument(access: String, workplace: String, docType: String, expiresAt: String?,
     filename: String, mime: String, bytes: ByteArray): MobileHttpResult = error("document_upload_unavailable")
   suspend fun leave(access: String, workplace: String): MobileHttpResult = error("leave_unavailable")
@@ -154,6 +157,13 @@ internal class MobileSession(
     }
 
     suspend fun me(): MobileHttpResult = read { token, org -> transport.get(token, org) }
+
+    suspend fun teams(): MobileHttpResult = read { token, org -> transport.teams(token, checkNotNull(org)) }
+
+    suspend fun teamMessages(id: String, before: String? = null): MobileHttpResult {
+        require(mobilePunchKey.matches(id))
+        return read { token, org -> transport.teamMessages(token, checkNotNull(org), id, before) }
+    }
 
     suspend fun home(): MobileHttpResult = read { token, org ->
         transport.home(token, checkNotNull(org))

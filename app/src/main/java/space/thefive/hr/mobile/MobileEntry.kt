@@ -69,6 +69,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
     var mfaCode by remember { mutableStateOf("") }
     var showNotifications by remember { mutableStateOf(false) }
     var showDina by remember { mutableStateOf(false) }
+    var showTeams by remember { mutableStateOf(false) }
     var unreadNotifications by remember { mutableIntStateOf(0) }
 
     suspend fun load(active: MobileSession) {
@@ -119,7 +120,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         showApprovals = false
         showAccountSettings = false
         showNotifications = false
-        showDina = false
+        showDina = false; showTeams = false
         home = null
         busy = true
         scope.launch {
@@ -134,7 +135,11 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
 
     if (home != null && !busy) {
         val verified = checkNotNull(home)
-        if (showDina && session != null) {
+        if (showTeams && session != null) {
+            MobileTeams(session, verified.workplace, verified.userId,
+                onBack = { showTeams = false },
+                onSessionRejected = { showTeams = false; home = null; message = R.string.mobile_signin_error })
+        } else if (showDina && session != null) {
             MobileDina(session, verified.workplace, verified.userId, arabic,
                 onBack = { showDina = false; refreshHome() },
                 onSessionRejected = { showDina = false; home = null; message = R.string.mobile_signin_error })
@@ -199,7 +204,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                 onProfile = { showProfile = true }, onNotifications = { showNotifications = true },
                 unread = unreadNotifications, onDina = { showDina = true },
                 onSessionRejected = { home = null; message = R.string.mobile_signin_error },
-                onCheckin = { checkinKind = it })
+                onCheckin = { checkinKind = it }, onTeams = { showTeams = true })
         }
     } else {
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),

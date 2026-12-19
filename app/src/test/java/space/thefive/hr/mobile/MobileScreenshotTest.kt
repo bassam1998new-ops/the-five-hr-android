@@ -56,6 +56,9 @@ class MobileScreenshotTest {
         val transport = object : MeTransport {
             override suspend fun get(access: String, workplace: String?) = MobileHttpResult(200, "{}")
             override suspend fun home(access: String, workplace: String) = MobileHttpResult(200, homeJson())
+            override suspend fun teams(access: String, workplace: String) = MobileHttpResult(200, teamsJson())
+            override suspend fun teamMessages(access: String, workplace: String, id: String, before: String?) =
+                MobileHttpResult(200, teamMessagesJson(id))
             override suspend fun notifications(access: String, workplace: String, filter: String) =
                 MobileHttpResult(200, notifications())
             override suspend fun payslips(access: String, workplace: String) = MobileHttpResult(200, payslips())
@@ -171,6 +174,22 @@ class MobileScreenshotTest {
                 .put("docType", "medical").put("expiresAt", "2026-09-01").put("status", "expired")
                 .put("daysUntil", -109))).toString()
 
+    private fun teamsJson() = JSONObject().put("orgId", org).put("conversations", JSONArray()
+        .put(JSONObject().put("id", "4a4a4a4a-5b5b-4c4c-8d4d-6e6e6e6e6e6e").put("kind", "channel")
+            .put("title", "General").put("topic", "Company wide").put("unread", true)
+            .put("lastMessage", JSONObject().put("id", "9a9a9a9a-1b1b-4c1c-8d1d-2e2e2e2e2e2e")
+                .put("body", "Timesheets close at 5 today").put("at", "2026-12-19T10:20:00Z").put("mine", false)))
+        .put(JSONObject().put("id", "5b5b5b5b-6c6c-4d4d-8e4e-7f7f7f7f7f7f").put("kind", "dm")
+            .put("title", "Omar Farouk").put("topic", JSONObject.NULL).put("unread", false)
+            .put("lastMessage", JSONObject.NULL))).toString()
+
+    private fun teamMessagesJson(id: String) = JSONObject().put("orgId", org).put("conversationId", id)
+        .put("messages", JSONArray()
+            .put(JSONObject().put("id", "9a9a9a9a-1b1b-4c1c-8d1d-2e2e2e2e2e2e")
+                .put("body", "Timesheets close at 5 today").put("at", "2026-12-19T10:20:00Z").put("mine", false))
+            .put(JSONObject().put("id", "9b9b9b9b-1b1b-4c1c-8d1d-2e2e2e2e2e2e")
+                .put("body", "Thanks, sending mine now").put("at", "2026-12-19T10:24:00Z").put("mine", true))).toString()
+
     private fun homeJson() = JSONObject().put("orgId", org).put("name", "Fixture person")
         .put("today", JSONObject().put("status", "not_started").put("checkedInAt", JSONObject.NULL)
             .put("checkedOutAt", JSONObject.NULL))
@@ -234,7 +253,7 @@ class MobileScreenshotTest {
     private fun homeScreen() {
         MobileHome(home(), session(), false, {}, {}, {}, {}, {}, {}, {}, {},
             onAttendance = {}, onPayroll = {}, onNotifications = {}, unread = 2, onDina = {},
-            onSessionRejected = {}, onCheckin = {})
+            onSessionRejected = {}, onCheckin = {}, onTeams = {})
     }
 
     @Test fun homeDefault() {
@@ -318,6 +337,20 @@ class MobileScreenshotTest {
         compose.onNodeWithTag("mobile-checkin-start").performClick()
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/14-check-in-verifying.png")
+    }
+
+    @Test fun teamsScreen() {
+        val session = session()
+        shot("15-teams") { MobileTeams(session, org, user, {}, {}) }
+    }
+
+    @Test fun teamsConversationScreen() {
+        val session = session()
+        compose.setContent { AppTheme { MobileTeams(session, org, user, {}, {}) } }
+        compose.waitForIdle()
+        compose.onNodeWithTag("mobile-team-4a4a4a4a-5b5b-4c4c-8d4d-6e6e6e6e6e6e").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/16-team-conversation.png")
     }
 
     @Test fun signInScreen() {

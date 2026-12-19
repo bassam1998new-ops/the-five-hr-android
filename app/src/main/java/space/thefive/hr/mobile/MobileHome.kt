@@ -51,7 +51,7 @@ internal fun MobileHome(verified: VerifiedHome, session: MobileSession, arabic: 
     onRefresh: () -> Unit, onAccountSettings: () -> Unit, onLeave: () -> Unit, onApprovals: () -> Unit,
     onPeople: () -> Unit, onDocuments: () -> Unit, onProfile: () -> Unit, onAttendance: () -> Unit,
     onPayroll: () -> Unit, onNotifications: () -> Unit, unread: Int, onDina: () -> Unit,
-    onSessionRejected: () -> Unit, onCheckin: (PunchKind) -> Unit) {
+    onSessionRejected: () -> Unit, onCheckin: (PunchKind) -> Unit, onTeams: () -> Unit) {
     val toast = remember { SnackbarHostState() }
     val connected = verified.sections.filter {
         verified.homeAllowed &&
@@ -150,6 +150,7 @@ internal fun MobileHome(verified: VerifiedHome, session: MobileSession, arabic: 
                             HomeSection.Leave -> onLeave
                             HomeSection.Approvals -> onApprovals
                             HomeSection.Dina -> onDina
+                            HomeSection.Teams -> onTeams
                             else -> null
                         }
                         val description = when (section) {
@@ -160,6 +161,7 @@ internal fun MobileHome(verified: VerifiedHome, session: MobileSession, arabic: 
                             HomeSection.Leave -> R.string.mobile_leave_read_only
                             HomeSection.Approvals -> R.string.mobile_approvals_read_only
                             HomeSection.Dina -> R.string.mobile_dina_section
+                            HomeSection.Teams -> R.string.mobile_teams_section
                             else -> R.string.mobile_later_slice
                         }
                         FiveHrGroupRow(stringResource(section.label), stringResource(description),

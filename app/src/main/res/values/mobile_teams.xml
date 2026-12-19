@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_teams_title">Team chat</string>
+    <string name="mobile_teams_section">Your team conversations</string>
+    <string name="mobile_teams_conversations">Conversations</string>
+    <string name="mobile_teams_empty">No conversations yet.</string>
+    <string name="mobile_teams_no_messages">No messages yet.</string>
+    <string name="mobile_teams_untitled">Conversation</string>
+    <string name="mobile_teams_unread">Unread</string>
+    <string name="mobile_teams_missing">This conversation is not available.</string>
+    <string name="mobile_teams_deleted">Message deleted</string>
+</resources>
