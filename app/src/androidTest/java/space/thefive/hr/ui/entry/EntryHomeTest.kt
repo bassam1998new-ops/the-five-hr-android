@@ -18,8 +18,8 @@ import androidx.compose.ui.test.performScrollTo
 import space.thefive.hr.ui.awaitContentReady
 import org.junit.Rule
 import org.junit.Test
-import space.thefive.hr.foundation.MainActivity
-import space.thefive.hr.foundation.R
+import space.thefive.hr.MainActivity
+import space.thefive.hr.R
 
 class EntryHomeTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()

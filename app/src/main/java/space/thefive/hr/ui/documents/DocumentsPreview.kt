@@ -10,7 +10,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import androidx.compose.ui.unit.dp
-import space.thefive.hr.foundation.R
+import space.thefive.hr.R
 import space.thefive.hr.ui.components.*
 import space.thefive.hr.ui.entry.*
 import space.thefive.hr.ui.theme.FiveHrTheme

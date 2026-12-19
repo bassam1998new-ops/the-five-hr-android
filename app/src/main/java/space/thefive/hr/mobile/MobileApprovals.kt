@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
 import java.time.Instant
-import space.thefive.hr.foundation.R
+import space.thefive.hr.R
 import space.thefive.hr.ui.components.*
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrTheme

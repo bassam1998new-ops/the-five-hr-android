@@ -1,6 +1,6 @@
 package space.thefive.hr.ui.profile
 
-import space.thefive.hr.foundation.R
+import space.thefive.hr.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*

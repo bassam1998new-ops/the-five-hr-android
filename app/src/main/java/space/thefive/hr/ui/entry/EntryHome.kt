@@ -16,7 +16,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import space.thefive.hr.foundation.R
+import space.thefive.hr.R
 import space.thefive.hr.ui.components.*
 import space.thefive.hr.ui.people.PeoplePreview
 import space.thefive.hr.ui.attendance.AttendancePreview

@@ -14,7 +14,7 @@ import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
 import java.time.LocalDate
 import java.time.ZoneOffset
-import space.thefive.hr.foundation.R
+import space.thefive.hr.R
 import space.thefive.hr.ui.components.*
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrTheme

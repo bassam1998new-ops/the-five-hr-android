@@ -8,3 +8,4 @@ local.properties
 captures/
 
 .gradle-user-home/
+keystore.properties

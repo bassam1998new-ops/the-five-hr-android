@@ -1,4 +1,4 @@
-package space.thefive.hr.foundation
+package space.thefive.hr
 
 import space.thefive.hr.ui.testLocale
 import space.thefive.hr.ui.testText

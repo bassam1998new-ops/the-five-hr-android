@@ -1,6 +1,6 @@
 package space.thefive.hr.ui.components
 
-import space.thefive.hr.foundation.R
+import space.thefive.hr.R
 import space.thefive.hr.ui.TestLocaleTheme
 import space.thefive.hr.ui.testText
 import androidx.compose.foundation.layout.Column

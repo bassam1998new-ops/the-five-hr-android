@@ -1,4 +1,4 @@
-package space.thefive.hr.foundation
+package space.thefive.hr
 
 import android.content.res.Configuration
 import android.os.Bundle
