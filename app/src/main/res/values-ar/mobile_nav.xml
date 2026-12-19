@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_home">&#1575;&#1604;&#1585;&#1574;&#1610;&#1587;&#1610;&#1577;</string>
+    <string name="nav_attendance">&#1575;&#1604;&#1581;&#1590;&#1608;&#1585;</string>
+    <string name="nav_leave">&#1575;&#1604;&#1573;&#1580;&#1575;&#1586;&#1577;</string>
+    <string name="nav_payroll">&#1575;&#1604;&#1585;&#1608;&#1575;&#1578;&#1576;</string>
+    <string name="nav_approvals">&#1575;&#1604;&#1605;&#1608;&#1575;&#1601;&#1602;&#1575;&#1578;</string>
+    <string name="nav_documents">&#1575;&#1604;&#1605;&#1587;&#1578;&#1606;&#1583;&#1575;&#1578;</string>
+    <string name="nav_people">&#1575;&#1604;&#1605;&#1608;&#1592;&#1601;&#1608;&#1606;</string>
+    <string name="nav_account">&#1575;&#1604;&#1581;&#1587;&#1575;&#1576;</string>
+</resources>

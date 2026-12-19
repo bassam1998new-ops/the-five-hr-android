@@ -184,10 +184,12 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                 showApprovals = false; home = null; message = R.string.mobile_signin_error
             })
         } else {
-            MobileHome(verified, arabic, onLanguage, onRefresh = { refreshHome() },
+            MobileHome(verified, checkNotNull(session), arabic, onLanguage, onRefresh = { refreshHome() },
                 onAccountSettings = { showAccountSettings = true }, onLeave = { showLeave = true }, onApprovals = { showApprovals = true }, onPeople = { showPeople = true }, onDocuments = { showDocuments = true }, onAttendance = { showAttendance = true }, onPayroll = { showPayroll = true },
                 onProfile = { showProfile = true }, onNotifications = { showNotifications = true },
-                unread = unreadNotifications, onDina = { showDina = true })
+                unread = unreadNotifications, onDina = { showDina = true },
+                onSessionRejected = { home = null; message = R.string.mobile_signin_error },
+                onCheckin = { checkinKind = it })
         }
     } else {
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),

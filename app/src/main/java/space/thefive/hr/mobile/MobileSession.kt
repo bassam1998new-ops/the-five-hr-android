@@ -56,7 +56,8 @@ internal class MobileHttpResult(val status: Int, val body: String)
 internal class MobileBytesResult(val status: Int, val bytes: ByteArray)
 internal interface MeTransport {
     suspend fun get(access: String, workplace: String?): MobileHttpResult
-    suspend fun leave(access: String, workplace: String): MobileHttpResult = error("leave_unavailable")
+    suspend fun home(access: String, workplace: String): MobileHttpResult = error("home_unavailable")
+  suspend fun leave(access: String, workplace: String): MobileHttpResult = error("leave_unavailable")
     suspend fun approvals(access: String, workplace: String): MobileHttpResult = error("approvals_unavailable")
     suspend fun profile(access: String, workplace: String): MobileHttpResult = error("profile_unavailable")
     suspend fun docs(access: String, workplace: String, page: Int): MobileHttpResult = error("documents_unavailable")
@@ -151,6 +152,10 @@ internal class MobileSession(
     }
 
     suspend fun me(): MobileHttpResult = read { token, org -> transport.get(token, org) }
+
+    suspend fun home(): MobileHttpResult = read { token, org ->
+        transport.home(token, checkNotNull(org))
+    }
 
     suspend fun leave(): MobileHttpResult = read { token, org ->
         transport.leave(token, checkNotNull(org))

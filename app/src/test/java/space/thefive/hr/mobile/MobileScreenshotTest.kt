@@ -1,0 +1,279 @@
+package space.thefive.hr.mobile
+
+import android.content.res.Configuration
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.LayoutDirection
+import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import space.thefive.hr.ui.components.LocalFiveHrDirection
+import space.thefive.hr.ui.components.LocalFiveHrResources
+import space.thefive.hr.ui.theme.TheFiveHrTheme
+import java.util.Locale
+
+/** The screens as pictures, rendered on the JVM: no emulator, no adb, no boot race.
+ * Each PNG lands in app/build/outputs/roborazzi and is uploaded like any other artifact. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+class MobileScreenshotTest {
+    @get:Rule val compose = createComposeRule()
+    private val org = "11111111-2222-4333-8444-555555555555"
+    private val user = "fixture-user"
+
+    @Before fun record() {
+        System.setProperty("roborazzi.test.record", "true")
+    }
+
+    private fun session(): MobileSession {
+        val auth = object : NativeAuth {
+            override suspend fun signIn(email: String, password: String) = SessionTokens("access", "refresh")
+            override suspend fun refresh(refresh: String) = SessionTokens("access", "refresh")
+            override suspend fun revoke(tokens: SessionTokens) {}
+            override suspend fun clearLocal() {}
+        }
+        val store = object : TokenStore {
+            override fun read(): String? = null
+            override fun save(refresh: String) {}
+            override fun clear() {}
+        }
+        val transport = object : MeTransport {
+            override suspend fun get(access: String, workplace: String?) = MobileHttpResult(200, "{}")
+            override suspend fun home(access: String, workplace: String) = MobileHttpResult(200, homeJson())
+            override suspend fun notifications(access: String, workplace: String, filter: String) =
+                MobileHttpResult(200, notifications())
+            override suspend fun payslips(access: String, workplace: String) = MobileHttpResult(200, payslips())
+            override suspend fun profile(access: String, workplace: String) = MobileHttpResult(200, profile())
+            override suspend fun leave(access: String, workplace: String) = MobileHttpResult(200, leave())
+            override suspend fun leaveTypes(access: String, workplace: String) = MobileHttpResult(200, leaveTypes())
+            override suspend fun attendance(access: String, workplace: String, month: String) =
+                MobileHttpResult(200, attendance(month))
+            override suspend fun approvals(access: String, workplace: String) =
+                MobileHttpResult(200, approvals())
+            override suspend fun people(access: String, workplace: String, page: Int) =
+                MobileHttpResult(200, people())
+            override suspend fun docs(access: String, workplace: String, page: Int) =
+                MobileHttpResult(200, documents())
+        }
+        return MobileSession(auth, store, transport).also {
+            runBlocking { it.signIn("fixture@example.invalid", "fixture", false); it.selectWorkspace(org) }
+        }
+    }
+
+    private fun notifications() = JSONObject().put("orgId", org).put("unread", 2).put("rows", JSONArray()
+        .put(JSONObject().put("id", "9f8f8f8f-8f8f-4f8f-8f8f-8f8f8f8f8f8f")
+            .put("title", "Payslip ready").put("body", "Your November payslip is ready")
+            .put("link", "/payslips-mine/2026-11").put("tone", "brand").put("tier", "info")
+            .put("createdAt", "2026-12-19T09:00:00Z").put("read", false))
+        .put(JSONObject().put("id", "8f8f8f8f-8f8f-4f8f-8f8f-8f8f8f8f8f8f")
+            .put("title", "Leave approved").put("body", "Your leave on 21 December was approved")
+            .put("link", "leaves").put("tone", "done").put("tier", "info")
+            .put("createdAt", "2026-12-18T09:00:00Z").put("read", true))).toString()
+
+    private fun payslips() = JSONObject().put("orgId", org).put("preparing", JSONObject().put("period", "2026-12"))
+        .put("payDay", 30).put("paid", JSONArray()
+            .put(JSONObject().put("period", "2026-11").put("net", 12500).put("currency", "EGP").put("paidAt", "2026-11-30"))
+            .put(JSONObject().put("period", "2026-10").put("net", 12000).put("currency", "EGP").put("paidAt", "2026-10-30")))
+        .toString()
+
+    private fun profile() = JSONObject().put("orgId", org).put("item", JSONObject()
+        .put("name", "Fixture person").put("position", "Designer").put("department", "Design")
+        .put("branch", "Cairo").put("startDate", "2024-01-01").put("workEmail", "fixture@example.invalid")
+        .put("phone", "+201000000000")).toString()
+
+    private fun leave() = JSONObject().put("orgId", org).put("view", "mine").put("hasMore", false)
+        .put("items", JSONArray()
+            .put(JSONObject().put("id", "0a0a0a0a-1b1b-4c1c-8d1d-0e0e0e0e0e0e").put("employeeName", JSONObject.NULL)
+                .put("typeName", "Annual").put("startDate", "2026-12-21").put("endDate", "2026-12-23")
+                .put("days", 3.0).put("status", "approved"))
+            .put(JSONObject().put("id", "0b0b0b0b-1b1b-4c1c-8d1d-0e0e0e0e0e0e").put("employeeName", JSONObject.NULL)
+                .put("typeName", "Sick").put("startDate", "2026-11-10").put("endDate", "2026-11-10")
+                .put("days", 1.0).put("status", "pending"))).toString()
+
+    private fun leaveTypes() = JSONObject().put("orgId", org).put("items", JSONArray()
+        .put(JSONObject().put("id", "0c0c0c0c-1b1b-4c1c-8d1d-0e0e0e0e0e0e").put("name", "Annual"))
+        .put(JSONObject().put("id", "0d0d0d0d-1b1b-4c1c-8d1d-0e0e0e0e0e0e").put("name", "Sick"))).toString()
+
+    private fun attendance(month: String) = JSONObject().put("orgId", org).put("month", month)
+        .put("today", JSONObject().put("status", "checked_in").put("checkedInAt", "09:04")
+            .put("checkedOutAt", JSONObject.NULL))
+        .put("summary", JSONObject().put("present", 14).put("absent", 1).put("leave", 2)
+            .put("unverified", 0).put("hours", "112.5"))
+        .put("days", JSONArray()
+            .put(JSONObject().put("date", "$month-17").put("status", "present").put("in", "09:02")
+                .put("out", "17:31").put("minutes", 509))
+            .put(JSONObject().put("date", "$month-16").put("status", "present").put("in", "09:11")
+                .put("out", "17:40").put("minutes", 509))
+            .put(JSONObject().put("date", "$month-15").put("status", "leave").put("in", JSONObject.NULL)
+                .put("out", JSONObject.NULL).put("minutes", JSONObject.NULL))
+            .put(JSONObject().put("date", "$month-14").put("status", "absent").put("in", JSONObject.NULL)
+                .put("out", JSONObject.NULL).put("minutes", JSONObject.NULL))
+            .put(JSONObject().put("date", "$month-13").put("status", "present").put("in", "08:58")
+                .put("out", "17:05").put("minutes", 487))).toString()
+
+    private fun approvals() = JSONObject().put("orgId", org).put("userId", user).put("limit", 15)
+        .put("waiting", JSONArray()
+            .put(JSONObject().put("id", "1a1a1a1a-2b2b-4c2c-8d2d-3e3e3e3e3e3e")
+                .put("action", "leave.approve").put("risk", "standard")
+                .put("requestedAt", "2026-12-18T08:12:00Z"))
+            .put(JSONObject().put("id", "1b1b1b1b-2b2b-4c2c-8d2d-3e3e3e3e3e3e")
+                .put("action", "payroll.export").put("risk", "high_impact")
+                .put("requestedAt", "2026-12-17T14:40:00Z")))
+        .put("toCheck", JSONArray())
+        .put("history", JSONArray()
+            .put(JSONObject().put("id", "1c1c1c1c-2b2b-4c2c-8d2d-3e3e3e3e3e3e")
+                .put("action", "leave.approve").put("risk", "standard")
+                .put("requestedAt", "2026-12-10T10:00:00Z").put("outcome", "approved")
+                .put("check", "verified"))).toString()
+
+    private fun people() = JSONObject().put("orgId", org).put("page", 1).put("pageSize", 25)
+        .put("scope", "team").put("canOpenDetail", true).put("hasMore", false)
+        .put("items", JSONArray()
+            .put(JSONObject().put("id", "2a2a2a2a-3b3b-4c3c-8d3d-4e4e4e4e4e4e").put("name", "Fixture person")
+                .put("position", "Designer").put("department", "Design").put("branch", "Cairo")
+                .put("status", "active"))
+            .put(JSONObject().put("id", "2b2b2b2b-3b3b-4c3c-8d3d-4e4e4e4e4e4e").put("name", "Second fixture")
+                .put("position", "Engineer").put("department", "Engineering").put("branch", "Cairo")
+                .put("status", "on_leave"))).toString()
+
+    private fun documents() = JSONObject().put("orgId", org).put("page", 1).put("pageSize", 25)
+        .put("hasMore", false)
+        .put("items", JSONArray()
+            .put(JSONObject().put("id", "3a3a3a3a-4b4b-4c4c-8d4d-5e5e5e5e5e5e").put("name", "Employment contract")
+                .put("docType", "contract").put("expiresAt", JSONObject.NULL).put("status", "valid")
+                .put("daysUntil", JSONObject.NULL))
+            .put(JSONObject().put("id", "3b3b3b3b-4b4b-4c4c-8d4d-5e5e5e5e5e5e").put("name", "Residence permit")
+                .put("docType", "permit").put("expiresAt", "2027-01-15").put("status", "expiring")
+                .put("daysUntil", 27))
+            .put(JSONObject().put("id", "3c3c3c3c-4b4b-4c4c-8d4d-5e5e5e5e5e5e").put("name", "Medical certificate")
+                .put("docType", "medical").put("expiresAt", "2026-09-01").put("status", "expired")
+                .put("daysUntil", -109))).toString()
+
+    private fun homeJson() = JSONObject().put("orgId", org).put("name", "Fixture person")
+        .put("today", JSONObject().put("status", "not_started").put("checkedInAt", JSONObject.NULL)
+            .put("checkedOutAt", JSONObject.NULL))
+        .put("leaveBalance", JSONObject().put("name", "Annual").put("remaining", 14).put("allowance", 21))
+        .put("latestPayslip", JSONObject().put("period", "2026-11").put("net", 12500)
+            .put("currency", "EGP").put("paidAt", "2026-11-30"))
+        .put("documents", JSONObject().put("count", 5).put("expiring", 1))
+        .put("requests", JSONObject().put("pending", 1))
+        .put("recent", JSONArray()
+            .put(JSONObject().put("id", "n1").put("title", "November payslip is ready")
+                .put("body", "Paid 30 November").put("tone", "brand")
+                .put("createdAt", "2026-12-19T09:00:00Z").put("read", false))
+            .put(JSONObject().put("id", "n2").put("title", "Leave approved: 21-23 Dec")
+                .put("body", "Approved by HR, 2 December").put("tone", "done")
+                .put("createdAt", "2026-12-18T09:00:00Z").put("read", true))
+            .put(JSONObject().put("id", "n3").put("title", "Residence permit expires in 27 days")
+                .put("body", "Upload the new one before 15 January").put("tone", "attention")
+                .put("createdAt", "2026-12-17T09:00:00Z").put("read", true))).toString()
+
+    private fun home() = VerifiedHome(user, "fixture@example.invalid", org, "Fixture company",
+        "employee", "aal1", mapOf("home" to true, "leave-mine" to true, "attendance" to true,
+            "payroll" to true, "people" to true, "documents" to true, "approvals" to true, "ai" to true))
+
+    /** The app's own theme and resources, in English, at a fixed phone size. */
+    @Composable
+    private fun AppTheme(content: @Composable () -> Unit) {
+        val context = LocalContext.current
+        val base = LocalConfiguration.current
+        val local = remember(context, base) {
+            context.createConfigurationContext(Configuration(base).apply {
+                setLocale(Locale.ENGLISH)
+                setLayoutDirection(Locale.ENGLISH)
+            })
+        }
+        CompositionLocalProvider(
+            LocalContext provides local,
+            LocalConfiguration provides local.resources.configuration,
+            LocalFiveHrResources provides local.resources,
+            LocalFiveHrDirection provides LayoutDirection.Ltr,
+            androidx.compose.ui.platform.LocalLayoutDirection provides LayoutDirection.Ltr,
+        ) { TheFiveHrTheme(isRtlOverride = false, content = content) }
+    }
+
+    private fun shot(name: String, screen: @Composable () -> Unit) {
+        compose.setContent { AppTheme { screen() } }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    @Composable
+    private fun homeScreen() {
+        MobileHome(home(), session(), false, {}, {}, {}, {}, {}, {}, {}, {},
+            onAttendance = {}, onPayroll = {}, onNotifications = {}, unread = 2, onDina = {},
+            onSessionRejected = {}, onCheckin = {})
+    }
+
+    @Test fun homeDefault() {
+        shot("01-home") { homeScreen() }
+    }
+
+    /** A small phone: 360dp wide is where the bottom bar used to clip. */
+    @Test @Config(qualifiers = "w360dp-h740dp-xhdpi")
+    fun homeNarrow() {
+        shot("01b-home-narrow") { homeScreen() }
+    }
+
+    @Test fun notificationsScreen() {
+        val session = session()
+        shot("02-notifications") { MobileNotifications(session, org, user, {}, {}, {}) }
+    }
+
+    @Test fun payrollScreen() {
+        val session = session()
+        shot("03-payroll") { MobilePayroll(session, org, user, {}, {}) }
+    }
+
+    @Test fun profileScreen() {
+        val session = session()
+        shot("04-profile") { MobileProfile(session, org, user, {}, {}) }
+    }
+
+    @Test fun accountScreen() {
+        shot("05-account") { MobileAccountSettings(home(), {}, {}) }
+    }
+
+    @Test fun leaveScreen() {
+        val session = session()
+        shot("06-leave") { MobileLeave(session, org, {}, {}) }
+    }
+
+    @Test fun attendanceScreen() {
+        val session = session()
+        shot("07-attendance") { MobileAttendance(session, org, user, {}, {}, {}) }
+    }
+
+    @Test fun approvalsScreen() {
+        val session = session()
+        shot("08-approvals") { MobileApprovals(session, org, user, {}, {}) }
+    }
+
+    @Test fun documentsScreen() {
+        val session = session()
+        shot("09-documents") { MobileDocuments(session, org, user, {}, {}) }
+    }
+
+    @Test fun peopleScreen() {
+        val session = session()
+        shot("10-people") { MobilePeople(session, org, user, {}, {}) }
+    }
+
+    @Test fun signInScreen() {
+        shot("12-sign-in") { MobileEntry(false, {}) }
+    }
+}

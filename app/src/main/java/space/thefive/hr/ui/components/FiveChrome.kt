@@ -28,6 +28,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import space.thefive.hr.R
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -146,10 +148,15 @@ fun FiveHrBottomBar(destinations: List<NavDestination>, selected: String, onSele
     Column(Modifier.background(FiveHrTheme.colors.surface)) {
         HorizontalDivider(color=FiveHrTheme.colors.line)
         Row(Modifier.fillMaxWidth().navigationBarsPadding().heightIn(min=FiveHrSpacing.BottomNavHeight)) {
-            destinations.forEach { item ->
+            // At most five share the bar; each takes an equal share and its label
+            // ellipsises instead of running into the next one on a narrow phone.
+            destinations.take(5).forEach { item ->
                 NavigationBarItem(selected=item.id==selected,onClick={onSelect(item.id)},
+                    modifier=Modifier.weight(1f),
                     icon={FiveGlyph(item.glyph,Modifier.size(24.dp),if(item.id==selected) FiveHrTheme.colors.brand else FiveHrTheme.colors.textQuiet)},
-                    label={Text(item.label,style=FiveHrTheme.textStyles.smallBold,maxLines=1)},
+                    label={Text(item.label,style=FiveHrTheme.textStyles.smallBold,maxLines=1,
+                        overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center,
+                        modifier=Modifier.fillMaxWidth())},
                     colors=NavigationBarItemDefaults.colors(indicatorColor=FiveHrTheme.colors.brandTint,
                         selectedTextColor=FiveHrTheme.colors.brand,unselectedTextColor=FiveHrTheme.colors.textQuiet))
             }

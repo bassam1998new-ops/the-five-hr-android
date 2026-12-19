@@ -104,6 +104,9 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
     override suspend fun get(access: String, workplace: String?): MobileHttpResult =
         read("/api/mobile/v1/me", access, workplace)
 
+    override suspend fun home(access: String, workplace: String): MobileHttpResult =
+        read("/api/mobile/v1/home", access, workplace)
+
     override suspend fun leave(access: String, workplace: String): MobileHttpResult =
         read("/api/mobile/v1/leave", access, workplace)
 

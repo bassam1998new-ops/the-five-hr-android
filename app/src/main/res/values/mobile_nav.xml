@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_home">Home</string>
+    <string name="nav_attendance">Attend</string>
+    <string name="nav_leave">Leave</string>
+    <string name="nav_payroll">Payroll</string>
+    <string name="nav_approvals">Approvals</string>
+    <string name="nav_documents">Docs</string>
+    <string name="nav_people">People</string>
+    <string name="nav_account">Account</string>
+</resources>
