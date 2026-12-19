@@ -1,0 +1,21 @@
+<resources>
+    <string name="mobile_leave_request">طلب إجازة</string>
+    <string name="mobile_leave_start">أول يوم</string>
+    <string name="mobile_leave_end">آخر يوم</string>
+    <string name="mobile_leave_reason">السبب</string>
+    <string name="mobile_leave_reason_hint">اختياري، حتى 500 حرف</string>
+    <string name="mobile_leave_send">إرسال الطلب</string>
+    <string name="mobile_leave_sending">جارٍ الإرسال&#8230;</string>
+    <string name="mobile_leave_cancel">إلغاء</string>
+    <string name="mobile_leave_type_annual">سنوية</string>
+    <string name="mobile_leave_type_sick">مرضية</string>
+    <string name="mobile_leave_type_unpaid">بدون راتب</string>
+    <string name="mobile_leave_type_required">اختر نوع الإجازة.</string>
+    <string name="mobile_leave_end_before_start">آخر يوم قبل أول يوم.</string>
+    <string name="mobile_leave_too_long">لا يمكن أن يزيد الطلب عن سنة.</string>
+    <string name="mobile_leave_too_old">أول يوم أقدم من 90 يومًا.</string>
+    <string name="mobile_leave_too_far">أول يوم بعد أكثر من سنة.</string>
+    <string name="mobile_leave_reason_long">اجعل السبب أقل من 500 حرف.</string>
+    <string name="mobile_leave_date_format">استخدم صيغة التاريخ 2026-12-19.</string>
+    <string name="mobile_leave_not_ready">طلبات الإجازة غير متاحة على بيئة الاختبار بعد.</string>
+</resources>
