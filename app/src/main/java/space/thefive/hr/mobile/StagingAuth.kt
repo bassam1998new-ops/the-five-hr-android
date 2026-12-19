@@ -130,6 +130,17 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
         return request("/api/mobile/v1/attendance?month=" + month, access, workplace)
     }
 
+    override suspend fun notifications(access: String, workplace: String, filter: String): MobileHttpResult =
+        request("/api/mobile/v1/notifications" + if (filter == "unread") "?filter=unread" else "", access, workplace)
+
+    override suspend fun markNotificationRead(access: String, workplace: String, id: String): MobileHttpResult =
+        request("/api/mobile/v1/notifications/read", access, workplace, method = "POST",
+            body = JSONObject().put("id", id).toString(), idempotencyKey = null)
+
+    override suspend fun markAllNotificationsRead(access: String, workplace: String): MobileHttpResult =
+        request("/api/mobile/v1/notifications/read", access, workplace, method = "POST",
+            body = JSONObject().put("all", true).toString(), idempotencyKey = null)
+
     override suspend fun payslips(access: String, workplace: String): MobileHttpResult =
         request("/api/mobile/v1/payslips", access, workplace)
 

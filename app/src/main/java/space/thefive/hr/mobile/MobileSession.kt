@@ -86,6 +86,12 @@ internal interface MeTransport {
         error("leave_workdays_unavailable")
     suspend fun decideLeave(access: String, workplace: String, id: String, body: String, key: String): MobileHttpResult =
         error("leave_decision_unavailable")
+    suspend fun notifications(access: String, workplace: String, filter: String): MobileHttpResult =
+        error("notifications_unavailable")
+    suspend fun markNotificationRead(access: String, workplace: String, id: String): MobileHttpResult =
+        error("notification_read_unavailable")
+    suspend fun markAllNotificationsRead(access: String, workplace: String): MobileHttpResult =
+        error("notification_read_unavailable")
 }
 
 /** One mutex owns SDK refresh and persistent token rotation. A stale 401 can
@@ -176,6 +182,19 @@ internal class MobileSession(
         require(mobilePunchKey.matches(key))
         return read { token, org -> transport.requestLeave(token, checkNotNull(org), request.toJson(), key) }
     }
+
+    suspend fun notifications(filter: String = "all"): MobileHttpResult {
+        require(filter == "all" || filter == "unread") { "notification_filter_invalid" }
+        return read { token, org -> transport.notifications(token, checkNotNull(org), filter) }
+    }
+
+    suspend fun markNotificationRead(id: String): MobileHttpResult {
+        require(mobilePunchKey.matches(id)) { "notification_id_invalid" }
+        return read { token, org -> transport.markNotificationRead(token, checkNotNull(org), id) }
+    }
+
+    suspend fun markAllNotificationsRead(): MobileHttpResult =
+        read { token, org -> transport.markAllNotificationsRead(token, checkNotNull(org)) }
 
     suspend fun payslips(): MobileHttpResult = read { token, org -> transport.payslips(token, checkNotNull(org)) }
 

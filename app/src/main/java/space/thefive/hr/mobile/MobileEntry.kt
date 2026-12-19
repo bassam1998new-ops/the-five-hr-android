@@ -57,6 +57,8 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
     var confirmSignOut by remember { mutableStateOf(false) }
     var mfaNeeded by remember { mutableStateOf(false) }
     var mfaCode by remember { mutableStateOf("") }
+    var showNotifications by remember { mutableStateOf(false) }
+    var unreadNotifications by remember { mutableIntStateOf(0) }
 
     suspend fun load(active: MobileSession) {
         val response = active.me()
@@ -65,6 +67,10 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
             active.selectWorkspace(verified.workplace)
             home = verified
             message = 0
+            unreadNotifications = runCatching {
+                val response = active.notifications()
+                if(response.status == 200) NotificationList.parse(response.body, verified.workplace).unread else 0
+            }.getOrDefault(0)
         } else if (response.status == 403 && response.body.contains("mfa_required")) {
             // The password was right, the second factor is still missing.
             home = null
@@ -101,6 +107,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         showLeave = false
         showApprovals = false
         showAccountSettings = false
+        showNotifications = false
         home = null
         busy = true
         scope.launch {
@@ -115,7 +122,23 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
 
     if (home != null && !busy) {
         val verified = checkNotNull(home)
-        if (showAccountSettings) {
+        if (showNotifications && session != null) {
+            MobileNotifications(session, verified.workplace, verified.userId,
+                onBack = { showNotifications = false; refreshHome() },
+                onOpenSection = { section ->
+                    showNotifications = false
+                    when(section) {
+                        HomeSection.Leave -> showLeave = true
+                        HomeSection.Approvals -> showApprovals = true
+                        HomeSection.Payroll -> showPayroll = true
+                        HomeSection.Attendance -> showAttendance = true
+                        HomeSection.People -> showPeople = true
+                        HomeSection.Documents -> showDocuments = true
+                        else -> {}
+                    }
+                },
+                onSessionRejected = { showNotifications = false; home = null; message = R.string.mobile_signin_error })
+        } else if (showAccountSettings) {
             MobileAccountSettings(verified, onBack = { showAccountSettings = false }, onSignOut = { confirmSignOut = true })
         } else if (showProfile && verified.profileAllowed && session != null) {
             MobileProfile(session, verified.workplace, verified.userId, onBack = { refreshHome() }, onSessionRejected = {
@@ -157,7 +180,8 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         } else {
             MobileHome(verified, arabic, onLanguage, onRefresh = { refreshHome() },
                 onAccountSettings = { showAccountSettings = true }, onLeave = { showLeave = true }, onApprovals = { showApprovals = true }, onPeople = { showPeople = true }, onDocuments = { showDocuments = true }, onAttendance = { showAttendance = true }, onPayroll = { showPayroll = true },
-                onProfile = { showProfile = true })
+                onProfile = { showProfile = true }, onNotifications = { showNotifications = true },
+                unread = unreadNotifications)
         }
     } else {
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -253,7 +277,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         confirmLabel = stringResource(R.string.settings_signout),
         keepLabel = stringResource(R.string.att_cancel), onKeep = { confirmSignOut = false },
         onConfirm = {
-            confirmSignOut = false; busy = true; mfaNeeded = false; mfaCode = ""; showProfile = false; showDocuments = false; showAttendance = false; showPeople = false; showLeave = false; showApprovals = false; showAccountSettings = false; home = null; email = ""; password = ""; emailTouched = false; passwordTouched = false
+            confirmSignOut = false; busy = true; mfaNeeded = false; mfaCode = ""; showNotifications = false; unreadNotifications = 0; showProfile = false; showDocuments = false; showAttendance = false; showPeople = false; showLeave = false; showApprovals = false; showAccountSettings = false; home = null; email = ""; password = ""; emailTouched = false; passwordTouched = false
             scope.launch {
                 try {
                     val revoked = withContext(Dispatchers.IO) { session.signOut() }
