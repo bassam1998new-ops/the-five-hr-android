@@ -1,0 +1,13 @@
+<resources>
+    <string name="mobile_profile_edit">تعديل بياناتي</string>
+    <string name="mobile_profile_edit_detail">رقم تليفونك وجهة اتصال الطوارئ. الباقي تديره الموارد البشرية.</string>
+    <string name="mobile_profile_phone">رقم التليفون</string>
+    <string name="mobile_profile_emergency">جهة اتصال الطوارئ</string>
+    <string name="mobile_profile_emergency_name">الاسم</string>
+    <string name="mobile_profile_emergency_phone">رقم التليفون</string>
+    <string name="mobile_profile_save">حفظ التغييرات</string>
+    <string name="mobile_profile_saved">تم الحفظ</string>
+    <string name="mobile_profile_invalid">راجع الرقم وجرّب تاني.</string>
+    <string name="mobile_profile_nothing_changed">لا يوجد ما يُحفظ.</string>
+    <string name="mobile_profile_unavailable">لم يتم حفظ بياناتك. جرّب تاني.</string>
+</resources>

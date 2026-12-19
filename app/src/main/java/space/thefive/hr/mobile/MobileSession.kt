@@ -94,6 +94,8 @@ internal interface MeTransport {
         error("notification_read_unavailable")
     suspend fun dinaStream(access: String, workplace: String, body: String, onEvent: (DinaEvent) -> Unit): Int =
         error("dina_unavailable")
+    suspend fun updateProfileContact(access: String, workplace: String, body: String): MobileHttpResult =
+        error("profile_write_unavailable")
 }
 
 /** One mutex owns SDK refresh and persistent token rotation. A stale 401 can
@@ -196,6 +198,9 @@ internal class MobileSession(
         }
         return status
     }
+
+    suspend fun updateProfileContact(body: String): MobileHttpResult =
+        read { token, org -> transport.updateProfileContact(token, checkNotNull(org), body) }
 
     suspend fun notifications(filter: String = "all"): MobileHttpResult {
         require(filter == "all" || filter == "unread") { "notification_filter_invalid" }
