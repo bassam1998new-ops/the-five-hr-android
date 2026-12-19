@@ -113,6 +113,11 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
     override suspend fun teamMessages(access: String, workplace: String, id: String, before: String?): MobileHttpResult =
         read("/api/mobile/v1/teams/" + id + "/messages" + (before?.let { "?before=" + it } ?: ""), access, workplace)
 
+    override suspend fun sendTeamMessage(access: String, workplace: String, id: String,
+        body: String): MobileHttpResult =
+        request("/api/mobile/v1/teams/" + id + "/messages", access, workplace, method = "POST",
+            body = JSONObject().put("body", body).toString(), idempotencyKey = null)
+
     override suspend fun uploadDocument(access: String, workplace: String, docType: String, expiresAt: String?,
         filename: String, mime: String, bytes: ByteArray): MobileHttpResult =
         upload("/api/mobile/v1/documents/upload", access, workplace, docType, expiresAt, filename, mime, bytes)

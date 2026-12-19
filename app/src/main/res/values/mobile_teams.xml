@@ -9,4 +9,9 @@
     <string name="mobile_teams_unread">Unread</string>
     <string name="mobile_teams_missing">This conversation is not available.</string>
     <string name="mobile_teams_deleted">Message deleted</string>
+    <string name="mobile_teams_send">Send</string>
+    <string name="mobile_teams_sending">Sending</string>
+    <string name="mobile_teams_send_hint">Type a message</string>
+    <string name="mobile_teams_send_failed">Message not sent. Try again.</string>
+    <string name="mobile_teams_send_denied">You cannot post in this conversation.</string>
 </resources>

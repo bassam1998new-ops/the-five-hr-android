@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -12,10 +14,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import space.thefive.hr.R
@@ -83,7 +88,11 @@ internal fun MobileTeams(session: MobileSession, workplace: String, userId: Stri
     var attempt by remember(workplace) { mutableIntStateOf(0) }
     var loading by remember(workplace) { mutableStateOf(true) }
     var error by remember(workplace) { mutableIntStateOf(0) }
+    var draft by remember(workplace) { mutableStateOf("") }
+    var sending by remember(workplace) { mutableStateOf(false) }
+    var sendError by remember(workplace) { mutableIntStateOf(0) }
     val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(workplace, userId, attempt, open?.id) {
         loading = true
@@ -117,12 +126,46 @@ internal fun MobileTeams(session: MobileSession, workplace: String, userId: Stri
         }
     }
 
+    val send: (String) -> Unit = { text ->
+        val trimmed = text.trim()
+        val conversationId = open?.id
+        if (trimmed.isEmpty() || sending || conversationId == null) Unit else {
+            sending = true
+            sendError = 0
+            scope.launch {
+                try {
+                    val response = session.sendTeamMessage(conversationId, trimmed)
+                    when (response.status) {
+                        200, 201 -> {
+                            draft = ""
+                            // The sent line is read back from the server rather than assumed,
+                            // so what the screen shows is what the conversation holds.
+                            messages = null
+                            attempt++
+                        }
+                        401 -> onSessionRejected()
+                        403 -> sendError = R.string.mobile_teams_send_denied
+                        404 -> sendError = R.string.mobile_teams_missing
+                        else -> sendError = R.string.mobile_teams_send_failed
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    sendError = R.string.mobile_teams_send_failed
+                } finally {
+                    sending = false
+                }
+            }
+        }
+    }
     val back: () -> Unit = { if (open != null) open = null else onBack() }
     BackHandler { back() }
     FiveHrScreenScaffold(topBar = {
         FiveHrTopBar(open?.let { it.title.ifBlank { stringResource(R.string.mobile_teams_title) } }
             ?: stringResource(R.string.mobile_teams_title), back)
-    }, bottomBar = {}, toastHostState = remember { SnackbarHostState() }) { insets ->
+    }, bottomBar = {
+        if (open != null) TeamComposer(draft, { draft = it }, sending, sendError, send)
+    }, toastHostState = remember { SnackbarHostState() }) { insets ->
         Column(Modifier.fillMaxSize().padding(insets).verticalScroll(scroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (loading && list == null && messages == null) {
@@ -175,6 +218,42 @@ internal fun MobileTeams(session: MobileSession, workplace: String, userId: Stri
                     }
                 }
             }
+        }
+    }
+}
+
+/** The composer under a conversation: one line of text and Send.
+ *
+ * The field and the button share the width so nothing can run past the screen at 360dp, and the
+ * failure line sits above them inside the bar rather than under the button. */
+@Composable
+private fun TeamComposer(draft: String, onDraft: (String) -> Unit, sending: Boolean,
+    sendError: Int, onSend: (String) -> Unit) {
+    val c = FiveHrTheme.colors
+    val hint = stringResource(R.string.mobile_teams_send_hint)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (sendError != 0) {
+            Text(stringResource(sendError), style = FiveHrTheme.textStyles.small, color = c.failed)
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(value = draft, onValueChange = onDraft,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    .semantics { contentDescription = hint },
+                enabled = !sending, singleLine = true, placeholder = { Text(hint) },
+                shape = FiveHrTheme.shapes.control, textStyle = FiveHrTheme.textStyles.body,
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.brand,
+                    unfocusedBorderColor = c.lineStrong, focusedContainerColor = c.surface,
+                    unfocusedContainerColor = c.surface))
+            // A fixed width, because the shared button fills the width it is given: inside a row
+            // that would starve the field and leave the bar with only a button.
+            FivePrimaryButton(
+                if (sending) stringResource(R.string.mobile_teams_sending) else stringResource(R.string.mobile_teams_send),
+                { onSend(draft) },
+                enabled = !sending,
+                status = if (sending) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle,
+                modifier = Modifier.width(112.dp).testTag("mobile-team-send"))
         }
     }
 }
