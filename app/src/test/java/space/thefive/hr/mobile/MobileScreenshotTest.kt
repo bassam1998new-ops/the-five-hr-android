@@ -289,6 +289,12 @@ class MobileScreenshotTest {
         shot("10-people") { MobilePeople(session, org, user, {}, {}) }
     }
 
+    @Test @Config(qualifiers = "w360dp-h740dp-xhdpi")
+    fun dinaNarrowScreen() {
+        val session = session()
+        shot("11b-dina-narrow") { MobileDina(session, org, user, false, {}, {}) }
+    }
+
     @Test fun dinaScreen() {
         val session = session()
         compose.setContent { AppTheme { MobileDina(session, org, user, false, {}, {}) } }

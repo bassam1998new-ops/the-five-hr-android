@@ -107,22 +107,17 @@ internal fun MobileDina(session: MobileSession, workplace: String, userId: Strin
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if(error != 0) Text(stringResource(error), color = FiveHrTheme.colors.failed,
                     style = FiveHrTheme.textStyles.small)
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Box(Modifier.weight(1f)) {
-                        FiveField(stringResource(R.string.mobile_dina_hint), input, { entered ->
-                            input = entered.take(DINA_MESSAGE_MAX)
-                        }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send))
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    if(streaming) {
-                        FiveSecondaryButton(stringResource(R.string.mobile_dina_stop), onClick = { stop() })
-                    } else {
-                        Box(Modifier.width(92.dp)) {
-                            FivePrimaryButton(stringResource(R.string.mobile_dina_send), { send() },
-                                enabled = input.isNotBlank(),
-                                disabledReason = if(input.isBlank()) stringResource(R.string.mobile_dina_type_first) else null)
-                        }
-                    }
+                FiveField(stringResource(R.string.mobile_dina_hint), input, { entered ->
+                    input = entered.take(DINA_MESSAGE_MAX)
+                }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send))
+                // The button takes the full width under the field, so its own line saying why it is
+                // disabled has room to wrap inside the screen instead of running off the edge.
+                if(streaming) {
+                    FiveSecondaryButton(stringResource(R.string.mobile_dina_stop), onClick = { stop() })
+                } else {
+                    FivePrimaryButton(stringResource(R.string.mobile_dina_send), { send() },
+                        enabled = input.isNotBlank(),
+                        disabledReason = if(input.isBlank()) stringResource(R.string.mobile_dina_type_first) else null)
                 }
             }
         },
