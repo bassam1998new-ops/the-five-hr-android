@@ -80,8 +80,9 @@ private suspend fun currentFix(context: Context): CheckinFix? = suspendCancellab
     }
 }
 
-/** The camera analyser reads ImageProxy.image, which CameraX still marks experimental. */
-@androidx.camera.core.ExperimentalGetImage
+/** The camera analyser reads ImageProxy.image, which CameraX still marks experimental.
+ * The opt-in is consumed here so callers do not inherit the marker. */
+@kotlin.OptIn(androidx.camera.core.ExperimentalGetImage::class)
 @Composable
 private fun QrScanner(onCode: (String) -> Unit, onCancel: () -> Unit) {
     val context = LocalContext.current
