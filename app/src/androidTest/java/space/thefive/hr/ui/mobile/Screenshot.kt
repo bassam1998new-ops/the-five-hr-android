@@ -12,7 +12,9 @@ import java.io.File
 internal object Screenshot {
     private val dir: File by lazy {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        File(context.getExternalFilesDir(null), "screens").apply { mkdirs() }
+        // The app's own files directory: adb cannot read Android/data on a modern
+        // emulator, but a debuggable build lets the runner pull this with run-as.
+        File(context.filesDir, "screens").apply { mkdirs() }
     }
 
     fun capture(rule: ComposeContentTestRule, name: String) {
