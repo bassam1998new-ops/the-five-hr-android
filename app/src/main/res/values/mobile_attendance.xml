@@ -1,0 +1,21 @@
+<resources>
+    <string name="mobile_attendance_read_only">Today and this month</string>
+    <string name="mobile_attendance_check_in">Check in</string>
+    <string name="mobile_attendance_check_out">Check out</string>
+    <string name="mobile_attendance_working">Recording&#8230;</string>
+    <string name="mobile_attendance_done_today">You are done for today.</string>
+    <string name="mobile_attendance_checked_in_at">Checked in at %1$s</string>
+    <string name="mobile_attendance_checked_out_at">Checked out at %1$s</string>
+    <string name="mobile_attendance_pending_not_counted">Pending HR review (not counted yet)</string>
+    <string name="mobile_attendance_not_started">Not checked in yet</string>
+    <string name="mobile_attendance_present">Present</string>
+    <string name="mobile_attendance_pending">Pending HR</string>
+    <string name="mobile_attendance_absent">Absent</string>
+    <string name="mobile_attendance_unknown">Unknown</string>
+    <string name="mobile_attendance_late">Late</string>
+    <string name="mobile_attendance_hours">Hours</string>
+    <string name="mobile_attendance_empty">No attendance recorded this month yet.</string>
+    <string name="mobile_attendance_log">Daily log</string>
+    <string name="mobile_attendance_not_ready">Attendance is not available on staging yet.</string>
+    <string name="mobile_attendance_already">That was already recorded. The list is refreshed.</string>
+</resources>
