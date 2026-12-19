@@ -27,9 +27,19 @@ import space.thefive.hr.ui.theme.FiveHrTheme
 @Composable
 internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
     val context = LocalContext.current.applicationContext
-    val config = remember {
-        runCatching { MobileConfig.parse(BuildConfig.FIVEHR_API_BASE_URL,
-            BuildConfig.FIVEHR_SUPABASE_URL, BuildConfig.FIVEHR_SUPABASE_ANON_KEY) }.getOrNull()
+    val apiBase = BuildConfig.FIVEHR_API_BASE_URL
+    var config by remember {
+        mutableStateOf(runCatching { MobileConfig.parse(apiBase,
+            BuildConfig.FIVEHR_SUPABASE_URL, BuildConfig.FIVEHR_SUPABASE_ANON_KEY) }.getOrNull())
+    }
+    var readingConfig by remember { mutableStateOf(config == null && apiBase.isNotBlank()) }
+    // A build that names only its API asks that API where to sign in, rather than carrying a
+    // project URL and a public key inside the file.
+    LaunchedEffect(apiBase) {
+        if (config == null && apiBase.isNotBlank()) {
+            config = runCatching { withContext(Dispatchers.IO) { fetchMobileConfig(apiBase) } }.getOrNull()
+        }
+        readingConfig = false
     }
     val scope = rememberCoroutineScope()
     val session = remember(context, config) {
@@ -201,7 +211,8 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
             }
         }
         if (session == null) {
-            FiveCard { Text(stringResource(R.string.mobile_config_error)); Text(stringResource(R.string.mobile_config_detail)) }
+            if (readingConfig) FiveHrStatePanel(StatePanelState.Loading, stringResource(R.string.mobile_connecting))
+            else FiveCard { Text(stringResource(R.string.mobile_config_error)); Text(stringResource(R.string.mobile_config_detail)) }
         } else if (busy) {
             FiveHrStatePanel(StatePanelState.Loading, stringResource(R.string.mobile_connecting))
         } else if (home == null && mfaNeeded) {
