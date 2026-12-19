@@ -1,6 +1,6 @@
 <resources>
     <string name="mobile_documents_title">المستندات</string>
-    <string name="mobile_documents_read_only">مستنداتك. للقراءة فقط.</string>
+    <string name="mobile_documents_read_only">&#1575;&#1604;&#1605;&#1587;&#1578;&#1606;&#1583;&#1575;&#1578; &#1575;&#1604;&#1578;&#1610; &#1585;&#1601;&#1593;&#1578;&#1607;&#1575; &#1575;&#1604;&#1605;&#1608;&#1575;&#1585;&#1583; &#1575;&#1604;&#1576;&#1588;&#1585;&#1610;&#1577; &#1604;&#1604;&#1602;&#1585;&#1575;&#1569;&#1577; &#1601;&#1602;&#1591;.</string>
     <string name="mobile_documents_empty">لا توجد مستندات بعد.</string>
     <string name="mobile_documents_expired">منتهي الصلاحية</string>
     <string name="mobile_documents_expiring">ينتهي قريبًا</string>

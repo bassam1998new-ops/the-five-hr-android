@@ -289,6 +289,11 @@ class MobileScreenshotTest {
         shot("10-people") { MobilePeople(session, org, user, {}, {}) }
     }
 
+    @Test fun dinaScreen() {
+        val session = session()
+        shot("11-dina") { MobileDina(session, org, user, false, {}, {}) }
+    }
+
     @Test fun checkinLandingScreen() {
         val session = session()
         shot("13-check-in") { MobileCheckin(session, org, user, PunchKind.In, {}, {}, {}) }

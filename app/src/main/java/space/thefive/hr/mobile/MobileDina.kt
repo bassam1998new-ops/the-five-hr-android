@@ -116,7 +116,8 @@ internal fun MobileDina(session: MobileSession, workplace: String, userId: Strin
                         FiveSecondaryButton(stringResource(R.string.mobile_dina_stop), onClick = { stop() })
                     } else {
                         FivePrimaryButton(stringResource(R.string.mobile_dina_send), { send() },
-                            enabled = input.isNotBlank())
+                            enabled = input.isNotBlank(),
+                            disabledReason = if(input.isBlank()) stringResource(R.string.mobile_dina_type_first) else null)
                     }
                 }
             }
@@ -126,12 +127,26 @@ internal fun MobileDina(session: MobileSession, workplace: String, userId: Strin
         Column(Modifier.fillMaxSize().padding(insets).verticalScroll(scroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if(turns.isEmpty()) {
-                FiveHrDinaRowPortrait()
-                Text(stringResource(R.string.mobile_dina_empty), style = FiveHrTheme.textStyles.screenTitle)
-                val suggestions = listOf(R.string.mobile_dina_ask_leave, R.string.mobile_dina_ask_attendance,
-                    R.string.mobile_dina_ask_payroll).map { stringResource(it) }
-                suggestions.forEach { suggestion ->
-                    FiveSecondaryButton(suggestion, onClick = { input = suggestion })
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.size(48.dp).background(FiveHrTheme.colors.brandTint, androidx.compose.foundation.shape.CircleShape),
+                        contentAlignment = Alignment.Center) {
+                        FiveGlyph("sparkle", tint = FiveHrTheme.colors.brand)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.mobile_dina_hello), style = FiveHrTheme.textStyles.sectionTitle,
+                            color = FiveHrTheme.colors.ink)
+                        Text(stringResource(R.string.mobile_dina_empty), style = FiveHrTheme.textStyles.small,
+                            color = FiveHrTheme.colors.textQuiet)
+                    }
+                }
+                FiveHrGroupedList(stringResource(R.string.mobile_dina_try)) {
+                    val suggestions = listOf(R.string.mobile_dina_ask_leave, R.string.mobile_dina_ask_attendance,
+                        R.string.mobile_dina_ask_payroll).map { stringResource(it) }
+                    suggestions.forEach { suggestion ->
+                        FiveHrGroupRow(suggestion, onClick = { input = suggestion },
+                            start = { FiveGlyph("sparkle", tint = FiveHrTheme.colors.brand) })
+                    }
                 }
             }
             turns.forEach { turn ->
