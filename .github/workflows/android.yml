@@ -61,8 +61,12 @@ jobs:
             set +e
             ./gradlew --no-daemon connectedDebugAndroidTest -PfivehrLocalPreview=true -Pandroid.testInstrumentationRunnerArguments.uiLocale=${{ matrix.locale }}
             STATUS=$?
+            mkdir -p screens-${{ matrix.locale }}
             for pkg in space.thefive.hr space.thefive.hr.debug; do
-              adb pull /sdcard/Android/data/$pkg/files/screens ./screens-${{ matrix.locale }} || true
+              adb shell "run-as $pkg sh -c 'cd files && tar cf - screens'" > /tmp/screens-${{ matrix.locale }}.tar || true
+              if [ -s /tmp/screens-${{ matrix.locale }}.tar ]; then
+                tar xf /tmp/screens-${{ matrix.locale }}.tar -C screens-${{ matrix.locale }} || true
+              fi
             done
             exit $STATUS
       - name: Upload screenshots
