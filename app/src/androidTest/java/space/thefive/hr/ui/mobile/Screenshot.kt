@@ -18,7 +18,7 @@ internal object Screenshot {
     }
 
     /** Holds the screen still long enough for the runner's screencap loop to catch it. */
-    fun hold(millis: Long = 5000) {
+    fun hold(millis: Long = 20000) {
         Thread.sleep(millis)
     }
 
