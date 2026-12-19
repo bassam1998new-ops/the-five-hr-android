@@ -80,6 +80,8 @@ private suspend fun currentFix(context: Context): CheckinFix? = suspendCancellab
     }
 }
 
+/** The camera analyser reads ImageProxy.image, which CameraX still marks experimental. */
+@androidx.camera.core.ExperimentalGetImage
 @Composable
 private fun QrScanner(onCode: (String) -> Unit, onCancel: () -> Unit) {
     val context = LocalContext.current
