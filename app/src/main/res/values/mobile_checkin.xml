@@ -16,4 +16,10 @@
     <string name="mobile_checkin_counted">Checked. Your attendance is recorded.</string>
     <string name="mobile_checkin_not_counted">Not counted yet. HR will review it.</string>
     <string name="mobile_checkin_done">Done</string>
+    <string name="mobile_checkin_ready_body">Stand at the check-in spot HR set for your place, with the spot behind you. Then:</string>
+    <string name="mobile_checkin_ready_step1">1. Face check: move closer, colours flash.</string>
+    <string name="mobile_checkin_ready_step2">2. The photo with the spot behind you is taken by itself.</string>
+    <string name="mobile_checkin_ready_step3">3. We check your face, the spot, your location.</string>
+    <string name="mobile_checkin_start">Start check-in</string>
+    <string name="mobile_checkin_back_home">Back to Home</string>
 </resources>

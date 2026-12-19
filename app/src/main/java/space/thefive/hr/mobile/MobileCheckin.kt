@@ -53,7 +53,7 @@ import space.thefive.hr.ui.components.*
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrTheme
 
-internal enum class CheckinPhase { Location, Recovering, Qr, Face, Result }
+internal enum class CheckinPhase { Ready, Location, Recovering, Qr, Face, Result }
 
 /** The server's short-lived credentials, handed to the capture component as they arrive.
  * Nothing long-lived is stored, and the component never sees the app's own session. */
@@ -133,7 +133,7 @@ internal fun MobileCheckin(session: MobileSession, workplace: String, userId: St
     onFinished: () -> Unit, onCancel: () -> Unit, onSessionRejected: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var phase by remember(workplace, userId) { mutableStateOf(CheckinPhase.Location) }
+    var phase by remember(workplace, userId) { mutableStateOf(CheckinPhase.Ready) }
     var assessment by remember(workplace, userId) { mutableStateOf<LocationAssessment?>(null) }
     var attempt by remember(workplace, userId) { mutableStateOf<AttemptStarted?>(null) }
     var outcome by remember(workplace, userId) { mutableStateOf<AttemptResult?>(null) }
@@ -263,13 +263,31 @@ internal fun MobileCheckin(session: MobileSession, workplace: String, userId: St
         }
     }
 
-    LaunchedEffect(workplace, userId) { checkLocation() }
+    // The landing screen explains the steps first; the location read starts when they tap Start.
+    LaunchedEffect(workplace, userId, phase) { if(phase == CheckinPhase.Location) checkLocation() }
     BackHandler { onCancel() }
 
     FiveHrScreenScaffold(topBar = { FiveHrTopBar(stringResource(R.string.mobile_checkin_title), onCancel) },
         bottomBar = {}, toastHostState = remember { SnackbarHostState() }) { insets ->
         Box(Modifier.fillMaxSize().padding(insets)) {
             when(phase) {
+                CheckinPhase.Ready -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(stringResource(if(kind == PunchKind.In) R.string.mobile_attendance_check_in else R.string.mobile_attendance_check_out),
+                        style = FiveHrTheme.textStyles.screenTitle)
+                    FiveCard {
+                        Text(stringResource(R.string.mobile_checkin_ready_body), style = FiveHrTheme.textStyles.body)
+                        listOf(R.string.mobile_checkin_ready_step1, R.string.mobile_checkin_ready_step2,
+                            R.string.mobile_checkin_ready_step3).forEach { step ->
+                            Text(stringResource(step), style = FiveHrTheme.textStyles.small,
+                                color = FiveHrTheme.colors.textQuiet)
+                        }
+                    }
+                    FivePrimaryButton(stringResource(R.string.mobile_checkin_start),
+                        { error = 0; phase = CheckinPhase.Location },
+                        modifier = Modifier.fillMaxWidth().testTag("mobile-checkin-start"))
+                    FiveSecondaryButton(stringResource(R.string.mobile_checkin_back_home), onCancel)
+                }
                 CheckinPhase.Qr -> QrScanner({ code -> validateCode(code) }, { phase = CheckinPhase.Recovering })
                 CheckinPhase.Face -> attempt?.liveness?.let { liveness ->
                     Column(Modifier.fillMaxSize().background(FiveHrTheme.colors.surface)) {
