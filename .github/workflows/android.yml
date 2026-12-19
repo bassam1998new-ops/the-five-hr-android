@@ -57,24 +57,22 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
-          script: |
-            set +e
-            # One screen per Gradle invocation, with the runner taking the picture itself.
-            # adb screencap needs no app permission, and a background loop inside this script
-            # does not survive the test run, so each screen gets its own timed capture.
-            mkdir -p shots-${{ matrix.locale }}
-            STATUS=0
+          # The emulator action runs this script one LINE at a time through `sh -c`, so the
+          # whole capture has to be a single line: a for-loop split over lines is a syntax error.
+          script: >-
+            set +e;
+            mkdir -p shots-${{ matrix.locale }};
+            STATUS=0;
             for screen in homeScreen notificationsScreen payrollScreen profileScreen settingsScreen; do
-              ./gradlew --no-daemon connectedDebugAndroidTest -PfivehrLocalPreview=true \
-                -Pandroid.testInstrumentationRunnerArguments.uiLocale=${{ matrix.locale }} \
-                -Pandroid.testInstrumentationRunnerArguments.class=space.thefive.hr.ui.mobile.MobileWalkthroughTest\#$screen &
-              GRADLE_PID=$!
-              sleep 55
-              timeout 15 adb -s emulator-5554 exec-out screencap -p \
-                > shots-${{ matrix.locale }}/${{ matrix.locale }}-$screen.png || true
-              wait $GRADLE_PID || STATUS=1
-            done
-            ls -l shots-${{ matrix.locale }}
+            ./gradlew --no-daemon connectedDebugAndroidTest -PfivehrLocalPreview=true
+            "-Pandroid.testInstrumentationRunnerArguments.uiLocale=${{ matrix.locale }}"
+            "-Pandroid.testInstrumentationRunnerArguments.class=space.thefive.hr.ui.mobile.MobileWalkthroughTest#$screen" &
+            GRADLE_PID=$!;
+            sleep 55;
+            timeout 15 adb -s emulator-5554 exec-out screencap -p > shots-${{ matrix.locale }}/${{ matrix.locale }}-$screen.png || true;
+            wait $GRADLE_PID || STATUS=1;
+            done;
+            ls -l shots-${{ matrix.locale }};
             exit $STATUS
       - name: Upload screenshots
         if: always()
