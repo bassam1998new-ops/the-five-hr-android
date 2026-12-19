@@ -8,12 +8,12 @@ class MobileAttendanceTest {
     private val org = "org-1"
     private fun body(month: String = "2026-12", status: String = "checked_in",
         inAt: String? = "09:04", outAt: String? = null, days: String =
-        """[{"date":"2026-12-18","status":"present","in":"09:04","out":"17:30"},""" +
-        """{"date":"2026-12-17","status":"absent","in":null,"out":null}]"""): String =
+        """[{"date":"2026-12-18","status":"present","in":"09:04","out":"17:30","minutes":506},""" +
+        """{"date":"2026-12-17","status":"absent","in":null,"out":null,"minutes":null}]"""): String =
         """{"orgId":"$org","month":"$month",""" +
         """"today":{"status":"$status","checkedInAt":${inAt?.let { "\"$it\"" } ?: "null"},""" +
         """"checkedOutAt":${outAt?.let { "\"$it\"" } ?: "null"}},""" +
-        """"summary":{"present":12,"late":1,"absent":0,"hours":"96h 20m"},"days":$days}"""
+        """"summary":{"present":12,"absent":0,"leave":2,"unverified":0,"hours":"96h 20m"},"days":$days}"""
 
     @Test fun readsTodaySummaryAndDays() {
         val month = AttendanceMonth.parse(body(), org, "2026-12")
@@ -21,6 +21,7 @@ class MobileAttendanceTest {
         assertEquals("09:04", month.today.checkedInAt)
         assertEquals(PunchKind.Out, month.today.nextPunch)
         assertEquals(12, month.summary.present)
+        assertEquals(2, month.summary.leave)
         assertEquals("96h 20m", month.summary.hours)
         assertEquals(2, month.days.size)
         assertEquals("present", month.days[0].status)
@@ -44,7 +45,7 @@ class MobileAttendanceTest {
             AttendanceMonth.parse(body(), org, "2026-11")
         }
         assertThrows(IllegalArgumentException::class.java) {
-            AttendanceMonth.parse(body(days = """[{"date":"2026-12-18","status":"present","in":"9:04","out":null}]"""),
+            AttendanceMonth.parse(body(days = """[{"date":"2026-12-18","status":"present","in":"9:04","out":null,"minutes":null}]"""),
                 org, "2026-12")
         }
     }
