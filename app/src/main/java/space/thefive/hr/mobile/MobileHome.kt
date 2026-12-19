@@ -16,7 +16,8 @@ import space.thefive.hr.ui.theme.FiveHrTheme
  * has no metric, activity or approval records; keep those explicitly unavailable. */
 @Composable
 internal fun MobileHome(verified: VerifiedHome, arabic: Boolean, onLanguage: () -> Unit,
-    onRefresh: () -> Unit, onAccountSettings: () -> Unit, onLeave: () -> Unit, onApprovals: () -> Unit, onPeople: () -> Unit, onDocuments: () -> Unit, onProfile: () -> Unit, onAttendance: () -> Unit, onPayroll: () -> Unit) {
+    onRefresh: () -> Unit, onAccountSettings: () -> Unit, onLeave: () -> Unit, onApprovals: () -> Unit, onPeople: () -> Unit, onDocuments: () -> Unit, onProfile: () -> Unit, onAttendance: () -> Unit, onPayroll: () -> Unit,
+    onNotifications: () -> Unit, unread: Int) {
     val toast = remember { SnackbarHostState() }
     val connected = verified.sections.filter { verified.homeAllowed &&
         (it == HomeSection.Attendance || it == HomeSection.Documents || it == HomeSection.People ||
@@ -26,6 +27,9 @@ internal fun MobileHome(verified: VerifiedHome, arabic: Boolean, onLanguage: () 
         NavDestination("account", stringResource(R.string.foundation_account_settings), "more")
     FiveHrScreenScaffold(
         topBar = { FiveHrTopBar(verified.company) {
+            FiveHrIconButton("bell",
+                stringResource(R.string.mobile_notifications_title) + if(unread > 0) " (" + unread + ")" else "",
+                onNotifications)
             TextButton(onClick = onLanguage, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(if (arabic) "EN" else stringResource(R.string.review_arabic))
             }

@@ -1,0 +1,13 @@
+<resources>
+    <string name="mobile_notifications_title">الإشعارات</string>
+    <string name="mobile_notifications_mark_all">تحديد الكل كمقروء</string>
+    <string name="mobile_notifications_all">الكل</string>
+    <string name="mobile_notifications_unread">غير مقروءة</string>
+    <string name="mobile_notifications_today">اليوم</string>
+    <string name="mobile_notifications_earlier">أقدم</string>
+    <string name="mobile_notifications_empty">لا توجد إشعارات جديدة.</string>
+    <string name="mobile_notifications_loading">جارٍ تحميل الإشعارات&#8230;</string>
+    <string name="mobile_notifications_failed">تعذر تحميل الإشعارات.</string>
+    <string name="mobile_notifications_save_failed">لم يتم الحفظ. جرّب تاني.</string>
+    <string name="mobile_notifications_open">فتح</string>
+</resources>

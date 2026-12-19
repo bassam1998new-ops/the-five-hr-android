@@ -1,0 +1,13 @@
+<resources>
+    <string name="mobile_notifications_title">Notifications</string>
+    <string name="mobile_notifications_mark_all">Mark all read</string>
+    <string name="mobile_notifications_all">All</string>
+    <string name="mobile_notifications_unread">Unread</string>
+    <string name="mobile_notifications_today">Today</string>
+    <string name="mobile_notifications_earlier">Earlier</string>
+    <string name="mobile_notifications_empty">You are all caught up.</string>
+    <string name="mobile_notifications_loading">Loading your notifications&#8230;</string>
+    <string name="mobile_notifications_failed">We could not load your notifications.</string>
+    <string name="mobile_notifications_save_failed">The change was not saved. Try again.</string>
+    <string name="mobile_notifications_open">Open</string>
+</resources>
