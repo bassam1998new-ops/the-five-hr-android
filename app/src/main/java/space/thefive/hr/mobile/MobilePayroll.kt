@@ -99,7 +99,7 @@ internal fun MobilePayroll(session: MobileSession, workplace: String, userId: St
     val back: () -> Unit = { if(selected != null) selected = null else onBack() }
     BackHandler { back() }
     FiveHrScreenScaffold(topBar = {
-        FiveHrTopBar(stringResource(if(selected == null) R.string.review_payroll else R.string.mobile_payslip_title), back)
+        FiveHrTopBar(stringResource(if(selected == null) R.string.mobile_payslips_title else R.string.mobile_payslip_title), back)
     }, bottomBar = {}, toastHostState = remember { SnackbarHostState() }) { insets ->
         Column(Modifier.fillMaxSize().padding(insets).verticalScroll(scroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -109,37 +109,43 @@ internal fun MobilePayroll(session: MobileSession, workplace: String, userId: St
                 stringResource(error),
                 onRetry = if(error == R.string.mobile_access_denied) null else {{ attempt++ }})
             else if(selected == null) list?.let { data ->
-                Text(stringResource(R.string.mobile_payroll_mine), style = FiveHrTheme.textStyles.screenTitle)
+                
                 data.preparing?.let { period ->
                     FiveCard {
-                        Text(stringResource(R.string.mobile_payroll_preparing, payslipMonthLabel(period)),
+                        Text(stringResource(R.string.mobile_payslip_next), style = FiveHrTheme.textStyles.smallBold,
+                            color = FiveHrTheme.colors.textQuiet)
+                        Text(stringResource(R.string.mobile_payroll_preparing, payslipMonthLabel(period, fiveHrDateLocale())),
                             style = FiveHrTheme.textStyles.itemTitle)
-                        data.payDay?.let {
-                            Text(stringResource(R.string.mobile_payroll_payday, it.toString()),
-                                style = FiveHrTheme.textStyles.small)
-                        }
+                        Text(data.payDay?.let { stringResource(R.string.mobile_payslip_ready_by, it.toString()) }
+                            ?: stringResource(R.string.mobile_payslip_ready_soon),
+                            style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
                     }
                 }
                 if(data.paid.isEmpty()) FiveHrStatePanel(StatePanelState.Zero, stringResource(R.string.mobile_payroll_empty))
                 else FiveHrGroupedList(stringResource(R.string.mobile_payroll_paid)) {
                     data.paid.forEach { month ->
-                        FiveHrGroupRow(payslipMonthLabel(month.period),
-                            stringResource(R.string.mobile_payroll_net, money(month.net), month.currency),
+                        FiveHrGroupRow(payslipMonthLabel(month.period, fiveHrDateLocale()),
+                            stringResource(R.string.mobile_payslip_net_pay) + " · " + month.currency + " " + money(month.net),
                             onClick = { selected = month.period },
+                            end = { FiveHrStatusDot(stringResource(R.string.mobile_payslip_paid), FiveHrTheme.colors.done) },
                             modifier = Modifier.testTag("mobile-payslip-" + month.period))
                     }
                 }
                 FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
             } else detail?.let { row ->
                 FiveCard {
-                    Text(payslipMonthLabel(row.period), style = FiveHrTheme.textStyles.sectionTitle)
-                    Text(stringResource(R.string.mobile_payroll_net, money(row.net), row.currency),
-                        style = FiveHrTheme.textStyles.itemTitle)
-                    row.issuer?.let { Text(it, style = FiveHrTheme.textStyles.small) }
-                    row.paidAt?.let { Text(it, style = FiveHrTheme.textStyles.small) }
-                }
-                if(row.lines.isNotEmpty()) FiveHrGroupedList(stringResource(R.string.mobile_payslip_lines)) {
-                    row.lines.forEach { (label, amount) -> FiveHrGroupRow(label, amount.ifBlank { null }) }
+                    Text(payslipMonthLabel(row.period, fiveHrDateLocale()), style = FiveHrTheme.textStyles.smallBold,
+                        color = FiveHrTheme.colors.textQuiet)
+                    Text(row.currency + " " + money(row.net), style = FiveHrTheme.textStyles.screenTitle)
+                    Text(stringResource(R.string.mobile_payslip_net_pay) + " · " + payslipMonthLabel(row.period, fiveHrDateLocale()),
+                        style = FiveHrTheme.textStyles.small)
+                    row.paidAt?.let {
+                        Text(stringResource(R.string.mobile_payslip_paid_on, shortDate(it)),
+                            style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
+                    }
+                    row.paymentMethod?.let {
+                        Text(it, style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
+                    }
                 }
                 if(openError != 0) Text(stringResource(openError), color = FiveHrTheme.colors.failed)
                 FivePrimaryButton(stringResource(R.string.mobile_payslip_open), { openPdf(row.period) },
@@ -147,6 +153,23 @@ internal fun MobilePayroll(session: MobileSession, workplace: String, userId: St
                     enabled = !opening,
                     disabledReason = if(opening) stringResource(R.string.mobile_payslip_opening) else null,
                     status = if(opening) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
+                if(row.earnings.isNotEmpty()) {
+                    FiveHrGroupedList(stringResource(R.string.mobile_payslip_earnings)) {
+                        row.earnings.forEach { line -> FiveHrGroupRow(line.label, line.amount.ifBlank { null }) }
+                    }
+                }
+                if(row.deductions.isNotEmpty()) {
+                    FiveHrGroupedList(stringResource(R.string.mobile_payslip_deductions)) {
+                        row.deductions.forEach { line -> FiveHrGroupRow(line.label, line.amount.ifBlank { null }) }
+                    }
+                }
+                if(row.earnings.isEmpty() && row.deductions.isEmpty() && row.lines.isNotEmpty()) {
+                    FiveHrGroupedList(stringResource(R.string.mobile_payslip_lines)) {
+                        row.lines.forEach { line -> FiveHrGroupRow(line.label, line.amount.ifBlank { null }) }
+                    }
+                }
+                Text(stringResource(R.string.mobile_payslip_question), style = FiveHrTheme.textStyles.small,
+                    color = FiveHrTheme.colors.textQuiet)
             }
         }
     }

@@ -104,18 +104,29 @@ internal fun MobileProfile(session: MobileSession, workplace: String, userId: St
                 val date = item.startDate?.let {
                     formatPickerDate(it.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(), fiveHrDateLocale(), true)
                 }
-                FiveCard(Modifier.testTag("mobile-profile-card")) {
-                    ProfileField(R.string.mobile_profile_name, item.name)
-                    ProfileField(R.string.mobile_profile_position, item.position)
-                    ProfileField(R.string.mobile_profile_department, item.department)
-                    ProfileField(R.string.mobile_profile_branch, item.branch)
+                Row(Modifier.fillMaxWidth().testTag("mobile-profile-card"),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FiveHrAvatar(item.name, 56.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(item.name, style = FiveHrTheme.textStyles.sectionTitle)
+                        Text(listOfNotNull(item.position, item.department).joinToString(" · "),
+                            style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
+                    }
+                }
+                FiveHrGroupedList {
                     ProfileField(R.string.mobile_profile_start_date, date)
+                    ProfileField(R.string.mobile_profile_branch, item.branch)
+                }
+                FiveHrGroupedList(stringResource(R.string.mobile_profile_contact)) {
+                    FiveHrGroupRow(stringResource(R.string.mobile_profile_phone), item.phone ?: "—",
+                        onClick = { saveError = 0; saved = false; phone = item.phone ?: ""; editing = true },
+                        end = { Text(stringResource(R.string.mobile_profile_edit),
+                            style = FiveHrTheme.textStyles.smallBold, color = FiveHrTheme.colors.brand) })
                     ProfileField(R.string.mobile_profile_work_email, item.workEmail)
                 }
-                FiveSecondaryButton(stringResource(R.string.mobile_profile_edit), {
-                    saveError = 0; saved = false; phone = item.phone ?: ""
-                    editing = true
-                })
+                Text(stringResource(R.string.mobile_profile_ask_hr), style = FiveHrTheme.textStyles.small,
+                    color = FiveHrTheme.colors.textQuiet)
                 FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ }, tinted = true)
             }
         }

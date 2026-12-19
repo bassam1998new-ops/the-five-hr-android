@@ -39,8 +39,12 @@ internal data class PayslipList(val paid: List<PayslipMonth>, val preparing: Str
     }
 }
 
+internal data class PayslipLine(val label: String, val amount: String, val kind: String?)
+
 internal data class PayslipDetail(val period: String, val employeeName: String?, val net: Double, val currency: String,
-    val paidAt: String?, val issuer: String?, val paymentMethod: String?, val lines: List<Pair<String, String>>) {
+    val paidAt: String?, val issuer: String?, val paymentMethod: String?, val lines: List<PayslipLine>) {
+    val earnings: List<PayslipLine> get() = lines.filter { it.kind == "earning" }
+    val deductions: List<PayslipLine> get() = lines.filter { it.kind == "deduction" }
     companion object {
         fun parse(body: String, workplace: String, expected: String): PayslipDetail {
             val json = JSONObject(body)
@@ -56,21 +60,25 @@ internal data class PayslipDetail(val period: String, val employeeName: String?,
             return PayslipDetail(period, optional("employeeName"), net, currency, optional("paidAt"),
                 optional("issuer"), optional("paymentMethod"), lines(breakdown))
         }
-        /** Only what the server sends, as label and amount. Nothing is computed here. */
-        private fun lines(rows: JSONArray?): List<Pair<String, String>> {
+        /** Only what the server sends, as label, amount and which side it falls on. Nothing is computed here. */
+        private fun lines(rows: JSONArray?): List<PayslipLine> {
             if(rows == null) return emptyList()
             require(rows.length() <= 80)
             return (0 until rows.length()).mapNotNull { index ->
                 val row = rows.optJSONObject(index) ?: return@mapNotNull null
                 val label = row.optString("label").ifBlank { row.optString("name") }
                 val amount = if(row.has("amount") && !row.isNull("amount")) row.opt("amount").toString() else ""
-                if(label.isBlank()) null else label.take(60) to amount.take(24)
+                val kind = if(row.isNull("kind")) null else row.optString("kind")
+                if(label.isBlank()) null else PayslipLine(label.take(60), amount.take(24),
+                    kind?.takeIf { it == "earning" || it == "deduction" })
             }
         }
     }
 }
 
-internal fun payslipMonthLabel(period: String): String {
-    val month = runCatching { LocalDate.parse(period + "-01").monthValue }.getOrNull() ?: return period
-    return period.substring(0, 4) + "-" + month.toString().padStart(2, '0')
-}
+/** "2026-08" reads as "August 2026", the same words the web uses. */
+internal fun payslipMonthLabel(period: String, locale: java.util.Locale = java.util.Locale.ENGLISH): String =
+    runCatching {
+        java.time.YearMonth.parse(period).format(
+            java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", locale))
+    }.getOrDefault(period)

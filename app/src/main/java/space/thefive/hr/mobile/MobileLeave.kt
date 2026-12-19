@@ -34,7 +34,10 @@ internal data class LeaveItem(val id: String, val employeeName: String?, val typ
         else -> R.string.mobile_leave_unknown
     }
 }
-internal data class LeaveList(val mine: Boolean, val items: List<LeaveItem>, val hasMore: Boolean) {
+internal data class LeaveBalance(val name: String, val used: Int, val allowance: Int, val remaining: Int)
+
+internal data class LeaveList(val mine: Boolean, val items: List<LeaveItem>, val hasMore: Boolean,
+    val balances: List<LeaveBalance> = emptyList()) {
     companion object {
         fun parse(body: String, expectedOrg: String): LeaveList {
             val json = JSONObject(body)
@@ -58,7 +61,14 @@ internal data class LeaveList(val mine: Boolean, val items: List<LeaveItem>, val
                 LeaveItem(id, optional("employeeName"), optional("typeName"), start, end, days, row.getString("status"))
             }
             require(items.map { it.id }.distinct().size == items.size)
-            return LeaveList(view == "mine", items, more)
+            val balances = json.optJSONArray("balances")?.let { rows: org.json.JSONArray ->
+                (0 until rows.length()).map { index ->
+                    val row = rows.getJSONObject(index)
+                    LeaveBalance(row.getString("name"), row.getInt("used"), row.getInt("allowance"),
+                        row.getInt("remaining"))
+                }
+            } ?: emptyList()
+            return LeaveList(view == "mine", items, more, balances)
         }
     }
 }
@@ -262,7 +272,6 @@ internal fun MobileLeave(session: MobileSession, workspace: String,
         bottomBar = {}, toastHostState = toast) { insets ->
         Column(Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(stringResource(R.string.mobile_leave_read_only), style = FiveHrTheme.textStyles.small)
             if (loading) {
                 FiveHrStatePanel(StatePanelState.Loading, stringResource(R.string.mobile_connecting))
             } else if (error != 0) {
@@ -270,8 +279,8 @@ internal fun MobileLeave(session: MobileSession, workspace: String,
                     stringResource(error), onRetry = if(error != R.string.mobile_access_denied) {{attempt++}} else null)
             } else {
                 list?.let { data ->
-                    Text(stringResource(if(data.mine) R.string.mobile_leave_mine else R.string.mobile_leave_board),
-                        style = FiveHrTheme.textStyles.screenTitle)
+                    if(!data.mine) Text(stringResource(R.string.mobile_leave_board),
+                        style = FiveHrTheme.textStyles.sectionTitle)
                     if(data.mine && !showForm) FivePrimaryButton(stringResource(R.string.mobile_leave_request),
                         { showForm = true; formError = 0; sendError = 0 }, modifier = Modifier.fillMaxWidth())
                     if(data.mine && showForm) FiveCard {
@@ -304,15 +313,22 @@ internal fun MobileLeave(session: MobileSession, workspace: String,
                             status = if(sending) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
                         FiveSecondaryButton(stringResource(R.string.mobile_leave_cancel), { showForm = false; formError = 0; sendError = 0 })
                     }
+                    if(data.mine && data.balances.isNotEmpty()) {
+                        FiveHrNumberTiles(data.balances.map { balance ->
+                            balance.name to (balance.used.toString() + " / " + balance.allowance.toString())
+                        })
+                        Text(stringResource(R.string.mobile_leave_used_total), style = FiveHrTheme.textStyles.small,
+                            color = FiveHrTheme.colors.textQuiet)
+                    }
                     if(data.items.isEmpty()) FiveHrStatePanel(StatePanelState.Zero, stringResource(R.string.leave_empty))
                     else FiveHrGroupedList {
                         data.items.forEach { item ->
                             val type = item.typeName ?: stringResource(R.string.leave_type)
                             val name = if(data.mine) type else item.employeeName ?: stringResource(R.string.mobile_leave_unknown_employee)
-                            FiveHrGroupRow(name, (if(data.mine) "" else "$type / ") +
-                                formatPickerDate(LocalDate.parse(item.startDate).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli(), dateLocale) + " - " +
-                                formatPickerDate(LocalDate.parse(item.endDate).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli(), dateLocale) + " / " +
-                                stringResource(R.string.leave_days_count, item.days.toString()),
+                            val meta = stringResource(R.string.mobile_leave_days_meta, daysLabel(item.days),
+                                stringResource(item.statusLabel))
+                            FiveHrGroupRow(if(data.mine) rangeLabel(item, dateLocale) + " · " + type else name,
+                                if(data.mine) meta else rangeLabel(item, dateLocale) + " · " + type + " · " + meta,
                                 end = { FiveHrStatusDot(stringResource(item.statusLabel), when(item.status) {
                                     "approved" -> FiveHrTheme.colors.done
                                     "rejected" -> FiveHrTheme.colors.failed
@@ -345,4 +361,17 @@ internal fun MobileLeave(session: MobileSession, workspace: String,
     }
 }
 
+/** "14 – 16 Sep" for the row title, the same shape the web shows. */
+@Composable
+private fun rangeLabel(item: LeaveItem, locale: java.util.Locale): String {
+    val start = runCatching { LocalDate.parse(item.startDate) }.getOrNull() ?: return item.startDate
+    val end = runCatching { LocalDate.parse(item.endDate) }.getOrNull() ?: return item.startDate
+    val day = java.time.format.DateTimeFormatter.ofPattern("d MMM", locale)
+    return if(start == end) start.format(day) else start.format(day) + " \u2013 " + end.format(day)
+}
 
+/** "3 days" / "1 day", never "3.0". */
+internal fun daysLabel(days: Double): String {
+    val whole = days.toInt()
+    return if(days == whole.toDouble()) whole.toString() else String.format(java.util.Locale.US, "%.1f", days)
+}

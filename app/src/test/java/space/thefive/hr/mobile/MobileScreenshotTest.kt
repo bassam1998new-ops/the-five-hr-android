@@ -96,6 +96,10 @@ class MobileScreenshotTest {
         .put("phone", "+201000000000")).toString()
 
     private fun leave() = JSONObject().put("orgId", org).put("view", "mine").put("hasMore", false)
+        .put("balances", JSONArray()
+            .put(JSONObject().put("name", "Annual").put("used", 7).put("allowance", 21).put("remaining", 14))
+            .put(JSONObject().put("name", "Sick").put("used", 2).put("allowance", 7).put("remaining", 5))
+            .put(JSONObject().put("name", "Casual").put("used", 1).put("allowance", 6).put("remaining", 5)))
         .put("items", JSONArray()
             .put(JSONObject().put("id", "0a0a0a0a-1b1b-4c1c-8d1d-0e0e0e0e0e0e").put("employeeName", JSONObject.NULL)
                 .put("typeName", "Annual").put("startDate", "2026-12-21").put("endDate", "2026-12-23")

@@ -20,7 +20,7 @@ import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrTheme
 
 internal data class MobileDocument(val id: String, val name: String, val docType: String,
-    val expiresAt: LocalDate?, val status: String)
+    val expiresAt: LocalDate?, val status: String, val daysUntil: Int?)
 internal data class MobileDocumentsPage(val items: List<MobileDocument>, val hasMore: Boolean) {
     companion object {
         fun parse(body: String, workplace: String, page: Int): MobileDocumentsPage {
@@ -38,7 +38,8 @@ internal data class MobileDocumentsPage(val items: List<MobileDocument>, val has
                 val status = row.get("status") as String
                 require(status in setOf("none","valid","expiring","expired"))
                 MobileDocument(id, row.get("name") as String, row.get("docType") as String,
-                    if(row.isNull("expiresAt")) null else LocalDate.parse(row.get("expiresAt") as String), status)
+                    if(row.isNull("expiresAt")) null else LocalDate.parse(row.get("expiresAt") as String), status,
+                    if(row.isNull("daysUntil")) null else row.getInt("daysUntil"))
             }
             require(items.map { it.id }.distinct().size == items.size)
             return MobileDocumentsPage(items, more)
@@ -92,19 +93,31 @@ internal fun MobileDocuments(session: MobileSession, workplace: String, userId: 
         bottomBar = {}, toastHostState = toast) { insets ->
         Column(Modifier.fillMaxSize().padding(insets).verticalScroll(scroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(stringResource(R.string.mobile_documents_read_only), style = FiveHrTheme.textStyles.small)
             if(loading) FiveHrStatePanel(StatePanelState.Loading, stringResource(R.string.mobile_connecting))
             else if(error != 0) FiveHrStatePanel(
                 if(error == R.string.mobile_access_denied) StatePanelState.NoAccess else StatePanelState.Error,
                 stringResource(error), onRetry = if(error == R.string.mobile_access_denied) null else {{ attempt++ }})
             else data?.let { result ->
+                result.items.firstOrNull { it.status == "expiring" && it.daysUntil != null }?.let { soon ->
+                    FiveCard {
+                        Text(stringResource(R.string.mobile_documents_alert, soon.name, soon.daysUntil ?: 0),
+                            style = FiveHrTheme.textStyles.itemTitle)
+                        Text(stringResource(R.string.mobile_documents_alert_body),
+                            style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
+                    }
+                }
                 if(result.items.isEmpty()) FiveHrStatePanel(StatePanelState.Empty,stringResource(R.string.mobile_documents_empty))
                 else FiveHrGroupedList {
                     result.items.forEach { row ->
                         val date = row.expiresAt?.let {
                             formatPickerDate(it.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),fiveHrDateLocale(),true)
                         }
-                        FiveHrGroupRow(row.name, date, end = { DocumentStatus(row.status) },
+                        val meta = row.docType + " · " + when {
+                            row.status == "expired" && date != null -> stringResource(R.string.mobile_documents_expired_on, date)
+                            date != null -> stringResource(R.string.mobile_documents_expires, date)
+                            else -> stringResource(R.string.mobile_documents_no_expiry)
+                        }
+                        FiveHrGroupRow(row.name, meta, end = { DocumentStatus(row.status) },
                             modifier = Modifier.testTag("mobile-document-" + row.id))
                     }
                 }
@@ -113,6 +126,8 @@ internal fun MobileDocuments(session: MobileSession, workplace: String, userId: 
                     Text(stringResource(R.string.mobile_people_page,page.toString()),style=FiveHrTheme.textStyles.smallBold)
                     if(result.hasMore && page < 99999) TextButton(onClick={page++},modifier=Modifier.heightIn(min=48.dp)) { Text(stringResource(R.string.mobile_people_next)) }
                 }
+                Text(stringResource(R.string.mobile_documents_read_only), style = FiveHrTheme.textStyles.small,
+                    color = FiveHrTheme.colors.textQuiet)
                 FiveSecondaryButton(stringResource(R.string.mobile_refresh_access),{attempt++})
             }
         }

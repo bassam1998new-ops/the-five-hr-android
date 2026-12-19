@@ -12,4 +12,14 @@
     <string name="mobile_payslip_missing">That payslip is not available.</string>
     <string name="mobile_payslip_unavailable">Could not get the payslip. Try again.</string>
     <string name="mobile_payslip_no_viewer">No PDF viewer is installed on this phone.</string>
+    <string name="mobile_payslip_next">Next payslip</string>
+    <string name="mobile_payslip_ready_by">Usually ready by day %1$s</string>
+    <string name="mobile_payslip_ready_soon">Usually ready by the end of the month</string>
+    <string name="mobile_payslip_net_pay">Net pay</string>
+    <string name="mobile_payslip_paid">Paid</string>
+    <string name="mobile_payslip_paid_on">Paid %1$s</string>
+    <string name="mobile_payslip_earnings">Earnings</string>
+    <string name="mobile_payslip_deductions">Deductions</string>
+    <string name="mobile_payslip_question">Questions about a line? Ask HR from the Me tab.</string>
+    <string name="mobile_payslips_title">Payslips</string>
 </resources>

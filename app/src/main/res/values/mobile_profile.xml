@@ -7,4 +7,6 @@
     <string name="mobile_profile_start_date">Start date</string>
     <string name="mobile_profile_work_email">Work email</string>
     <string name="mobile_profile_not_provided">Not provided</string>
+    <string name="mobile_profile_contact">Contact</string>
+    <string name="mobile_profile_ask_hr">To change your name, title, bank or manager, ask HR.</string>
 </resources>

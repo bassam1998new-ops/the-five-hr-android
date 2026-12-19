@@ -7,4 +7,6 @@
     <string name="mobile_leave_cancelled">Cancelled</string>
     <string name="mobile_leave_unknown">Status unavailable</string>
     <string name="mobile_leave_unknown_employee">Employee name unavailable</string>
+    <string name="mobile_leave_used_total">Used / total, this year</string>
+    <string name="mobile_leave_days_meta">%1$s days · %2$s</string>
 </resources>

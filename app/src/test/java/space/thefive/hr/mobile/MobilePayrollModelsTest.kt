@@ -36,7 +36,7 @@ class MobilePayrollModelsTest {
         val detail = PayslipDetail.parse(body, org, "2026-11")
         assertEquals(12500.0, detail.net, 0.001)
         assertEquals("The Five HR", detail.issuer)
-        assertEquals(listOf("Basic" to "10000", "Tax" to "-500"), detail.lines)
+        assertEquals(listOf(PayslipLine("Basic", "10000", null), PayslipLine("Tax", "-500", null)), detail.lines)
         assertThrows(IllegalArgumentException::class.java) {
             PayslipDetail.parse(body, org, "2026-10")
         }
@@ -50,7 +50,7 @@ class MobilePayrollModelsTest {
     }
 
     @Test fun monthLabelIsTheStoredPeriod() {
-        assertEquals("2026-11", payslipMonthLabel("2026-11"))
-        assertEquals("2026-01", payslipMonthLabel("2026-01"))
+        assertEquals("November 2026", payslipMonthLabel("2026-11"))
+        assertEquals("January 2026", payslipMonthLabel("2026-01"))
     }
 }
