@@ -53,6 +53,10 @@ internal interface MeTransport {
     suspend fun docs(access: String, workplace: String, page: Int): MobileHttpResult = error("documents_unavailable")
     suspend fun people(access: String, workplace: String, page: Int): MobileHttpResult = error("people_unavailable")
     suspend fun person(access: String, workplace: String, id: String): MobileHttpResult = error("person_unavailable")
+    suspend fun attendance(access: String, workplace: String, month: String): MobileHttpResult =
+        error("attendance_unavailable")
+    suspend fun punch(access: String, workplace: String, kind: String, key: String, month: String): MobileHttpResult =
+        error("punch_unavailable")
 }
 
 /** One mutex owns SDK refresh and persistent token rotation. A stale 401 can
@@ -120,6 +124,22 @@ internal class MobileSession(
     suspend fun person(id: String): MobileHttpResult {
         require(mobilePeopleId.matches(id))
         return read { token, org -> transport.person(token, checkNotNull(org), id) }
+    }
+
+    suspend fun attendance(month: String): MobileHttpResult {
+        require(mobileMonthPattern.matches(month))
+        return read { token, org -> transport.attendance(token, checkNotNull(org), month) }
+    }
+
+    /** A punch is a write. A 401 refresh resends it, which is safe: the server
+     * rejected the request on authentication, so nothing was recorded, and the
+     * same idempotency key travels with both attempts. */
+    suspend fun punch(attempt: PunchAttempt, month: String): MobileHttpResult {
+        require(mobileMonthPattern.matches(month))
+        require(mobilePunchKey.matches(attempt.key))
+        return read { token, org ->
+            transport.punch(token, checkNotNull(org), attempt.kind.path, attempt.key, month)
+        }
     }
 
     private suspend fun read(fetch: suspend (String, String?) -> MobileHttpResult): MobileHttpResult {

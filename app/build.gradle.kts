@@ -71,6 +71,8 @@ dependencies {
     implementation("io.github.jan-tennert.supabase:auth-kt:3.2.2")
     implementation("io.ktor:ktor-client-okhttp:3.2.0")
     testImplementation("junit:junit:4.13.2")
+    // Real org.json on the unit-test classpath so parsers can be tested without a device.
+    testImplementation("org.json:json:20240303")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
     implementation(platform("androidx.compose:compose-bom:2025.12.00"))
     implementation("androidx.activity:activity-compose:1.10.1")

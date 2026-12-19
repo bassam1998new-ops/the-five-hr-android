@@ -1,0 +1,21 @@
+<resources>
+    <string name="mobile_attendance_read_only">اليوم وهذا الشهر</string>
+    <string name="mobile_attendance_check_in">تسجيل الحضور</string>
+    <string name="mobile_attendance_check_out">تسجيل الانصراف</string>
+    <string name="mobile_attendance_working">جارٍ التسجيل&#8230;</string>
+    <string name="mobile_attendance_done_today">انتهى يومك.</string>
+    <string name="mobile_attendance_checked_in_at">تم تسجيل الحضور %1$s</string>
+    <string name="mobile_attendance_checked_out_at">تم تسجيل الانصراف %1$s</string>
+    <string name="mobile_attendance_pending_not_counted">بانتظار مراجعة الموارد البشرية (غير محتسب بعد)</string>
+    <string name="mobile_attendance_not_started">لم يتم تسجيل الحضور بعد</string>
+    <string name="mobile_attendance_present">حاضر</string>
+    <string name="mobile_attendance_pending">بانتظار المراجعة</string>
+    <string name="mobile_attendance_absent">غائب</string>
+    <string name="mobile_attendance_unknown">غير معروف</string>
+    <string name="mobile_attendance_late">متأخر</string>
+    <string name="mobile_attendance_hours">الساعات</string>
+    <string name="mobile_attendance_empty">لا يوجد حضور مسجل هذا الشهر بعد.</string>
+    <string name="mobile_attendance_log">السجل اليومي</string>
+    <string name="mobile_attendance_not_ready">الحضور غير متاح على بيئة الاختبار بعد.</string>
+    <string name="mobile_attendance_already">تم التسجيل بالفعل. تم تحديث القائمة.</string>
+</resources>
