@@ -64,7 +64,8 @@ jobs:
             # few seconds, so this loop catches every one of them while the suite runs.
             mkdir -p shots-${{ matrix.locale }}
             ( while true; do
-                adb exec-out screencap -p > shots-${{ matrix.locale }}/frame-$(date +%s%N).png 2>/dev/null || true
+                timeout 10 adb -s emulator-5554 exec-out screencap -p \
+                  > shots-${{ matrix.locale }}/frame-$(date +%s%N).png 2>/dev/null || true
                 sleep 1
               done ) &
             SHOTS=$!
