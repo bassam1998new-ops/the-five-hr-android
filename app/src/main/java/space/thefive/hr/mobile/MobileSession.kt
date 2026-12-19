@@ -33,13 +33,21 @@ class MobileConfig private constructor(val api: String, val auth: String, val pu
 }
 
 internal class SessionTokens(val access: String, val refresh: String)
+
+/** The password was accepted but the account still owes a second factor.
+ * A two-step account reaches aal1 only; the app must ask for the code. */
+internal class MfaRequired : Exception("mfa_required")
+
+internal val mfaCodePattern = Regex("[0-9]{6}")
 internal interface TokenStore {
     fun read(): String?
     fun save(refresh: String)
     fun clear()
 }
 internal interface NativeAuth {
+    /** Throws [MfaRequired] when a verified second factor is enrolled. */
     suspend fun signIn(email: String, password: String): SessionTokens
+    suspend fun verifyMfa(code: String): SessionTokens = error("mfa_unavailable")
     suspend fun refresh(refresh: String): SessionTokens
     suspend fun revoke(tokens: SessionTokens)
     suspend fun clearLocal()
@@ -92,13 +100,25 @@ internal class MobileSession(
     private var epoch = 0L
     private var persistent = false
     private var workplace: String? = null
+    private var awaitingMfa = false
 
     suspend fun signIn(email: String, password: String, remember: Boolean) = lock.withLock {
         clearLocked()
-        val next = auth.signIn(email, password)
         persistent = remember
+        val next = try { auth.signIn(email, password) }
+        catch (e: MfaRequired) { awaitingMfa = true; throw e }
         try { install(next) } catch (e: Exception) { clearLocked(); throw e }
     }
+
+    /** Finish a two-step sign-in. A wrong code throws and keeps the pending state. */
+    suspend fun submitMfa(code: String) = lock.withLock {
+        require(mfaCodePattern.matches(code)) { "mfa_code_invalid" }
+        val next = auth.verifyMfa(code)
+        try { install(next); awaitingMfa = false }
+        catch (e: Exception) { clearLocked(); throw e }
+    }
+
+    val mfaPending: Boolean get() = awaitingMfa
 
     suspend fun restore(): Boolean = lock.withLock {
         val saved = store.read() ?: return@withLock false
@@ -245,6 +265,7 @@ internal class MobileSession(
     }
 
     suspend fun signOut(): Boolean = lock.withLock {
+        awaitingMfa = false
         val previous = tokens
         // Invalidate outstanding responses and remove persisted secrets BEFORE
         // waiting for remote revocation. Always clear the SDK session.
@@ -264,6 +285,7 @@ internal class MobileSession(
     }
 
     private suspend fun clearLocked() {
+        awaitingMfa = false
         epoch++
         tokens = null
         workplace = null

@@ -55,6 +55,8 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
     var showAccountSettings by remember { mutableStateOf(false) }
     var showRecovery by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
+    var mfaNeeded by remember { mutableStateOf(false) }
+    var mfaCode by remember { mutableStateOf("") }
 
     suspend fun load(active: MobileSession) {
         val response = active.me()
@@ -62,6 +64,11 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
             val verified = VerifiedHome.parse(response.body)
             active.selectWorkspace(verified.workplace)
             home = verified
+            message = 0
+        } else if (response.status == 403 && response.body.contains("mfa_required")) {
+            // The password was right, the second factor is still missing.
+            home = null
+            mfaNeeded = true
             message = 0
         } else {
             // A valid Auth token is not enough to admit a user to the app.
@@ -165,6 +172,37 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
             FiveCard { Text(stringResource(R.string.mobile_config_error)); Text(stringResource(R.string.mobile_config_detail)) }
         } else if (busy) {
             FiveHrStatePanel(StatePanelState.Loading, stringResource(R.string.mobile_connecting))
+        } else if (home == null && mfaNeeded) {
+            Text(stringResource(R.string.mobile_mfa_title), style = FiveHrTheme.textStyles.screenTitle)
+            Text(stringResource(R.string.mobile_mfa_detail), style = FiveHrTheme.textStyles.small)
+            if (message != 0) Text(stringResource(message), color = FiveHrTheme.colors.failed)
+            FiveCard {
+                FiveField(stringResource(R.string.mobile_mfa_code), mfaCode,
+                    { entered -> mfaCode = entered.filter { it.isDigit() }.take(6) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done))
+                FivePrimaryButton(stringResource(R.string.mobile_mfa_verify), {
+                    val submitted = mfaCode
+                    mfaCode = ""; busy = true; message = 0
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) { checkNotNull(session).submitMfa(submitted) }
+                            mfaNeeded = false
+                            load(checkNotNull(session))
+                        } catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { message = R.string.mobile_mfa_invalid }
+                        finally { busy = false }
+                    }
+                }, enabled = mfaCode.length == 6, disabledReason = stringResource(R.string.mobile_mfa_detail))
+                FiveSecondaryButton(stringResource(R.string.mobile_mfa_cancel), {
+                    mfaNeeded = false; mfaCode = ""; message = 0; busy = true
+                    scope.launch {
+                        try { withContext(Dispatchers.IO) { session?.signOut() } }
+                        catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { message = R.string.mobile_revocation_unknown }
+                        finally { busy = false }
+                    }
+                })
+            }
         } else if (home == null) {
             Text(stringResource(R.string.review_sign_in), style = FiveHrTheme.textStyles.screenTitle)
             Text(stringResource(R.string.mobile_staging), style = FiveHrTheme.textStyles.small)
@@ -193,6 +231,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                             withContext(Dispatchers.IO) { session.signIn(submittedEmail, submittedPassword, rememberMe) }
                             load(session)
                         } catch (e: CancellationException) { throw e }
+                        catch (_: MfaRequired) { mfaNeeded = true; mfaCode = ""; message = 0 }
                         catch (_: Exception) {
                             withContext(Dispatchers.IO) { session.signOut() }
                             message = R.string.mobile_signin_error
@@ -214,7 +253,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         confirmLabel = stringResource(R.string.settings_signout),
         keepLabel = stringResource(R.string.att_cancel), onKeep = { confirmSignOut = false },
         onConfirm = {
-            confirmSignOut = false; busy = true; showProfile = false; showDocuments = false; showAttendance = false; showPeople = false; showLeave = false; showApprovals = false; showAccountSettings = false; home = null; email = ""; password = ""; emailTouched = false; passwordTouched = false
+            confirmSignOut = false; busy = true; mfaNeeded = false; mfaCode = ""; showProfile = false; showDocuments = false; showAttendance = false; showPeople = false; showLeave = false; showApprovals = false; showAccountSettings = false; home = null; email = ""; password = ""; emailTouched = false; passwordTouched = false
             scope.launch {
                 try {
                     val revoked = withContext(Dispatchers.IO) { session.signOut() }
