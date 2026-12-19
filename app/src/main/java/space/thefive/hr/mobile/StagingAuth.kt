@@ -72,14 +72,20 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
         return request("/api/mobile/v1/attendance?month=" + month, access, workplace)
     }
 
-    override suspend fun punch(access: String, workplace: String, kind: String, key: String,
-        month: String): MobileHttpResult {
-        require(kind == PunchKind.In.path || kind == PunchKind.Out.path)
-        require(mobileMonthPattern.matches(month))
-        require(mobilePunchKey.matches(key))
-        return request("/api/mobile/v1/attendance/" + kind + "?month=" + month, access, workplace,
-            method = "POST", idempotencyKey = key)
-    }
+    override suspend fun checkinLocation(access: String, workplace: String, body: String): MobileHttpResult =
+        request("/api/mobile/v1/attendance/location", access, workplace, method = "POST", body = body)
+
+    override suspend fun officeCode(access: String, workplace: String, body: String): MobileHttpResult =
+        request("/api/mobile/v1/attendance/office-qr", access, workplace, method = "POST", body = body)
+
+    override suspend fun startAttempt(access: String, workplace: String, body: String): MobileHttpResult =
+        request("/api/mobile/v1/attendance/attempt", access, workplace, method = "POST", body = body)
+
+    override suspend fun confirmAttempt(access: String, workplace: String, id: String): MobileHttpResult =
+        request("/api/mobile/v1/attendance/attempt/" + id + "/confirm", access, workplace, method = "POST")
+
+    override suspend fun commitAttempt(access: String, workplace: String, id: String): MobileHttpResult =
+        request("/api/mobile/v1/attendance/attempt/" + id + "/commit", access, workplace, method = "POST")
 
     override suspend fun requestLeave(access: String, workplace: String, body: String,
         key: String): MobileHttpResult {

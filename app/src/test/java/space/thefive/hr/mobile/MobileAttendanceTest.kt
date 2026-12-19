@@ -66,45 +66,4 @@ class MobileAttendanceTest {
         override fun save(refresh: String) { value = refresh }
         override fun clear() { value = null }
     }
-
-    @Test fun punchSendsOneRequestWithTheSameKeyAfterRefresh() = runTest {
-        val keys = mutableListOf<String>()
-        val methods = mutableListOf<String>()
-        val transport = object : MeTransport {
-            override suspend fun get(access: String, workplace: String?) = MobileHttpResult(200, "{}")
-            override suspend fun attendance(access: String, workplace: String, month: String): MobileHttpResult {
-                assertEquals("2026-12", month)
-                return MobileHttpResult(200, body())
-            }
-            override suspend fun punch(access: String, workplace: String, kind: String, key: String,
-                month: String): MobileHttpResult {
-                keys += key
-                methods += kind
-                return if(access == "old") MobileHttpResult(401, "") else MobileHttpResult(200, body(status = "checked_out", outAt = "17:30"))
-            }
-        }
-        val session = MobileSession(Auth(), Store(), transport)
-        session.signIn("fake@example.invalid", "fake", true)
-        session.selectWorkspace(org)
-        val attempt = PunchAttempt.new(PunchKind.Out)
-        val result = session.punch(attempt, "2026-12")
-        assertEquals(200, result.status)
-        assertEquals(listOf(attempt.key, attempt.key), keys)
-        assertEquals(listOf("check-out", "check-out"), methods)
-        assertEquals("checked_out", AttendanceMonth.parse(result.body, org, "2026-12").today.status)
-    }
-
-    @Test fun punchRejectsBadKeyAndMonth() = runTest {
-        val session = MobileSession(Auth(), Store(), object : MeTransport {
-            override suspend fun get(access: String, workplace: String?) = MobileHttpResult(200, "{}")
-        })
-        session.signIn("fake@example.invalid", "fake", true)
-        session.selectWorkspace(org)
-        assertThrows(IllegalArgumentException::class.java) {
-            kotlinx.coroutines.runBlocking { session.punch(PunchAttempt(PunchKind.In, "nope"), "2026-12") }
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            kotlinx.coroutines.runBlocking { session.punch(PunchAttempt.new(PunchKind.In), "2026-13") }
-        }
-    }
 }
