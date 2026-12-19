@@ -59,6 +59,9 @@ internal interface MeTransport {
         error("punch_unavailable")
     suspend fun requestLeave(access: String, workplace: String, body: String, key: String): MobileHttpResult =
         error("leave_write_unavailable")
+    suspend fun leaveTypes(access: String, workplace: String): MobileHttpResult = error("leave_types_unavailable")
+    suspend fun leaveWorkdays(access: String, workplace: String, body: String): MobileHttpResult =
+        error("leave_workdays_unavailable")
     suspend fun decideLeave(access: String, workplace: String, id: String, body: String, key: String): MobileHttpResult =
         error("leave_decision_unavailable")
 }
@@ -139,6 +142,11 @@ internal class MobileSession(
         require(mobilePunchKey.matches(key))
         return read { token, org -> transport.requestLeave(token, checkNotNull(org), request.toJson(), key) }
     }
+
+    suspend fun leaveTypes(): MobileHttpResult = read { token, org -> transport.leaveTypes(token, checkNotNull(org)) }
+
+    suspend fun leaveWorkdays(request: LeaveRequest): MobileHttpResult =
+        read { token, org -> transport.leaveWorkdays(token, checkNotNull(org), request.rangeJson()) }
 
     suspend fun decideLeave(id: String, decision: LeaveDecision, key: String): MobileHttpResult {
         require(id.isNotBlank() && id.length <= 64 && id.none { it.isWhitespace() })

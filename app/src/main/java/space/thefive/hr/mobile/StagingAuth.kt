@@ -87,6 +87,13 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
         return request("/api/mobile/v1/leave", access, workplace, method = "POST", body = body, idempotencyKey = key)
     }
 
+    override suspend fun leaveTypes(access: String, workplace: String): MobileHttpResult =
+        request("/api/mobile/v1/leave/types", access, workplace)
+
+    override suspend fun leaveWorkdays(access: String, workplace: String, body: String): MobileHttpResult =
+        request("/api/mobile/v1/leave/workdays", access, workplace, method = "POST", body = body,
+            idempotencyKey = null)
+
     override suspend fun decideLeave(access: String, workplace: String, id: String, body: String,
         key: String): MobileHttpResult {
         require(mobilePunchKey.matches(key))
@@ -109,7 +116,7 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
             if (method != "GET") {
                 // Writes are never retried by the client; the key lets the server
                 // recognise a repeat of the same punch instead of recording a second one.
-                connection.setRequestProperty("Idempotency-Key", checkNotNull(idempotencyKey))
+                if (idempotencyKey != null) connection.setRequestProperty("Idempotency-Key", idempotencyKey)
                 connection.doOutput = true
                 connection.setRequestProperty("Content-Type", "application/json")
             }

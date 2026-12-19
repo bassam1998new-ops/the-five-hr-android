@@ -9,38 +9,65 @@ import space.thefive.hr.R
 
 class MobileLeaveWriteTest {
     private val today = LocalDate.parse("2026-12-19")
+    private val typeId = "11111111-2222-3333-4444-555555555555"
 
-    @Test fun acceptsATodayRequest() {
-        val request = LeaveRequest.of("annual", today, today.plusDays(2), "  family  ", today)
+    @Test fun acceptsATodayRequestAndTrimsTheNote() {
+        val request = LeaveRequest.of(typeId, today, today.plusDays(2), "  family  ", today)
         assertNotNull(request)
-        assertEquals("family", request!!.reason)
-        assertEquals(0, LeaveRequest.validate("annual", today, today, "", today))
+        assertEquals("family", request!!.note)
+        assertNull(LeaveRequest.of(typeId, today, today, "   ", today)!!.note)
+        assertEquals(0, LeaveRequest.validate(typeId, today, today, "", today))
     }
 
-    @Test fun rejectsBadRanges() {
+    @Test fun rejectsBadRangesAndTypes() {
         assertEquals(R.string.mobile_leave_end_before_start,
-            LeaveRequest.validate("annual", today, today.minusDays(1), "", today))
+            LeaveRequest.validate(typeId, today, today.minusDays(1), "", today))
         assertEquals(R.string.mobile_leave_too_long,
-            LeaveRequest.validate("annual", today, today.plusDays(366), "", today))
+            LeaveRequest.validate(typeId, today, today.plusDays(366), "", today))
         assertEquals(R.string.mobile_leave_too_old,
-            LeaveRequest.validate("annual", today.minusDays(91), today, "", today))
+            LeaveRequest.validate(typeId, today.minusDays(91), today, "", today))
         assertEquals(R.string.mobile_leave_too_far,
-            LeaveRequest.validate("annual", today.plusDays(366), today.plusDays(367), "", today))
+            LeaveRequest.validate(typeId, today.plusDays(366), today.plusDays(367), "", today))
         assertEquals(R.string.mobile_leave_reason_long,
-            LeaveRequest.validate("annual", today, today, "x".repeat(501), today))
+            LeaveRequest.validate(typeId, today, today, "x".repeat(501), today))
         assertEquals(R.string.mobile_leave_type_required,
-            LeaveRequest.validate("holiday", today, today, "", today))
-        assertNull(LeaveRequest.of("annual", today, today.minusDays(1), "", today))
+            LeaveRequest.validate("annual", today, today, "", today))
+        assertNull(LeaveRequest.of("annual", today, today, "", today))
     }
 
-    @Test fun bodyCarriesIsoDatesAndType() {
-        val json = JSONObject(LeaveRequest.of("sick", today, today.plusDays(1), "flu", today)!!.toJson())
-        assertEquals("sick", json.getString("type"))
+    @Test fun bodyMatchesTheServerContract() {
+        val json = JSONObject(LeaveRequest.of(typeId, today, today.plusDays(1), "flu", today)!!.toJson())
+        assertEquals(typeId, json.getString("leaveTypeId"))
         assertEquals("2026-12-19", json.getString("startDate"))
         assertEquals("2026-12-20", json.getString("endDate"))
-        assertEquals("flu", json.getString("reason"))
-        assertEquals("{\"decision\":\"decline\"}", LeaveDecision.Decline.toJson())
-        assertNull(LeaveRequest.parseDate("19-12-2026"))
+        assertEquals("flu", json.getString("note"))
+        assertFalse(json.has("workdays"))
+        assertFalse(json.has("type"))
+    }
+
+    @Test fun acknowledgedWorkdaysTravelWithTheSameKey() {
+        val quote = LeaveWorkdays(4, "rev-1")
+        val request = LeaveRequest.of(typeId, today, today.plusDays(5), "", today)!!.withWorkdays(quote)
+        val json = JSONObject(request.toJson())
+        assertEquals(4, json.getJSONObject("workdays").getInt("days"))
+        assertEquals("rev-1", json.getJSONObject("workdays").getString("revision"))
+        val range = JSONObject(request.rangeJson())
+        assertEquals(2, range.length())
+        assertEquals("2026-12-19", range.getString("startDate"))
+        assertEquals("2026-12-24", range.getString("endDate"))
+        assertEquals(quote, LeaveWorkdays.of("{\"code\":\"schedule-changed\",\"workdays\":{\"days\":4,\"revision\":\"rev-1\"}}"))
+        assertNull(LeaveWorkdays.of("{\"code\":\"overlap\"}"))
+    }
+
+    @Test fun typesListIsStrict() {
+        val body = "{\"orgId\":\"org-1\",\"items\":[{\"id\":\"$typeId\",\"name\":\"Annual\"}]}"
+        assertEquals(listOf(LeaveType(typeId, "Annual")), LeaveType.parse(body, "org-1"))
+        assertThrows(IllegalArgumentException::class.java) {
+            LeaveType.parse(body, "org-2")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            LeaveType.parse("{\"orgId\":\"org-1\",\"items\":[{\"id\":\"annual\",\"name\":\"Annual\"}]}", "org-1")
+        }
     }
 
     private class Auth : NativeAuth {
@@ -76,7 +103,7 @@ class MobileLeaveWriteTest {
         session.signIn("fake@example.invalid", "fake", true)
         session.selectWorkspace("org-1")
         val key = "11111111-2222-3333-4444-555555555555"
-        val request = LeaveRequest.of("annual", today, today.plusDays(1), "trip", today)!!
+        val request = LeaveRequest.of(typeId, today, today.plusDays(1), "trip", today)!!
         assertEquals(200, session.requestLeave(request, key).status)
         assertEquals(listOf(key, key), keys)
         assertEquals(bodies[0], bodies[1])
