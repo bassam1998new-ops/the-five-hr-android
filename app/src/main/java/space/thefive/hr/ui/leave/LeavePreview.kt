@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
-import space.thefive.hr.foundation.R
+import space.thefive.hr.R
 import space.thefive.hr.ui.components.*
 import space.thefive.hr.ui.entry.*
 import space.thefive.hr.ui.theme.FiveHrTheme

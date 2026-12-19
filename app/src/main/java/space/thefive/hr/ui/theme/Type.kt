@@ -9,7 +9,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import space.thefive.hr.foundation.R
+import space.thefive.hr.R
 
 /**
  * Font families for The Five HR Android app.

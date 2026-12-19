@@ -1,7 +1,7 @@
 package space.thefive.hr.mobile
 
 import org.json.JSONObject
-import space.thefive.hr.foundation.R
+import space.thefive.hr.R
 
 /** Only display server-verified bootstrap information. No local role grants. */
 internal data class VerifiedHome(val userId: String, val email: String, val workplace: String,

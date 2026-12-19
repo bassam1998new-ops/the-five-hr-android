@@ -7,7 +7,7 @@ import org.junit.Assert.assertEquals
 import space.thefive.hr.ui.setReadyContent
 import org.junit.Rule
 import org.junit.Test
-import space.thefive.hr.foundation.R
+import space.thefive.hr.R
 import space.thefive.hr.ui.TestLocaleTheme
 import space.thefive.hr.ui.testText
 import space.thefive.hr.ui.theme.TheFiveHrTheme

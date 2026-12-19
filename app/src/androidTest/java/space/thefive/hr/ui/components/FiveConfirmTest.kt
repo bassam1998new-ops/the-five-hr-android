@@ -8,7 +8,7 @@ import org.junit.Test
 import space.thefive.hr.ui.TestLocaleTheme
 import space.thefive.hr.ui.setReadyContent
 import space.thefive.hr.ui.testText
-import space.thefive.hr.foundation.R
+import space.thefive.hr.R
 
 class FiveConfirmTest {
     @get:Rule val compose = createComposeRule()

@@ -1,6 +1,6 @@
 package space.thefive.hr.ui.approvals
 
-import space.thefive.hr.foundation.R
+import space.thefive.hr.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll

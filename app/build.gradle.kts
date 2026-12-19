@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -6,11 +8,29 @@ plugins {
 fun quotedEnv(name: String): String =
     "\"" + (providers.environmentVariable(name).orNull ?: "").replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r") + "\""
 
+// Release signing comes from keystore.properties at the repo root (git-ignored) or
+// from FIVEHR_KEYSTORE_FILE / _PASSWORD / _KEY_ALIAS / _KEY_PASSWORD. When any of
+// them is missing, debug builds are unaffected and release stays unsigned.
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) keystorePropertiesFile.inputStream().use { load(it) }
+}
+fun signingValue(property: String, env: String): String? =
+    (keystoreProperties.getProperty(property) ?: providers.environmentVariable(env).orNull)
+        ?.takeIf { it.isNotBlank() }
+
+val releaseStoreFile = signingValue("storeFile", "FIVEHR_KEYSTORE_FILE")
+val releaseStorePassword = signingValue("storePassword", "FIVEHR_KEYSTORE_PASSWORD")
+val releaseKeyAlias = signingValue("keyAlias", "FIVEHR_KEY_ALIAS")
+val releaseKeyPassword = signingValue("keyPassword", "FIVEHR_KEY_PASSWORD")
+val hasReleaseSigning = listOf(releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
+    .all { it != null }
+
 android {
-    namespace = "space.thefive.hr.foundation"
+    namespace = "space.thefive.hr"
     compileSdk = 36
     defaultConfig {
-        applicationId = "space.thefive.hr.foundation"
+        applicationId = "space.thefive.hr"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
@@ -22,11 +42,24 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; buildConfig = true }
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = rootProject.file(releaseStoreFile!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
     buildTypes {
         debug {
             // Existing offline UI tests may explicitly opt in; never enabled by default.
             buildConfigField("boolean", "LOCAL_PREVIEW",
                 (providers.gradleProperty("fivehrLocalPreview").orNull == "true").toString())
+        }
+        release {
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {

@@ -2,7 +2,7 @@ package space.thefive.hr.mobile
 
 import org.junit.Assert.*
 import org.junit.Test
-import space.thefive.hr.foundation.R
+import space.thefive.hr.R
 
 class VerifiedHomeTest {
     private fun home(role: String, caps: Map<String, Boolean>) =

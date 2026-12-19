@@ -8,7 +8,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.json.JSONArray
 import org.json.JSONObject
-import space.thefive.hr.foundation.R
+import space.thefive.hr.R
 import space.thefive.hr.ui.TestLocaleTheme
 import space.thefive.hr.ui.setReadyContent
 import space.thefive.hr.ui.testText
