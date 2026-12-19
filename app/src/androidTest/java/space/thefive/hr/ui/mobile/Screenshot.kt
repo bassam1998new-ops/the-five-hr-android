@@ -20,6 +20,7 @@ internal object Screenshot {
     fun capture(rule: ComposeContentTestRule, name: String) {
         rule.waitForIdle()
         val bitmap = rule.onRoot().captureToImage().asAndroidBitmap()
+        dir.mkdirs()
         File(dir, "$name.png").outputStream().use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
         }
