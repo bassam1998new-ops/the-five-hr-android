@@ -59,26 +59,26 @@ jobs:
           emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
           script: |
             set +e
+            # The runner takes the pictures itself: adb screencap needs no app permission and
+            # cannot be blocked by scoped storage. The walkthrough tests hold each screen for a
+            # few seconds, so this loop catches every one of them while the suite runs.
+            mkdir -p shots-${{ matrix.locale }}
+            ( while true; do
+                adb exec-out screencap -p > shots-${{ matrix.locale }}/frame-$(date +%s%N).png 2>/dev/null || true
+                sleep 1
+              done ) &
+            SHOTS=$!
             ./gradlew --no-daemon connectedDebugAndroidTest -PfivehrLocalPreview=true -Pandroid.testInstrumentationRunnerArguments.uiLocale=${{ matrix.locale }}
             STATUS=$?
-            # The app writes one PNG per screen into its own files directory; a debuggable
-            # build lets the runner read them back with run-as.
-            mkdir -p screens-${{ matrix.locale }}
-            adb shell run-as space.thefive.hr ls -l files/screens || true
-            for f in 01-home 02-notifications 03-notification-open 04-payroll 05-profile 06-settings; do
-              adb exec-out run-as space.thefive.hr cat files/screens/${{ matrix.locale }}-$f.png \
-                > screens-${{ matrix.locale }}/${{ matrix.locale }}-$f.png 2>/dev/null || true
-              if [ ! -s screens-${{ matrix.locale }}/${{ matrix.locale }}-$f.png ]; then
-                rm -f screens-${{ matrix.locale }}/${{ matrix.locale }}-$f.png
-              fi
-            done
+            kill $SHOTS 2>/dev/null || true
+            ls shots-${{ matrix.locale }} | wc -l
             exit $STATUS
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: screenshots-${{ matrix.locale }}
-          path: screens-${{ matrix.locale }}
+          path: shots-${{ matrix.locale }}
           if-no-files-found: warn
       - name: Upload instrumentation results
         if: always()
