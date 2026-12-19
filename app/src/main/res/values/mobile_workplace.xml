@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_workplace_title">Office</string>
+    <string name="mobile_workplace_rooms">Rooms</string>
+    <string name="mobile_workplace_no_rooms">This office has no rooms yet.</string>
+    <string name="mobile_workplace_not_live">The live office floor, presence and voice are not in this app yet. What you see here is the office as it is set up.</string>
+    <string name="mobile_workplace_not_set_up">Your workplace has not been set up yet.</string>
+    <string name="mobile_workplace_disabled">The office is turned off for your organisation.</string>
+    <string name="mobile_workplace_archived">This office has been archived.</string>
+    <string name="mobile_workplace_org_suspended">Your organisation is suspended, so the office is closed.</string>
+    <string name="mobile_workplace_kind_meeting">Meeting room</string>
+    <string name="mobile_workplace_kind_focus">Focus room</string>
+    <string name="mobile_workplace_kind_lounge">Lounge</string>
+    <string name="mobile_workplace_kind_open">Open space</string>
+    <string name="mobile_workplace_section">Your office and its rooms</string>
+</resources>

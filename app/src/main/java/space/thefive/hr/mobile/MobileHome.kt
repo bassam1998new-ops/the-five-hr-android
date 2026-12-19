@@ -51,7 +51,8 @@ internal fun MobileHome(verified: VerifiedHome, session: MobileSession, arabic: 
     onRefresh: () -> Unit, onAccountSettings: () -> Unit, onLeave: () -> Unit, onApprovals: () -> Unit,
     onPeople: () -> Unit, onDocuments: () -> Unit, onProfile: () -> Unit, onAttendance: () -> Unit,
     onPayroll: () -> Unit, onNotifications: () -> Unit, unread: Int, onDina: () -> Unit,
-    onSessionRejected: () -> Unit, onCheckin: (PunchKind) -> Unit, onTeams: () -> Unit) {
+    onSessionRejected: () -> Unit, onCheckin: (PunchKind) -> Unit, onTeams: () -> Unit,
+    onOffice: () -> Unit = {}) {
     val toast = remember { SnackbarHostState() }
     val connected = verified.sections.filter {
         verified.homeAllowed &&
@@ -169,6 +170,11 @@ internal fun MobileHome(verified: VerifiedHome, session: MobileSession, arabic: 
                     }
                 }
             }
+            // The office is one shared space every employee walks into, so it sits here rather than
+            // in the grant list; its own door decides who may enter and says why when it refuses.
+            FiveHrGroupRow(stringResource(R.string.mobile_workplace_title),
+                stringResource(R.string.mobile_workplace_section), onClick = onOffice,
+                start = { FiveGlyph("office") })
             if (verified.profileAllowed) {
                 FiveSecondaryButton(stringResource(R.string.mobile_profile_title), onProfile, tinted = true)
             }

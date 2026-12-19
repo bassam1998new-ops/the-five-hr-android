@@ -57,6 +57,7 @@ class MobileScreenshotTest {
             override suspend fun get(access: String, workplace: String?) = MobileHttpResult(200, "{}")
             override suspend fun home(access: String, workplace: String) = MobileHttpResult(200, homeJson())
             override suspend fun teams(access: String, workplace: String) = MobileHttpResult(200, teamsJson())
+            override suspend fun workplace(access: String, workplace: String) = MobileHttpResult(200, officeJson().toString())
             override suspend fun teamMessages(access: String, workplace: String, id: String, before: String?) =
                 MobileHttpResult(200, teamMessagesJson(id))
             override suspend fun notifications(access: String, workplace: String, filter: String) =
@@ -173,6 +174,14 @@ class MobileScreenshotTest {
             .put(JSONObject().put("id", "3c3c3c3c-4b4b-4c4c-8d4d-5e5e5e5e5e5e").put("name", "Medical certificate")
                 .put("docType", "medical").put("expiresAt", "2026-09-01").put("status", "expired")
                 .put("daysUntil", -109))).toString()
+
+    private fun officeJson() = JSONObject().put("visible", true).put("reason", JSONObject.NULL)
+        .put("canSetup", false)
+        .put("spaces", JSONArray().put(JSONObject().put("id", "space-1").put("name", "Cairo").put("enabled", true)))
+        .put("rooms", JSONArray()
+            .put(JSONObject().put("id", "r1").put("name", "Studio").put("description", "Ideas happen here").put("kind", "open"))
+            .put(JSONObject().put("id", "r2").put("name", "Quiet room").put("description", "Deep work").put("kind", "focus"))
+            .put(JSONObject().put("id", "r3").put("name", "The lounge").put("description", "Coffee and talk").put("kind", "lounge")))
 
     private fun teamsJson() = JSONObject().put("orgId", org).put("conversations", JSONArray()
         .put(JSONObject().put("id", "4a4a4a4a-5b5b-4c4c-8d4d-6e6e6e6e6e6e").put("kind", "channel")
@@ -337,6 +346,11 @@ class MobileScreenshotTest {
         compose.onNodeWithTag("mobile-checkin-start").performClick()
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/14-check-in-verifying.png")
+    }
+
+    @Test fun officeScreen() {
+        val session = session()
+        shot("18-office") { MobileWorkplace(session, org, user, {}, {}) }
     }
 
     @Test fun teamsScreen() {
