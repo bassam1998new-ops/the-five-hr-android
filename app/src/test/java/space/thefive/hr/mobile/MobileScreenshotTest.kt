@@ -58,6 +58,7 @@ class MobileScreenshotTest {
             override suspend fun home(access: String, workplace: String) = MobileHttpResult(200, homeJson())
             override suspend fun teams(access: String, workplace: String) = MobileHttpResult(200, teamsJson())
             override suspend fun workplace(access: String, workplace: String) = MobileHttpResult(200, officeJson().toString())
+            override suspend fun hiring(access: String, workplace: String) = MobileHttpResult(200, hiringJson().toString())
             override suspend fun teamMessages(access: String, workplace: String, id: String, before: String?) =
                 MobileHttpResult(200, teamMessagesJson(id))
             override suspend fun notifications(access: String, workplace: String, filter: String) =
@@ -174,6 +175,21 @@ class MobileScreenshotTest {
             .put(JSONObject().put("id", "3c3c3c3c-4b4b-4c4c-8d4d-5e5e5e5e5e5e").put("name", "Medical certificate")
                 .put("docType", "medical").put("expiresAt", "2026-09-01").put("status", "expired")
                 .put("daysUntil", -109))).toString()
+
+    private fun hiringJson() = JSONObject().put("allowed", true).put("reason", JSONObject.NULL)
+        .put("stages", JSONArray()
+            .put(JSONObject().put("key", "new").put("label", "New"))
+            .put(JSONObject().put("key", "screen").put("label", "Screening"))
+            .put(JSONObject().put("key", "offer").put("label", "Offer")))
+        .put("candidates", JSONArray()
+            .put(JSONObject().put("id", "c1").put("name", "Nour Adel").put("title", "Designer")
+                .put("stageKey", "new").put("roleTitle", "Product designer").put("daysInStage", 4))
+            .put(JSONObject().put("id", "c2").put("name", "Hassan Kamal").put("title", "Engineer")
+                .put("stageKey", "new").put("roleTitle", "Backend engineer").put("daysInStage", 2))
+            .put(JSONObject().put("id", "c3").put("name", "Mariam Fouad").put("title", "Analyst")
+                .put("stageKey", "screen").put("roleTitle", "Data analyst").put("daysInStage", 9))
+            .put(JSONObject().put("id", "c4").put("name", "Tarek Sami").put("title", "Designer")
+                .put("stageKey", JSONObject.NULL).put("roleTitle", "").put("daysInStage", JSONObject.NULL)))
 
     private fun officeJson() = JSONObject().put("visible", true).put("reason", JSONObject.NULL)
         .put("canSetup", false)
@@ -346,6 +362,11 @@ class MobileScreenshotTest {
         compose.onNodeWithTag("mobile-checkin-start").performClick()
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/14-check-in-verifying.png")
+    }
+
+    @Test fun hiringScreen() {
+        val session = session()
+        shot("19-hiring") { MobileHiring(session, org, user, {}, {}) }
     }
 
     @Test fun officeScreen() {

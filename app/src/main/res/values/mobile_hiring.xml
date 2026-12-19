@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_hiring_title">Hiring</string>
+    <string name="mobile_hiring_empty">No candidates yet.</string>
+    <string name="mobile_hiring_denied">You do not have access to hiring.</string>
+    <string name="mobile_hiring_no_title">No title</string>
+    <string name="mobile_hiring_days">%1$d days in stage</string>
+    <string name="mobile_hiring_pool">Talent pool</string>
+    <string name="mobile_hiring_section">Your pipeline</string>
+</resources>

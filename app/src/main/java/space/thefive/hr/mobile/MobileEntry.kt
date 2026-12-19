@@ -71,6 +71,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
     var showDina by remember { mutableStateOf(false) }
     var showTeams by remember { mutableStateOf(false) }
     var showWorkplace by remember { mutableStateOf(false) }
+    var showHiring by remember { mutableStateOf(false) }
     var unreadNotifications by remember { mutableIntStateOf(0) }
 
     suspend fun load(active: MobileSession) {
@@ -121,7 +122,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         showApprovals = false
         showAccountSettings = false
         showNotifications = false
-        showDina = false; showTeams = false; showWorkplace = false
+        showDina = false; showTeams = false; showWorkplace = false; showHiring = false
         home = null
         busy = true
         scope.launch {
@@ -136,7 +137,11 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
 
     if (home != null && !busy) {
         val verified = checkNotNull(home)
-        if (showWorkplace && session != null) {
+        if (showHiring && session != null) {
+            MobileHiring(session, verified.workplace, verified.userId,
+                onBack = { showHiring = false },
+                onSessionRejected = { showHiring = false; home = null; message = R.string.mobile_signin_error })
+        } else if (showWorkplace && session != null) {
             MobileWorkplace(session, verified.workplace, verified.userId,
                 onBack = { showWorkplace = false },
                 onSessionRejected = { showWorkplace = false; home = null; message = R.string.mobile_signin_error })
@@ -210,7 +215,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                 unread = unreadNotifications, onDina = { showDina = true },
                 onSessionRejected = { home = null; message = R.string.mobile_signin_error },
                 onCheckin = { checkinKind = it }, onTeams = { showTeams = true },
-                onOffice = { showWorkplace = true })
+                onOffice = { showWorkplace = true }, onHiring = { showHiring = true })
         }
     } else {
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),

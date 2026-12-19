@@ -63,6 +63,7 @@ internal interface MeTransport {
   suspend fun sendTeamMessage(access: String, workplace: String, id: String, body: String): MobileHttpResult =
     error("teams_unavailable")
   suspend fun workplace(access: String, workplace: String): MobileHttpResult = error("workplace_unavailable")
+  suspend fun hiring(access: String, workplace: String): MobileHttpResult = error("hiring_unavailable")
   suspend fun uploadDocument(access: String, workplace: String, docType: String, expiresAt: String?,
     filename: String, mime: String, bytes: ByteArray): MobileHttpResult = error("document_upload_unavailable")
   suspend fun leave(access: String, workplace: String): MobileHttpResult = error("leave_unavailable")
@@ -169,6 +170,8 @@ internal class MobileSession(
     }
 
     suspend fun workplace(): MobileHttpResult = read { token, org -> transport.workplace(token, checkNotNull(org)) }
+
+    suspend fun hiring(): MobileHttpResult = read { token, org -> transport.hiring(token, checkNotNull(org)) }
 
     /** One message into a conversation the caller is already a member of. */
     suspend fun sendTeamMessage(id: String, body: String): MobileHttpResult {

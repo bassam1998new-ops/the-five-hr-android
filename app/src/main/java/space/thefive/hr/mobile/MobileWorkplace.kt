@@ -36,8 +36,7 @@ internal data class Office(val visible: Boolean, val reason: String?, val spaces
                     else OfficeRoom(id, name, room.optString("description"), room.optString("kind"))
                 } }
             } ?: emptyList()
-            return Office(root.optBoolean("visible", false),
-                root.optString("reason").takeIf { it.isNotBlank() }, spaces, rooms)
+            return Office(root.optBoolean("visible", false), text(root, "reason"), spaces, rooms)
         }
     }
 }
