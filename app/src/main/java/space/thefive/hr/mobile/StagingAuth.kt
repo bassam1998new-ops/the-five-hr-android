@@ -4,13 +4,16 @@ import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.SignOutScope
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.user.UserSession
+import kotlinx.serialization.json.Json
+import org.json.JSONObject
 import io.github.jan.supabase.auth.providers.builtin.Email
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
 
-internal class StagingAuth(config: MobileConfig) : NativeAuth {
+internal class StagingAuth(private val config: MobileConfig) : NativeAuth {
     private val client = createSupabaseClient(config.auth, config.publicKey) {
         install(Auth) {
             autoLoadFromStorage = false
@@ -23,8 +26,63 @@ internal class StagingAuth(config: MobileConfig) : NativeAuth {
     override suspend fun signIn(email: String, password: String): SessionTokens {
         client.auth.signInWith(Email) { this.email = email; this.password = password }
         val session = checkNotNull(client.auth.currentSessionOrNull())
+        // A verified second factor leaves the password session at aal1, and every
+        // mobile route refuses that. Ask for the code before the session is used.
+        if (verifiedFactorId(session.accessToken) != null) throw MfaRequired()
         return SessionTokens(session.accessToken, session.refreshToken)
     }
+
+    override suspend fun verifyMfa(code: String): SessionTokens {
+        val current = checkNotNull(client.auth.currentSessionOrNull()) { "signed_out" }
+        val factorId = verifiedFactorId(current.accessToken) ?: throw IllegalStateException("mfa_factor_missing")
+        val challenge = authCall("POST", "/factors/" + factorId + "/challenge", current.accessToken, "{}")
+        require(challenge.first == 200) { "mfa_challenge_failed" }
+        val challengeId = runCatching { JSONObject(challenge.second).optString("id") }.getOrDefault("")
+        require(challengeId.isNotBlank()) { "mfa_challenge_failed" }
+        val verified = authCall("POST", "/factors/" + factorId + "/verify", current.accessToken,
+            JSONObject().put("challenge_id", challengeId).put("code", code).toString())
+        if (verified.first == 400 || verified.first == 401 || verified.first == 422) {
+            throw IllegalArgumentException("mfa_code_invalid")
+        }
+        require(verified.first == 200) { "mfa_verify_failed" }
+        val session = runCatching { Json { ignoreUnknownKeys = true }.decodeFromString<UserSession>(verified.second) }
+            .getOrElse { throw IllegalStateException("mfa_verify_failed") }
+        client.auth.importSession(session, autoRefresh = false)
+        return SessionTokens(session.accessToken, session.refreshToken)
+    }
+
+    /** The id of a verified authenticator factor on this session, if the account has one. */
+    private suspend fun verifiedFactorId(access: String): String? = withContext(Dispatchers.IO) {
+        val (status, body) = authCall("GET", "/user", access, null)
+        if (status != 200) return@withContext null
+        val factors = runCatching { JSONObject(body).optJSONArray("factors") }.getOrNull() ?: return@withContext null
+        (0 until factors.length()).mapNotNull { factors.optJSONObject(it) }
+            .firstOrNull { it.optString("status") == "verified" && it.optString("factor_type") == "totp" }
+            ?.optString("id")?.takeIf { it.isNotBlank() }
+    }
+
+    private suspend fun authCall(method: String, path: String, access: String, body: String?): Pair<Int, String> =
+        withContext(Dispatchers.IO) {
+            val connection = URL(config.auth + "/auth/v1" + path).openConnection() as HttpURLConnection
+            try {
+                connection.instanceFollowRedirects = false
+                connection.connectTimeout = 12000
+                connection.readTimeout = 15000
+                connection.requestMethod = method
+                connection.setRequestProperty("apikey", config.publicKey)
+                connection.setRequestProperty("Authorization", "Bearer " + access)
+                connection.setRequestProperty("Accept", "application/json")
+                if (body != null) {
+                    connection.doOutput = true
+                    connection.setRequestProperty("Content-Type", "application/json")
+                    connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                }
+                val status = connection.responseCode
+                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
+                status to text.take(200_000)
+            } finally { connection.disconnect() }
+        }
 
     override suspend fun refresh(refresh: String): SessionTokens {
         val session = client.auth.refreshSession(refresh)
