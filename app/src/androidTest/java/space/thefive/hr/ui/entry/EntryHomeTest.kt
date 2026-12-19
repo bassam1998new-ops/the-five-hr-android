@@ -33,9 +33,17 @@ class EntryHomeTest {
         compose.onNodeWithText(text(R.string.preview_email_error)).assertIsDisplayed()
         compose.onNodeWithContentDescription(text(R.string.preview_email)).performTextInput("demo@example.test")
         compose.onNodeWithContentDescription(text(R.string.review_password)).performTextInput("fictional")
+        // The soft keyboard covers the bottom bar on the emulator, and a tap into a covered
+        // area fails as "Failed to inject touch input" rather than as a real assertion.
+        compose.runOnUiThread {
+            val imm = compose.activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)
+                as android.view.inputmethod.InputMethodManager
+            imm.hideSoftInputFromWindow(compose.activity.window.decorView.windowToken, 0)
+        }
+        compose.waitForIdle()
         compose.onNode(hasText(text(R.string.review_sign_in)) and hasClickAction()).performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.review_greeting)).assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.review_more)).performClick()
+        compose.onNodeWithText(text(R.string.review_more)).performScrollTo().performClick()
         compose.awaitNode(text(R.string.review_settings)).performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.settings_signout)).performScrollTo().performClick()
         compose.onNode(hasText(text(R.string.settings_signout)) and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
