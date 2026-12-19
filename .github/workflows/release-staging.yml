@@ -1,0 +1,75 @@
+name: Staging APK
+# Manual only, like the checks: the owner asked for no automatic runs on push or pull request.
+# Dispatch this when a build should go to a phone. It publishes an installable APK on a
+# GitHub release, which is what the owner taps to install - no cable, no Android Studio.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, for example v0.2.0-staging"
+        required: true
+      notes:
+        description: "What changed in this build"
+        required: false
+permissions:
+  contents: write
+concurrency:
+  group: staging-apk-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: No service keys in the app
+        run: |
+          if git grep -I -q -E 'service_role|sb_secret' -- . ':!.github/workflows/release-staging.yml'; then echo "Credential policy failed" >&2; exit 1; fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      # The app asks its API where to sign in, so a staging build carries only the API address.
+      - name: Build the staging APK
+        env:
+          FIVEHR_API_BASE_URL: https://staging.thefive.space
+          FIVEHR_KEYSTORE_FILE: ${{ secrets.FIVEHR_KEYSTORE_FILE }}
+          FIVEHR_KEYSTORE_PASSWORD: ${{ secrets.FIVEHR_KEYSTORE_PASSWORD }}
+          FIVEHR_KEY_ALIAS: ${{ secrets.FIVEHR_KEY_ALIAS }}
+          FIVEHR_KEY_PASSWORD: ${{ secrets.FIVEHR_KEY_PASSWORD }}
+        run: |
+          # A release build signed with the owner's key when the secrets exist; otherwise the
+          # debug-signed build, which installs the same way and says so in the notes.
+          if [ -n "$FIVEHR_KEYSTORE_FILE" ]; then
+            ./gradlew --no-daemon assembleRelease
+            echo "APK=app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_ENV"
+            echo "KIND=release-signed" >> "$GITHUB_ENV"
+          else
+            ./gradlew --no-daemon assembleDebug
+            echo "APK=app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_ENV"
+            echo "KIND=debug-signed" >> "$GITHUB_ENV"
+          fi
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          NAME="the-five-hr-staging-${TAG}.apk"
+          cp "$APK" "$NAME"
+          NOTES_FILE=$(mktemp)
+          {
+            echo "The Five HR for Android - staging test build."
+            echo
+            echo "Talks to https://staging.thefive.space only. It never touches production or the live site."
+            echo "Sign in with a staging account. Nothing here is real data."
+            echo
+            echo "Build: $GITHUB_SHA ($KIND)"
+            if [ -n "$NOTES" ]; then echo; echo "$NOTES"; fi
+            echo
+            echo "Install: download this file on the phone and tap it. Android asks once to allow installs from this source."
+          } > "$NOTES_FILE"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "The Five HR for Android - $TAG" --notes-file "$NOTES_FILE" --prerelease
+          gh release upload "$TAG" "$NAME" --clobber
+          gh release view "$TAG" --json assets --jq '.assets[] | select(.name | endswith(".apk")) | .url'
