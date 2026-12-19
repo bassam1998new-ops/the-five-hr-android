@@ -303,10 +303,33 @@ internal fun MobileCheckin(session: MobileSession, workplace: String, userId: St
                 }
                 else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(stringResource(if(kind == PunchKind.In) R.string.mobile_attendance_check_in else R.string.mobile_attendance_check_out),
+                    Text(stringResource(if(kind == PunchKind.In) R.string.mobile_checkin_verifying_in
+                        else R.string.mobile_checkin_verifying_out),
                         style = FiveHrTheme.textStyles.screenTitle)
-                    if(working) FiveHrStatePanel(StatePanelState.Loading, stringResource(R.string.mobile_checkin_working))
+                    Text(stringResource(R.string.mobile_checkin_verifying_body), style = FiveHrTheme.textStyles.small,
+                        color = FiveHrTheme.colors.textQuiet)
+                    // The prototype's progress card: what is being checked, what is already
+                    // confirmed, and one way out that leaves nothing half-done.
+                    FiveCard {
+                        CheckinStep(stringResource(R.string.mobile_checkin_step_location),
+                            if(assessment != null) CheckinStepState.Done
+                            else if(working) CheckinStepState.Working else CheckinStepState.Waiting)
+                        CheckinStep(stringResource(R.string.mobile_checkin_step_qr),
+                            if(attempt != null) CheckinStepState.Done
+                            else if(phase == CheckinPhase.Qr) CheckinStepState.Working else CheckinStepState.Waiting)
+                        if(attempt != null) {
+                            HorizontalDivider(color = FiveHrTheme.colors.lineRow)
+                            CheckinRow(stringResource(R.string.mobile_checkin_workplace), stringResource(R.string.mobile_checkin_workplace_main))
+                            CheckinRow(stringResource(R.string.mobile_checkin_attendance),
+                                stringResource(if(kind == PunchKind.In) R.string.mobile_attendance_check_in else R.string.mobile_attendance_check_out))
+                            CheckinRow(stringResource(R.string.mobile_checkin_recorded_at),
+                                java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")))
+                        }
+                        Text(stringResource(R.string.mobile_checkin_secure), style = FiveHrTheme.textStyles.small,
+                            color = FiveHrTheme.colors.textQuiet)
+                    }
                     if(error != 0) Text(stringResource(error), color = FiveHrTheme.colors.failed)
+                    FiveSecondaryButton(stringResource(R.string.mobile_checkin_cancel_verification), onCancel)
                     if(phase == CheckinPhase.Recovering) FiveCard {
                         Text(stringResource(R.string.mobile_checkin_location_recovery), style = FiveHrTheme.textStyles.sectionTitle)
                         assessment?.let { verdict ->
@@ -336,5 +359,28 @@ internal fun MobileCheckin(session: MobileSession, workplace: String, userId: St
                 }
             }
         }
+    }
+}
+
+private enum class CheckinStepState { Waiting, Working, Done }
+
+@Composable
+private fun CheckinStep(label: String, state: CheckinStepState) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        when(state) {
+            CheckinStepState.Done -> FiveGlyph("check", Modifier.size(18.dp), FiveHrTheme.colors.done)
+            CheckinStepState.Working -> FiveGlyph("clock", Modifier.size(18.dp), FiveHrTheme.colors.brand)
+            CheckinStepState.Waiting -> FiveGlyph("clock", Modifier.size(18.dp), FiveHrTheme.colors.textQuiet)
+        }
+        Text(label, style = FiveHrTheme.textStyles.body)
+    }
+}
+
+@Composable
+private fun CheckinRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
+        Text(value, style = FiveHrTheme.textStyles.small)
     }
 }

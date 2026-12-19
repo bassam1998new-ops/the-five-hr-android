@@ -22,4 +22,15 @@
     <string name="mobile_checkin_ready_step3">3. We check your face, the spot, your location.</string>
     <string name="mobile_checkin_start">Start check-in</string>
     <string name="mobile_checkin_back_home">Back to Home</string>
+    <string name="mobile_checkin_verifying_in">Checking you in.</string>
+    <string name="mobile_checkin_verifying_out">Checking you out.</string>
+    <string name="mobile_checkin_verifying_body">Verifying your workplace and attendance. No extra steps needed.</string>
+    <string name="mobile_checkin_step_location">Checking your location</string>
+    <string name="mobile_checkin_step_qr">QR confirmed</string>
+    <string name="mobile_checkin_workplace">Workplace</string>
+    <string name="mobile_checkin_workplace_main">Main workplace</string>
+    <string name="mobile_checkin_attendance">Attendance</string>
+    <string name="mobile_checkin_recorded_at">Recorded at</string>
+    <string name="mobile_checkin_secure">Secure verification in progress</string>
+    <string name="mobile_checkin_cancel_verification">Cancel verification</string>
 </resources>

@@ -7,7 +7,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.LayoutDirection
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.runBlocking
@@ -307,6 +309,15 @@ class MobileScreenshotTest {
     @Test fun checkinLandingScreen() {
         val session = session()
         shot("13-check-in") { MobileCheckin(session, org, user, PunchKind.In, {}, {}, {}) }
+    }
+
+    @Test fun checkinVerifyingScreen() {
+        val session = session()
+        compose.setContent { AppTheme { MobileCheckin(session, org, user, PunchKind.In, {}, {}, {}) } }
+        compose.waitForIdle()
+        compose.onNodeWithTag("mobile-checkin-start").performClick()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/14-check-in-verifying.png")
     }
 
     @Test fun signInScreen() {
