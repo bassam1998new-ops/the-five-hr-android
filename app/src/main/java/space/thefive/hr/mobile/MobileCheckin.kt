@@ -142,9 +142,11 @@ internal fun MobileCheckin(session: MobileSession, workplace: String, userId: St
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
     }
     var permissionGranted by remember { mutableStateOf(locationPermission) }
-    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        permissionGranted = granted
-        if(!granted) error = R.string.mobile_checkin_location_denied
+    // Android 12+ asks for coarse and fine together, and the person may grant only coarse.
+    // A coarse fix is not precise enough for the office check, so it counts as refused here.
+    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        permissionGranted = granted[Manifest.permission.ACCESS_FINE_LOCATION] == true
+        if(!permissionGranted) error = R.string.mobile_checkin_location_denied
     }
     val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if(granted) phase = CheckinPhase.Qr else error = R.string.mobile_checkin_camera_denied
@@ -178,7 +180,11 @@ internal fun MobileCheckin(session: MobileSession, workplace: String, userId: St
     }
 
     fun checkLocation() {
-        if(!permissionGranted) { askLocation.launch(Manifest.permission.ACCESS_FINE_LOCATION); return }
+        if(!permissionGranted) {
+            askLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION))
+            return
+        }
         if(working) return
         working = true
         error = 0
