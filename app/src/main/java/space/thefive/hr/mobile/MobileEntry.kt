@@ -47,6 +47,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
     var showProfile by remember { mutableStateOf(false) }
     var showDocuments by remember { mutableStateOf(false) }
     var showAttendance by remember { mutableStateOf(false) }
+    var checkinKind by remember { mutableStateOf<PunchKind?>(null) }
     var showPeople by remember { mutableStateOf(false) }
     var showLeave by remember { mutableStateOf(false) }
     var showApprovals by remember { mutableStateOf(false) }
@@ -117,8 +118,15 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
             MobileDocuments(session, verified.workplace, verified.userId, onBack = { refreshHome() }, onSessionRejected = {
                 showDocuments = false; home = null; message = R.string.mobile_signin_error
             })
+        } else if (checkinKind != null && session != null) {
+            MobileCheckin(session, verified.workplace, verified.userId, checkNotNull(checkinKind),
+                onFinished = { checkinKind = null; refreshHome() },
+                onCancel = { checkinKind = null },
+                onSessionRejected = {
+                    checkinKind = null; showAttendance = false; home = null; message = R.string.mobile_signin_error
+                })
         } else if (showAttendance && verified.homeAllowed && HomeSection.Attendance in verified.sections && session != null) {
-            MobileAttendance(session, verified.workplace, verified.userId, onBack = { refreshHome() }, onSessionRejected = {
+            MobileAttendance(session, verified.workplace, verified.userId, onBack = { refreshHome() }, onCheckin = { checkinKind = it }, onSessionRejected = {
                 showAttendance = false; showProfile = false; showDocuments = false; showPeople = false
                 showLeave = false; showApprovals = false; home = null; message = R.string.mobile_signin_error
             })

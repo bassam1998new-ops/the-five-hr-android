@@ -1,0 +1,19 @@
+<resources>
+    <string name="mobile_checkin_title">تسجيل الحضور</string>
+    <string name="mobile_checkin_working">جارٍ التحقق من موقعك&#8230;</string>
+    <string name="mobile_checkin_location_denied">يلزم السماح بالموقع لتسجيل الحضور. افتح إعدادات التطبيق للسماح.</string>
+    <string name="mobile_checkin_camera_denied">يلزم السماح بالكاميرا لمسح رمز المكتب.</string>
+    <string name="mobile_checkin_location_missing">لا يوجد قراءة للموقع بعد. اقترب من نافذة وحاول مرة أخرى.</string>
+    <string name="mobile_checkin_location_recovery">لم نتمكن من تأكيد وجودك في مكان العمل.</string>
+    <string name="mobile_checkin_location_detail">الدقة %1$s م، والمطلوب %2$s م أو أفضل.</string>
+    <string name="mobile_checkin_retry_gps">إعادة قراءة الموقع</string>
+    <string name="mobile_checkin_scan_office">مسح رمز المكتب</string>
+    <string name="mobile_checkin_qr_title">مسح رمز المكتب</string>
+    <string name="mobile_checkin_qr_hint">وجّه الكاميرا إلى الرمز عند المدخل.</string>
+    <string name="mobile_checkin_qr_invalid">هذا الرمز غير صالح هنا. حاول مرة أخرى.</string>
+    <string name="mobile_checkin_face_failed">لم يكتمل التحقق من الوجه. حاول مرة أخرى.</string>
+    <string name="mobile_checkin_not_live">تسجيل الحضور غير متاح الآن.</string>
+    <string name="mobile_checkin_counted">تم التسجيل. حضورك محتسب.</string>
+    <string name="mobile_checkin_not_counted">غير محتسب بعد. ستراجعه الموارد البشرية.</string>
+    <string name="mobile_checkin_done">تم</string>
+</resources>

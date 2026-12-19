@@ -1,0 +1,313 @@
+package space.thefive.hr.mobile
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import com.amplifyframework.auth.AWSCredentials
+import com.amplifyframework.auth.AWSCredentialsProvider
+import com.amplifyframework.auth.AWSTemporaryCredentials
+import com.amplifyframework.auth.AuthException
+import com.amplifyframework.core.Consumer
+import com.amplifyframework.ui.liveness.model.FaceLivenessDetectionException
+import com.amplifyframework.ui.liveness.ui.FaceLivenessDetector
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.mlkit.vision.barcode.BarcodeScannerOptions
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.common.InputImage
+import java.time.Instant
+import java.util.UUID
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import space.thefive.hr.R
+import space.thefive.hr.ui.components.*
+import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
+import space.thefive.hr.ui.theme.FiveHrTheme
+
+internal enum class CheckinPhase { Location, Recovering, Qr, Face, Result }
+
+/** The server's short-lived credentials, handed to the capture component as they arrive.
+ * Nothing long-lived is stored, and the component never sees the app's own session. */
+private class ServerCredentials(private val session: LivenessSession) : AWSCredentialsProvider<AWSCredentials> {
+    override fun fetchAWSCredentials(onSuccess: Consumer<AWSCredentials>, onError: Consumer<AuthException>) {
+        onSuccess.accept(AWSTemporaryCredentials(session.accessKeyId, session.secretAccessKey,
+            session.sessionToken, aws.smithy.kotlin.runtime.time.Instant.fromIso8601(session.expiration.toString())))
+    }
+}
+
+private suspend fun currentFix(context: Context): CheckinFix? = suspendCancellableCoroutine { continuation ->
+    val client = LocationServices.getFusedLocationProviderClient(context)
+    try {
+        client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+            .addOnSuccessListener { location ->
+                val fix = location?.let {
+                    CheckinFix.of(it.latitude, it.longitude, it.accuracy.toDouble(), Instant.ofEpochMilli(it.time))
+                }
+                if (continuation.isActive) continuation.resume(fix)
+            }
+            .addOnFailureListener { if (continuation.isActive) continuation.resume(null) }
+    } catch(_: SecurityException) {
+        if (continuation.isActive) continuation.resume(null)
+    }
+}
+
+@Composable
+private fun QrScanner(onCode: (String) -> Unit, onCancel: () -> Unit) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current
+    val handled = remember { AtomicBoolean(false) }
+    val executor = remember { Executors.newSingleThreadExecutor() }
+    val scanner = remember {
+        BarcodeScanning.getClient(BarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_QR_CODE).build())
+    }
+    DisposableEffect(Unit) {
+        onDispose { scanner.close(); executor.shutdown() }
+    }
+    Column(Modifier.fillMaxSize().background(FiveHrTheme.colors.surface).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.mobile_checkin_qr_title), style = FiveHrTheme.textStyles.sectionTitle)
+        Text(stringResource(R.string.mobile_checkin_qr_hint), style = FiveHrTheme.textStyles.small)
+        AndroidView(modifier = Modifier.fillMaxWidth().weight(1f), factory = { view ->
+            val preview = PreviewView(view).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
+            val providerFuture = ProcessCameraProvider.getInstance(view)
+            providerFuture.addListener({
+                val provider = providerFuture.get()
+                val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
+                analysis.setAnalyzer(executor) { image: ImageProxy ->
+                    val media = image.image
+                    if(media == null) { image.close(); return@setAnalyzer }
+                    val input = InputImage.fromMediaImage(media, image.imageInfo.rotationDegrees)
+                    scanner.process(input)
+                        .addOnSuccessListener { codes ->
+                            val value = codes.firstOrNull()?.rawValue
+                            if(value != null && handled.compareAndSet(false, true)) onCode(value)
+                        }
+                        .addOnCompleteListener { image.close() }
+                }
+                provider.unbindAll()
+                provider.bindToLifecycle(lifecycle, CameraSelector.DEFAULT_BACK_CAMERA,
+                    Preview.Builder().build().also { it.setSurfaceProvider(preview.surfaceProvider) }, analysis)
+            }, ContextCompat.getMainExecutor(view))
+            preview
+        })
+        FiveSecondaryButton(stringResource(R.string.mobile_leave_cancel), onCancel,
+            modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+internal fun MobileCheckin(session: MobileSession, workplace: String, userId: String, kind: PunchKind,
+    onFinished: () -> Unit, onCancel: () -> Unit, onSessionRejected: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var phase by remember(workplace, userId) { mutableStateOf(CheckinPhase.Location) }
+    var assessment by remember(workplace, userId) { mutableStateOf<LocationAssessment?>(null) }
+    var attempt by remember(workplace, userId) { mutableStateOf<AttemptStarted?>(null) }
+    var outcome by remember(workplace, userId) { mutableStateOf<AttemptResult?>(null) }
+    var error by remember(workplace, userId) { mutableIntStateOf(0) }
+    var working by remember(workplace, userId) { mutableStateOf(false) }
+    val retryId = remember(workplace, userId) { UUID.randomUUID().toString() }
+
+    val locationPermission = remember {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    }
+    var permissionGranted by remember { mutableStateOf(locationPermission) }
+    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        permissionGranted = granted
+        if(!granted) error = R.string.mobile_checkin_location_denied
+    }
+    val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if(granted) phase = CheckinPhase.Qr else error = R.string.mobile_checkin_camera_denied
+    }
+
+    fun start(fix: CheckinFix?, redemption: String?) {
+        if(working) return
+        working = true
+        error = 0
+        scope.launch {
+            try {
+                val request = AttemptStart(kind, fix, redemption, retryId, Instant.now())
+                val response = session.startAttempt(request)
+                when(response.status) {
+                    200 -> {
+                        val started = AttemptStarted.parse(response.body)
+                        attempt = started
+                        phase = if(started.liveness == null) CheckinPhase.Result else CheckinPhase.Face
+                        if(started.liveness == null) outcome = AttemptResult(started.attemptId, "pending", "processing")
+                    }
+                    401 -> onSessionRejected()
+                    403 -> error = R.string.mobile_access_denied
+                    409 -> error = R.string.mobile_checkin_not_live
+                    429 -> error = R.string.mobile_rate_limited
+                    else -> error = R.string.mobile_unavailable
+                }
+            } catch(e: CancellationException) { throw e }
+            catch(_: Exception) { error = R.string.mobile_unavailable }
+            finally { working = false }
+        }
+    }
+
+    fun checkLocation() {
+        if(!permissionGranted) { askLocation.launch(Manifest.permission.ACCESS_FINE_LOCATION); return }
+        if(working) return
+        working = true
+        error = 0
+        scope.launch {
+            try {
+                val fix = currentFix(context)
+                if(fix == null) { error = R.string.mobile_checkin_location_missing; assessment = null; return@launch }
+                val response = session.checkinLocation(fix)
+                when(response.status) {
+                    200 -> {
+                        val verdict = LocationAssessment.parse(response.body)
+                        assessment = verdict
+                        if(verdict.inside) { working = false; start(fix, null); return@launch }
+                        phase = CheckinPhase.Recovering
+                    }
+                    401 -> onSessionRejected()
+                    403 -> error = R.string.mobile_access_denied
+                    429 -> error = R.string.mobile_rate_limited
+                    else -> error = R.string.mobile_unavailable
+                }
+            } catch(e: CancellationException) { throw e }
+            catch(_: Exception) { error = R.string.mobile_unavailable }
+            finally { working = false }
+        }
+    }
+
+    fun validateCode(code: String) {
+        if(working) return
+        working = true
+        error = 0
+        scope.launch {
+            try {
+                val response = session.officeCode(code, kind)
+                when(response.status) {
+                    200 -> {
+                        val redemption = OfficeRedemption.parse(response.body)
+                        working = false
+                        start(null, redemption.redemptionId)
+                        return@launch
+                    }
+                    401 -> onSessionRejected()
+                    403 -> error = R.string.mobile_checkin_qr_invalid
+                    429 -> error = R.string.mobile_rate_limited
+                    else -> error = R.string.mobile_unavailable
+                }
+            } catch(e: CancellationException) { throw e }
+            catch(_: Exception) { error = R.string.mobile_checkin_qr_invalid }
+            finally { working = false }
+        }
+    }
+
+    fun finishAttempt(started: AttemptStarted) {
+        scope.launch {
+            try {
+                when(session.confirmAttempt(started.attemptId).status) {
+                    200 -> Unit
+                    401 -> { onSessionRejected(); return@launch }
+                    else -> { error = R.string.mobile_checkin_not_live; return@launch }
+                }
+                val committed = session.commitAttempt(started.attemptId)
+                when(committed.status) {
+                    200 -> {
+                        val row = org.json.JSONObject(committed.body).getJSONObject("outcome")
+                        outcome = AttemptResult(row.getString("attemptId"), row.getString("status"),
+                            if(row.isNull("reason")) null else row.optString("reason"))
+                        phase = CheckinPhase.Result
+                    }
+                    401 -> onSessionRejected()
+                    else -> error = R.string.mobile_unavailable
+                }
+            } catch(e: CancellationException) { throw e }
+            catch(_: Exception) { error = R.string.mobile_unavailable }
+        }
+    }
+
+    LaunchedEffect(workplace, userId) { checkLocation() }
+    BackHandler { onCancel() }
+
+    FiveHrScreenScaffold(topBar = { FiveHrTopBar(stringResource(R.string.mobile_checkin_title), onCancel) },
+        bottomBar = {}, toastHostState = remember { SnackbarHostState() }) { insets ->
+        Box(Modifier.fillMaxSize().padding(insets)) {
+            when(phase) {
+                CheckinPhase.Qr -> QrScanner({ code -> validateCode(code) }, { phase = CheckinPhase.Recovering })
+                CheckinPhase.Face -> attempt?.liveness?.let { liveness ->
+                    Column(Modifier.fillMaxSize().background(FiveHrTheme.colors.surface)) {
+                        FaceLivenessDetector(
+                            sessionId = liveness.sessionId,
+                            region = liveness.region,
+                            credentialsProvider = ServerCredentials(liveness),
+                            onComplete = { attempt?.let { finishAttempt(it) } },
+                            onError = { _: FaceLivenessDetectionException -> error = R.string.mobile_checkin_face_failed })
+                    }
+                } ?: Column(Modifier.fillMaxSize()) {
+                    FiveHrStatePanel(StatePanelState.Error, stringResource(R.string.mobile_unavailable))
+                }
+                else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(stringResource(if(kind == PunchKind.In) R.string.mobile_attendance_check_in else R.string.mobile_attendance_check_out),
+                        style = FiveHrTheme.textStyles.screenTitle)
+                    if(working) FiveHrStatePanel(StatePanelState.Loading, stringResource(R.string.mobile_checkin_working))
+                    if(error != 0) Text(stringResource(error), color = FiveHrTheme.colors.failed)
+                    if(phase == CheckinPhase.Recovering) FiveCard {
+                        Text(stringResource(R.string.mobile_checkin_location_recovery), style = FiveHrTheme.textStyles.sectionTitle)
+                        assessment?.let { verdict ->
+                            Text(stringResource(R.string.mobile_checkin_location_detail,
+                                verdict.accuracyM?.toInt()?.toString() ?: "?",
+                                verdict.requiredAccuracyM?.toInt()?.toString() ?: "?"),
+                                style = FiveHrTheme.textStyles.small)
+                        }
+                        FivePrimaryButton(stringResource(R.string.mobile_checkin_retry_gps), { phase = CheckinPhase.Location; checkLocation() },
+                            modifier = Modifier.fillMaxWidth())
+                        FiveSecondaryButton(stringResource(R.string.mobile_checkin_scan_office), {
+                            askCamera.launch(Manifest.permission.CAMERA)
+                        }, modifier = Modifier.fillMaxWidth())
+                        FiveSecondaryButton(stringResource(R.string.mobile_leave_cancel), onCancel,
+                            modifier = Modifier.fillMaxWidth())
+                    }
+                    if(phase == CheckinPhase.Result) FiveCard {
+                        val result = outcome
+                        Text(stringResource(when {
+                            result?.counted == true -> R.string.mobile_checkin_counted
+                            result?.pending == true -> R.string.mobile_attendance_pending_not_counted
+                            else -> R.string.mobile_checkin_not_counted
+                        }), style = FiveHrTheme.textStyles.sectionTitle)
+                        FivePrimaryButton(stringResource(R.string.mobile_checkin_done), onFinished,
+                            modifier = Modifier.fillMaxWidth().testTag("mobile-checkin-done"))
+                    }
+                }
+            }
+        }
+    }
+}

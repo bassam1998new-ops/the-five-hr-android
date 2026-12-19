@@ -1,0 +1,19 @@
+<resources>
+    <string name="mobile_checkin_title">Check in</string>
+    <string name="mobile_checkin_working">Checking your location&#8230;</string>
+    <string name="mobile_checkin_location_denied">Location permission is needed to check in. Open the app settings to allow it.</string>
+    <string name="mobile_checkin_camera_denied">Camera permission is needed to scan the office code.</string>
+    <string name="mobile_checkin_location_missing">No location reading yet. Move near a window and try again.</string>
+    <string name="mobile_checkin_location_recovery">We could not confirm you are at the workplace.</string>
+    <string name="mobile_checkin_location_detail">Accuracy %1$s m, needs %2$s m or better.</string>
+    <string name="mobile_checkin_retry_gps">Try location again</string>
+    <string name="mobile_checkin_scan_office">Scan the office code</string>
+    <string name="mobile_checkin_qr_title">Scan the office code</string>
+    <string name="mobile_checkin_qr_hint">Point the camera at the code at the entrance.</string>
+    <string name="mobile_checkin_qr_invalid">That code is not valid here. Try again.</string>
+    <string name="mobile_checkin_face_failed">The face check did not finish. Try again.</string>
+    <string name="mobile_checkin_not_live">Check-in is not open right now.</string>
+    <string name="mobile_checkin_counted">Checked. Your attendance is recorded.</string>
+    <string name="mobile_checkin_not_counted">Not counted yet. HR will review it.</string>
+    <string name="mobile_checkin_done">Done</string>
+</resources>
