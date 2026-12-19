@@ -18,4 +18,8 @@
     <string name="mobile_leave_reason_long">اجعل السبب أقل من 500 حرف.</string>
     <string name="mobile_leave_date_format">استخدم صيغة التاريخ 2026-12-19.</string>
     <string name="mobile_leave_not_ready">طلبات الإجازة غير متاحة على بيئة الاختبار بعد.</string>
+    <string name="mobile_leave_types_unavailable">أنواع الإجازات غير متاحة على بيئة الاختبار بعد.</string>
+    <string name="mobile_leave_confirm_days">هذا يعني %1$s يوم عمل.</string>
+    <string name="mobile_leave_confirm_send">إرسال بهذا العدد</string>
+    <string name="mobile_leave_conflict">تغير الطلب. حاول مرة أخرى.</string>
 </resources>

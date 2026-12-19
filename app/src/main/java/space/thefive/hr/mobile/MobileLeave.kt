@@ -69,32 +69,80 @@ internal enum class LeaveDecision(val code: String) {
     fun toJson(): String = "{\"decision\":\"" + code + "\"}"
 }
 
-internal val mobileLeaveTypes = listOf("annual", "sick", "unpaid")
 internal val mobileLeaveDay = DateTimeFormatter.ISO_LOCAL_DATE
 internal const val MOBILE_LEAVE_REASON_MAX = 500
+internal val mobileLeaveId = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 
-internal data class LeaveRequest(val type: String, val start: LocalDate, val end: LocalDate, val reason: String) {
-    fun toJson(): String = JSONObject().apply {
-        put("type", type)
+internal data class LeaveType(val id: String, val name: String) {
+    companion object {
+        fun parse(body: String, workplace: String): List<LeaveType> {
+            val json = JSONObject(body)
+            require(json.getString("orgId") == workplace)
+            val rows = json.getJSONArray("items")
+            require(rows.length() <= 50)
+            val types = (0 until rows.length()).map { index ->
+                val row = rows.getJSONObject(index)
+                val id = row.getString("id")
+                require(mobileLeaveId.matches(id))
+                val name = row.getString("name").trim()
+                require(name.isNotEmpty() && name.length <= 80)
+                LeaveType(id, name)
+            }
+            require(types.map { it.id }.distinct().size == types.size)
+            return types
+        }
+    }
+}
+
+/** The count the writer will commit. It arrives either from the quote endpoint or
+ * with the 409 the send returns when the count moved, and must be echoed back. */
+internal data class LeaveWorkdays(val days: Int, val revision: String) {
+    companion object {
+        fun parse(row: JSONObject): LeaveWorkdays {
+            val days = row.getInt("days")
+            require(days in 0..366)
+            val revision = row.getString("revision")
+            require(revision.isNotBlank() && revision.length <= 128)
+            return LeaveWorkdays(days, revision)
+        }
+        fun of(body: String): LeaveWorkdays? = runCatching {
+            parse(JSONObject(body).getJSONObject("workdays"))
+        }.getOrNull()
+    }
+}
+
+internal data class LeaveRequest(val leaveTypeId: String, val start: LocalDate, val end: LocalDate,
+    val note: String?, val workdays: LeaveWorkdays? = null) {
+    fun rangeJson(): String = JSONObject().apply {
         put("startDate", start.format(mobileLeaveDay))
         put("endDate", end.format(mobileLeaveDay))
-        put("reason", reason)
     }.toString()
+
+    fun toJson(): String = JSONObject().apply {
+        put("leaveTypeId", leaveTypeId)
+        put("startDate", start.format(mobileLeaveDay))
+        put("endDate", end.format(mobileLeaveDay))
+        put("note", note)
+        workdays?.let { put("workdays", JSONObject().put("days", it.days).put("revision", it.revision)) }
+    }.toString()
+
+    fun withWorkdays(quote: LeaveWorkdays) = copy(workdays = quote)
 
     companion object {
         /** 0 when the request may be sent, otherwise the string resource explaining why not. */
-        fun validate(type: String, start: LocalDate, end: LocalDate, reason: String, today: LocalDate): Int = when {
-            type !in mobileLeaveTypes -> R.string.mobile_leave_type_required
+        fun validate(typeId: String, start: LocalDate, end: LocalDate, note: String, today: LocalDate): Int = when {
+            !mobileLeaveId.matches(typeId) -> R.string.mobile_leave_type_required
             end.isBefore(start) -> R.string.mobile_leave_end_before_start
             ChronoUnit.DAYS.between(start, end) > 365 -> R.string.mobile_leave_too_long
             start.isBefore(today.minusDays(90)) -> R.string.mobile_leave_too_old
             start.isAfter(today.plusDays(365)) -> R.string.mobile_leave_too_far
-            reason.length > MOBILE_LEAVE_REASON_MAX -> R.string.mobile_leave_reason_long
+            note.length > MOBILE_LEAVE_REASON_MAX -> R.string.mobile_leave_reason_long
             else -> 0
         }
-        fun of(type: String, start: LocalDate, end: LocalDate, reason: String, today: LocalDate): LeaveRequest? {
-            val trimmed = reason.trim()
-            return if(validate(type, start, end, trimmed, today) == 0) LeaveRequest(type, start, end, trimmed) else null
+        fun of(typeId: String, start: LocalDate, end: LocalDate, note: String, today: LocalDate): LeaveRequest? {
+            val trimmed = note.trim()
+            return if(validate(typeId, start, end, trimmed, today) == 0)
+                LeaveRequest(typeId, start, end, trimmed.ifEmpty { null }) else null
         }
         fun parseDate(value: String): LocalDate? =
             try { LocalDate.parse(value.trim(), mobileLeaveDay) } catch(_: DateTimeParseException) { null }
@@ -125,25 +173,43 @@ internal fun MobileLeave(session: MobileSession, workspace: String,
     var deciding by remember { mutableStateOf(false) }
     var decisionError by remember { mutableIntStateOf(0) }
     var decisionKey by remember { mutableStateOf<String?>(null) }
+    var types by remember(workspace) { mutableStateOf<List<LeaveType>?>(null) }
+    var pendingConfirm by remember { mutableStateOf<LeaveRequest?>(null) }
+    var confirmDays by remember { mutableIntStateOf(0) }
 
-    fun send() {
+    fun send(request: LeaveRequest? = null) {
         if(sending) return
-        val start = LeaveRequest.parseDate(startText)
-        val end = LeaveRequest.parseDate(endText)
-        if(start == null || end == null) { formError = R.string.mobile_leave_date_format; return }
-        val request = LeaveRequest.of(mobileLeaveTypes[typeIndex], start, end, reason, today)
-        if(request == null) { formError = LeaveRequest.validate(mobileLeaveTypes[typeIndex], start, end, reason.trim(), today); return }
+        val prepared = request ?: run {
+            val start = LeaveRequest.parseDate(startText)
+            val end = LeaveRequest.parseDate(endText)
+            if(start == null || end == null) { formError = R.string.mobile_leave_date_format; return }
+            val type = types?.getOrNull(typeIndex)
+            if(type == null) { formError = R.string.mobile_leave_type_required; return }
+            val built = LeaveRequest.of(type.id, start, end, reason, today)
+            if(built == null) {
+                formError = LeaveRequest.validate(type.id, start, end, reason.trim(), today)
+                return
+            }
+            built
+        }
         formError = 0
         sendError = 0
         sending = true
         val key = requestKey ?: UUID.randomUUID().toString().also { requestKey = it }
         scope.launch {
             try {
-                when(session.requestLeave(request, key).status) {
-                    200 -> { requestKey = null; showForm = false; reason = ""; attempt++ }
+                val response = session.requestLeave(prepared, key)
+                when(response.status) {
+                    200 -> { requestKey = null; pendingConfirm = null; showForm = false; reason = ""; attempt++ }
                     401 -> onSessionRejected()
                     403 -> sendError = R.string.mobile_access_denied
-                    409 -> { requestKey = null; showForm = false; attempt++ }
+                    409 -> {
+                        // The writer answers with the count it will commit. The same
+                        // key must carry it back, so ask before sending again.
+                        val quote = LeaveWorkdays.of(response.body)
+                        if(quote == null) { sendError = R.string.mobile_leave_conflict }
+                        else { pendingConfirm = prepared.withWorkdays(quote); confirmDays = quote.days }
+                    }
                     429 -> sendError = R.string.mobile_rate_limited
                     else -> sendError = R.string.mobile_leave_not_ready
                 }
@@ -178,7 +244,10 @@ internal fun MobileLeave(session: MobileSession, workspace: String,
         try {
             val response = session.leave()
             when(response.status) {
-                200 -> list = LeaveList.parse(response.body, workspace)
+                200 -> {
+                    list = LeaveList.parse(response.body, workspace)
+                    if(list?.mine == true && types == null) types = runCatching { LeaveType.parse(session.leaveTypes().body, workspace) }.getOrNull()
+                }
                 401 -> onSessionRejected()
                 403 -> error = R.string.mobile_access_denied
                 429 -> error = R.string.mobile_rate_limited
@@ -207,8 +276,12 @@ internal fun MobileLeave(session: MobileSession, workspace: String,
                         { showForm = true; formError = 0; sendError = 0 }, modifier = Modifier.fillMaxWidth())
                     if(data.mine && showForm) FiveCard {
                         Text(stringResource(R.string.mobile_leave_request), style = FiveHrTheme.textStyles.sectionTitle)
-                        FiveHrSelectField(stringResource(R.string.leave_type),
-                            mobileLeaveTypes.map { stringResource(leaveTypeLabel(it)) }, typeIndex, { typeIndex = it })
+                        val available = types
+                        if(available == null) Text(stringResource(R.string.mobile_leave_types_unavailable),
+                            style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.failed)
+                        else FiveHrSelectField(stringResource(R.string.leave_type),
+                            available.map { it.name }, typeIndex.coerceIn(0, (available.size - 1).coerceAtLeast(0)),
+                            { typeIndex = it })
                         FiveField(stringResource(R.string.mobile_leave_start), startText, { startText = it },
                             hint = "YYYY-MM-DD")
                         FiveField(stringResource(R.string.mobile_leave_end), endText, { endText = it },
@@ -217,7 +290,15 @@ internal fun MobileLeave(session: MobileSession, workspace: String,
                             hint = stringResource(R.string.mobile_leave_reason_hint))
                         if(formError != 0) Text(stringResource(formError), color = FiveHrTheme.colors.failed)
                         if(sendError != 0) Text(stringResource(sendError), color = FiveHrTheme.colors.failed)
-                        FivePrimaryButton(stringResource(R.string.mobile_leave_send), { send() },
+                        pendingConfirm?.let { prepared ->
+                            Text(stringResource(R.string.mobile_leave_confirm_days, confirmDays.toString()),
+                                style = FiveHrTheme.textStyles.smallBold)
+                            FivePrimaryButton(stringResource(R.string.mobile_leave_confirm_send),
+                                { send(prepared) }, modifier = Modifier.fillMaxWidth().testTag("mobile-leave-confirm"),
+                                enabled = !sending,
+                                disabledReason = if(sending) stringResource(R.string.mobile_leave_sending) else null)
+                        }
+                        if(pendingConfirm == null) FivePrimaryButton(stringResource(R.string.mobile_leave_send), { send() },
                             modifier = Modifier.fillMaxWidth().testTag("mobile-leave-send"), enabled = !sending,
                             disabledReason = if(sending) stringResource(R.string.mobile_leave_sending) else null,
                             status = if(sending) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
@@ -264,8 +345,4 @@ internal fun MobileLeave(session: MobileSession, workspace: String,
     }
 }
 
-internal fun leaveTypeLabel(code: String): Int = when(code) {
-    "annual" -> R.string.mobile_leave_type_annual
-    "sick" -> R.string.mobile_leave_type_sick
-    else -> R.string.mobile_leave_type_unpaid
-}
+
