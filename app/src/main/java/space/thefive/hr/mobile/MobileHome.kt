@@ -17,7 +17,7 @@ import space.thefive.hr.ui.theme.FiveHrTheme
 @Composable
 internal fun MobileHome(verified: VerifiedHome, arabic: Boolean, onLanguage: () -> Unit,
     onRefresh: () -> Unit, onAccountSettings: () -> Unit, onLeave: () -> Unit, onApprovals: () -> Unit, onPeople: () -> Unit, onDocuments: () -> Unit, onProfile: () -> Unit, onAttendance: () -> Unit, onPayroll: () -> Unit,
-    onNotifications: () -> Unit, unread: Int) {
+    onNotifications: () -> Unit, unread: Int, onDina: () -> Unit) {
     val toast = remember { SnackbarHostState() }
     val connected = verified.sections.filter { verified.homeAllowed &&
         (it == HomeSection.Attendance || it == HomeSection.Documents || it == HomeSection.People ||
@@ -76,6 +76,7 @@ internal fun MobileHome(verified: VerifiedHome, arabic: Boolean, onLanguage: () 
                                 HomeSection.People -> onPeople
                                 HomeSection.Leave -> onLeave
                                 HomeSection.Approvals -> onApprovals
+                                HomeSection.Dina -> onDina
                                 else -> null
                             }
                             val description = when(section) {
@@ -85,6 +86,7 @@ internal fun MobileHome(verified: VerifiedHome, arabic: Boolean, onLanguage: () 
                                 HomeSection.People -> R.string.mobile_people_read_only
                                 HomeSection.Leave -> R.string.mobile_leave_read_only
                                 HomeSection.Approvals -> R.string.mobile_approvals_read_only
+                                HomeSection.Dina -> R.string.mobile_dina_section
                                 else -> R.string.mobile_later_slice
                             }
                             FiveHrGroupRow(stringResource(section.label),

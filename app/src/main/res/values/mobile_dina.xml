@@ -1,0 +1,14 @@
+<resources>
+    <string name="mobile_dina_title">Dina</string>
+    <string name="mobile_dina_new">New chat</string>
+    <string name="mobile_dina_hint">Ask Dina about people, attendance, leave, or payroll&#8230;</string>
+    <string name="mobile_dina_send">Send</string>
+    <string name="mobile_dina_stop">Stop</string>
+    <string name="mobile_dina_thinking">Dina is thinking&#8230;</string>
+    <string name="mobile_dina_failed">Dina could not answer. Try again.</string>
+    <string name="mobile_dina_empty">Ask Dina anything about your team.</string>
+    <string name="mobile_dina_ask_leave">Who is on leave this week?</string>
+    <string name="mobile_dina_ask_attendance">Who was late today?</string>
+    <string name="mobile_dina_ask_payroll">When is the next payroll?</string>
+    <string name="mobile_dina_section">Ask Dina about your team</string>
+</resources>
