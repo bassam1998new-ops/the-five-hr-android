@@ -89,6 +89,7 @@ class MobileWalkthroughTest {
     private fun shot(name: String, screen: @androidx.compose.runtime.Composable () -> Unit) {
         compose.setReadyContent { TestLocaleTheme { screen() } }
         Screenshot.capture(compose, testLocale().language + "-" + name)
+        Screenshot.hold()
     }
 
     @Test fun homeScreen() {
@@ -100,6 +101,7 @@ class MobileWalkthroughTest {
         val session = session()
         shot("02-notifications") { MobileNotifications(session, org, "fixture-user", {}, {}, {}) }
         compose.onNodeWithText("Payslip ready").performClick()
+        Screenshot.hold()
         Screenshot.capture(compose, testLocale().language + "-03-notification-open")
     }
 

@@ -17,6 +17,11 @@ internal object Screenshot {
         File(context.filesDir, "screens").apply { mkdirs() }
     }
 
+    /** Holds the screen still long enough for the runner's screencap loop to catch it. */
+    fun hold(millis: Long = 5000) {
+        Thread.sleep(millis)
+    }
+
     fun capture(rule: ComposeContentTestRule, name: String) {
         rule.waitForIdle()
         val bitmap = rule.onRoot().captureToImage().asAndroidBitmap()
