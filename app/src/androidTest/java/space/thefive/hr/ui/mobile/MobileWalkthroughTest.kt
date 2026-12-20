@@ -337,14 +337,26 @@ class MobileWalkthroughTest {
         shot("15-teams") { Lane6Teams(lane6ApiForTest(), {}, {}) }
     }
 
-    @Test fun dinaPages() {
-        val api = lane6ApiForTest()
-        shot("16-dina-hub") { Lane6DinaHub(api, {}, {}, onChat = {}, onAutomations = {},
+    // One screen per test: the rule sets content once, so five frames in one test fails on the second.
+    @Test fun dinaHubScreen() {
+        shot("16-dina-hub") { Lane6DinaHub(lane6ApiForTest(), {}, {}, onChat = {}, onAutomations = {},
             onKnowledge = {}, onFiles = {}, onDaybook = {}) }
-        shot("17-dina-automations") { Lane6Automations(api, {}, {}, onOpen = {}) }
-        shot("18-dina-knowledge") { Lane6KnowledgeScreen(api, {}, {}) }
-        shot("19-dina-files") { Lane6DinaFilesScreen(api, {}, {}) }
-        shot("20-dina-daybook") { Lane6DaybookScreen(api, {}, {}) }
+    }
+
+    @Test fun dinaAutomationsScreen() {
+        shot("17-dina-automations") { Lane6Automations(lane6ApiForTest(), {}, {}, onOpen = {}) }
+    }
+
+    @Test fun dinaKnowledgeScreen() {
+        shot("18-dina-knowledge") { Lane6KnowledgeScreen(lane6ApiForTest(), {}, {}) }
+    }
+
+    @Test fun dinaFilesScreen() {
+        shot("19-dina-files") { Lane6DinaFilesScreen(lane6ApiForTest(), {}, {}) }
+    }
+
+    @Test fun dinaDaybookScreen() {
+        shot("20-dina-daybook") { Lane6DaybookScreen(lane6ApiForTest(), {}, {}) }
     }
 
     private fun me() = JSONObject().put("orgId", org).put("workplace", org)
