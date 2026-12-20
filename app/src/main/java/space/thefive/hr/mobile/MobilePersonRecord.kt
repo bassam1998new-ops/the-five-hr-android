@@ -462,6 +462,14 @@ internal fun personAttendanceStateLabel(state: String): Int = when (state) {
     "holiday" -> R.string.mobile_people_attendance_holiday
     "pending" -> R.string.mobile_people_attendance_pending
     "identity_review" -> R.string.mobile_people_attendance_identity_review
+    "expected" -> R.string.mobile_people_attendance_expected
+    "not_started" -> R.string.mobile_people_attendance_not_started
+    "left" -> R.string.mobile_people_attendance_left
+    "on_leave" -> R.string.mobile_people_attendance_on_leave
+    "not_scheduled" -> R.string.mobile_people_attendance_not_scheduled
+    "not_applicable" -> R.string.mobile_people_attendance_not_applicable
+    "configuration_needed" -> R.string.mobile_people_attendance_configuration_needed
+    "future" -> R.string.mobile_people_attendance_future
     else -> R.string.mobile_people_attendance_rest
 }
 

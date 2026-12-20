@@ -25,4 +25,9 @@
     <string name="mobile_attendance_not_recorded">Not recorded</string>
     <string name="mobile_attendance_minutes">%1$s min</string>
     <string name="mobile_attendance_identity_review">Face check review</string>
+    <string name="mobile_attendance_expected">Working day</string>
+    <string name="mobile_attendance_left">Checked out</string>
+    <string name="mobile_attendance_on_leave">On leave</string>
+    <string name="mobile_attendance_not_applicable">Not applicable</string>
+    <string name="mobile_attendance_configuration_needed">Setup needed</string>
 </resources>
