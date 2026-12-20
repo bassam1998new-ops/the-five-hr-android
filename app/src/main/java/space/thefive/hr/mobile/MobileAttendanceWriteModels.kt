@@ -163,8 +163,16 @@ internal val weekHashPattern = Regex("[a-f0-9]{64}")
  *  invalid_weekdays, invalid_selection, invalid_date, no_changes, preview_stale,
  *  payroll_review_required, leave_review_required, session_ended, not_allowed, unavailable and
  *  operation_key_mismatch; anything else is a refusal the phone does not name, and it says so. */
+private val workdayRefusalReasons = setOf("not_allowed", "session_ended", "session_unavailable",
+    "invalid_input", "invalid_selection", "invalid_shift", "invalid_page", "date_review_required",
+    "empty_selection", "preview_stale", "operation_key_mismatch", "not_found", "no_changes",
+    "missing_hours", "payroll_review_required", "leave_review_required", "schedule_review_required",
+    "custom_confirmation_required", "impact_confirmation_required", "session_ended_before_commit",
+    "write_rolled_back", "original_stopped", "invalid_name", "invalid_times", "invalid_workdays",
+    "invalid_hours", "invalid_place", "name_taken")
+
 internal fun refusalReason(body: String): String? = runCatching {
-    JSONObject(body).optString("reason").takeIf { it.isNotBlank() }
+    JSONObject(body).optString("reason").takeIf { it in workdayRefusalReasons }
 }.getOrNull()
 
 /** One date of the preview's day-by-day: how many people were working, off or unknown before, and

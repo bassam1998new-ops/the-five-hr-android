@@ -491,7 +491,11 @@ private fun Lane6TeamsAdmin(api: Lane6Api, onBack: () -> Unit, onSessionRejected
                                             200, 201 -> { channelName = ""; reload++ }
                                             401 -> onSessionRejected()
                                             403 -> createError = R.string.lane6_chat_admin_denied
-                                            409 -> createError = R.string.lane6_chat_channel_exists
+                                            /* A duplicate name and a name that breaks the rule
+                                             * come back as the same refusal, so the sentence names
+                                             * both and claims neither. */
+                                            400, 409, 422 ->
+                                                createError = R.string.lane6_chat_channel_invalid
                                             else -> createError = R.string.lane6_chat_send_failed
                                         }
                                     } catch (e: CancellationException) {

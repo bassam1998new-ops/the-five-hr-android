@@ -376,9 +376,10 @@ class MobileAttendanceWriteTest {
         assertThrows(IllegalArgumentException::class.java) {
             ShiftAssignPreview.parse(body, org, "sh-2")
         }
+        /* A preview that says both things at once - applicable and with a reason - is not drawn. */
         assertThrows(IllegalArgumentException::class.java) {
-            ShiftAssignPreview.parse(body.replace("\"canApply\":true,\"reason\":null",
-                "\"canApply\":false,\"reason\":\"no_changes\"").replace("\"reason\":null", "\"reason\":\"x\""), org, "sh-1")
+            ShiftAssignPreview.parse(body.replace("\"reason\":null", "\"reason\":\"no_changes\""),
+                org, "sh-1")
         }
     }
 
