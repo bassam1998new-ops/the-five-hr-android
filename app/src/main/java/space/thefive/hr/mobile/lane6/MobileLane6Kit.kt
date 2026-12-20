@@ -257,3 +257,14 @@ internal fun lane6Stamp(value: String?): String? {
             .format(java.time.format.DateTimeFormatter.ofPattern("d MMM, HH:mm", locale))
     }.getOrNull() ?: value
 }
+
+/**
+ * Binds the lane's seam to the app's session. The session owns the token, the refresh and the
+ * workplace header; these screens only name a path.
+ */
+internal fun lane6Api(session: MobileSession, workplace: String, userId: String, role: String): Lane6Api =
+    Lane6Api(object : Lane6Transport {
+        override suspend fun read(path: String): MobileHttpResult = session.call(path)
+        override suspend fun write(path: String, body: String, idempotencyKey: String?): MobileHttpResult =
+            session.call(path, "POST", body)
+    }, workplace, userId, role)

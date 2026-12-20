@@ -12,6 +12,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -500,10 +501,9 @@ private fun Lane6TeamsAdmin(api: Lane6Api, onBack: () -> Unit, onSessionRejected
                                 start = { FiveHrAvatar(member.name, 32.dp) },
                                 end = if (admin.canManage && member.id != api.userId) {
                                     {
-                                        Lane6TextAction(stringResource(R.string.lane6_chat_add_to_channel)) {
-                                            addTarget = member.id
-                                            addSheet = true
-                                        }
+                                        Lane6TextAction(
+                                            stringResource(R.string.lane6_chat_add_to_channel),
+                                            onClick = { addTarget = member.id; addSheet = true })
                                     }
                                 } else null)
                         }
