@@ -121,6 +121,7 @@
     <string name="mobile_att_req_media_photo">a photo</string>
     <string name="mobile_att_req_media_location">a location</string>
     <string name="mobile_att_req_said">What was asked</string>
+    <string name="mobile_att_req_question">HR question</string>
     <string name="mobile_att_req_decision">HR answer</string>
     <string name="mobile_att_req_no_decision">HR has not decided yet.</string>
     <string name="mobile_att_req_check_in">Check-in</string>
