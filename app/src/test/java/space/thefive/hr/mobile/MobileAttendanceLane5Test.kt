@@ -78,18 +78,33 @@ class MobileAttendanceLane5Test {
         assertEquals(1, queue.waitingOnEmployee.size)
     }
 
-    @Test fun setupCarriesCheckpointsSpotAndPrintedCode() {
+    /* A PLACE HAS ONE PIN, the way the web has it: no list, no name, no second point. */
+    @Test fun setupCarriesOnePinPerPlaceSpotAndPrintedCode() {
         val body = """{"orgId":"$org","places":[{"id":"p-1","name":"Maadi","active":true,
-            "checkpoints":[{"id":"k-1","name":"Front door","lat":30.1,"lng":31.2,"radiusM":120}],
+            "pin":{"lat":30.1,"lng":31.2,"radiusM":120,"maxAccuracyM":80},
             "spot":{"photos":3,"ready":true},"printedQr":{"code":"ABCD","active":true}}]}"""
-        val setup = AttendanceSetup.parse(body, org)
-        val place = setup.places.first()
+        val place = AttendanceSetup.parse(body, org).places.first()
         assertEquals("Maadi", place.name)
-        assertEquals(120, place.checkpoints.first().radiusM)
+        assertEquals(120, place.pin?.radiusM)
+        assertEquals(80, place.pin?.maxAccuracyM)
         assertTrue(place.spotReady)
         assertEquals(3, place.spotPhotos)
         assertEquals("ABCD", place.printedCode)
         assertTrue(place.printedActive)
+
+        /* A place with no pin is a place with no pin, not a place with an empty list. */
+        assertNull(AttendanceSetup.parse("""{"orgId":"$org","places":[{"id":"p-2","name":"Zamalek"}]}""",
+            org).places.first().pin)
+
+        /* The older single entry under `checkpoints` is still read as the same one pin. */
+        val legacy = AttendanceSetup.parse("""{"orgId":"$org","places":[{"id":"p-3","name":"Maadi",
+            "checkpoints":[{"id":"k-1","name":"Front door","lat":30.1,"lng":31.2,"radiusM":120}]}]}""", org)
+        assertEquals(120, legacy.places.first().pin?.radiusM)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            AttendanceSetup.parse("""{"orgId":"$org","places":[{"id":"p-4","name":"Maadi",
+                "pin":{"lat":30.1,"lng":31.2,"radiusM":120,"maxAccuracyM":2000}}]}""", org)
+        }
     }
 
     @Test fun shiftsAndWorkingDaysRefuseWhatTheyCannotDraw() {
@@ -172,9 +187,45 @@ class MobileAttendanceLane5Test {
         assertThrows(IllegalArgumentException::class.java) {
             correctionRequestBody("in", "18/12/2026", "09:04", "why", null)
         }
-        assertThrows(IllegalArgumentException::class.java) { decisionRequestBody("reject", "  ") }
-        assertTrue(decisionRequestBody("approve", "").contains("\"decision\":\"approve\""))
-        assertThrows(IllegalArgumentException::class.java) { decisionRequestBody("maybe", "no") }
+        assertThrows(IllegalArgumentException::class.java) { decisionRequestBody("reject", "  ", "", false) }
+        assertThrows(IllegalArgumentException::class.java) { decisionRequestBody("maybe", "no", "", false) }
+    }
+
+    /* A WITNESS REQUEST'S APPROVAL CARRIES THE CODE. Without one it is the tap the web refuses to
+     * count; a plain time correction has no code to give and keeps its one-tap approval. */
+    @Test fun aWitnessApprovalCarriesTheCodeAndAPlainOneDoesNot() {
+        val witnessed = decisionRequestBody("approve", "", "  abc123  ", true)
+        assertTrue(witnessed.contains("\"decision\":\"approve\""))
+        assertTrue(witnessed.contains("\"witnessCode\":\"abc123\""))
+        assertThrows(IllegalArgumentException::class.java) { decisionRequestBody("approve", "", "   ", true) }
+
+        val plain = decisionRequestBody("approve", "", "", false)
+        assertTrue(plain.contains("\"decision\":\"approve\""))
+        assertFalse(plain.contains("witnessCode"))
+
+        val reject = decisionRequestBody("reject", "not mine", "", true)
+        assertFalse(reject.contains("witnessCode"))
+        val more = decisionRequestBody("more_info", "which gate?", "", true)
+        assertFalse(more.contains("witnessCode"))
+    }
+
+    /* The queue's own flag is what decides: absent means a plain correction, never a witness. */
+    @Test fun theQueueSaysWhichCorrectionsAreWitnessRequests() {
+        val queue = AttendanceVerifyQueue.parse("""{"orgId":"$org","requests":[
+            {"correctionId":"c1","kind":"in","time":"09:04","status":"pending","reason":"the gate was shut",
+             "employeeId":"e-2","employeeName":"Nour"},
+            {"correctionId":"c2","kind":"out","time":"17:10","status":"pending","reason":"ask HR",
+             "employeeId":"e-3","employeeName":"Hala","witnessRequest":true}]}""", org)
+        assertFalse(queue.requests.first { it.id == "c1" }.witnessRequest)
+        assertTrue(queue.requests.first { it.id == "c2" }.witnessRequest)
+    }
+
+    /* The server's refusal word is what HR is told; a body that is not JSON is no word at all. */
+    @Test fun aRefusalWordIsReadOnlyWhenTheServerSentOne() {
+        assertEquals("expired", refusalWord("""{"code":"expired"}"""))
+        assertNull(refusalWord("""{"code":""}"""))
+        assertNull(refusalWord("<html>502</html>"))
+        assertNull(refusalWord(""))
     }
 
     @Test fun aMissingPersonIsNullRatherThanEmpty() {
@@ -196,39 +247,61 @@ class MobileAttendanceWriteTest {
         assertThrows(IllegalArgumentException::class.java) { placeBody(null, "   ") }
     }
 
-    @Test fun aCheckpointRefusesAPointOrRadiusOutsideTheWorld() {
-        val body = checkpointBody(null, "Door", 30.1, 31.2, 120)
+    /* The pin body is the web's own setPlacePin: a point, a radius and an accuracy, in its bounds. */
+    @Test fun aPinRefusesAPointOrRadiusOutsideTheWebsBounds() {
+        val body = pinBody(30.1, 31.2, 120, 80)
         assertTrue(body.contains("\"radiusM\":120"))
-        assertThrows(IllegalArgumentException::class.java) { checkpointBody(null, "Door", 91.0, 31.2, 120) }
-        assertThrows(IllegalArgumentException::class.java) { checkpointBody(null, "Door", 30.1, 181.0, 120) }
-        assertThrows(IllegalArgumentException::class.java) { checkpointBody(null, "Door", 30.1, 31.2, 5) }
-        assertThrows(IllegalArgumentException::class.java) { checkpointBody(null, "Door", 30.1, 31.2, 4000) }
-        assertThrows(IllegalArgumentException::class.java) { checkpointBody(null, " ", 30.1, 31.2, 120) }
+        assertTrue(body.contains("\"maxAccuracyM\":80"))
+        assertThrows(IllegalArgumentException::class.java) { pinBody(91.0, 31.2, 120, 80) }
+        assertThrows(IllegalArgumentException::class.java) { pinBody(30.1, 181.0, 120, 80) }
+        assertThrows(IllegalArgumentException::class.java) { pinBody(30.1, 31.2, 19, 80) }
+        assertThrows(IllegalArgumentException::class.java) { pinBody(30.1, 31.2, 1001, 80) }
+        assertThrows(IllegalArgumentException::class.java) { pinBody(30.1, 31.2, 120, 4) }
+        assertThrows(IllegalArgumentException::class.java) { pinBody(30.1, 31.2, 120, 1001) }
     }
 
-    @Test fun aSpotPhotoTravelsAsBase64AndHasACeiling() {
-        val body = spotPhotoBody(byteArrayOf(1, 2, 3), "2026-12-20T09:00:00Z")
-        assertTrue(body.contains("\"photoBase64\":\"AQID\""))
-        assertThrows(IllegalArgumentException::class.java) { spotPhotoBody(ByteArray(0), "x") }
+    /* A SPOT SETUP IS A DRAFT OF THREE PHOTOS, then a label, then the words HR confirmed. */
+    @Test fun aSpotPhotoNamesItsSlotAndHasACeiling() {
+        val body = spotPhotoBody("setup-1", 2, byteArrayOf(1, 2, 3))
+        assertTrue(body.contains("\"photo\":\"AQID\""))
+        assertTrue(body.contains("\"index\":2"))
+        assertTrue(body.contains("\"setupId\":\"setup-1\""))
+        assertThrows(IllegalArgumentException::class.java) { spotPhotoBody("setup-1", 4, byteArrayOf(1)) }
+        assertThrows(IllegalArgumentException::class.java) { spotPhotoBody("setup-1", 1, ByteArray(0)) }
         assertThrows(IllegalArgumentException::class.java) {
-            spotPhotoBody(ByteArray(1_600_001), "x")
+            spotPhotoBody("setup-1", 1, ByteArray(1_600_001))
         }
-        val spot = SpotResult.parse("""{"orgId":"$org","photos":3,"ready":true}""", org)
-        assertEquals(3, spot.photos)
-        assertTrue(spot.ready)
+        val draft = SpotDraft.parse("""{"orgId":"$org","setupId":"s-1",
+            "savedPhotoUrls":["https://files.example/1.jpg",null]}""", org)
+        assertEquals("s-1", draft.setupId)
+        assertEquals(3, draft.photos.size)
+        assertTrue(draft.photos[0] != null)
+        assertNull(draft.photos[1])
         assertThrows(IllegalArgumentException::class.java) {
-            SpotResult.parse("""{"orgId":"org-2","photos":3,"ready":true}""", org)
+            SpotDraft.parse("""{"orgId":"other","setupId":"s-1"}""", org)
         }
     }
 
-    @Test fun thePrintedCodeRefusesAPlainHttpSheet() {
-        val qr = PrintedQr.parse("""{"orgId":"$org","code":"ABCD","active":true,
-            "imageUrl":"https://files.example/qr.png"}""", org)
-        assertTrue(qr.printable)
-        val off = PrintedQr.parse("""{"orgId":"$org","code":"ABCD","active":false}""", org)
-        assertFalse(off.printable)
+    /* THE ACTIVATION IS THE DRAFT AND ITS NAME, the way the web's own saveSpot sends it. No word
+     * list: the phone has no words the server gave it, so it invents none. */
+    @Test fun theSpotIsTurnedOnWithItsNameAndNothingElse() {
+        val body = spotActivateBody("s-1", "  Reception desk  ")
+        assertTrue(body.contains("\"label\":\"Reception desk\""))
+        assertTrue(body.contains("\"setupId\":\"s-1\""))
+        assertFalse(body.contains("confirmedWords"))
+        assertThrows(IllegalArgumentException::class.java) { spotActivateBody("s-1", "   ") }
+        assertEquals("spot-9", SpotActivated.parse("""{"orgId":"$org","spotId":"spot-9"}""", org).spotId)
+    }
+
+    /* The code and whether it is on. The printed sheet is the web's, so the phone carries no image
+     * and has nothing to print. */
+    @Test fun thePrintedCodeIsItsCodeAndItsSwitch() {
+        val qr = PrintedQr.parse("""{"orgId":"$org","code":"ABCD","active":true}""", org)
+        assertEquals("ABCD", qr.code)
+        assertTrue(qr.active)
+        assertFalse(PrintedQr.parse("""{"orgId":"$org","code":"ABCD","active":false}""", org).active)
         assertThrows(IllegalArgumentException::class.java) {
-            PrintedQr.parse("""{"orgId":"$org","code":"A","active":true,"imageUrl":"http://x/y.png"}""", org)
+            PrintedQr.parse("""{"orgId":"other","code":"ABCD","active":true}""", org)
         }
     }
 
@@ -246,10 +319,93 @@ class MobileAttendanceWriteTest {
         }
     }
 
+    /* THE WEEK IS TWO STEPS: a preview that says what it would do, then an apply that carries that
+     * preview's token and hash. Nothing here applies a week nobody previewed. */
+    @Test fun theWeekPreviewSaysWhatItWouldDo() {
+        val hash = "a".repeat(64)
+        val body = """{"orgId":"$org","week":{"sun":"inherits","mon":"working","tue":"working",
+            "wed":"working","thu":"working","fri":"off","sat":"off"},
+            "summary":{"affectedCount":34,"lockedPayrollCount":2,"leaveOverlapCount":1},
+            "canApply":true,"reason":null,"token":"1712345678.$hash","requestHash":"$hash",
+            "expiresAt":"2026-12-20T21:00:00.000Z","people":[{"name":"Nour"},{"name":"Hala"}]}"""
+        val preview = WeekPreview.parse(body, org)
+        assertEquals(34, preview.affectedCount)
+        assertEquals(2, preview.lockedPayrollCount)
+        assertEquals(listOf("Nour", "Hala"), preview.people)
+        assertTrue(preview.canApply)
+        assertNull(preview.reason)
+
+        /* A change with no effect cannot be applied, and the phone is told why rather than guessing. */
+        val nothing = WeekPreview.parse(body.replace("\"canApply\":true,\"reason\":null",
+            "\"canApply\":false,\"reason\":\"no_changes\""), org)
+        assertFalse(nothing.canApply)
+        assertEquals("no_changes", nothing.reason)
+
+        /* A preview that says both things at once is not a preview the phone will draw. */
+        assertThrows(IllegalArgumentException::class.java) {
+            WeekPreview.parse(body.replace("\"reason\":null", "\"reason\":\"no_changes\""), org)
+        }
+        assertThrows(IllegalArgumentException::class.java) { WeekPreview.parse(body, "other-org") }
+        assertThrows(IllegalArgumentException::class.java) {
+            WeekPreview.parse(body.replace(hash, "not-a-hash"), org)
+        }
+    }
+
+    /* GIVING A SHIFT IS REVIEWED TOO: the preview names the people, says whether it may be applied,
+     * and hands back the token and hash the apply must carry. */
+    @Test fun theShiftAssignmentIsPreviewedBeforeItIsApplied() {
+        val hash = "d".repeat(64)
+        val body = """{"orgId":"$org","shiftId":"sh-1","summary":{},"canApply":true,"reason":null,
+            "token":"1712345678.$hash","requestHash":"$hash","expiresAt":"2026-12-20T21:00:00.000Z",
+            "people":[{"employeeId":"e-1","name":"Nour","changed":true},
+                      {"employeeId":"e-2","name":"Hala","changed":false}]}"""
+        val preview = ShiftAssignPreview.parse(body, org, "sh-1")
+        assertTrue(preview.canApply)
+        assertEquals(listOf("Nour", "Hala"), preview.people.map { it.name })
+        assertEquals(listOf(true, false), preview.people.map { it.changed })
+        assertThrows(IllegalArgumentException::class.java) {
+            ShiftAssignPreview.parse(body, org, "sh-2")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ShiftAssignPreview.parse(body.replace("\"canApply\":true,\"reason\":null",
+                "\"canApply\":false,\"reason\":\"no_changes\"").replace("\"reason\":null", "\"reason\":\"x\""), org, "sh-1")
+        }
+    }
+
+    /* The apply carries the previewed week and the three things that make it that write. */
+    @Test fun theWeekApplyCarriesItsPreviewAndOperation() {
+        val week = attendanceWeekdays.associateWith { if (it == "fri") "off" else "working" }
+        val hash = "b".repeat(64)
+        val body = weekApplyBody(week, "op-1", "1712345678.$hash", hash)
+        assertTrue(body.contains("\"operationId\":\"op-1\""))
+        assertTrue(body.contains("\"requestHash\":\"$hash\""))
+        assertTrue(body.contains("\"token\":\"1712345678.$hash\""))
+        assertTrue(body.contains("\"fri\":\"off\""))
+        assertThrows(IllegalArgumentException::class.java) { weekApplyBody(week, " ", "t", hash) }
+        assertThrows(IllegalArgumentException::class.java) { weekApplyBody(week, "op-1", " ", hash) }
+        assertThrows(IllegalArgumentException::class.java) { weekApplyBody(week, "op-1", "t", "short") }
+    }
+
+    /* The apply refuses with `outcome` plus `reason`; only a word the RPCs use is read as one. */
+    @Test fun aWeekRefusalIsReadFromItsReason() {
+        assertEquals("preview_stale", refusalReason("""{"outcome":"unavailable","reason":"preview_stale"}"""))
+        assertEquals("no_changes", refusalReason("""{"outcome":"unavailable","reason":"no_changes"}"""))
+        assertNull(refusalReason("""{"outcome":"unavailable","reason":"something_else"}"""))
+        assertNull(refusalReason("""{"ok":false}"""))
+        assertNull(refusalReason(""))
+    }
+
     @Test fun aShiftAssignmentCarriesEachPersonOnce() {
-        val body = shiftAssignBody(listOf("e-1", "e-2", "e-1"))
+        val hash = "c".repeat(64)
+        val body = shiftAssignBody(listOf("e-1", "e-2", "e-1"), "op-1", "1712345678.$hash", hash)
         assertEquals(2, Regex("\"e-").findAll(body).count())
-        assertThrows(IllegalArgumentException::class.java) { shiftAssignBody(emptyList()) }
+        assertTrue(body.contains("\"operationId\":\"op-1\""))
+        assertThrows(IllegalArgumentException::class.java) {
+            shiftAssignBody(emptyList(), "op-1", "t", hash)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            shiftAssignBody(listOf("e-1"), " ", "t", hash)
+        }
         assertThrows(IllegalArgumentException::class.java) { shiftAssignBody(listOf(" ")) }
         val people = ShiftPeople.parse("""{"orgId":"$org","shiftId":"s-1","people":[
             {"employeeId":"e-1","name":"Bassam","assigned":true},

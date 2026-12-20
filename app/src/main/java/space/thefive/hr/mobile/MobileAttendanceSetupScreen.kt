@@ -1,7 +1,5 @@
 package space.thefive.hr.mobile
 
-import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -10,7 +8,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -22,9 +19,9 @@ import space.thefive.hr.ui.theme.FiveHrTheme
 
 /**
  * Check-in setup on the phone, with the writing the web does: a place added and renamed, a
- * checkpoint pin dragged on a pad and given a radius, the spot photographed from the phone's own
- * camera, the printed code turned on and handed to the printer, the working week changed, a day
- * excepted, and a shift given to people.
+ * pin placed on a pad with a radius and an accuracy, the spot photographed from the phone's own
+ * camera, the printed code turned on and handed to the printer, the working week reviewed and
+ * applied, and a shift given to people.
  */
 @Composable
 internal fun MobileAttendanceSetupScreen(api: AttendanceApi, workplace: String, onBack: () -> Unit,
@@ -39,7 +36,7 @@ internal fun MobileAttendanceSetupScreen(api: AttendanceApi, workplace: String, 
     var placeSheet by remember(workplace) { mutableStateOf<AttendancePlace?>(null) }
     var renamePlace by remember(workplace) { mutableStateOf<AttendancePlace?>(null) }
     var newPlace by remember(workplace) { mutableStateOf(false) }
-    var pinEditor by remember(workplace) { mutableStateOf<Pair<AttendancePlace, AttendanceCheckpoint?>?>(null) }
+    var pinEditor by remember(workplace) { mutableStateOf<AttendancePlace?>(null) }
     var spotFor by remember(workplace) { mutableStateOf<AttendancePlace?>(null) }
     var qrFor by remember(workplace) { mutableStateOf<AttendancePlace?>(null) }
     var assignFor by remember(workplace) { mutableStateOf<AttendanceShift?>(null) }
@@ -123,7 +120,8 @@ internal fun MobileAttendanceSetupScreen(api: AttendanceApi, workplace: String, 
                                     modifier = Modifier.testTag("att2-week-" + day))
                             }
                         }
-                        WeekSaveButton(api = api, workplace = workplace, draft = draft, saved = current.week,
+                        WeekReviewAndApply(api = api, workplace = workplace, draft = draft,
+                            saved = current.week,
                             onSaved = { saved -> workingDays = current.copy(week = saved); weekDraft = saved },
                             onSessionRejected = onSessionRejected)
                         // The web stores no list of exception days; what it shows is the next seven
@@ -148,7 +146,8 @@ internal fun MobileAttendanceSetupScreen(api: AttendanceApi, workplace: String, 
                     } else FiveHrGroupedList(stringResource(R.string.att2_setup_places)) {
                         rows.forEach { place ->
                             FiveHrGroupRow(place.name,
-                                stringResource(R.string.att2_setup_checkpoint_count, place.checkpoints.size.toString()),
+                                place.pin?.let { stringResource(R.string.att2_setup_pin_set, it.radiusM.toString()) }
+                                    ?: stringResource(R.string.att2_setup_pin_none),
                                 onClick = { placeSheet = place },
                                 end = {
                                     FiveHrStatusDot(
@@ -174,20 +173,19 @@ internal fun MobileAttendanceSetupScreen(api: AttendanceApi, workplace: String, 
             onSessionRejected = onSessionRejected)
     }
     placeSheet?.let { place ->
-        // The place sheet is also where its checkpoints, spot and printed code live.
+        // The place sheet is also where its pin, spot and printed code live.
         FiveHrBottomSheet(place.name, { placeSheet = null }) {
-            if (place.checkpoints.isEmpty()) {
-                Text(stringResource(R.string.att2_setup_no_checkpoints), style = FiveHrTheme.textStyles.small,
-                    color = FiveHrTheme.colors.textQuiet)
-            } else {
-                Text(stringResource(R.string.att2_setup_checkpoints), style = FiveHrTheme.textStyles.smallBold)
-                place.checkpoints.forEach { point ->
-                    FiveHrGroupRow(point.name, stringResource(R.string.att2_setup_radius, point.radiusM.toString()),
-                        onClick = { pinEditor = place to point })
-                }
-            }
-            FiveSecondaryButton(stringResource(R.string.att2_checkpoint_add),
-                { pinEditor = place to null }, modifier = Modifier.fillMaxWidth())
+            /* The web keeps one pin per place: there is no second point to add and none to remove. */
+            FiveHrGroupRow(
+                place.pin?.let { stringResource(R.string.att2_pin_value, it.lat.toString().take(8),
+                    it.lng.toString().take(8)) } ?: stringResource(R.string.att2_setup_pin_none),
+                subtitle = place.pin?.let {
+                    stringResource(R.string.att2_setup_pin_detail, it.radiusM.toString(),
+                        it.maxAccuracyM.toString())
+                },
+                onClick = { pinEditor = place })
+            FiveSecondaryButton(stringResource(if (place.pin == null) R.string.att2_pin_set
+            else R.string.att2_pin_move), { pinEditor = place }, modifier = Modifier.fillMaxWidth())
             FiveSecondaryButton(stringResource(R.string.att2_spot_photograph),
                 { spotFor = place }, modifier = Modifier.fillMaxWidth())
             Text(stringResource(if (place.spotReady) R.string.att2_setup_spot_ready
@@ -205,20 +203,16 @@ internal fun MobileAttendanceSetupScreen(api: AttendanceApi, workplace: String, 
                 modifier = Modifier.fillMaxWidth())
         }
     }
-    pinEditor?.let { (place, point) ->
-        CheckpointEditorSheet(api = api, workplace = workplace, place = place, point = point,
+    pinEditor?.let { place ->
+        PinEditorSheet(api = api, workplace = workplace, place = place,
             onDismiss = { pinEditor = null },
             onSaved = { pinEditor = null; attempt++ },
-            onDeleted = { pinEditor = null; attempt++ },
             onSessionRejected = onSessionRejected)
     }
     spotFor?.let { place ->
-        FiveHrBottomSheet(stringResource(R.string.att2_spot_title), { spotFor = null }) {
-            SpotCamera(onCaptured = { bytes ->
-                onSpotPhoto(api, workplace, place, bytes, onDone = { spotFor = null; attempt++ },
-                    onSessionRejected = onSessionRejected)
-            }, onCancel = { spotFor = null })
-        }
+        SpotSetupSheet(api = api, workplace = workplace, place = place,
+            onDismiss = { spotFor = null }, onChanged = { spotFor = null; attempt++ },
+            onSessionRejected = onSessionRejected)
     }
     qrFor?.let { place ->
         PrintedQrSheet(api = api, workplace = workplace, place = place, onDismiss = { qrFor = null },
@@ -295,27 +289,32 @@ private fun PlaceEditorSheet(api: AttendanceApi, workplace: String, place: Atten
 }
 
 @Composable
-private fun CheckpointEditorSheet(api: AttendanceApi, workplace: String, place: AttendancePlace,
-    point: AttendanceCheckpoint?, onDismiss: () -> Unit, onSaved: () -> Unit, onDeleted: () -> Unit,
-    onSessionRejected: () -> Unit) {
-    var name by remember(point?.id) { mutableStateOf(point?.name ?: "") }
-    var lat by remember(point?.id) { mutableDoubleStateOf(point?.lat ?: 0.0) }
-    var lng by remember(point?.id) { mutableDoubleStateOf(point?.lng ?: 0.0) }
-    var radius by remember(point?.id) { mutableStateOf((point?.radiusM ?: 120).toString()) }
+private fun PinEditorSheet(api: AttendanceApi, workplace: String, place: AttendancePlace,
+    onDismiss: () -> Unit, onSaved: () -> Unit, onSessionRejected: () -> Unit) {
+    val pin = place.pin
+    var lat by remember(place.id) { mutableDoubleStateOf(pin?.lat ?: 0.0) }
+    var lng by remember(place.id) { mutableDoubleStateOf(pin?.lng ?: 0.0) }
+    var radius by remember(place.id) { mutableStateOf((pin?.radiusM ?: 120).toString()) }
+    var accuracy by remember(place.id) { mutableStateOf((pin?.maxAccuracyM ?: 150).toString()) }
     var busy by remember { mutableStateOf(false) }
     var failure by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val radiusValue = radius.toIntOrNull()
+    val accuracyValue = accuracy.toIntOrNull()
+    val radiusOk = radiusValue != null && radiusValue in 20..1000
+    val accuracyOk = accuracyValue != null && accuracyValue in 5..1000
 
-    FiveHrBottomSheet(stringResource(if (point == null) R.string.att2_checkpoint_add
-    else R.string.att2_checkpoint_move), onDismiss) {
-        FiveField(stringResource(R.string.att2_checkpoint_name), name, { name = it.take(80) })
+    FiveHrBottomSheet(stringResource(if (pin == null) R.string.att2_pin_set
+    else R.string.att2_pin_move), onDismiss) {
         AttendancePinPicker(lat, lng, { newLat, newLng -> lat = newLat; lng = newLng })
-        FiveField(stringResource(R.string.att2_checkpoint_radius), radius,
+        FiveField(stringResource(R.string.att2_pin_radius), radius,
             { radius = it.filter { c -> c.isDigit() }.take(4) },
-            hint = stringResource(R.string.att2_checkpoint_radius_hint),
-            error = if (radiusValue != null && radiusValue in 20..2000) null
-            else stringResource(R.string.att2_checkpoint_radius_invalid))
+            hint = stringResource(R.string.att2_pin_radius_hint),
+            error = if (radiusOk) null else stringResource(R.string.att2_pin_radius_invalid))
+        FiveField(stringResource(R.string.att2_pin_accuracy), accuracy,
+            { accuracy = it.filter { c -> c.isDigit() }.take(4) },
+            hint = stringResource(R.string.att2_pin_accuracy_hint),
+            error = if (accuracyOk) null else stringResource(R.string.att2_pin_accuracy_invalid))
         Text(stringResource(R.string.att2_pin_value, lat.toString().take(8), lng.toString().take(8)),
             style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
         if (failure != 0) Text(stringResource(failure), color = FiveHrTheme.colors.failed,
@@ -326,8 +325,8 @@ private fun CheckpointEditorSheet(api: AttendanceApi, workplace: String, place: 
                 failure = 0
                 scope.launch {
                     try {
-                        val response = api.saveCheckpoint(place.id,
-                            checkpointBody(point?.id, name, lat, lng, radiusValue ?: 0))
+                        val response = api.setPin(place.id,
+                            pinBody(lat, lng, radiusValue ?: 0, accuracyValue ?: 0))
                         when (response.status) {
                             200, 201, 204 -> onSaved()
                             401 -> onSessionRejected()
@@ -343,39 +342,190 @@ private fun CheckpointEditorSheet(api: AttendanceApi, workplace: String, place: 
                     }
                 }
             }
-        }, modifier = Modifier.fillMaxWidth(),
-            enabled = name.isNotBlank() && radiusValue != null && radiusValue in 20..2000,
-            disabledReason = stringResource(R.string.att2_checkpoint_required),
+        }, modifier = Modifier.fillMaxWidth(), enabled = radiusOk && accuracyOk,
+            disabledReason = stringResource(R.string.att2_pin_required),
             status = if (busy) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
-        if (point != null) {
-            FiveHrDangerAction(label = stringResource(R.string.att2_checkpoint_delete), onClick = {
-                if (!busy) {
-                    busy = true
-                    scope.launch {
-                        try {
-                            val response = api.deleteCheckpoint(place.id, point.id)
-                            if (response.status == 401) onSessionRejected()
-                            else if (response.status in 200..204) onDeleted()
-                            else failure = R.string.att2_save_failed
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            failure = R.string.att2_save_failed
-                        } finally {
-                            busy = false
-                        }
+        FiveSecondaryButton(stringResource(R.string.att_cancel), onDismiss, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+/**
+ * The spot: three reference photos, then what it is called, then the words HR confirms before it is
+ * turned on. Nothing here counts attendance; the photos are what a later punch is checked against,
+ * and the screen says so.
+ */
+@Composable
+private fun SpotSetupSheet(api: AttendanceApi, workplace: String, place: AttendancePlace,
+    onDismiss: () -> Unit, onChanged: () -> Unit, onSessionRejected: () -> Unit) {
+    var draft by remember(place.id) { mutableStateOf<SpotDraft?>(null) }
+    var saved by remember(place.id) { mutableStateOf(listOf(false, false, false)) }
+    var capturing by remember(place.id) { mutableIntStateOf(0) }
+    var label by remember(place.id) { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var failure by remember { mutableIntStateOf(0) }
+    var note by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+    val allSaved = saved.all { it }
+
+    fun upload(index: Int, jpeg: ByteArray) {
+        val current = draft ?: return
+        if (busy) return
+        busy = true
+        failure = 0
+        note = 0
+        scope.launch {
+            try {
+                val response = api.spotPhoto(place.id, spotPhotoBody(current.setupId, index, jpeg))
+                when (response.status) {
+                    200, 201 -> {
+                        saved = saved.toMutableList().also { it[index - 1] = true }
+                        capturing = 0
+                    }
+                    401 -> onSessionRejected()
+                    403 -> failure = R.string.mobile_access_denied
+                    422 -> failure = R.string.att2_spot_rejected
+                    429 -> failure = R.string.mobile_rate_limited
+                    else -> failure = R.string.att2_spot_photo_failed
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                failure = R.string.att2_spot_photo_failed
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun remove(index: Int) {
+        val current = draft ?: return
+        if (busy) return
+        busy = true
+        failure = 0
+        scope.launch {
+            try {
+                val response = api.spotPhotos(place.id, spotPhotosBody(current.setupId, "delete_photo", index))
+                when (response.status) {
+                    200, 201, 204 -> saved = saved.toMutableList().also { it[index - 1] = false }
+                    401 -> onSessionRejected()
+                    403 -> failure = R.string.mobile_access_denied
+                    else -> failure = R.string.att2_spot_photo_failed
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                failure = R.string.att2_spot_photo_failed
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun activate() {
+        val current = draft ?: return
+        if (busy) return
+        busy = true
+        failure = 0
+        scope.launch {
+            try {
+                val response = api.spotActivate(place.id, spotActivateBody(current.setupId, label))
+                when (response.status) {
+                    200, 201, 204 -> onChanged()
+                    401 -> onSessionRejected()
+                    403 -> failure = R.string.mobile_access_denied
+                    400 -> failure = R.string.att2_spot_label_needed
+                    422 -> failure = R.string.att2_spot_rejected
+                    else -> failure = R.string.att2_spot_failed
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                failure = R.string.att2_spot_failed
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    LaunchedEffect(place.id) {
+        try {
+            val response = api.spotStart(place.id)
+            when (response.status) {
+                200, 201 -> {
+                    val read = SpotDraft.parse(response.body, workplace)
+                    draft = read
+                    saved = read.photos.map { it != null }.let { flags ->
+                        (0 until 3).map { flags.getOrElse(it) { false } }
                     }
                 }
-            })
+                401 -> onSessionRejected()
+                403 -> failure = R.string.mobile_access_denied
+                429 -> failure = R.string.mobile_rate_limited
+                else -> failure = R.string.att2_spot_start_failed
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            failure = R.string.att2_spot_start_failed
         }
+    }
+
+    if (capturing != 0) {
+        SpotCamera(onCaptured = { bytes -> upload(capturing, bytes) }, onCancel = { capturing = 0 })
+        return
+    }
+
+    FiveHrBottomSheet(stringResource(R.string.att2_spot_title), onDismiss) {
+        Text(stringResource(R.string.att2_spot_body), style = FiveHrTheme.textStyles.small,
+            color = FiveHrTheme.colors.textQuiet)
+        (1..3).forEach { index ->
+            val has = saved[index - 1]
+            FiveHrGroupRow(stringResource(R.string.att2_spot_photo_n, index.toString()),
+                subtitle = stringResource(if (has) R.string.att2_spot_saved else R.string.att2_spot_empty),
+                onClick = if (has || busy) null else ({ capturing = index }),
+                end = if (has) ({
+                    FiveSecondaryButton(stringResource(R.string.att2_spot_remove), { remove(index) },
+                        enabled = !busy)
+                }) else null)
+        }
+        FiveField(stringResource(R.string.att2_spot_label), label, { label = it.take(80) })
+        if (failure != 0) Text(stringResource(failure), color = FiveHrTheme.colors.failed,
+            style = FiveHrTheme.textStyles.small)
+        if (note != 0) Text(stringResource(note), style = FiveHrTheme.textStyles.small,
+            color = FiveHrTheme.colors.textQuiet)
+        FivePrimaryButton(stringResource(R.string.att2_spot_activate), { activate() },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = draft != null && allSaved && label.isNotBlank() && !busy,
+            disabledReason = stringResource(if (!allSaved) R.string.att2_spot_need_photos
+            else R.string.att2_spot_need_label),
+            status = if (busy) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
         FiveSecondaryButton(stringResource(R.string.att_cancel), onDismiss, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+/** What giving the shift would do, in plain words, and the date nobody asked for. */
+@Composable
+private fun ShiftPreviewBlock(preview: ShiftAssignPreview) {
+    Text(stringResource(R.string.att2_shift_starts_today), style = FiveHrTheme.textStyles.small,
+        color = FiveHrTheme.colors.attentionInk)
+    if (preview.people.isNotEmpty()) {
+        FiveHrGroupedList(stringResource(R.string.att2_shift_preview_title)) {
+            preview.people.forEach { person ->
+                FiveHrGroupRow(person.name,
+                    subtitle = if (person.changed) null else stringResource(R.string.att2_week_person_same))
+            }
+        }
+    }
+    if (!preview.canApply) {
+        Text(stringResource(if (preview.reason == "no_changes") R.string.att2_shift_nothing
+        else R.string.att2_shift_refused), style = FiveHrTheme.textStyles.small,
+            color = FiveHrTheme.colors.attentionInk)
     }
 }
 
 @Composable
 private fun PrintedQrSheet(api: AttendanceApi, workplace: String, place: AttendancePlace,
     onDismiss: () -> Unit, onChanged: () -> Unit, onSessionRejected: () -> Unit) {
-    val context = LocalContext.current
     var printed by remember(place.id) { mutableStateOf<PrintedQr?>(null) }
     var busy by remember { mutableStateOf(false) }
     var failure by remember { mutableIntStateOf(0) }
@@ -424,13 +574,9 @@ private fun PrintedQrSheet(api: AttendanceApi, workplace: String, place: Attenda
         FivePrimaryButton(stringResource(if (active) R.string.att2_qr_turn_off else R.string.att2_qr_turn_on),
             { send(!active) }, modifier = Modifier.fillMaxWidth(),
             status = if (busy) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
-        val sheet = printed?.imageUrl
-        if (sheet != null) {
-            // The printable sheet is a page the system can print; the phone hands it over.
-            FiveSecondaryButton(stringResource(R.string.att2_qr_print), {
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(sheet))) }
-            }, modifier = Modifier.fillMaxWidth())
-        }
+        /* The printed sheet is the web's: the phone has no image and no printer to hand it to. */
+        Text(stringResource(R.string.att2_qr_print_web), style = FiveHrTheme.textStyles.small,
+            color = FiveHrTheme.colors.textQuiet)
         FiveSecondaryButton(stringResource(R.string.att_cancel), onDismiss, modifier = Modifier.fillMaxWidth())
     }
 }
@@ -444,6 +590,8 @@ private fun ShiftAssignSheet(api: AttendanceApi, workplace: String, shift: Atten
     var failure by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var query by remember(shift.id) { mutableStateOf("") }
+    var preview by remember(shift.id) { mutableStateOf<ShiftAssignPreview?>(null) }
+    var operationId by remember(shift.id) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(shift.id) {
@@ -490,18 +638,48 @@ private fun ShiftAssignSheet(api: AttendanceApi, workplace: String, shift: Atten
                 }
             }
         }
-        FivePrimaryButton(stringResource(R.string.att2_shift_assign_save), {
+        /* Giving a shift to people moves their whole week, so it is reviewed before it is applied,
+         * and the review says the date HR was never asked for: it starts today, in Cairo. */
+        preview?.let { read -> ShiftPreviewBlock(read) }
+        FivePrimaryButton(stringResource(if (preview == null) R.string.att2_shift_review
+        else R.string.att2_shift_apply), {
             if (!busy) {
                 busy = true
                 failure = 0
+                val read: ShiftAssignPreview? = preview
                 scope.launch {
                     try {
-                        val response = api.assignShift(shift.id, shiftAssignBody(chosen.toList()))
-                        when (response.status) {
-                            200, 201, 204 -> onSaved()
-                            401 -> onSessionRejected()
-                            403 -> failure = R.string.mobile_access_denied
-                            else -> failure = R.string.att2_save_failed
+                        if (read == null) {
+                            val response = api.previewShiftAssign(shift.id,
+                                shiftAssignPreviewBody(chosen.toList()))
+                            when (response.status) {
+                                200 -> {
+                                    preview = ShiftAssignPreview.parse(response.body, workplace, shift.id)
+                                    operationId = java.util.UUID.randomUUID().toString()
+                                }
+                                401 -> onSessionRejected()
+                                403 -> failure = R.string.mobile_access_denied
+                                else -> failure = R.string.att2_shift_preview_failed
+                            }
+                        } else {
+                            val id = operationId
+                            if (id == null || weekPreviewExpired(read.expiresAt)) {
+                                preview = null
+                                failure = R.string.att2_shift_expired
+                            } else {
+                                val response = api.assignShift(shift.id,
+                                    shiftAssignBody(chosen.toList(), id, read.token, read.requestHash))
+                                when (response.status) {
+                                    200, 201, 204 -> onSaved()
+                                    401 -> onSessionRejected()
+                                    403 -> failure = R.string.mobile_access_denied
+                                    409 -> {
+                                        failure = R.string.att2_shift_stale
+                                        preview = null
+                                    }
+                                    else -> failure = R.string.att2_shift_refused
+                                }
+                            }
                         }
                     } catch (e: CancellationException) {
                         throw e
@@ -512,47 +690,13 @@ private fun ShiftAssignSheet(api: AttendanceApi, workplace: String, shift: Atten
                     }
                 }
             }
-        }, modifier = Modifier.fillMaxWidth(), enabled = chosen.isNotEmpty() && !loading,
-            disabledReason = stringResource(R.string.att2_shift_assign_empty),
+        }, modifier = Modifier.fillMaxWidth(),
+            enabled = chosen.isNotEmpty() && !loading && (preview?.canApply != false),
+            disabledReason = stringResource(if (chosen.isEmpty()) R.string.att2_shift_assign_empty
+            else R.string.att2_shift_nothing),
             status = if (busy) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
         FiveSecondaryButton(stringResource(R.string.att_cancel), onDismiss, modifier = Modifier.fillMaxWidth())
     }
-}
-
-@Composable
-private fun WeekSaveButton(api: AttendanceApi, workplace: String, draft: Map<String, String>,
-    saved: Map<String, String>, onSaved: (Map<String, String>) -> Unit, onSessionRejected: () -> Unit) {
-    var busy by remember { mutableStateOf(false) }
-    var failure by remember { mutableIntStateOf(0) }
-    val scope = rememberCoroutineScope()
-    val changed = draft != saved
-    if (failure != 0) Text(stringResource(failure), color = FiveHrTheme.colors.failed,
-        style = FiveHrTheme.textStyles.small)
-    FivePrimaryButton(stringResource(R.string.att2_save), {
-        if (!busy) {
-            busy = true
-            failure = 0
-            scope.launch {
-                try {
-                    val response = api.saveWeek(weekBody(draft))
-                    when (response.status) {
-                        200, 201 -> onSaved(WeekSaved.parse(response.body, workplace).week)
-                        401 -> onSessionRejected()
-                        403 -> failure = R.string.mobile_access_denied
-                        else -> failure = R.string.att2_save_failed
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    failure = R.string.att2_save_failed
-                } finally {
-                    busy = false
-                }
-            }
-        }
-    }, modifier = Modifier.fillMaxWidth(), enabled = changed,
-        disabledReason = stringResource(R.string.att2_week_unchanged),
-        status = if (busy) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
 }
 
 private fun onArchivePlace(api: AttendanceApi, workplace: String, place: AttendancePlace, onDone: () -> Unit,
@@ -562,21 +706,6 @@ private fun onArchivePlace(api: AttendanceApi, workplace: String, place: Attenda
             val response = api.archivePlace(place.id)
             if (response.status == 401) onSessionRejected()
             else if (response.status in 200..204) onDone()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-        }
-    }
-}
-
-private fun onSpotPhoto(api: AttendanceApi, workplace: String, place: AttendancePlace, jpeg: ByteArray,
-    onDone: () -> Unit, onSessionRejected: () -> Unit) {
-    kotlinx.coroutines.MainScope().launch {
-        try {
-            val response = api.uploadSpotPhoto(place.id,
-                spotPhotoBody(jpeg, java.time.Instant.now().toString()))
-            if (response.status == 401) onSessionRejected()
-            else if (response.status in 200..299) onDone()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

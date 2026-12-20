@@ -12,62 +12,112 @@ internal fun placeBody(id: String?, name: String): String {
     }.toString()
 }
 
-/** One checkpoint: a name, a point and a radius in metres. */
-internal fun checkpointBody(id: String?, name: String, lat: Double, lng: Double, radiusM: Int): String {
-    require(name.isNotBlank() && name.length <= 80) { "checkpoint_name_invalid" }
-    require(lat.isFinite() && lat in -90.0..90.0) { "checkpoint_lat_invalid" }
-    require(lng.isFinite() && lng in -180.0..180.0) { "checkpoint_lng_invalid" }
-    require(radiusM in 20..2000) { "checkpoint_radius_invalid" }
+/** A place's one pin, as the web's own `setPlacePin` takes it: the point, how far from it counts,
+ *  and how accurate the fix has to be. The bounds are the web's. */
+internal fun pinBody(lat: Double, lng: Double, radiusM: Int, maxAccuracyM: Int): String {
+    require(lat.isFinite() && lat in -90.0..90.0) { "pin_lat_invalid" }
+    require(lng.isFinite() && lng in -180.0..180.0) { "pin_lng_invalid" }
+    require(radiusM in 20..1000) { "pin_radius_invalid" }
+    require(maxAccuracyM in 5..1000) { "pin_accuracy_invalid" }
     return JSONObject().apply {
-        if (id != null) put("id", id)
-        put("name", name.trim()); put("lat", lat); put("lng", lng); put("radiusM", radiusM)
+        put("lat", lat); put("lng", lng); put("radiusM", radiusM); put("maxAccuracyM", maxAccuracyM)
     }.toString()
 }
 
-/** A spot photo, as the one JSON body the shared call hook can carry: base64 JPEG. */
-internal fun spotPhotoBody(jpeg: ByteArray, capturedAt: String): String {
+/** One reference photo of a spot setup, as the one JSON body the shared call hook can carry: which
+ *  of the three slots it fills, and the JPEG itself. */
+internal fun spotPhotoBody(setupId: String, index: Int, jpeg: ByteArray, attempt: Int? = null): String {
+    require(setupId.isNotBlank() && setupId.length <= 64 && setupId.none { it.isWhitespace() }) {
+        "spot_setup_invalid"
+    }
+    require(index in 1..3) { "spot_index_invalid" }
     require(jpeg.isNotEmpty() && jpeg.size <= 1_600_000) { "spot_photo_too_large" }
+    require(attempt == null || attempt in 1..99) { "spot_attempt_invalid" }
     return JSONObject().apply {
-        put("photoBase64", java.util.Base64.getEncoder().encodeToString(jpeg))
-        put("capturedAt", capturedAt)
-        put("mime", "image/jpeg")
+        put("setupId", setupId.trim()); put("index", index)
+        put("photo", java.util.Base64.getEncoder().encodeToString(jpeg))
+        if (attempt != null) put("attempt", attempt)
     }.toString()
 }
 
-internal data class SpotResult(val photos: Int, val ready: Boolean) {
+/** Removing one reference photo from the draft, or starting the three slots again. */
+internal fun spotPhotosBody(setupId: String, action: String, index: Int? = null): String {
+    require(setupId.isNotBlank() && setupId.length <= 64 && setupId.none { it.isWhitespace() }) {
+        "spot_setup_invalid"
+    }
+    require(action == "delete_photo" || action == "reset_draft") { "spot_action_invalid" }
+    if (action == "delete_photo") require(index != null && index in 1..3) { "spot_index_invalid" }
+    return JSONObject().apply {
+        put("setupId", setupId.trim()); put("action", action)
+        if (action == "delete_photo" && index != null) put("index", index)
+    }.toString()
+}
+
+/** Turning the spot on: the draft and what it is called. The web's own activation sends the label
+ *  and nothing else; a word list is not the phone's to make up. */
+internal fun spotActivateBody(setupId: String, label: String): String {
+    require(setupId.isNotBlank() && setupId.length <= 64 && setupId.none { it.isWhitespace() }) {
+        "spot_setup_invalid"
+    }
+    val clean = label.trim()
+    require(clean.isNotEmpty() && clean.length <= 80) { "spot_label_invalid" }
+    return JSONObject().apply { put("setupId", setupId.trim()); put("label", clean) }.toString()
+}
+
+/** The draft a spot setup starts: its id, and the photos already in it — a null slot is an empty one. */
+internal data class SpotDraft(val setupId: String, val photos: List<String?>) {
     companion object {
-        fun parse(body: String, workplace: String): SpotResult {
+        fun parse(body: String, workplace: String): SpotDraft {
             val json = JSONObject(body)
             require(json.getString("orgId") == workplace) { "wrong_workspace" }
-            return SpotResult(json.optInt("photos", 0), json.optBoolean("ready", false))
+            val setupId = json.getString("setupId")
+            require(setupId.isNotBlank() && setupId.length <= 64) { "spot_setup_invalid" }
+            val rows = json.optJSONArray("savedPhotoUrls") ?: JSONArray()
+            require(rows.length() <= 3) { "spot_photos_too_many" }
+            val photos = (0 until 3).map { index ->
+                if (index < rows.length() && !rows.isNull(index)) rows.optString(index).ifBlank { null } else null
+            }
+            return SpotDraft(setupId, photos)
         }
     }
 }
 
-/** The printed code on a place's wall, and the sheet the phone hands to the printer. */
-internal data class PrintedQr(val code: String, val active: Boolean, val imageUrl: String?) {
-    val printable: Boolean get() = active && imageUrl != null
+/** A spot that was turned on. */
+internal data class SpotActivated(val spotId: String) {
+    companion object {
+        fun parse(body: String, workplace: String): SpotActivated {
+            val json = JSONObject(body)
+            require(json.getString("orgId") == workplace) { "wrong_workspace" }
+            return SpotActivated(json.getString("spotId"))
+        }
+    }
+}
 
+/** The code printed on a place's wall: the code itself and whether it is switched on. The printed
+ *  sheet is the web's — the phone carries no image and no printer. */
+internal data class PrintedQr(val code: String, val active: Boolean) {
     companion object {
         fun parse(body: String, workplace: String): PrintedQr {
             val json = JSONObject(body)
             require(json.getString("orgId") == workplace) { "wrong_workspace" }
-            val image = json.optString("imageUrl").ifBlank { null }
-            require(image == null || image.startsWith("https://")) { "qr_image_insecure" }
-            return PrintedQr(json.getString("code"), json.optBoolean("active", false), image)
+            return PrintedQr(json.getString("code"), json.optBoolean("active", false))
         }
     }
 }
 
-/** The working week, as the editor sends it: seven answers, each one of the three states. */
-internal fun weekBody(week: Map<String, String>): String {
+/** Seven answers, each one of the three states, as the one JSON object every week body carries. */
+private fun weekJson(week: Map<String, String>): JSONObject {
     require(week.keys == attendanceWeekdays) { "week_incomplete" }
     require(week.values.all { it in attendanceWeekStates }) { "week_state_invalid" }
-    return JSONObject().apply {
-        put("week", JSONObject().apply { attendanceWeekdays.forEach { put(it, week.getValue(it)) } })
-    }.toString()
+    return JSONObject().apply { attendanceWeekdays.forEach { put(it, week.getValue(it)) } }
 }
 
+/** The working week, as the preview asks about it: the same seven answers, nothing else. The server
+ *  builds the intent — the phone does not send a scope, a duration or a person. */
+internal fun weekBody(week: Map<String, String>): String =
+    JSONObject().apply { put("week", weekJson(week)) }.toString()
+
+/** The week the apply answered: the seven days as the server now holds them. */
 internal data class WeekSaved(val week: Map<String, String>) {
     companion object {
         fun parse(body: String, workplace: String): WeekSaved {
@@ -80,6 +130,116 @@ internal data class WeekSaved(val week: Map<String, String>) {
             return WeekSaved(attendanceWeekdays.associateWith { day ->
                 week.getString(day).also { require(it in attendanceWeekStates) { "week_state_invalid" } }
             })
+        }
+    }
+}
+
+/** The apply: the previewed week plus the three things that make this write its own — the token the
+ *  preview answered, the hash of exactly what was previewed, and an operation id a retry reuses.
+ *  [customCount] is sent only when the preview named people whose own week this replaces and HR has
+ *  said so: it is the confirmation, not a number the phone works out. */
+internal fun weekApplyBody(week: Map<String, String>, operationId: String, token: String,
+    requestHash: String, customCount: Int? = null): String {
+    val id = operationId.trim()
+    require(id.isNotEmpty() && id.length <= 64 && id.none { it.isWhitespace() }) { "operation_id_invalid" }
+    val previewToken = token.trim()
+    require(previewToken.isNotEmpty() && previewToken.length <= 96 && previewToken.none { it.isWhitespace() }) {
+        "preview_token_invalid"
+    }
+    require(weekHashPattern.matches(requestHash)) { "preview_hash_invalid" }
+    require(customCount == null || customCount > 0) { "custom_count_invalid" }
+    return JSONObject().apply {
+        put("week", weekJson(week)); put("operationId", id); put("token", previewToken)
+        put("requestHash", requestHash)
+        if (customCount != null) put("customCount", customCount)
+    }.toString()
+}
+
+/** The preview's hash: the SHA-256 the server answers, and nothing else is one. */
+internal val weekHashPattern = Regex("[a-f0-9]{64}")
+
+/** What a refused week write said it refused with. Both halves answer a `reason`, and the apply
+ *  carries it beside `outcome` rather than `ok: false`. The words the RPCs use are invalid_input,
+ *  invalid_weekdays, invalid_selection, invalid_date, no_changes, preview_stale,
+ *  payroll_review_required, leave_review_required, session_ended, not_allowed, unavailable and
+ *  operation_key_mismatch; anything else is a refusal the phone does not name, and it says so. */
+internal fun refusalReason(body: String): String? = runCatching {
+    JSONObject(body).optString("reason").takeIf { it.isNotBlank() }
+}.getOrNull()
+
+/** One date of the preview's day-by-day: how many people were working, off or unknown before, and
+ *  how many are after. The server works these out; the phone only draws them. */
+internal data class WeekDayChange(val date: String, val beforeWorking: Int, val beforeOff: Int,
+    val beforeUnknown: Int, val afterWorking: Int, val afterOff: Int, val afterUnknown: Int)
+
+/** One person the preview names, and whether this change moves them. */
+internal data class WeekPerson(val employeeId: String, val name: String, val changed: Boolean)
+
+/**
+ * What applying the week would do, as the server answered it: how many people it covers and moves,
+ * how many keep their own week, how many would lose a custom week, the day-by-day counts, whether it
+ * may be applied at all and why not, the token and hash an apply must carry back, when the preview
+ * expires, and the first few people it names. Nothing here is computed on the phone.
+ */
+internal data class WeekPreview(val week: Map<String, String>, val targetCount: Int,
+    val affectedCount: Int, val customCount: Int, val protectedCount: Int, val defaultMissingHours: Boolean,
+    val days: List<WeekDayChange>, val canApply: Boolean, val reason: String?, val token: String,
+    val requestHash: String, val expiresAt: String, val people: List<WeekPerson>) {
+    companion object {
+        fun parse(body: String, workplace: String): WeekPreview {
+            val json = JSONObject(body)
+            require(json.getString("orgId") == workplace) { "wrong_workspace" }
+            val week = json.getJSONObject("week")
+            val names = week.names()
+            val keys = if (names == null) emptySet() else (0 until names.length()).map { names.getString(it) }.toSet()
+            require(keys == attendanceWeekdays) { "week_incomplete" }
+            val days = attendanceWeekdays.associateWith { day ->
+                week.getString(day).also { require(it in attendanceWeekStates) { "week_state_invalid" } }
+            }
+            val summary = json.getJSONObject("summary")
+            fun count(key: String): Int = summary.optInt(key, 0).also {
+                require(it >= 0) { "preview_count_invalid" }
+            }
+            val targetCount = count("targetCount")
+            val affectedCount = count("affectedCount")
+            require(affectedCount <= targetCount) { "preview_count_inconsistent" }
+            val canApply = json.getBoolean("canApply")
+            val reason = json.optString("reason").takeIf { it.isNotBlank() }
+            /* The server's own invariant: it may be applied exactly when it has no reason not to be. */
+            require(canApply == (reason == null)) { "preview_reason_invalid" }
+            val token = json.getString("token")
+            require(token.isNotBlank() && token.length <= 96 && token.none { it.isWhitespace() }) {
+                "preview_token_invalid"
+            }
+            val hash = json.getString("requestHash")
+            require(weekHashPattern.matches(hash)) { "preview_hash_invalid" }
+            val expiresAt = json.getString("expiresAt")
+            require(expiresAt.isNotBlank()) { "preview_expiry_missing" }
+            val dayRows = json.optJSONArray("daily") ?: JSONArray()
+            require(dayRows.length() <= 367) { "preview_days_too_long" }
+            val dayChanges = (0 until dayRows.length()).map { index ->
+                val row = dayRows.getJSONObject(index)
+                val date = row.getString("date")
+                require(attendanceDayPattern.matches(date)) { "preview_date_invalid" }
+                fun dayCount(key: String): Int = row.optInt(key, 0).also {
+                    require(it >= 0) { "preview_count_invalid" }
+                }
+                WeekDayChange(date, dayCount("beforeWorking"), dayCount("beforeOff"),
+                    dayCount("beforeUnknown"), dayCount("afterWorking"), dayCount("afterOff"),
+                    dayCount("afterUnknown"))
+            }
+            require(dayChanges.map { it.date }.distinct().size == dayChanges.size) { "preview_day_repeated" }
+            val rows = json.optJSONArray("people") ?: JSONArray()
+            require(rows.length() <= 25) { "preview_people_too_long" }
+            val people = (0 until rows.length()).map { index ->
+                val row = rows.getJSONObject(index)
+                val name = row.getString("name")
+                require(name.isNotBlank()) { "preview_name_blank" }
+                WeekPerson(row.getString("employeeId"), name, row.optBoolean("changed", false))
+            }
+            return WeekPreview(days, targetCount, affectedCount, count("customCount"),
+                count("protectedCount"), summary.optBoolean("defaultMissingHours", false), dayChanges,
+                canApply, reason, token.trim(), hash, expiresAt, people)
         }
     }
 }
@@ -105,12 +265,67 @@ internal data class ShiftPeople(val shiftId: String, val people: List<ShiftPerso
     }
 }
 
-internal fun shiftAssignBody(employeeIds: List<String>): String {
+internal fun shiftAssignBody(employeeIds: List<String>, operationId: String, token: String,
+    requestHash: String): String {
+    require(employeeIds.isNotEmpty()) { "assignment_empty" }
+    require(employeeIds.all { it.isNotBlank() && it.length <= 64 }) { "assignment_id_invalid" }
+    val id = operationId.trim()
+    require(id.isNotEmpty() && id.length <= 64 && id.none { it.isWhitespace() }) { "operation_id_invalid" }
+    val previewToken = token.trim()
+    require(previewToken.isNotEmpty() && previewToken.length <= 96 && previewToken.none { it.isWhitespace() }) {
+        "preview_token_invalid"
+    }
+    require(weekHashPattern.matches(requestHash)) { "preview_hash_invalid" }
+    return JSONObject().apply {
+        put("employeeIds", JSONArray().apply { employeeIds.distinct().forEach { put(it) } })
+        put("operationId", id); put("token", previewToken); put("requestHash", requestHash)
+    }.toString()
+}
+
+/** The preview asks about the same people the apply would send, and nothing else. */
+internal fun shiftAssignPreviewBody(employeeIds: List<String>): String {
     require(employeeIds.isNotEmpty()) { "assignment_empty" }
     require(employeeIds.all { it.isNotBlank() && it.length <= 64 }) { "assignment_id_invalid" }
     return JSONObject().apply {
         put("employeeIds", JSONArray().apply { employeeIds.distinct().forEach { put(it) } })
     }.toString()
+}
+
+/**
+ * What giving the shift to these people would do, as the server answered it: whether it may be
+ * applied at all and why not, the token and hash an apply must carry back, when the preview expires,
+ * and the people it names with whether this changes them. The summary's own counts are not read here
+ * — the phone draws the people the server named rather than a number it worked out.
+ */
+internal data class ShiftAssignPreview(val shiftId: String, val canApply: Boolean, val reason: String?,
+    val token: String, val requestHash: String, val expiresAt: String, val people: List<WeekPerson>) {
+    companion object {
+        fun parse(body: String, workplace: String, expectedShift: String): ShiftAssignPreview {
+            val json = JSONObject(body)
+            require(json.getString("orgId") == workplace) { "wrong_workspace" }
+            require(json.getString("shiftId") == expectedShift) { "wrong_shift" }
+            val canApply = json.getBoolean("canApply")
+            val reason = json.optString("reason").takeIf { it.isNotBlank() }
+            require(canApply == (reason == null)) { "preview_reason_invalid" }
+            val token = json.getString("token")
+            require(token.isNotBlank() && token.length <= 96 && token.none { it.isWhitespace() }) {
+                "preview_token_invalid"
+            }
+            val hash = json.getString("requestHash")
+            require(weekHashPattern.matches(hash)) { "preview_hash_invalid" }
+            val expiresAt = json.getString("expiresAt")
+            require(expiresAt.isNotBlank()) { "preview_expiry_missing" }
+            val rows = json.optJSONArray("people") ?: JSONArray()
+            require(rows.length() <= 25) { "preview_people_too_long" }
+            val people = (0 until rows.length()).map { index ->
+                val row = rows.getJSONObject(index)
+                val name = row.getString("name")
+                require(name.isNotBlank()) { "preview_name_blank" }
+                WeekPerson(row.getString("employeeId"), name, row.optBoolean("changed", false))
+            }
+            return ShiftAssignPreview(expectedShift, canApply, reason, token.trim(), hash, expiresAt, people)
+        }
+    }
 }
 
 internal data class ShiftAssigned(val assigned: Int) {

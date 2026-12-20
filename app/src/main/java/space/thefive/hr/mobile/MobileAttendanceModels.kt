@@ -59,7 +59,10 @@ internal data class AttendanceEvidence(val photoUrl: String?, val lat: Double?, 
 /** A correction on one day, whether the viewer raised it or HR did. */
 internal data class AttendanceCorrection(val id: String, val kind: String, val time: String,
     val date: String?, val status: String, val note: String?, val question: String?, val decisionNote: String?,
-    val decidedAt: String?, val employeeId: String?, val employeeName: String?) {
+    val decidedAt: String?, val employeeId: String?, val employeeName: String?,
+    /** True when the employee asked HR to witness their attendance in person. Only such a request
+     *  carries a witness code; a plain time correction has no code to give. */
+    val witnessRequest: Boolean) {
     companion object {
         fun parse(row: JSONObject): AttendanceCorrection {
             val id = row.getString("correctionId")
@@ -73,7 +76,8 @@ internal data class AttendanceCorrection(val id: String, val kind: String, val t
             return AttendanceCorrection(id, kind, row.clockOrNull("time") ?: throw IllegalArgumentException("correction_time_missing"),
                 date, status, row.textOrNull("reason") ?: row.textOrNull("note"), row.textOrNull("question"),
                 row.textOrNull("decisionNote"), row.textOrNull("decidedAt"),
-                row.textOrNull("employeeId"), row.textOrNull("employeeName"))
+                row.textOrNull("employeeId"), row.textOrNull("employeeName"),
+                row.optBoolean("witnessRequest", false))
         }
     }
 }
@@ -194,15 +198,18 @@ internal data class AttendanceVerifyQueue(val requests: List<AttendanceCorrectio
     }
 }
 
-/** One checkpoint inside a place: a point with a radius, as HR set it up. */
-internal data class AttendanceCheckpoint(val id: String, val name: String, val lat: Double, val lng: Double,
-    val radiusM: Int) {
+/**
+ * A place's pin: the one point a check-in has to be near, how far from it still counts, and how good
+ * the fix has to be. The web keeps exactly one per place — there is no second point, no name and no
+ * list — so neither does the phone.
+ */
+internal data class AttendancePin(val lat: Double, val lng: Double, val radiusM: Int, val maxAccuracyM: Int) {
     val mapUri: String get() = "geo:$lat,$lng?q=$lat,$lng"
 }
 
 /** A place the company checks in at, with what proves a person was there. */
 internal data class AttendancePlace(val id: String, val name: String, val active: Boolean,
-    val checkpoints: List<AttendanceCheckpoint>, val spotPhotos: Int, val spotReady: Boolean,
+    val pin: AttendancePin?, val spotPhotos: Int, val spotReady: Boolean,
     val printedCode: String?, val printedActive: Boolean)
 
 internal data class AttendanceSetup(val places: List<AttendancePlace>) {
@@ -213,20 +220,22 @@ internal data class AttendanceSetup(val places: List<AttendancePlace>) {
             val rows = json.array("places")
             val places = (0 until rows.length()).map { index ->
                 val row = rows.getJSONObject(index)
-                val checkpoints = row.array("checkpoints").let { points ->
-                    (0 until points.length()).map { pointIndex ->
-                        val point = points.getJSONObject(pointIndex)
-                        val lat = point.getDouble("lat")
-                        val lng = point.getDouble("lng")
-                        require(lat in -90.0..90.0 && lng in -180.0..180.0) { "checkpoint_out_of_range" }
-                        AttendanceCheckpoint(point.getString("id"), point.getString("name"), lat, lng,
-                            point.optInt("radiusM", 100).also { require(it in 10..5000) { "radius_out_of_range" } })
-                    }
+                /* The pin arrives as `pin`, or as the single entry of `checkpoints`; a place with a
+                 * second point is not a shape the web has, so the phone takes the first and no more. */
+                val pin = (row.optJSONObject("pin") ?: row.optJSONArray("checkpoints")?.optJSONObject(0))?.let { point ->
+                    val lat = point.getDouble("lat")
+                    val lng = point.getDouble("lng")
+                    require(lat in -90.0..90.0 && lng in -180.0..180.0) { "pin_out_of_range" }
+                    AttendancePin(lat, lng,
+                        point.optInt("radiusM", 100).also { require(it in 20..1000) { "pin_radius_out_of_range" } },
+                        point.optInt("maxAccuracyM", 150).also {
+                            require(it in 5..1000) { "pin_accuracy_out_of_range" }
+                        })
                 }
                 val spot = row.optJSONObject("spot")
                 val printed = row.optJSONObject("printedQr")
                 AttendancePlace(row.getString("id"), row.getString("name"), row.optBoolean("active", true),
-                    checkpoints, spot?.optInt("photos", 0) ?: 0, spot?.optBoolean("ready", false) ?: false,
+                    pin, spot?.optInt("photos", 0) ?: 0, spot?.optBoolean("ready", false) ?: false,
                     printed?.textOrNull("code"), printed?.optBoolean("active", false) ?: false)
             }
             return AttendanceSetup(places)
@@ -380,10 +389,28 @@ internal fun correctionRequestBody(kind: String, date: String, time: String, not
     }.toString()
 }
 
-/** The body one HR decision sends: the decision, the note HR wrote, and nothing else. */
-internal fun decisionRequestBody(decision: String, note: String): String {
+/** The body one HR decision sends: the decision, the words HR wrote, and — for an approval — the
+ *  witness code the employee showed them. The code is the proof the person was there, and the server
+ *  consumes it in the same transaction that approves; a refusal and a question count nothing, so they
+ *  carry no code. */
+internal fun decisionRequestBody(decision: String, note: String, witnessCode: String,
+    witnessRequired: Boolean): String {
     require(decision in attendanceDecisions) { "decision_invalid" }
     require(note.length <= 500) { "decision_note_invalid" }
     if (decision != "approve") require(note.isNotBlank()) { "decision_note_required" }
-    return JSONObject().apply { put("decision", decision); put("note", note.trim()) }.toString()
+    val approvingWithCode = decision == "approve" && witnessRequired
+    val trimmedCode = witnessCode.trim()
+    if (approvingWithCode) {
+        require(trimmedCode.isNotEmpty() && trimmedCode.length <= 128) { "witness_code_required" }
+    }
+    return JSONObject().apply {
+        put("decision", decision); put("note", note.trim())
+        if (approvingWithCode) put("witnessCode", trimmedCode)
+    }.toString()
 }
+
+/** The word a refused write answered with, when it sent one. The body is the server's, so a body
+ *  that is not JSON is simply a refusal with no word. */
+internal fun refusalWord(body: String): String? = runCatching {
+    JSONObject(body).optString("code").takeIf { it.isNotBlank() }
+}.getOrNull()
