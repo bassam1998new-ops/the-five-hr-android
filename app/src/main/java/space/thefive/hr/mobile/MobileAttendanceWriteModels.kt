@@ -297,13 +297,23 @@ internal fun shiftAssignPreviewBody(employeeIds: List<String>): String {
  * and the people it names with whether this changes them. The summary's own counts are not read here
  * — the phone draws the people the server named rather than a number it worked out.
  */
-internal data class ShiftAssignPreview(val shiftId: String, val canApply: Boolean, val reason: String?,
-    val token: String, val requestHash: String, val expiresAt: String, val people: List<WeekPerson>) {
+internal data class ShiftAssignPreview(val shiftId: String, val targetCount: Int, val affectedCount: Int,
+    val customCount: Int, val unknownAfterCount: Int, val missingHoursCount: Int, val leaveOverlapCount: Int,
+    val lockedPayrollCount: Int, val supersededFutureCount: Int, val restorationReviewCount: Int,
+    val canApply: Boolean, val reason: String?, val token: String, val requestHash: String,
+    val expiresAt: String, val people: List<WeekPerson>) {
     companion object {
         fun parse(body: String, workplace: String, expectedShift: String): ShiftAssignPreview {
             val json = JSONObject(body)
             require(json.getString("orgId") == workplace) { "wrong_workspace" }
             require(json.getString("shiftId") == expectedShift) { "wrong_shift" }
+            val summary = json.getJSONObject("summary")
+            fun count(key: String): Int = summary.optInt(key, 0).also {
+                require(it >= 0) { "preview_count_invalid" }
+            }
+            val targetCount = count("targetCount")
+            val affectedCount = count("affectedCount")
+            require(affectedCount <= targetCount) { "preview_count_inconsistent" }
             val canApply = json.getBoolean("canApply")
             val reason = json.optString("reason").takeIf { it.isNotBlank() }
             require(canApply == (reason == null)) { "preview_reason_invalid" }
@@ -323,7 +333,10 @@ internal data class ShiftAssignPreview(val shiftId: String, val canApply: Boolea
                 require(name.isNotBlank()) { "preview_name_blank" }
                 WeekPerson(row.getString("employeeId"), name, row.optBoolean("changed", false))
             }
-            return ShiftAssignPreview(expectedShift, canApply, reason, token.trim(), hash, expiresAt, people)
+            return ShiftAssignPreview(expectedShift, targetCount, affectedCount, count("customCount"),
+                count("unknownAfterCount"), count("missingHoursCount"), count("leaveOverlapCount"),
+                count("lockedPayrollCount"), count("supersededFutureCount"),
+                count("restorationReviewCount"), canApply, reason, token.trim(), hash, expiresAt, people)
         }
     }
 }

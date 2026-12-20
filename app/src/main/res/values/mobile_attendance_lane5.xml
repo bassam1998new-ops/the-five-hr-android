@@ -262,4 +262,8 @@
     <string name="att2_shift_expired">That preview has expired. Review it again.</string>
     <string name="att2_shift_preview_failed">The preview could not be read. Try again.</string>
     <string name="att2_spot_label_needed">Give the spot a name before turning it on.</string>
+    <string name="att2_shift_affected">%1$s of %2$s people this moves</string>
+    <string name="att2_shift_hold_schedule">Some of these people have a hand-set schedule.</string>
+    <string name="att2_shift_hold_payroll">Payroll is locked for this period.</string>
+    <string name="att2_shift_hold_leave">Some of these people are on leave.</string>
 </resources>

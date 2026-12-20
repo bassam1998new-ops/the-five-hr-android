@@ -355,12 +355,21 @@ class MobileAttendanceWriteTest {
      * and hands back the token and hash the apply must carry. */
     @Test fun theShiftAssignmentIsPreviewedBeforeItIsApplied() {
         val hash = "d".repeat(64)
-        val body = """{"orgId":"$org","shiftId":"sh-1","summary":{},"canApply":true,"reason":null,
+        val body = """{"orgId":"$org","shiftId":"sh-1","summary":{"targetCount":12,"affectedCount":7,
+            "customCount":1,"unknownAfterCount":0,"missingHoursCount":0,"leaveOverlapCount":2,
+            "lockedPayrollCount":1,"supersededFutureCount":9,"restorationReviewCount":0},
+            "canApply":true,"reason":null,
             "token":"1712345678.$hash","requestHash":"$hash","expiresAt":"2026-12-20T21:00:00.000Z",
             "people":[{"employeeId":"e-1","name":"Nour","changed":true},
                       {"employeeId":"e-2","name":"Hala","changed":false}]}"""
         val preview = ShiftAssignPreview.parse(body, org, "sh-1")
         assertTrue(preview.canApply)
+        assertEquals(12, preview.targetCount)
+        assertEquals(7, preview.affectedCount)
+        assertEquals(2, preview.leaveOverlapCount)
+        assertEquals(1, preview.lockedPayrollCount)
+        /* Future assignments are summed across people, so this one may exceed the target count. */
+        assertEquals(9, preview.supersededFutureCount)
         assertEquals(listOf("Nour", "Hala"), preview.people.map { it.name })
         assertEquals(listOf(true, false), preview.people.map { it.changed })
         assertThrows(IllegalArgumentException::class.java) {

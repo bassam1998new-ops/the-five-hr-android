@@ -508,6 +508,8 @@ private fun SpotSetupSheet(api: AttendanceApi, workplace: String, place: Attenda
 private fun ShiftPreviewBlock(preview: ShiftAssignPreview) {
     Text(stringResource(R.string.att2_shift_starts_today), style = FiveHrTheme.textStyles.small,
         color = FiveHrTheme.colors.attentionInk)
+    Text(stringResource(R.string.att2_shift_affected, preview.affectedCount.toString(),
+        preview.targetCount.toString()), style = FiveHrTheme.textStyles.body)
     if (preview.people.isNotEmpty()) {
         FiveHrGroupedList(stringResource(R.string.att2_shift_preview_title)) {
             preview.people.forEach { person ->
@@ -517,9 +519,13 @@ private fun ShiftPreviewBlock(preview: ShiftAssignPreview) {
         }
     }
     if (!preview.canApply) {
-        Text(stringResource(if (preview.reason == "no_changes") R.string.att2_shift_nothing
-        else R.string.att2_shift_refused), style = FiveHrTheme.textStyles.small,
-            color = FiveHrTheme.colors.attentionInk)
+        Text(stringResource(when (preview.reason) {
+            "no_changes" -> R.string.att2_shift_nothing
+            "schedule_review_required" -> R.string.att2_shift_hold_schedule
+            "payroll_review_required" -> R.string.att2_shift_hold_payroll
+            "leave_review_required" -> R.string.att2_shift_hold_leave
+            else -> R.string.att2_shift_refused
+        }), style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.attentionInk)
     }
 }
 
