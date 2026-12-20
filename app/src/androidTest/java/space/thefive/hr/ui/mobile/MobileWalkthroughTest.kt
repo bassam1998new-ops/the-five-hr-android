@@ -550,6 +550,7 @@ class MobileWalkthroughTest {
         override suspend fun previewWeek(body: String) = MobileHttpResult(404, "")
         override suspend fun saveWeek(body: String) = MobileHttpResult(404, "")
         override suspend fun shiftPeople(shiftId: String) = MobileHttpResult(404, "")
+        override suspend fun previewShiftAssign(shiftId: String, body: String) = MobileHttpResult(404, "")
         override suspend fun assignShift(shiftId: String, body: String) = MobileHttpResult(404, "")
     }
 
