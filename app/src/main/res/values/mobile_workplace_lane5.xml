@@ -1,0 +1,27 @@
+<resources>
+    <!-- Lane 5 — the workplace: the floor, the rooms, search, recordings and setup. -->
+
+    <string name="wp2_title">Office</string>
+    <string name="wp2_search">Search the office</string>
+    <string name="wp2_search_hint">A person, a room or a recording</string>
+    <string name="wp2_people">People</string>
+    <string name="wp2_rooms">Rooms</string>
+    <string name="wp2_recordings">Recordings</string>
+    <string name="wp2_no_rooms_match">No room matches.</string>
+    <string name="wp2_no_people_match">No person matches.</string>
+    <string name="wp2_no_recordings">The office has no recording you can open.</string>
+    <string name="wp2_recording_hint">A recording opens in your browser, which can play it.</string>
+    <string name="wp2_presence_live">Presence is live. A room shows who is in it.</string>
+    <string name="wp2_presence_offline">Nobody is shown as in a room: the office has no live presence yet. A room here is a place, not a claim about who is in it.</string>
+    <string name="wp2_room_capacity">%1$s seats</string>
+    <string name="wp2_room_open">Open room</string>
+    <string name="wp2_room_restricted">Restricted room</string>
+    <string name="wp2_room_people">In the room</string>
+    <string name="wp2_room_empty">Nobody is in the room.</string>
+    <string name="wp2_available">Available</string>
+    <string name="wp2_setup">Office setup</string>
+    <string name="wp2_setup_room_count">%1$s rooms</string>
+    <string name="wp2_setup_published">The layout is published.</string>
+    <string name="wp2_setup_unpublished">No layout is published yet, so the rooms have no places on the floor.</string>
+    <string name="wp2_setup_web_note">Laying the office out, adding rooms and publishing the plan are done on the web, on the plan itself. This screen shows what the office is made of.</string>
+</resources>
