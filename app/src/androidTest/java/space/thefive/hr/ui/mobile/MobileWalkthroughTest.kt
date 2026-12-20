@@ -555,7 +555,6 @@ class MobileWalkthroughTest {
         override suspend fun office() = MobileHttpResult(200, officeFloor())
         override suspend fun saveRoom(body: String) = MobileHttpResult(404, "")
         override suspend fun publishLayout(body: String) = MobileHttpResult(404, "")
-        override suspend fun recordings(roomId: String?) = MobileHttpResult(404, "")
     }
 
     @Test fun attendanceDayScreen() {
