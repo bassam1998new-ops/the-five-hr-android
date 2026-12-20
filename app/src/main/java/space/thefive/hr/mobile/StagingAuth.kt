@@ -175,8 +175,8 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
             idempotencyKey = null)
 
     override suspend fun call(access: String, workplace: String, path: String, method: String,
-        body: String?): MobileHttpResult =
-        request(path, access, workplace, method = method, body = body ?: "{}", idempotencyKey = null)
+        body: String?, idempotencyKey: String?): MobileHttpResult =
+        request(path, access, workplace, method = method, body = body ?: "{}", idempotencyKey = idempotencyKey)
 
     /** Any file the mobile API serves for a document: a PDF or an image, so no PDF-only assumption. */
     override suspend fun callBytes(access: String, workplace: String, path: String): MobileBytesResult =

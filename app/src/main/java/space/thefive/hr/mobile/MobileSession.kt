@@ -109,8 +109,8 @@ internal interface MeTransport {
         error("profile_write_unavailable")
     /** A mobile route that has no named method yet, so a new screen can ship without
      * editing this shared transport. The path is checked in [MobileSession.call]. */
-    suspend fun call(access: String, workplace: String, path: String, method: String, body: String?): MobileHttpResult =
-        error("call_unavailable")
+    suspend fun call(access: String, workplace: String, path: String, method: String, body: String?,
+        idempotencyKey: String?): MobileHttpResult = error("call_unavailable")
     suspend fun callBytes(access: String, workplace: String, path: String): MobileBytesResult =
         error("call_bytes_unavailable")
 }
@@ -317,11 +317,15 @@ internal class MobileSession(
      * stay under /api/mobile/v1/, so nothing here can reach another service or escape
      * the versioned surface.
      */
-    suspend fun call(path: String, method: String = "GET", body: String? = null): MobileHttpResult {
+    suspend fun call(path: String, method: String = "GET", body: String? = null,
+        idempotencyKey: String? = null): MobileHttpResult {
         require(path.startsWith("/api/mobile/v1/") && !path.contains("..") && path.length <= 512) { "mobile_path" }
         require(method in setOf("GET", "POST", "PATCH", "PUT", "DELETE")) { "mobile_method" }
         require(method == "GET" || body != null) { "mobile_body" }
-        return read { token, org -> transport.call(token, checkNotNull(org), path, method, body) }
+        require(idempotencyKey == null || method != "GET") { "mobile_idempotency" }
+        return read { token, org ->
+            transport.call(token, checkNotNull(org), path, method, body, idempotencyKey)
+        }
     }
 
     /** The bytes behind a mobile route, for a document or an export. */
