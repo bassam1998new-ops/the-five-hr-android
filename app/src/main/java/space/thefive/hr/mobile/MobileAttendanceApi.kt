@@ -40,6 +40,39 @@ internal interface AttendanceApi {
 
     /** The directory, for opening one person's month. Names and ids only. */
     suspend fun directory(): MobileHttpResult
+
+    /** Add a place, or rename one that exists. */
+    suspend fun savePlace(body: String): MobileHttpResult
+
+    /** Close a place. */
+    suspend fun archivePlace(placeId: String): MobileHttpResult
+
+    /** Add a checkpoint, or move one that exists. */
+    suspend fun saveCheckpoint(placeId: String, body: String): MobileHttpResult
+
+    /** Remove one checkpoint. */
+    suspend fun deleteCheckpoint(placeId: String, checkpointId: String): MobileHttpResult
+
+    /** The spot photo that lets the spot check work. One JPEG, base64 in the body. */
+    suspend fun uploadSpotPhoto(placeId: String, body: String): MobileHttpResult
+
+    /** Turn the printed code on or off, and read the sheet to print. */
+    suspend fun printedQr(placeId: String, body: String): MobileHttpResult
+
+    /** The working week: seven answers. */
+    suspend fun saveWeek(body: String): MobileHttpResult
+
+    /** One day that is not what the week says. */
+    suspend fun saveException(body: String): MobileHttpResult
+
+    /** Take one exception away. */
+    suspend fun deleteException(date: String): MobileHttpResult
+
+    /** Who holds a shift, and who could. */
+    suspend fun shiftPeople(shiftId: String): MobileHttpResult
+
+    /** Give a shift to people. */
+    suspend fun assignShift(shiftId: String, body: String): MobileHttpResult
 }
 
 /** The corrections the server takes a decision on, as the decision body spells them. */

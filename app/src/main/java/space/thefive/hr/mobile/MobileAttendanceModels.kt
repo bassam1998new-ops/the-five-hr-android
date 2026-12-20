@@ -153,7 +153,8 @@ internal data class AttendanceDayNumbers(val present: Int, val late: Int, val mi
 }
 
 /** One day, for the person whose day it is and for the workspace that has to review it. */
-internal data class AttendanceDayBundle(val date: String, val person: AttendancePersonDay?,
+internal data class AttendanceDayBundle(val date: String, val today: String?, val canManage: Boolean,
+    val person: AttendancePersonDay?,
     val numbers: AttendanceDayNumbers, val people: List<AttendancePersonRow>,
     val needsYou: List<AttendanceCorrection>) {
     companion object {
@@ -172,7 +173,12 @@ internal data class AttendanceDayBundle(val date: String, val person: Attendance
             val needsYou = json.array("needsYou").let { rows ->
                 (0 until rows.length()).map { AttendanceCorrection.parse(rows.getJSONObject(it)) }
             }
-            return AttendanceDayBundle(date, person, numbers, people, needsYou)
+            // The server's own Cairo day decides what "today" is; the phone's clock does not.
+            val today = json.textOrNull("evaluatedForCairoDate")
+            require(today == null || attendanceDayPattern.matches(today)) { "today_invalid" }
+            // The server says whether this viewer may decide; a role name would be a guess.
+            return AttendanceDayBundle(date, today, json.optBoolean("canManage", false), person, numbers,
+                people, needsYou)
         }
     }
 }

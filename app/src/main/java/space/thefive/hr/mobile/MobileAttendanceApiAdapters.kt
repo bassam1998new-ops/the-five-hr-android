@@ -48,9 +48,52 @@ internal class SessionAttendanceApi(private val session: MobileSession) : Attend
     override suspend fun workingDays() = session.call("/api/mobile/v1/attendance/working-days")
 
     override suspend fun directory() = session.call("/api/mobile/v1/attendance/people")
+
+    override suspend fun savePlace(body: String) =
+        session.call("/api/mobile/v1/attendance/places", "POST", body)
+
+    override suspend fun archivePlace(placeId: String) =
+        session.call("/api/mobile/v1/attendance/places/" + segment(placeId), "DELETE", "{}")
+
+    override suspend fun saveCheckpoint(placeId: String, body: String) =
+        session.call("/api/mobile/v1/attendance/places/" + segment(placeId) + "/checkpoints", "POST", body)
+
+    override suspend fun deleteCheckpoint(placeId: String, checkpointId: String) =
+        session.call("/api/mobile/v1/attendance/places/" + segment(placeId) + "/checkpoints/" +
+            segment(checkpointId), "DELETE", "{}")
+
+    override suspend fun uploadSpotPhoto(placeId: String, body: String) =
+        session.call("/api/mobile/v1/attendance/places/" + segment(placeId) + "/spot-photo", "POST", body)
+
+    override suspend fun printedQr(placeId: String, body: String) =
+        session.call("/api/mobile/v1/attendance/places/" + segment(placeId) + "/printed-qr", "POST", body)
+
+    override suspend fun saveWeek(body: String) =
+        session.call("/api/mobile/v1/attendance/working-days", "POST", body)
+
+    override suspend fun saveException(body: String) =
+        session.call("/api/mobile/v1/attendance/working-days/exceptions", "POST", body)
+
+    override suspend fun deleteException(date: String) =
+        session.call("/api/mobile/v1/attendance/working-days/exceptions/" + segment(date, 10), "DELETE", "{}")
+
+    override suspend fun shiftPeople(shiftId: String) =
+        session.call("/api/mobile/v1/attendance/shifts/" + segment(shiftId) + "/people")
+
+    override suspend fun assignShift(shiftId: String, body: String) =
+        session.call("/api/mobile/v1/attendance/shifts/" + segment(shiftId) + "/assign", "POST", body)
 }
 
 /** The office, over the same hook. The route the web's door already answers is the one used here. */
 internal class SessionWorkplaceApi(private val session: MobileSession) : WorkplaceApi {
     override suspend fun office() = session.call("/api/mobile/v1/workplace")
+
+    override suspend fun saveRoom(body: String) =
+        session.call("/api/mobile/v1/workplace/rooms", "POST", body)
+
+    override suspend fun publishLayout(body: String) =
+        session.call("/api/mobile/v1/workplace/layout", "POST", body)
+
+    override suspend fun recordings(roomId: String?) =
+        session.call("/api/mobile/v1/workplace/recordings" + (roomId?.let { "?roomId=" + segment(it) } ?: ""))
 }

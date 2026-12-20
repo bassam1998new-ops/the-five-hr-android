@@ -79,7 +79,7 @@ internal fun AttendanceDayScreen(api: AttendanceApi, workplace: String, date: St
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FiveSecondaryButton("\u2039", { day = shiftDayBy(day, -1) }, Modifier.weight(1f))
                 FiveSecondaryButton(stringResource(R.string.att2_day_today), {
-                    day = java.time.LocalDate.now().toString()
+                    day = data?.today ?: java.time.LocalDate.now().toString()
                 }, Modifier.weight(1f))
                 FiveSecondaryButton("\u203a", { day = shiftDayBy(day, 1) }, Modifier.weight(1f))
             }
@@ -94,6 +94,7 @@ internal fun AttendanceDayScreen(api: AttendanceApi, workplace: String, date: St
                     stringResource(error),
                     onRetry = if (error == R.string.mobile_access_denied) null else {{ attempt++ }})
             } else if (current != null) {
+                val manage = canManage || current.canManage
                 if (current.people.isNotEmpty() || current.numbers.present + current.numbers.late +
                     current.numbers.missing + current.numbers.pending > 0) {
                     FiveHrNumberTiles(listOf(
@@ -102,7 +103,7 @@ internal fun AttendanceDayScreen(api: AttendanceApi, workplace: String, date: St
                         stringResource(R.string.att2_numbers_missing) to current.numbers.missing.toString(),
                         stringResource(R.string.att2_numbers_pending) to current.numbers.pending.toString()))
                 }
-                if (canManage) {
+                if (manage) {
                     if (current.needsYou.isEmpty()) {
                         FiveCard {
                             Text(stringResource(R.string.att2_needs_you), style = FiveHrTheme.textStyles.smallBold)
@@ -145,7 +146,7 @@ internal fun AttendanceDayScreen(api: AttendanceApi, workplace: String, date: St
                         FiveHrGroupedList(stringResource(R.string.att2_corrections)) {
                             detail.corrections.forEach { request ->
                                 FiveHrGroupRow(correctionLine(request), request.decisionNote ?: request.question,
-                                    onClick = if (canManage && request.status != "approved" && request.status != "rejected")
+                                    onClick = if (manage && request.status != "approved" && request.status != "rejected")
                                         ({ deciding = request }) else null,
                                     end = { FiveHrStatusDot(correctionStatusLabel(request.status),
                                         correctionStatusColor(request.status)) })
