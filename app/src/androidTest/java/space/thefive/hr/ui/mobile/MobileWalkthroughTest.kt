@@ -10,6 +10,8 @@ import space.thefive.hr.mobile.AttendanceApi
 import space.thefive.hr.mobile.AttendanceDayScreen
 import space.thefive.hr.mobile.HiringFlow
 import space.thefive.hr.mobile.HiringGateway
+import space.thefive.hr.mobile.MobilePayrollEmployees
+import space.thefive.hr.mobile.MobilePayrollHistory
 import space.thefive.hr.mobile.MobilePayrollHub
 import space.thefive.hr.mobile.MobilePayrollRun
 import space.thefive.hr.mobile.MobileWorkplaceFloorScreen
@@ -359,6 +361,29 @@ class MobileWalkthroughTest {
         shot("20-dina-daybook") { Lane6DaybookScreen(lane6ApiForTest(), {}, {}) }
     }
 
+    /** What payroll has already run, and who is on the payroll. */
+    private fun payrollHistory(): String = JSONObject().put("orgId", org).put("currency", "EGP")
+        .put("page", 1).put("hasMore", false)
+        .put("rows", JSONArray()
+            .put(JSONObject().put("id", "55555555-2222-4333-8444-555555555555")
+                .put("period", "2026-11").put("status", "paid").put("headcount", 2)
+                .put("itemCount", 2).put("net", 12000).put("currency", "EGP")
+                .put("paidAt", "2026-11-30"))
+            .put(JSONObject().put("id", "66666666-3333-4333-8444-555555555555")
+                .put("period", "2026-10").put("status", "paid").put("headcount", 2)
+                .put("itemCount", 2).put("net", 12000).put("currency", "EGP")
+                .put("paidAt", "2026-10-31"))).toString()
+
+    private fun payrollEmployees(): String = JSONObject().put("orgId", org)
+        .put("page", 1).put("hasMore", false)
+        .put("rows", JSONArray()
+            .put(JSONObject().put("id", "person-1").put("name", "Mona Adel")
+                .put("jobTitle", "Designer").put("branch", "Cairo")
+                .put("net", 9000).put("currency", "EGP"))
+            .put(JSONObject().put("id", "person-2").put("name", "Karim Fouad")
+                .put("jobTitle", "Engineer").put("branch", "Cairo")
+                .put("net", 8000).put("currency", "EGP"))).toString()
+
     private fun me() = JSONObject().put("orgId", org).put("workplace", org)
         .put("email", "fixture@example.invalid").put("company", "Fixture company")
         .put("role", "employee").put("aal", "aal1").put("userId", "fixture-user")
@@ -434,8 +459,8 @@ class MobileWalkthroughTest {
     private fun payrollGateway(): PayrollGateway = object : PayrollGateway {
         override suspend fun home() = PayrollHttp(200, payrollHome())
         override suspend fun run(runId: String) = PayrollHttp(200, payrollRunBody(runId))
-        override suspend fun history(page: Int) = PayrollHttp(404, "")
-        override suspend fun employees(page: Int) = PayrollHttp(404, "")
+        override suspend fun history(page: Int) = PayrollHttp(200, payrollHistory())
+        override suspend fun employees(page: Int) = PayrollHttp(200, payrollEmployees())
         override suspend fun employee(id: String) = PayrollHttp(404, "")
         override suspend fun release(runId: String) = PayrollHttp(404, "")
         override suspend fun settings() = PayrollHttp(404, "")
@@ -531,6 +556,14 @@ class MobileWalkthroughTest {
         compose.waitForIdle()
         Screenshot.hold(600)
         Screenshot.capture(compose, testLocale().language + "-12-hiring-roles")
+    }
+
+    @Test fun payrollHistoryScreen() {
+        shot("21-payroll-history") { MobilePayrollHistory(payrollGateway(), org, {}, {}, {}) }
+    }
+
+    @Test fun payrollEmployeesScreen() {
+        shot("22-payroll-people") { MobilePayrollEmployees(payrollGateway(), org, {}, {}, {}) }
     }
 
     @Test fun payrollHubScreen() {
