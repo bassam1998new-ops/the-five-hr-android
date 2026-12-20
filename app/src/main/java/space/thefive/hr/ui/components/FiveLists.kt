@@ -71,10 +71,14 @@ fun FiveHrGroupRow(title:String,subtitle:String?=null,onClick:(()->Unit)?=null,
         .padding(horizontal=16.dp,vertical=8.dp),
         horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
         start?.invoke()
+        // A row is a row, not a column of single words: with an end badge eating the right of a
+        // narrow phone, a title that wraps freely turns into one word per line. Two lines at most,
+        // one for the line under it, and the rest is an ellipsis.
         Column(Modifier.weight(1f)) {
-            Text(title,style=if(emphasized) FiveHrTheme.textStyles.itemTitle.copy(fontWeight=androidx.compose.ui.text.font.FontWeight.Bold) else FiveHrTheme.textStyles.itemTitle.copy(fontWeight=androidx.compose.ui.text.font.FontWeight.Normal))
-            if(subtitle!=null) Text(subtitle,style=FiveHrTheme.textStyles.small,color=FiveHrTheme.colors.textQuiet)
-            if(metadata!=null) Text(metadata,style=FiveHrTheme.textStyles.small.copy(
+            Text(title,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                style=if(emphasized) FiveHrTheme.textStyles.itemTitle.copy(fontWeight=androidx.compose.ui.text.font.FontWeight.Bold) else FiveHrTheme.textStyles.itemTitle.copy(fontWeight=androidx.compose.ui.text.font.FontWeight.Normal))
+            if(subtitle!=null) Text(subtitle,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=FiveHrTheme.textStyles.small,color=FiveHrTheme.colors.textQuiet)
+            if(metadata!=null) Text(metadata,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=FiveHrTheme.textStyles.small.copy(
                 textDirection=androidx.compose.ui.text.style.TextDirection.Content),color=FiveHrTheme.colors.textQuiet)
         }
         end?.invoke()
