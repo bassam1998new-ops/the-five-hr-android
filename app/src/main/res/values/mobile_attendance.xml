@@ -24,4 +24,5 @@
     <string name="mobile_attendance_upcoming">Upcoming</string>
     <string name="mobile_attendance_not_recorded">Not recorded</string>
     <string name="mobile_attendance_minutes">%1$s min</string>
+    <string name="mobile_attendance_identity_review">Face check review</string>
 </resources>

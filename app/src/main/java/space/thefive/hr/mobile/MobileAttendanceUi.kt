@@ -30,6 +30,7 @@ internal fun attendanceStateLabel(state: String): Int = when (state) {
     "leave" -> R.string.mobile_attendance_leave
     "weekend" -> R.string.mobile_attendance_weekend
     "pending" -> R.string.mobile_attendance_pending
+    "identity_review" -> R.string.mobile_attendance_identity_review
     "missing_out" -> R.string.att2_state_missing_out
     "not_scheduled" -> R.string.att2_state_not_scheduled
     "future" -> R.string.att2_state_future
@@ -41,6 +42,7 @@ internal fun attendanceStateLabel(state: String): Int = when (state) {
 internal fun attendanceStateColour(state: String): Color = when (state) {
     "present" -> FiveHrTheme.colors.done
     "late", "pending", "missing_out" -> FiveHrTheme.colors.attention
+    "identity_review" -> FiveHrTheme.colors.brand
     "absent" -> FiveHrTheme.colors.failed
     "leave" -> FiveHrTheme.colors.brand
     else -> FiveHrTheme.colors.textQuiet

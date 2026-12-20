@@ -8,7 +8,7 @@ internal val attendanceDayPattern = Regex("[0-9]{4}-(0[1-9]|1[0-2])-([0-2][0-9]|
 
 /** The day words the server may answer. An unknown word is a refusal, never a colour the app made up. */
 internal val attendanceDayStates = setOf("present", "late", "absent", "leave", "weekend", "pending",
-    "missing_out", "not_scheduled", "future", "not_started", "unknown")
+    "identity_review", "missing_out", "not_scheduled", "future", "not_started", "unknown")
 
 internal val correctionKinds = setOf("in", "out")
 internal val correctionStatuses = setOf("pending", "more_info", "rejected", "approved")

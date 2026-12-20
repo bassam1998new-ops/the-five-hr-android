@@ -24,4 +24,5 @@
     <string name="mobile_attendance_upcoming">قادم</string>
     <string name="mobile_attendance_not_recorded">غير مسجل</string>
     <string name="mobile_attendance_minutes">%1$s دقيقة</string>
+    <string name="mobile_attendance_identity_review">مراجعة التحقق من الوجه</string>
 </resources>

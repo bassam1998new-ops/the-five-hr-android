@@ -12,4 +12,6 @@
     <string name="mobile_people_limit">The available page limit has been reached.</string>
     <string name="mobile_people_not_found">This employee record is no longer available to you.</string>
     <string name="mobile_people_edit_pick">Choose from the list</string>
+    <string name="mobile_people_attendance_pending">Waiting review</string>
+    <string name="mobile_people_attendance_identity_review">Face check review</string>
 </resources>

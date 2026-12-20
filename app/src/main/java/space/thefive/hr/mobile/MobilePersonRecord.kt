@@ -460,6 +460,8 @@ internal fun personAttendanceStateLabel(state: String): Int = when (state) {
     "absent" -> R.string.mobile_people_attendance_absent
     "leave" -> R.string.mobile_people_attendance_leave
     "holiday" -> R.string.mobile_people_attendance_holiday
+    "pending" -> R.string.mobile_people_attendance_pending
+    "identity_review" -> R.string.mobile_people_attendance_identity_review
     else -> R.string.mobile_people_attendance_rest
 }
 
@@ -468,6 +470,10 @@ internal fun attendanceStateColor(state: String) = when (state) {
     "present" -> FiveHrTheme.colors.done
     "late" -> FiveHrTheme.colors.attention
     "absent" -> FiveHrTheme.colors.failed
+    // A day the server has not settled yet, or whose face check is unresolved, is neither a normal
+    // day nor an absence: it gets the waiting colour and the app's own brand colour.
+    "pending" -> FiveHrTheme.colors.attention
+    "identity_review" -> FiveHrTheme.colors.brand
     else -> FiveHrTheme.colors.textQuiet
 }
 
@@ -507,7 +513,57 @@ internal fun PersonDocumentSheet(
     var failure by remember(document.id) { mutableIntStateOf(0) }
     var confirming by remember(document.id) { mutableStateOf(false) }
     var archiveKey by remember(document.id) { mutableStateOf<String?>(null) }
+    // An ID document may need a reason before it opens. The server decides: it answers 428 and the
+    // sheet asks, then re-sends the request with the reason in the body, never in the URL.
+    var askingReason by remember(document.id) { mutableStateOf(false) }
+    var reason by remember(document.id) { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+
+    fun openDocument(withReason: String?) {
+        if (busy) return
+        busy = true
+        failure = 0
+        scope.launch {
+            try {
+                val response = if (withReason == null) api.documentFile(document.id)
+                    else api.documentFileWithReason(document.id, withReason)
+                when (response.status) {
+                    200 -> {
+                        val url = org.json.JSONObject(response.body).optString("url")
+                        if (url.startsWith("https://")) {
+                            askingReason = false
+                            reason = ""
+                            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse(url))
+                            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            try {
+                                context.startActivity(intent)
+                            } catch (_: android.content.ActivityNotFoundException) {
+                                failure = R.string.mobile_documents_open_failed
+                            }
+                        } else {
+                            failure = R.string.mobile_documents_open_failed
+                        }
+                    }
+                    401 -> onSessionRejected()
+                    404 -> failure = R.string.mobile_documents_open_missing
+                    428 -> {
+                        askingReason = true
+                        if (withReason != null) failure = R.string.mobile_documents_reason_refused
+                    }
+                    400 -> failure = R.string.mobile_documents_reason_refused
+                    403 -> failure = R.string.mobile_access_denied
+                    else -> failure = R.string.mobile_documents_open_failed
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                failure = R.string.mobile_documents_open_failed
+            } finally {
+                busy = false
+            }
+        }
+    }
     FiveHrBottomSheet(document.name, onDismiss, canDismiss = { !busy }) {
         FiveHrGroupedList {
             FiveHrGroupRow(stringResource(R.string.mobile_documents_type), docTypeLabel(document.docType))
@@ -521,46 +577,33 @@ internal fun PersonDocumentSheet(
         if (failure != 0) {
             FiveHrMessage(stringResource(failure), tone = MessageTone.Attention)
         }
-        FivePrimaryButton(stringResource(if (busy) R.string.mobile_documents_opening else R.string.mobile_documents_open),
-            {
-                busy = true
-                failure = 0
-                scope.launch {
-                    try {
-                        val response = api.documentFile(document.id)
-                        when (response.status) {
-                            200 -> {
-                                val url = org.json.JSONObject(response.body).optString("url")
-                                if (url.startsWith("https://")) {
-                                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW,
-                                        android.net.Uri.parse(url))
-                                    intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    try {
-                                        context.startActivity(intent)
-                                    } catch (_: android.content.ActivityNotFoundException) {
-                                        failure = R.string.mobile_documents_open_failed
-                                    }
-                                } else {
-                                    failure = R.string.mobile_documents_open_failed
-                                }
-                            }
-                            401 -> onSessionRejected()
-                            404 -> failure = R.string.mobile_documents_open_missing
-                            else -> failure = R.string.mobile_documents_open_failed
-                        }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        failure = R.string.mobile_documents_open_failed
-                    } finally {
-                        busy = false
-                    }
-                }
-            },
-            modifier = Modifier.fillMaxWidth().testTag("mobile-document-open"),
-            enabled = !busy,
-            disabledReason = if (busy) stringResource(R.string.mobile_documents_opening) else null,
-            status = if (busy) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
+        if (askingReason) {
+            FiveCard {
+                Text(stringResource(R.string.mobile_documents_reason_title),
+                    style = FiveHrTheme.textStyles.itemTitle)
+                Text(stringResource(R.string.mobile_documents_reason_help),
+                    style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
+                FiveHrTextareaField(stringResource(R.string.mobile_documents_reason_label), reason,
+                    { entered -> reason = entered.take(DOCUMENT_REASON_MAX) })
+                FivePrimaryButton(stringResource(R.string.mobile_documents_reason_open),
+                    { openDocument(reason.trim()) },
+                    modifier = Modifier.fillMaxWidth().testTag("mobile-document-open-with-reason"),
+                    enabled = !busy && reason.trim().length >= DOCUMENT_REASON_MIN,
+                    disabledReason = if (reason.trim().length < DOCUMENT_REASON_MIN)
+                        stringResource(R.string.mobile_documents_reason_short)
+                    else if (busy) stringResource(R.string.mobile_documents_opening) else null,
+                    status = if (busy) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
+                FiveSecondaryButton(stringResource(R.string.mobile_leave_cancel),
+                    { askingReason = false; reason = ""; failure = 0 })
+            }
+        } else {
+            FivePrimaryButton(stringResource(if (busy) R.string.mobile_documents_opening else R.string.mobile_documents_open),
+                { openDocument(null) },
+                modifier = Modifier.fillMaxWidth().testTag("mobile-document-open"),
+                enabled = !busy,
+                disabledReason = if (busy) stringResource(R.string.mobile_documents_opening) else null,
+                status = if (busy) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
+        }
         if (canArchive) {
             if (!confirming) {
                 FiveSecondaryButton(stringResource(R.string.mobile_documents_archive),

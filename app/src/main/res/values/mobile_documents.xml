@@ -22,4 +22,10 @@
     <string name="mobile_documents_type_visa">Visa</string>
     <string name="mobile_documents_type_certificate">Certificate</string>
     <string name="mobile_documents_type_other">Other</string>
+    <string name="mobile_documents_reason_title">Why do you need this document?</string>
+    <string name="mobile_documents_reason_help">The owner asked for a reason before an ID document is opened. It is saved with the access record.</string>
+    <string name="mobile_documents_reason_label">Reason</string>
+    <string name="mobile_documents_reason_open">Open document</string>
+    <string name="mobile_documents_reason_short">Write at least 2 characters.</string>
+    <string name="mobile_documents_reason_refused">The reason was refused. Write it again and try once more.</string>
 </resources>
