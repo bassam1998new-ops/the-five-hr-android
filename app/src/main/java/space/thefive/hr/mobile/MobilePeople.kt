@@ -78,7 +78,7 @@ private fun PeopleStatus(status: String?) {
 
 @Composable
 internal fun MobilePeople(session: MobileSession, workplace: String, userId: String,
-    onBack: () -> Unit, onSessionRejected: () -> Unit) {
+    onBack: () -> Unit, onSessionRejected: () -> Unit, onOpenPerson: (String) -> Unit = {}) {
     var page by remember(workplace,userId) { mutableIntStateOf(1) }
     var selected by remember(workplace,userId) { mutableStateOf<String?>(null) }
     var attempt by remember(workplace,userId) { mutableIntStateOf(0) }
@@ -124,7 +124,7 @@ internal fun MobilePeople(session: MobileSession, workplace: String, userId: Str
                 else FiveHrGroupedList {
                     data.items.forEach { row ->
                         FiveHrGroupRow(row.name, listOfNotNull(row.position,row.department,row.branch).filter { it.isNotBlank() }.joinToString(" / ").ifBlank { null },
-                            onClick = if(data.canOpenDetail) {{ selected = row.id }} else null,
+                            onClick = if(data.canOpenDetail) {{ onOpenPerson(row.id) }} else null,
                             start = { FiveHrAvatar(row.name) }, end = { PeopleStatus(row.status) },
                             modifier = Modifier.testTag("mobile-person-" + row.id))
                     }

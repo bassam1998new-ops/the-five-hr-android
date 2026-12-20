@@ -71,7 +71,8 @@ private fun DocumentStatus(status: String) {
 
 @Composable
 internal fun MobileDocuments(session: MobileSession, workplace: String, userId: String,
-    onBack: () -> Unit, onSessionRejected: () -> Unit) {
+    onBack: () -> Unit, onSessionRejected: () -> Unit,
+    onOpenDocument: (MobileDocument) -> Unit = {}) {
     var page by remember(workplace,userId) { mutableIntStateOf(1) }
     var attempt by remember(workplace,userId) { mutableIntStateOf(0) }
     var data by remember(workplace,userId,page,attempt) { mutableStateOf<MobileDocumentsPage?>(null) }
@@ -81,6 +82,8 @@ internal fun MobileDocuments(session: MobileSession, workplace: String, userId: 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showUpload by remember(workplace) { mutableStateOf(false) }
+    // The document itself opens over the list: the sheet shows it, its expiry and its file.
+    var opened by remember(workplace) { mutableStateOf<MobileDocument?>(null) }
     var docType by remember(workplace) { mutableStateOf("other") }
     var expiry by remember(workplace) { mutableStateOf("") }
     var uploading by remember(workplace) { mutableStateOf(false) }
@@ -158,6 +161,7 @@ internal fun MobileDocuments(session: MobileSession, workplace: String, userId: 
                             else -> stringResource(R.string.mobile_documents_no_expiry).lowercase()
                         }
                         FiveHrGroupRow(row.name, meta, end = { DocumentStatus(row.status) },
+                            onClick = { onOpenDocument(row); opened = row },
                             modifier = Modifier.testTag("mobile-document-" + row.id))
                     }
                 }
@@ -171,6 +175,10 @@ internal fun MobileDocuments(session: MobileSession, workplace: String, userId: 
                 FiveSecondaryButton(stringResource(R.string.mobile_refresh_access),{attempt++})
             }
         }
+    }
+    opened?.let { document ->
+        MobileDocumentSheet(document, canArchive = false, api = peopleDocsApi(session),
+            onDismiss = { opened = null }, onArchive = {}, onSessionRejected = onSessionRejected)
     }
     if (showUpload) {
         FiveHrBottomSheet(stringResource(R.string.mobile_documents_upload), onDismiss = { if (!uploading) showUpload = false },

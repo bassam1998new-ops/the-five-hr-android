@@ -64,6 +64,9 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
     var showApprovals by remember { mutableStateOf(false) }
     // The requests lane keeps its own stack; a route here opens it, and back returns to Home.
     var requests by remember { mutableStateOf<RequestsRoute?>(null) }
+    // A person's record and the document itself are their own screens now, not a read-only detail.
+    var personId by remember { mutableStateOf<String?>(null) }
+    var showDocumentRequests by remember { mutableStateOf(false) }
     var showAccountSettings by remember { mutableStateOf(false) }
     var showRecovery by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
@@ -177,6 +180,14 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                 },
                 onSessionRejected = { showNotifications = false; home = null; message = R.string.mobile_signin_error },
                 onOpenRequests = { showNotifications = false; requests = it })
+        } else if (personId != null && session != null) {
+            MobilePersonRecord(peopleDocsApi(session), verified.workplace, verified.userId,
+                checkNotNull(personId), onBack = { personId = null },
+                onSessionRejected = { personId = null; home = null; message = R.string.mobile_signin_error })
+        } else if (showDocumentRequests && session != null) {
+            MobileDocumentRequests(peopleDocsApi(session), verified.workplace, verified.userId,
+                onBack = { showDocumentRequests = false },
+                onSessionRejected = { showDocumentRequests = false; home = null; message = R.string.mobile_signin_error })
         } else if (requests != null && session != null) {
             MobileRequestsHost(session, verified.workplace, verified.userId, checkNotNull(requests),
                 onBack = { requests = null; refreshHome() },
@@ -209,7 +220,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                 showLeave = false; showApprovals = false; home = null; message = R.string.mobile_signin_error
             })
         } else if (showPeople && verified.homeAllowed && HomeSection.People in verified.sections && session != null) {
-            MobilePeople(session, verified.workplace, verified.userId, onBack = { refreshHome() }, onSessionRejected = {
+            MobilePeople(session, verified.workplace, verified.userId, onBack = { refreshHome() }, onOpenPerson = { personId = it }, onSessionRejected = {
                 showDocuments = false; showPeople = false; showLeave = false; showApprovals = false; home = null; message = R.string.mobile_signin_error
             })
         } else if (showLeave && verified.homeAllowed && HomeSection.Leave in verified.sections && session != null) {
@@ -325,7 +336,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         confirmLabel = stringResource(R.string.settings_signout),
         keepLabel = stringResource(R.string.att_cancel), onKeep = { confirmSignOut = false },
         onConfirm = {
-            confirmSignOut = false; busy = true; mfaNeeded = false; mfaCode = ""; showNotifications = false; showDina = false; unreadNotifications = 0; showProfile = false; showDocuments = false; showAttendance = false; showPeople = false; showLeave = false; showApprovals = false; showAccountSettings = false; requests = null; home = null; email = ""; password = ""; emailTouched = false; passwordTouched = false
+            confirmSignOut = false; busy = true; mfaNeeded = false; mfaCode = ""; showNotifications = false; showDina = false; unreadNotifications = 0; showProfile = false; showDocuments = false; showAttendance = false; showPeople = false; showLeave = false; showApprovals = false; showAccountSettings = false; requests = null; personId = null; showDocumentRequests = false; home = null; email = ""; password = ""; emailTouched = false; passwordTouched = false
             scope.launch {
                 try {
                     val revoked = withContext(Dispatchers.IO) { session.signOut() }
