@@ -37,4 +37,5 @@
     <string name="att2_preview_not_started">لم يسجل الحضور بعد</string>
     <string name="att2_preview_ended">انتهى</string>
     <string name="att2_setup_no_preview">الأيام السبعة القادمة غير متاحة بعد.</string>
+    <string name="att2_preview_unknown">غير معروف</string>
 </resources>
