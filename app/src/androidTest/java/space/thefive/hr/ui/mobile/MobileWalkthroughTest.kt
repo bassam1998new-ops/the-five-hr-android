@@ -6,10 +6,14 @@ import space.thefive.hr.mobile.MobileHome
 import space.thefive.hr.mobile.MobileHttpResult
 import space.thefive.hr.mobile.MobileNotifications
 import space.thefive.hr.mobile.MobilePayroll
+import space.thefive.hr.mobile.AttendanceApi
+import space.thefive.hr.mobile.AttendanceDayScreen
 import space.thefive.hr.mobile.HiringFlow
 import space.thefive.hr.mobile.HiringGateway
 import space.thefive.hr.mobile.MobilePayrollHub
 import space.thefive.hr.mobile.MobilePayrollRun
+import space.thefive.hr.mobile.MobileWorkplaceFloorScreen
+import space.thefive.hr.mobile.WorkplaceApi
 import space.thefive.hr.mobile.MobilePersonRecord
 import space.thefive.hr.mobile.PayrollBytes
 import space.thefive.hr.mobile.PayrollGateway
@@ -203,6 +207,53 @@ class MobileWalkthroughTest {
                 .put("funnel", JSONObject().put("total", 5).put("offer", 0).put("filled", 0))))
         .toString()
 
+    /** One day of attendance, as the workspace reads it: the numbers, the people, and the one
+     *  correction waiting on this viewer. */
+    private fun attendanceDay(): String = JSONObject().put("orgId", org).put("date", "2026-12-20")
+        .put("evaluatedForCairoDate", "2026-12-20").put("canManage", true)
+        .put("numbers", JSONObject().put("present", 7).put("late", 2).put("missing", 1)
+            .put("pending", 1).put("onLeave", 1))
+        .put("people", JSONArray()
+            .put(JSONObject().put("employeeId", "person-1").put("name", "Mona Adel")
+                .put("state", "late").put("firstIn", "09:26").put("lastOut", JSONObject.NULL)
+                .put("minutes", 214).put("lateMin", 26))
+            .put(JSONObject().put("employeeId", "person-2").put("name", "Karim Fouad")
+                .put("state", "present").put("firstIn", "08:58").put("lastOut", JSONObject.NULL)
+                .put("minutes", 242).put("lateMin", 0))
+            .put(JSONObject().put("employeeId", "person-3").put("name", "Nour Adel")
+                .put("state", "missing_out").put("firstIn", "09:02").put("lastOut", JSONObject.NULL)
+                .put("minutes", 238).put("lateMin", 2)))
+        .put("needsYou", JSONArray().put(JSONObject()
+            .put("correctionId", "corr-1").put("kind", "out").put("time", "18:05")
+            .put("date", "2026-12-19").put("status", "pending")
+            .put("reason", "Forgot to check out").put("employeeId", "person-3")
+            .put("employeeName", "Nour Adel")))
+        .toString()
+
+    /** The office as the floor screen draws it: one space, four rooms on a grid, and who is in. */
+    private fun officeFloor(): String = JSONObject().put("orgId", org).put("visible", true)
+        .put("canSetup", true)
+        .put("spaces", JSONArray().put(JSONObject().put("enabled", true).put("name", "Cairo office")))
+        .put("floor", JSONObject().put("width", 40).put("height", 24)
+            .put("rooms", JSONArray()
+                .put(JSONObject().put("id", "room-1").put("name", "Studio").put("kind", "open")
+                    .put("privacy", "open").put("capacity", 8)
+                    .put("worldX", 2).put("worldY", 2).put("worldWidth", 14).put("worldHeight", 9)
+                    .put("occupants", JSONArray().put(JSONObject().put("name", "Mona Adel"))
+                        .put(JSONObject().put("name", "Karim Fouad"))))
+                .put(JSONObject().put("id", "room-2").put("name", "Focus room").put("kind", "focus")
+                    .put("privacy", "private").put("capacity", 2)
+                    .put("worldX", 18).put("worldY", 2).put("worldWidth", 8).put("worldHeight", 9)
+                    .put("occupants", JSONArray().put(JSONObject().put("name", "Nour Adel"))))
+                .put(JSONObject().put("id", "room-3").put("name", "Meeting room").put("kind", "meeting")
+                    .put("privacy", "open").put("capacity", 6)
+                    .put("worldX", 2).put("worldY", 13).put("worldWidth", 12).put("worldHeight", 8))
+                .put(JSONObject().put("id", "room-4").put("name", "Kitchen").put("kind", "open")
+                    .put("privacy", "open").put("capacity", 4)
+                    .put("worldX", 18).put("worldY", 13).put("worldWidth", 10).put("worldHeight", 8))))
+        .put("presence", JSONObject().put("live", true))
+        .toString()
+
     private fun me() = JSONObject().put("orgId", org).put("workplace", org)
         .put("email", "fixture@example.invalid").put("company", "Fixture company")
         .put("role", "employee").put("aal", "aal1").put("userId", "fixture-user")
@@ -313,6 +364,54 @@ class MobileWalkthroughTest {
         override suspend fun archive() = MobileHttpResult(404, "")
         override suspend fun importCv(filename: String, mime: String, bytes: ByteArray) =
             MobileHttpResult(404, "")
+    }
+
+    /** Every attendance read answers with the day above; every write answers as not there, because
+     *  this walk only looks at the screens. */
+    private fun attendanceApi(): AttendanceApi = object : AttendanceApi {
+        override suspend fun month(month: String, employeeId: String?) = MobileHttpResult(404, "")
+        override suspend fun day(date: String, employeeId: String?) =
+            MobileHttpResult(200, attendanceDay().replace("\"2026-12-20\"", "\"" + date + "\""))
+        override suspend fun myRequests() = MobileHttpResult(404, "")
+        override suspend fun askCorrection(body: String, idempotencyKey: String) = MobileHttpResult(404, "")
+        override suspend fun verifyQueue() = MobileHttpResult(404, "")
+        override suspend fun decideCorrection(correctionId: String, body: String,
+            idempotencyKey: String) = MobileHttpResult(404, "")
+        override suspend fun setup() = MobileHttpResult(404, "")
+        override suspend fun shifts() = MobileHttpResult(404, "")
+        override suspend fun workingDays() = MobileHttpResult(404, "")
+        override suspend fun directory() = MobileHttpResult(404, "")
+        override suspend fun savePlace(body: String) = MobileHttpResult(404, "")
+        override suspend fun archivePlace(placeId: String) = MobileHttpResult(404, "")
+        override suspend fun saveCheckpoint(placeId: String, body: String) = MobileHttpResult(404, "")
+        override suspend fun deleteCheckpoint(placeId: String, checkpointId: String) =
+            MobileHttpResult(404, "")
+        override suspend fun uploadSpotPhoto(placeId: String, body: String) = MobileHttpResult(404, "")
+        override suspend fun printedQr(placeId: String, body: String) = MobileHttpResult(404, "")
+        override suspend fun saveWeek(body: String) = MobileHttpResult(404, "")
+        override suspend fun saveException(body: String) = MobileHttpResult(404, "")
+        override suspend fun deleteException(date: String) = MobileHttpResult(404, "")
+        override suspend fun shiftPeople(shiftId: String) = MobileHttpResult(404, "")
+        override suspend fun assignShift(shiftId: String, body: String) = MobileHttpResult(404, "")
+    }
+
+    private fun workplaceApi(): WorkplaceApi = object : WorkplaceApi {
+        override suspend fun office() = MobileHttpResult(200, officeFloor())
+        override suspend fun saveRoom(body: String) = MobileHttpResult(404, "")
+        override suspend fun publishLayout(body: String) = MobileHttpResult(404, "")
+        override suspend fun recordings(roomId: String?) = MobileHttpResult(404, "")
+    }
+
+    @Test fun attendanceDayScreen() {
+        shot("13-attendance-day") {
+            AttendanceDayScreen(attendanceApi(), org, "2026-12-20", null, true, {}, {}, {})
+        }
+    }
+
+    @Test fun officeFloorScreen() {
+        shot("14-office-floor") {
+            MobileWorkplaceFloorScreen(workplaceApi(), org, {}, {}, {}, {})
+        }
     }
 
     @Test fun hiringPipelineScreen() {
