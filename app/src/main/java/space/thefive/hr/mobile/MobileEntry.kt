@@ -24,7 +24,9 @@ import space.thefive.hr.ui.components.*
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrTheme
 import space.thefive.hr.telemetry.Telemetry
-import space.thefive.hr.telemetry.TelemetryErrorBoundary
+import space.thefive.hr.telemetry.LocalScreenFailure
+import space.thefive.hr.telemetry.ScreenLoad
+import space.thefive.hr.telemetry.TelemetryScreenGuard
 import space.thefive.hr.telemetry.TelemetryLevel
 import space.thefive.hr.telemetry.TelemetryNames
 
@@ -65,6 +67,8 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
     var showPayroll by remember { mutableStateOf(false) }
     var showPeople by remember { mutableStateOf(false) }
     var showLeave by remember { mutableStateOf(false) }
+    // A screen that caught its own failure raises it here so the host can draw the card.
+    var screenFailure by remember { mutableStateOf<String?>(null) }
     // The requests lane keeps its own stack; a route here opens it, and back returns to Home.
     var requests by remember { mutableStateOf<RequestsRoute?>(null) }
     // A person's record and the document itself are their own screens now, not a read-only detail.
@@ -205,7 +209,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
             showLeave -> "leave"
             else -> "home"
         }
-        TelemetryErrorBoundary(screen = screenId, onLeave = {
+        val leaveToHome: () -> Unit = {
             showPayrollHr = false; showHiring = false; showAttendanceVerify = false
             showAttendanceRequests = false; showCheckinHelp = false; attendanceDate = null
             showOfficeSearch = false; showOfficeSetup = false; showWorkplace = false
@@ -216,7 +220,14 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
             showAccountSettings = false; showProfile = false; showDocuments = false
             showPayroll = false; checkinKind = null; showAttendance = false
             showPeople = false; showLeave = false
-        }) {
+        }
+        TelemetryScreenGuard(
+            screen = screenId,
+            state = screenFailure?.let { ScreenLoad.Failed(it) } ?: ScreenLoad.Content(Unit),
+            onRetry = { screenFailure = null },
+            onLeave = leaveToHome,
+        ) {
+            CompositionLocalProvider(LocalScreenFailure provides { message -> screenFailure = message }) {
         if (showPayrollHr && session != null) {
             MobilePayrollHub(SessionPayrollGateway(session), verified.workplace,
                 onBack = { showPayrollHr = false },
@@ -381,6 +392,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                 onOffice = { showWorkplace = true }, onHiring = { showHiring = true },
                 onPayrollHr = { showPayrollHr = true }, onRequests = { requests = RequestsRoute.Queue() },
                 onAdmin = { showAdminHub = true })
+            }
         }
         }
     } else {
