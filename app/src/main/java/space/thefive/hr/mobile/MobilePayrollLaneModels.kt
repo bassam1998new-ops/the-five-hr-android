@@ -666,6 +666,27 @@ internal data class PayrollRelease(
         get() = recipients.filter { it.hasAddress && !it.email.isNullOrBlank() }
     val missing: List<PayrollReleaseRecipient>
         get() = recipients.filterNot { it.hasAddress && !it.email.isNullOrBlank() }
+
+    /** THE ONE ADDRESS A RESEND MAY NAME for a payslip: the address the server listed for that item,
+     *  and only when it is one. Null means there is nothing to send to, and the screen says that
+     *  instead of sending. Nothing else is ever a source for a resend's recipient. */
+    fun addressFor(itemId: String): String? =
+        recipients.firstOrNull { it.itemId == itemId && it.hasAddress }
+            ?.email?.takeIf { it.isNotBlank() }
+}
+
+/** What a resend sends: the address the screen drew, and nothing else.
+ *
+ *  The server refuses a resend whose list is empty or names an address it did not hand out, which is
+ *  what stops a payslip going to an address nobody reviewed. So the list is built from the one
+ *  recipient the screen actually showed, and a blank address throws here rather than sending a list
+ *  the route will reject for a reason the person could have been told first. */
+internal fun resendBody(itemId: String, email: String): String {
+    require(itemId.isNotBlank()) { "payroll_item_id_invalid" }
+    require(email.isNotBlank() && email.length <= 320) { "payroll_resend_email_invalid" }
+    val people = JSONArray()
+    people.put(JSONObject().put("itemId", itemId).put("email", email))
+    return JSONObject().put("recipients", people).toString()
 }
 
 /** What the approval sends: the checks acknowledged, the release choice, the day when scheduled, and

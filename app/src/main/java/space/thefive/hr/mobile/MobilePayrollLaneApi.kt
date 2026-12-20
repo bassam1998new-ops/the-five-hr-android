@@ -26,7 +26,7 @@ internal interface PayrollGateway {
     suspend fun settings(): PayrollHttp
     suspend fun saveSettings(body: String, idempotencyKey: String): PayrollHttp
     suspend fun payslips(runId: String?): PayrollHttp
-    suspend fun resendPayslip(itemId: String, idempotencyKey: String): PayrollHttp
+    suspend fun resendPayslip(itemId: String, email: String, idempotencyKey: String): PayrollHttp
     suspend fun act(runId: String, action: String, body: String, idempotencyKey: String): PayrollHttp
     suspend fun export(kind: String, runId: String): PayrollBytes
 }
@@ -105,10 +105,13 @@ internal class SessionPayrollGateway(private val session: MobileSession) : Payro
         return get("/api/mobile/v1/payroll/payslips" + (runId?.let { "?run=" + it } ?: ""))
     }
 
-    override suspend fun resendPayslip(itemId: String, idempotencyKey: String): PayrollHttp {
+    override suspend fun resendPayslip(itemId: String, email: String, idempotencyKey: String): PayrollHttp {
         require(mobilePunchKey.matches(itemId)) { "payroll_item_id_invalid" }
         require(mobilePunchKey.matches(idempotencyKey)) { "payroll_key_invalid" }
-        return post("/api/mobile/v1/payroll/payslips/" + itemId + "/resend", withKey("{}", idempotencyKey))
+        // The recipient list travels with the key: the route refuses a resend that does not name the
+        // address it showed the person, so the screen's one address is the body's one address.
+        return post("/api/mobile/v1/payroll/payslips/" + itemId + "/resend",
+            withKey(resendBody(itemId, email), idempotencyKey))
     }
 
     override suspend fun act(runId: String, action: String, body: String, idempotencyKey: String): PayrollHttp {

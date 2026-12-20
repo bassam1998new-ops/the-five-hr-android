@@ -196,6 +196,10 @@
     <string name="payroll_lane_resend_sent">أُرسلت مرة أخرى</string>
     <string name="payroll_lane_resend_failed">تعذر إرسالها مرة أخرى.</string>
     <string name="payroll_lane_resend_question">إعادة إرسال قسيمة %1$s؟ الرابط السابق يتوقف.</string>
+    <string name="payroll_lane_resend_to">إلى %1$s</string>
+    <string name="payroll_lane_resend_checking">جارٍ التحقق من العنوان…</string>
+    <string name="payroll_lane_resend_no_address">لا يوجد بريد إلكتروني محفوظ لهذه القسيمة، فلا شيء يُرسل إليه.</string>
+    <string name="payroll_lane_resend_address_failed">تعذر قراءة العنوان، فلم يُرسل شيء.</string>
     <string name="payroll_lane_payslips_count">%1$d قسيمة</string>
     <string name="payroll_lane_payslips_hint">اضغط على قسيمة فشل إرسالها أو بلا بريد لإعادة إرسالها.</string>
 
