@@ -1,7 +1,9 @@
 package space.thefive.hr.ui.mobile
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import space.thefive.hr.mobile.Lane6AccountScreen
 import space.thefive.hr.mobile.MobileHome
+import space.thefive.hr.mobile.lane6Api
 import space.thefive.hr.mobile.MobileHttpResult
 import space.thefive.hr.mobile.MobileNotifications
 import space.thefive.hr.mobile.MobilePayroll
@@ -537,6 +539,7 @@ class MobileWalkthroughTest {
             idempotencyKey: String) = MobileHttpResult(404, "")
         override suspend fun setup() = MobileHttpResult(404, "")
         override suspend fun shifts() = MobileHttpResult(404, "")
+        override suspend fun previewShiftAssign(shiftId: String, body: String) = MobileHttpResult(404, "")
         override suspend fun workingDays() = MobileHttpResult(404, "")
         override suspend fun directory() = MobileHttpResult(404, "")
         override suspend fun savePlace(body: String) = MobileHttpResult(404, "")
