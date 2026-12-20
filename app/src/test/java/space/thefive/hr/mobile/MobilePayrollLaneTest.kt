@@ -292,6 +292,34 @@ class MobilePayrollLaneTest {
         assertNull(page.rows[1].emailedAt)
     }
 
+    // ── resending one payslip ────────────────────────────────────────────────────────────────
+    @Test fun aResendCarriesTheOneAddressItShowed() {
+        val json = JSONObject(resendBody("item-2", "ali@acme.test"))
+        val list = json.getJSONArray("recipients")
+        assertEquals(1, list.length())
+        assertEquals("item-2", list.getJSONObject(0).getString("itemId"))
+        assertEquals("ali@acme.test", list.getJSONObject(0).getString("email"))
+    }
+
+    @Test fun aResendWithoutAnAddressIsNeverSent() {
+        assertThrows(IllegalArgumentException::class.java) { resendBody("item-2", "") }
+        assertThrows(IllegalArgumentException::class.java) { resendBody("item-2", "   ") }
+        assertThrows(IllegalArgumentException::class.java) { resendBody("", "ali@acme.test") }
+    }
+
+    @Test fun theAddressOfferedForAPayslipIsTheOneTheRunListed() {
+        val body = """{"orgId":"$org","runId":"$runId","status":"paid",""" +
+            """"choices":["now"],"recipients":[""" +
+            """{"itemId":"item-1","employeeId":"e1","name":"Mona","email":"mona@acme.test",""" +
+            """"emailStatus":"sent","hasAddress":true},""" +
+            """{"itemId":"item-2","employeeId":"e2","name":"Ali","email":null,""" +
+            """"emailStatus":"skipped","hasAddress":false}]}"""
+        val release = PayrollLaneJson.release(body, org, runId)
+        assertEquals("mona@acme.test", release.addressFor("item-1"))
+        assertNull(release.addressFor("item-2"))
+        assertNull(release.addressFor("item-9"))
+    }
+
 
     // ── the release step ─────────────────────────────────────────────────────────────────────
     @Test fun aReleasePlanSaysWhoGetsTheEmailAndWhichChoicesAreOffered() {

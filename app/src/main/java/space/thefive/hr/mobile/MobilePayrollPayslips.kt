@@ -23,7 +23,17 @@ import space.thefive.hr.ui.theme.FiveHrTheme
  * its email went. Sending one again is offered where it can help — a payslip that failed, or has no
  * address on file yet — and it says first that the earlier link stops working, because that is what
  * the person at the other end will experience.
+ *
+ * A RESEND NAMES THE ADDRESS IT SHOWED. The server refuses a resend that does not carry the
+ * recipient list the person was shown, because that list is the only thing standing between a
+ * payslip and an address nobody reviewed. So the address comes from the run's own recipient list
+ * (`gateway.release`), the confirm draws that exact string, and the request carries that exact
+ * string back. When the run lists no address for the payslip, nothing is sent and the screen says so.
  */
+
+/** A resend waiting on a yes: the row, and the one address the dialog drew. The body is built from
+ *  this email, never from the row, so what is sent is what was read. */
+private data class PayslipResend(val row: PayslipAdminRow, val email: String)
 
 @Composable
 internal fun MobilePayrollPayslips(gateway: PayrollGateway, workplace: String,
@@ -35,7 +45,8 @@ internal fun MobilePayrollPayslips(gateway: PayrollGateway, workplace: String,
     var loading by remember(workplace) { mutableStateOf(true) }
     var error by remember(workplace) { mutableIntStateOf(0) }
     var reload by remember(workplace) { mutableIntStateOf(0) }
-    var asking by remember(workplace) { mutableStateOf<PayslipAdminRow?>(null) }
+    var asking by remember(workplace) { mutableStateOf<PayslipResend?>(null) }
+    var checking by remember(workplace) { mutableStateOf<String?>(null) }
     var sending by remember(workplace) { mutableStateOf<String?>(null) }
     var note by remember(workplace) { mutableIntStateOf(0) }
     val scroll = rememberScrollState()
@@ -66,14 +77,45 @@ internal fun MobilePayrollPayslips(gateway: PayrollGateway, workplace: String,
         }
     }
 
-    fun resend(row: PayslipAdminRow) {
+    // Tapping a payslip reads the run's recipient list first, so the address the person is asked
+    // about is one the server listed for this very item. No address, or a list that could not be
+    // read, means no resend: the screen says why instead of sending to a guess.
+    fun beginResend(row: PayslipAdminRow) {
+        if (checking != null || sending != null || asking != null) return
+        val id = runId
+        if (id == null) { note = R.string.payroll_lane_resend_address_failed; return }
+        checking = row.id
+        note = 0
+        scope.launch {
+            try {
+                val response = gateway.release(id)
+                when (response.status) {
+                    200 -> {
+                        val address = PayrollLaneJson.release(response.body, workplace, id).addressFor(row.id)
+                        if (address == null) note = R.string.payroll_lane_resend_no_address
+                        else asking = PayslipResend(row, address)
+                    }
+                    401 -> onSessionRejected()
+                    else -> note = R.string.payroll_lane_resend_address_failed
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                note = R.string.payroll_lane_resend_address_failed
+            } finally {
+                checking = null
+            }
+        }
+    }
+
+    fun resend(target: PayslipResend) {
         if (sending != null) return
-        sending = row.id
+        sending = target.row.id
         note = 0
         val key = UUID.randomUUID().toString()
         scope.launch {
             try {
-                val response = gateway.resendPayslip(row.id, key)
+                val response = gateway.resendPayslip(target.row.id, target.email, key)
                 when (response.status) {
                     200 -> { note = R.string.payroll_lane_resend_sent; reload++ }
                     401 -> onSessionRejected()
@@ -141,13 +183,17 @@ internal fun MobilePayrollPayslips(gateway: PayrollGateway, workplace: String,
                                             stringResource(R.string.payroll_lane_paid_on, shortDate(it.take(10)))
                                         },
                                         onClick = if (data.canManage && row.delivery != PayrollDelivery.Sent)
-                                            ({ asking = row }) else null,
+                                            ({ beginResend(row) }) else null,
                                         end = {
                                             Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
                                                 FiveHrStatusDot(stringResource(payrollDeliveryLabel(row.delivery)),
                                                     payrollDeliveryColour(row.delivery))
                                                 if (sending == row.id) {
                                                     Text(stringResource(R.string.payroll_lane_loading),
+                                                        style = FiveHrTheme.textStyles.small,
+                                                        color = FiveHrTheme.colors.textQuiet)
+                                                } else if (checking == row.id) {
+                                                    Text(stringResource(R.string.payroll_lane_resend_checking),
                                                         style = FiveHrTheme.textStyles.small,
                                                         color = FiveHrTheme.colors.textQuiet)
                                                 }
@@ -166,14 +212,28 @@ internal fun MobilePayrollPayslips(gateway: PayrollGateway, workplace: String,
         }
     }
 
-    asking?.let { row ->
-        FiveHrDangerConfirm(
-            title = stringResource(R.string.payroll_lane_resend),
-            question = stringResource(R.string.payroll_lane_resend_question, row.name),
-            confirmLabel = stringResource(R.string.payroll_lane_resend),
-            keepLabel = stringResource(R.string.payroll_lane_keep),
-            onKeep = { asking = null },
-            onConfirm = { asking = null; resend(row) })
+    // The yes. The address the request will name is on the screen in full, above the two buttons,
+    // so nobody confirms a destination they have not read.
+    asking?.let { target ->
+        FiveHrAlertDialog(
+            onDismissRequest = { asking = null },
+            title = { Text(stringResource(R.string.payroll_lane_resend)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.payroll_lane_resend_question, target.row.name))
+                    Text(stringResource(R.string.payroll_lane_resend_to, target.email),
+                        style = FiveHrTheme.textStyles.itemTitle,
+                        modifier = Modifier.testTag("payroll-resend-address"))
+                }
+            },
+            dismissButton = {
+                FiveHrSafeConfirmButton(stringResource(R.string.payroll_lane_keep),
+                    onClick = { asking = null })
+            },
+            confirmButton = {
+                FiveHrDangerAction(stringResource(R.string.payroll_lane_resend),
+                    { asking = null; resend(target) })
+            })
     }
 }
 
