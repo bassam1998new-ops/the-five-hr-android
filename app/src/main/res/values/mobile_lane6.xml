@@ -51,7 +51,6 @@
     <string name="lane6_chat_new_channel">New channel</string>
     <string name="lane6_chat_channel_name">Channel name</string>
     <string name="lane6_chat_create">Create channel</string>
-    <string name="lane6_chat_channel_exists">A channel with that name already exists.</string>
     <string name="lane6_chat_admin_denied">Only an owner or admin can change the team.</string>
     <string name="lane6_chat_admin_read_only">You can read the team. Only an owner or admin can change it.</string>
     <string name="lane6_chat_admin_group">Teams</string>
@@ -236,4 +235,5 @@
     <string name="lane6_admin_support_message">What happened</string>
     <string name="lane6_admin_support_send">Send</string>
     <string name="lane6_admin_support_hint">A subject and a few lines about what happened are enough.</string>
+    <string name="lane6_chat_channel_invalid">That name cannot be used: it is either taken or it does not meet the rule.</string>
 </resources>

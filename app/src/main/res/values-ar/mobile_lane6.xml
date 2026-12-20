@@ -50,7 +50,6 @@
     <string name="lane6_chat_new_channel">قناة جديدة</string>
     <string name="lane6_chat_channel_name">اسم القناة</string>
     <string name="lane6_chat_create">إنشاء قناة</string>
-    <string name="lane6_chat_channel_exists">توجد قناة بهذا الاسم بالفعل.</string>
     <string name="lane6_chat_admin_denied">المالك أو المدير فقط يمكنه تعديل الفريق.</string>
     <string name="lane6_chat_admin_read_only">يمكنك قراءة الفريق. المالك أو المدير فقط يمكنه تعديله.</string>
     <string name="lane6_chat_admin_group">الفريق</string>
@@ -231,4 +230,5 @@
     <string name="lane6_admin_support_message">ما حدث</string>
     <string name="lane6_admin_support_send">إرسال</string>
     <string name="lane6_admin_support_hint">عنوان وسطور قليلة عمّا حدث تكفي.</string>
+    <string name="lane6_chat_channel_invalid">لا يمكن استخدام هذا الاسم: إما أنه مستخدم أو لا يحقق الشرط.</string>
 </resources>
