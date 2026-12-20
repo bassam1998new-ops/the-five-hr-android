@@ -6,7 +6,9 @@ import space.thefive.hr.mobile.MobileHome
 import space.thefive.hr.mobile.MobileHttpResult
 import space.thefive.hr.mobile.MobileNotifications
 import space.thefive.hr.mobile.MobilePayroll
+import space.thefive.hr.mobile.MobilePersonRecord
 import space.thefive.hr.mobile.MobileRequestsHost
+import space.thefive.hr.mobile.peopleDocsApi
 import space.thefive.hr.mobile.RequestsRoute
 import space.thefive.hr.mobile.MobileProfile
 import space.thefive.hr.mobile.MeTransport
@@ -31,6 +33,7 @@ import org.junit.Test
 class MobileWalkthroughTest {
     @get:Rule val compose = createComposeRule()
     private val org = "11111111-2222-4333-8444-555555555555"
+    private val personId = "33333333-2222-4333-8444-555555555555"
 
     private fun session(): MobileSession {
         val auth = object : NativeAuth {
@@ -52,6 +55,7 @@ class MobileWalkthroughTest {
             override suspend fun call(access: String, workplace: String, path: String, method: String,
                 body: String?, idempotencyKey: String?): MobileHttpResult =
                 if (path.startsWith("/api/mobile/v1/requests")) MobileHttpResult(200, requestsQueue())
+                else if (path.contains("/record")) MobileHttpResult(200, personRecord())
                 else MobileHttpResult(404, "")
             override suspend fun payslips(access: String, workplace: String) = MobileHttpResult(200, payslips())
             override suspend fun profile(access: String, workplace: String) = MobileHttpResult(200, profile())
@@ -84,6 +88,19 @@ class MobileWalkthroughTest {
             .put(JSONObject().put("kind", "attendance").put("id", "ar-1").put("status", "pending")
                 .put("title", "Correction").put("detail", "Missing check-out").put("mine", false)
                 .put("person", "Ali").put("raisedAt", "2026-12-17T09:00:00Z")))
+        .toString()
+
+    /** One person, as the record route sends it: every field the screen knows, absent ones null. */
+    private fun personRecord(): String = JSONObject().put("orgId", org)
+        .put("item", JSONObject()
+            .put("id", personId).put("name", "Mona Adel").put("position", "Designer")
+            .put("department", "Design").put("branch", "Cairo").put("status", "active")
+            .put("email", "mona@example.invalid").put("phone", "+201000000000")
+            .put("nationalId", JSONObject.NULL).put("code", "EMP-104")
+            .put("managerId", JSONObject.NULL).put("managerName", "Hassan")
+            .put("startDate", "2024-01-01").put("endDate", JSONObject.NULL)
+            .put("paymentMethod", JSONObject.NULL).put("account", JSONObject.NULL)
+            .put("canEdit", true).put("canEndEmployment", true))
         .toString()
 
     private fun me() = JSONObject().put("orgId", org).put("workplace", org)
@@ -154,6 +171,14 @@ class MobileWalkthroughTest {
         val session = session()
         shot("07-requests") {
             MobileRequestsHost(session, org, "fixture-user", RequestsRoute.Queue(), onBack = {},
+                onSessionRejected = {})
+        }
+    }
+
+    @Test fun personRecordScreen() {
+        val session = session()
+        shot("08-person") {
+            MobilePersonRecord(peopleDocsApi(session), org, "fixture-user", personId, onBack = {},
                 onSessionRejected = {})
         }
     }
