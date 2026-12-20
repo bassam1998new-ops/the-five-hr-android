@@ -209,8 +209,10 @@ internal fun MobileHome(verified: VerifiedHome, session: MobileSession, arabic: 
                     start = { FiveGlyph("payroll") })
             }
             // The company's own pages: settings, billing, reports, audit, imports. The hub used to
-            // be reachable only from Billing, so an owner never found it.
-            if (verified.role in setOf("owner", "admin")) {
+            // be reachable only from Billing, so an owner never found it. Gated on the settings
+            // capability the session carries, never on a role name: a grant can exist without the
+            // name, and a name does not prove the grant.
+            if (HomeSection.Settings in verified.sections) {
                 FiveHrGroupRow(stringResource(R.string.mobile_admin_row),
                     stringResource(R.string.mobile_admin_row_section), onClick = onAdmin,
                     start = { FiveGlyph("settings") })
