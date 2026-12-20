@@ -28,15 +28,12 @@ import space.thefive.hr.ui.theme.FiveHrTheme
 internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val apiBase = BuildConfig.FIVEHR_API_BASE_URL
-    var config by remember {
-        mutableStateOf(runCatching { MobileConfig.parse(apiBase,
-            BuildConfig.FIVEHR_SUPABASE_URL, BuildConfig.FIVEHR_SUPABASE_ANON_KEY) }.getOrNull())
-    }
-    var readingConfig by remember { mutableStateOf(config == null && apiBase.isNotBlank()) }
-    // A build that names only its API asks that API where to sign in, rather than carrying a
-    // project URL and a public key inside the file.
+    // A build names only its API, and the API answers where to sign in: no project URL and
+    // no key is compiled into the app.
+    var config by remember { mutableStateOf<MobileConfig?>(null) }
+    var readingConfig by remember { mutableStateOf(apiBase.isNotBlank()) }
     LaunchedEffect(apiBase) {
-        if (config == null && apiBase.isNotBlank()) {
+        if (apiBase.isNotBlank()) {
             config = runCatching { withContext(Dispatchers.IO) { fetchMobileConfig(apiBase) } }.getOrNull()
         }
         readingConfig = false
@@ -152,6 +149,12 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                 message = R.string.mobile_unavailable
             } finally { busy = false }
         }
+    }
+
+    // A build the API no longer accepts stops here, before it can show a screen of failures.
+    if (UpdateGate.required || (config?.minSupportedVersion ?: 0) > BuildConfig.VERSION_CODE) {
+        MobileUpdateRequired(AppVersion.updateUrl(config?.updateUrl))
+        return
     }
 
     if (home != null && !busy) {
@@ -428,4 +431,24 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                 finally { busy = false }
             }
         })
+}
+
+/** The one screen a too-old build can show: why it stopped and where to get the new one. */
+@Composable
+private fun MobileUpdateRequired(updateUrl: String) {
+    val context = LocalContext.current
+    Column(
+        Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(stringResource(R.string.mobile_update_title), style = FiveHrTheme.textStyles.screenTitle)
+        Spacer(Modifier.height(12.dp))
+        Text(stringResource(R.string.mobile_update_detail), style = FiveHrTheme.textStyles.small)
+        Spacer(Modifier.height(24.dp))
+        FivePrimaryButton(stringResource(R.string.mobile_update_action), {
+            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                android.net.Uri.parse(updateUrl))) }
+        })
+    }
 }

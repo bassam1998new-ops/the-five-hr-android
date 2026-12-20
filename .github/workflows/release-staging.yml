@@ -42,20 +42,22 @@ jobs:
           fi
       - name: Build the staging APK
         env:
-          FIVEHR_API_BASE_URL: https://staging.thefive.space
           FIVEHR_KEYSTORE_PASSWORD: ${{ secrets.FIVEHR_KEYSTORE_PASSWORD }}
           FIVEHR_KEY_ALIAS: ${{ secrets.FIVEHR_KEY_ALIAS }}
           FIVEHR_KEY_PASSWORD: ${{ secrets.FIVEHR_KEY_PASSWORD }}
         run: |
+          # The staging flavor, which has its own package (space.thefive.hr.staging) and can
+          # never replace a production install. The staging API address is compiled into the
+          # flavor, not passed in from here.
           # A release build signed with the owner's key when the secrets exist; otherwise the
           # debug-signed build, which installs the same way and says so in the notes.
           if [ -n "${FIVEHR_KEYSTORE_FILE:-}" ]; then
-            ./gradlew --no-daemon assembleRelease
-            echo "APK=app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_ENV"
+            ./gradlew --no-daemon assembleStagingRelease
+            echo "APK=app/build/outputs/apk/staging/release/app-staging-release.apk" >> "$GITHUB_ENV"
             echo "KIND=release-signed" >> "$GITHUB_ENV"
           else
-            ./gradlew --no-daemon assembleDebug
-            echo "APK=app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_ENV"
+            ./gradlew --no-daemon assembleStagingDebug
+            echo "APK=app/build/outputs/apk/staging/debug/app-staging-debug.apk" >> "$GITHUB_ENV"
             echo "KIND=debug-signed" >> "$GITHUB_ENV"
           fi
       - name: Publish the release
@@ -74,6 +76,7 @@ jobs:
             echo
             echo "Talks to https://staging.thefive.space only. It never touches production or the live site."
             echo "Sign in with a staging account. Nothing here is real data."
+            echo "Installs beside the production app: this is a separate package (space.thefive.hr.staging)."
             echo
             echo "Build: $GITHUB_SHA ($KIND)"
             if [ -n "$NOTES" ]; then echo; echo "$NOTES"; fi

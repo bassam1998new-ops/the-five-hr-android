@@ -1,0 +1,9 @@
+<resources>
+    <!-- The staging build says out loud that it is not production. These strings exist only
+         in this flavor, so they can never reach the production APK. -->
+    <string name="mobile_config_error">Staging configuration unavailable</string>
+    <string name="mobile_config_detail">Contact the staging administrator. Sign-in is disabled.</string>
+    <string name="mobile_connecting">Connecting to staging&#8230;</string>
+    <string name="mobile_staging">Staging test accounts only</string>
+    <string name="mobile_access_denied">Access was not verified. Complete any required account or security steps on the staging website.</string>
+</resources>

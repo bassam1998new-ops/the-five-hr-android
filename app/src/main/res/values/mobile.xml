@@ -1,9 +1,11 @@
 <resources>
-    <string name="mobile_config_error">Staging configuration unavailable</string>
-    <string name="mobile_config_detail">Contact the staging administrator. Sign-in is disabled.</string>
-    <string name="mobile_connecting">Connecting to staging&#8230;</string>
-    <string name="mobile_staging">Staging test accounts only</string>
-    <string name="mobile_access_denied">Access was not verified. Complete any required account or security steps on the staging website.</string>
+    <!-- Neutral wording: these strings ship in the production build. The staging flavor
+         overrides the four that name the test environment in app/src/staging/res. -->
+    <string name="mobile_config_error">Configuration unavailable</string>
+    <string name="mobile_config_detail">Contact your administrator. Sign-in is disabled.</string>
+    <string name="mobile_connecting">Connecting&#8230;</string>
+    <string name="mobile_staging">Sign in with your work account</string>
+    <string name="mobile_access_denied">Access was not verified. Complete any required account or security steps on the website.</string>
     <string name="mobile_rate_limited">Too many requests. Try again later.</string>
     <string name="mobile_signin_error">Could not sign in. Check your credentials or connection.</string>
     <string name="mobile_unavailable">Could not verify the workspace. Try again.</string>
@@ -14,4 +16,7 @@
     <string name="mobile_revocation_unknown">Signed out on this device. Remote session revocation could not be confirmed.</string>
     <string name="mobile_email_invalid">Enter a valid email address.</string>
     <string name="mobile_password_required">Enter your password.</string>
+    <string name="mobile_update_title">Update required</string>
+    <string name="mobile_update_detail">This version of The Five HR is no longer supported. Update the app to keep using it.</string>
+    <string name="mobile_update_action">Update now</string>
 </resources>

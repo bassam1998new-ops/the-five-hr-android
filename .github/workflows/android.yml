@@ -23,7 +23,7 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
       - name: Build, unit tests, lint
-        run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest testDebugUnitTest lintDebug
+        run: ./gradlew --no-daemon assembleStagingDebug assembleStagingDebugAndroidTest testStagingDebugUnitTest lintStagingDebug
       - name: Upload reports on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -65,9 +65,9 @@ jobs:
           # failing assertion fails the job instead of hiding behind a backgrounded run.
           script: >-
             set -e;
-            ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest -PfivehrLocalPreview=true;
-            adb -s emulator-5554 install -r -t app/build/outputs/apk/debug/app-debug.apk;
-            adb -s emulator-5554 install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk;
+            ./gradlew --no-daemon assembleStagingDebug assembleStagingDebugAndroidTest -PfivehrLocalPreview=true;
+            adb -s emulator-5554 install -r -t app/build/outputs/apk/staging/debug/app-staging-debug.apk;
+            adb -s emulator-5554 install -r -t app/build/outputs/apk/androidTest/staging/debug/app-staging-debug-androidTest.apk;
             COMPONENT=$(adb -s emulator-5554 shell pm list instrumentation | tr -d '\r' | awk '/space.thefive.hr/ {sub(/^instrumentation:/,"",$1); print $1}' | head -1);
             echo "runner: $COMPONENT";
             adb -s emulator-5554 shell am instrument -w -e class space.thefive.hr.ui.mobile.MobileWalkthroughTest,space.thefive.hr.ui.mobile.MobilePayrollRefusalTest -e uiLocale ${{ matrix.locale }} "$COMPONENT" > /tmp/instrument-${{ matrix.locale }}.txt 2>&1 || true;
