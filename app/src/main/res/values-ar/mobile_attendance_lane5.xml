@@ -262,4 +262,8 @@
     <string name="att2_shift_expired">انتهت صلاحية هذه المعاينة. راجعها مرة أخرى.</string>
     <string name="att2_shift_preview_failed">تعذّرت قراءة المعاينة. حاول مرة أخرى.</string>
     <string name="att2_spot_label_needed">أعطِ الموقع اسمًا قبل تشغيله.</string>
+    <string name="att2_shift_affected">يتغير %1$s من %2$s أشخاص بهذا</string>
+    <string name="att2_shift_hold_schedule">بعض هؤلاء لديهم جدول محدد يدويًا.</string>
+    <string name="att2_shift_hold_payroll">رواتب هذه الفترة مقفلة.</string>
+    <string name="att2_shift_hold_leave">بعض هؤلاء في إجازة.</string>
 </resources>
