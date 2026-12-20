@@ -1,0 +1,73 @@
+name: Production bundle
+# Manual only, like the other workflows: nothing runs on push.
+# This produces the file that goes to the Play Console. It does not upload anything:
+# the AAB is a workflow artifact the owner downloads and uploads to Play.
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: "What changed in this build"
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: production-bundle
+  cancel-in-progress: false
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: No service keys in the app
+        run: |
+          if git grep -I -q -E 'service_role|sb_secret' -- . ':!.github/workflows/'; then echo "Credential policy failed" >&2; exit 1; fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      # A Play upload must be signed with the upload key. These four secrets are required:
+      # the job stops here rather than producing an unsigned bundle nobody can upload.
+      - name: Unpack the upload key
+        env:
+          FIVEHR_KEYSTORE_BASE64: ${{ secrets.FIVEHR_KEYSTORE_BASE64 }}
+          FIVEHR_KEYSTORE_PASSWORD: ${{ secrets.FIVEHR_KEYSTORE_PASSWORD }}
+          FIVEHR_KEY_ALIAS: ${{ secrets.FIVEHR_KEY_ALIAS }}
+          FIVEHR_KEY_PASSWORD: ${{ secrets.FIVEHR_KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$FIVEHR_KEYSTORE_BASE64" ] || missing="$missing FIVEHR_KEYSTORE_BASE64"
+          [ -n "$FIVEHR_KEYSTORE_PASSWORD" ] || missing="$missing FIVEHR_KEYSTORE_PASSWORD"
+          [ -n "$FIVEHR_KEY_ALIAS" ] || missing="$missing FIVEHR_KEY_ALIAS"
+          [ -n "$FIVEHR_KEY_PASSWORD" ] || missing="$missing FIVEHR_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "Missing repository secrets:$missing" >&2
+            echo "See docs/RELEASE-SIGNING.md for how to make them." >&2
+            exit 1
+          fi
+          echo "$FIVEHR_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "FIVEHR_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+      - name: Build the production AAB
+        env:
+          FIVEHR_KEYSTORE_PASSWORD: ${{ secrets.FIVEHR_KEYSTORE_PASSWORD }}
+          FIVEHR_KEY_ALIAS: ${{ secrets.FIVEHR_KEY_ALIAS }}
+          FIVEHR_KEY_PASSWORD: ${{ secrets.FIVEHR_KEY_PASSWORD }}
+        run: |
+          ./gradlew --no-daemon bundleProductionRelease
+          AAB=app/build/outputs/bundle/productionRelease/app-production-release.aab
+          test -f "$AAB"
+          echo "AAB=$AAB" >> "$GITHUB_ENV"
+      - name: Show what will be uploaded
+        run: |
+          # versionCode and versionName come from version.properties; Play rejects a code it
+          # has already seen, so print both before anyone uploads.
+          grep -E '^version' version.properties
+          ls -l "$AAB"
+          sha256sum "$AAB"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: the-five-hr-production-aab
+          path: ${{ env.AAB }}
+          if-no-files-found: error
+          retention-days: 30

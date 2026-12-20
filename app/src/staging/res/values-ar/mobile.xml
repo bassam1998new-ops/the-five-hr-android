@@ -1,0 +1,7 @@
+<resources>
+    <string name="mobile_config_error">إعدادات البيئة التجريبية غير متاحة</string>
+    <string name="mobile_config_detail">تواصل مع مسؤول البيئة التجريبية. تسجيل الدخول غير متاح.</string>
+    <string name="mobile_connecting">جارٍ الاتصال بالبيئة التجريبية&#8230;</string>
+    <string name="mobile_staging">حسابات الاختبار التجريبية فقط</string>
+    <string name="mobile_access_denied">لم يتم التحقق من الوصول. أكمل خطوات الحساب أو الأمان المطلوبة على موقع البيئة التجريبية.</string>
+</resources>

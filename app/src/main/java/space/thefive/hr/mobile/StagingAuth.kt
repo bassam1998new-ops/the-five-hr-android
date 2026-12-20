@@ -77,6 +77,8 @@ internal class StagingAuth(private val config: MobileConfig) : NativeAuth {
             val connection = URL(config.auth + "/auth/v1" + path).openConnection() as HttpURLConnection
             try {
                 connection.instanceFollowRedirects = false
+                // Every request names the build that made it, so errors group by build.
+                connection.setRequestProperty("X-App-Version", AppVersion.header)
                 connection.connectTimeout = 12000
                 connection.readTimeout = 15000
                 connection.requestMethod = method
@@ -200,6 +202,8 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
             val connection = URL(config.api + path).openConnection() as HttpURLConnection
             try {
                 connection.instanceFollowRedirects = false
+                // Every request names the build that made it, so errors group by build.
+                connection.setRequestProperty("X-App-Version", AppVersion.header)
                 connection.connectTimeout = 12000
                 connection.readTimeout = 30000
                 connection.requestMethod = "GET"
@@ -229,6 +233,8 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
         val connection = URL(config.api + "/api/ai/stream").openConnection() as HttpURLConnection
         try {
             connection.instanceFollowRedirects = false
+            // Every request names the build that made it, so errors group by build.
+            connection.setRequestProperty("X-App-Version", AppVersion.header)
             connection.connectTimeout = 12000
             connection.readTimeout = 180000
             connection.requestMethod = "POST"
@@ -320,6 +326,8 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
             val connection = URL(config.api + path).openConnection() as HttpURLConnection
             try {
                 connection.instanceFollowRedirects = false
+                // Every request names the build that made it, so errors group by build.
+                connection.setRequestProperty("X-App-Version", AppVersion.header)
                 connection.connectTimeout = 15000
                 connection.readTimeout = 60000
                 connection.requestMethod = "POST"
@@ -368,6 +376,8 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
             val connection = URL(config.api + path).openConnection() as HttpURLConnection
             try {
                 connection.instanceFollowRedirects = false
+                // Every request names the build that made it, so errors group by build.
+                connection.setRequestProperty("X-App-Version", AppVersion.header)
                 connection.connectTimeout = 15000
                 connection.readTimeout = 60000
                 connection.requestMethod = "POST"
@@ -411,6 +421,8 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
             val connection = URL(config.api + path).openConnection() as HttpURLConnection
             try {
                 connection.instanceFollowRedirects = false
+                // Every request names the build that made it, so errors group by build.
+                connection.setRequestProperty("X-App-Version", AppVersion.header)
                 connection.connectTimeout = 12000
                 connection.readTimeout = 30000
                 connection.requestMethod = "GET"
@@ -444,6 +456,8 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
         val connection = URL(config.api + path).openConnection() as HttpURLConnection
         run {
             connection.instanceFollowRedirects = false
+            // Every request names the build that made it, so errors group by build.
+            connection.setRequestProperty("X-App-Version", AppVersion.header)
             connection.connectTimeout = 12000
             connection.readTimeout = 15000
             connection.requestMethod = method

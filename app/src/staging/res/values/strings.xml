@@ -1,0 +1,4 @@
+<resources>
+    <!-- Two builds on one phone need two names on the launcher. -->
+    <string name="app_name">The Five HR staging</string>
+</resources>

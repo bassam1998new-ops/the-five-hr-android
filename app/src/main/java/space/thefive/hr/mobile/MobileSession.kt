@@ -5,10 +5,31 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import space.thefive.hr.BuildConfig
 
-class MobileConfig private constructor(val api: String, val auth: String, val publicKey: String) {
+/** The one API host and the one auth host a build may talk to, fixed at compile time.
+ *
+ * The product flavor picks the pair, so a staging build can never be pointed at production
+ * and a production build can never be pointed at staging by a stray environment variable.
+ */
+data class MobileHosts(val apiHost: String, val authHost: String) {
     companion object {
-        fun parse(api: String, auth: String, publicKey: String): MobileConfig {
+        val current = MobileHosts(BuildConfig.FIVEHR_API_HOST, BuildConfig.FIVEHR_AUTH_HOST)
+    }
+}
+
+class MobileConfig private constructor(
+    val api: String,
+    val auth: String,
+    val publicKey: String,
+    /** The lowest versionCode the API still accepts; 0 when the server did not say. */
+    val minSupportedVersion: Int,
+    /** Where to send a too-old build; null means the store listing for this package. */
+    val updateUrl: String?,
+) {
+    companion object {
+        fun parse(api: String, auth: String, publicKey: String, hosts: MobileHosts = MobileHosts.current,
+            minSupportedVersion: Int = 0, updateUrl: String? = null): MobileConfig {
             fun verified(value: String, expected: String): String {
                 val uri = URI(value.trim())
                 require(uri.scheme == "https" && uri.host == expected && uri.port == -1 &&
@@ -20,8 +41,11 @@ class MobileConfig private constructor(val api: String, val auth: String, val pu
             // Accept only a publishable key or a legacy JWT whose declared role is anon.
             // This is a local config sanity check, not a credential verification boundary.
             require(publicKey.startsWith("sb_publishable_") || legacyAnon(publicKey))
-            return MobileConfig(verified(api, "staging.thefive.space"),
-                verified(auth, "supabase-staging.preview.thefive.space"), publicKey)
+            val link = updateUrl?.trim()?.takeIf { it.isNotEmpty() }?.also {
+                require(URI(it).scheme == "https") { "update_url" }
+            }
+            return MobileConfig(verified(api, hosts.apiHost), verified(auth, hosts.authHost), publicKey,
+                minSupportedVersion.coerceAtLeast(0), link)
         }
         private fun legacyAnon(key: String): Boolean = runCatching {
             val parts = key.split(".")
@@ -247,6 +271,7 @@ internal class MobileSession(
         val start = lock.withLock { Triple(tokens ?: error("signed_out"), epoch, workplace) }
         val status = transport.dinaStream(start.first.access, checkNotNull(start.third), body, onEvent)
         lock.withLock {
+            if (status == 426) UpdateGate.required = true
             if (status == 401) clearLocked()
         }
         return status
@@ -368,6 +393,8 @@ internal class MobileSession(
         } else result
         return lock.withLock {
             check(epoch == start.second && workplace == start.third)
+            // The server refused this build, not this person: stop at the update screen.
+            if (final.status == 426) UpdateGate.required = true
             if (final.status == 401) clearLocked()
             final
         }
@@ -388,6 +415,8 @@ internal class MobileSession(
         } else result
         return lock.withLock {
             check(epoch == start.second && workplace == start.third)
+            // The server refused this build, not this person: stop at the update screen.
+            if (final.status == 426) UpdateGate.required = true
             if (final.status == 401) clearLocked()
             final
         }

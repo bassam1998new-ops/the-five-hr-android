@@ -149,11 +149,46 @@ class MobileSessionTest {
         val key = "sb_publishable_fixture"
         val api = "https://staging.thefive.space"
         val auth = "https://supabase-staging.preview.thefive.space"
-        assertTrue(runCatching { MobileConfig.parse("", auth, key) }.isFailure)
-        assertTrue(runCatching { MobileConfig.parse(api, auth, "") }.isFailure)
-        assertTrue(runCatching { MobileConfig.parse("http://staging.thefive.space", auth, key) }.isFailure)
-        assertTrue(runCatching { MobileConfig.parse(api, "http://supabase-staging.preview.thefive.space", key) }.isFailure)
-        assertTrue(runCatching { MobileConfig.parse("https://thefive.space", auth, key) }.isFailure)
-        assertEquals(api, MobileConfig.parse(api, auth, key).api)
+        val hosts = MobileHosts("staging.thefive.space", "supabase-staging.preview.thefive.space")
+        assertTrue(runCatching { MobileConfig.parse("", auth, key, hosts) }.isFailure)
+        assertTrue(runCatching { MobileConfig.parse(api, auth, "", hosts) }.isFailure)
+        assertTrue(runCatching { MobileConfig.parse("http://staging.thefive.space", auth, key, hosts) }.isFailure)
+        assertTrue(runCatching { MobileConfig.parse(api, "http://supabase-staging.preview.thefive.space", key, hosts) }.isFailure)
+        assertTrue(runCatching { MobileConfig.parse("https://thefive.space", auth, key, hosts) }.isFailure)
+        assertEquals(api, MobileConfig.parse(api, auth, key, hosts).api)
+    }
+
+    /** The flavor picks the hosts, so a build pointed at another environment fails closed. */
+    @Test fun anotherEnvironmentsHostsAreRefused() {
+        val key = "sb_publishable_fixture"
+        val production = MobileHosts("hr.thefive.space", "voszttqkdosyqqdfgvnu.supabase.co")
+        val stagingApi = "https://staging.thefive.space"
+        val stagingAuth = "https://supabase-staging.preview.thefive.space"
+        assertTrue(runCatching { MobileConfig.parse(stagingApi, stagingAuth, key, production) }.isFailure)
+        assertTrue(runCatching {
+            MobileConfig.parse("https://hr.thefive.space", stagingAuth, key, production)
+        }.isFailure)
+        val productionConfig = MobileConfig.parse("https://hr.thefive.space",
+            "https://voszttqkdosyqqdfgvnu.supabase.co", key, production)
+        assertEquals("https://hr.thefive.space", productionConfig.api)
+        assertEquals("https://voszttqkdosyqqdfgvnu.supabase.co", productionConfig.auth)
+    }
+
+    @Test fun theServerCanRaiseTheMinimumBuild() {
+        val key = "sb_publishable_fixture"
+        val hosts = MobileHosts("staging.thefive.space", "supabase-staging.preview.thefive.space")
+        val config = MobileConfig.parse("https://staging.thefive.space",
+            "https://supabase-staging.preview.thefive.space", key, hosts,
+            minSupportedVersion = 7, updateUrl = "https://play.google.com/store/apps/details?id=space.thefive.hr")
+        assertEquals(7, config.minSupportedVersion)
+        assertEquals("https://play.google.com/store/apps/details?id=space.thefive.hr", config.updateUrl)
+        assertEquals(0, MobileConfig.parse("https://staging.thefive.space",
+            "https://supabase-staging.preview.thefive.space", key, hosts).minSupportedVersion)
+        // An update link that is not https is refused rather than opened.
+        assertTrue(runCatching {
+            MobileConfig.parse("https://staging.thefive.space",
+                "https://supabase-staging.preview.thefive.space", key, hosts,
+                updateUrl = "http://evil.example/app.apk")
+        }.isFailure)
     }
 }
