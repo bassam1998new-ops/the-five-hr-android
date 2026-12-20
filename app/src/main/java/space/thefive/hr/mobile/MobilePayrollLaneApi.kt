@@ -22,6 +22,7 @@ internal interface PayrollGateway {
     suspend fun history(page: Int): PayrollHttp
     suspend fun employees(page: Int): PayrollHttp
     suspend fun employee(id: String): PayrollHttp
+    suspend fun release(runId: String): PayrollHttp
     suspend fun settings(): PayrollHttp
     suspend fun saveSettings(body: String, idempotencyKey: String): PayrollHttp
     suspend fun payslips(runId: String?): PayrollHttp
@@ -82,6 +83,11 @@ internal class SessionPayrollGateway(private val session: MobileSession) : Payro
     override suspend fun employee(id: String): PayrollHttp {
         require(mobilePunchKey.matches(id)) { "payroll_employee_id_invalid" }
         return get("/api/mobile/v1/payroll/employees/" + id)
+    }
+
+    override suspend fun release(runId: String): PayrollHttp {
+        require(mobilePunchKey.matches(runId)) { "payroll_run_id_invalid" }
+        return get("/api/mobile/v1/payroll/runs/" + runId + "/release")
     }
 
     override suspend fun settings(): PayrollHttp = get("/api/mobile/v1/payroll/settings")

@@ -214,4 +214,22 @@
     <string name="payroll_lane_help_link_body">The link in the payslip email works for a limited time and stops when a newer payslip is sent. The copy here on the phone does not expire.</string>
     <string name="payroll_lane_help_pdf_title">Saving your payslip</string>
     <string name="payroll_lane_help_pdf_body">Open the payslip and choose the PDF. The file is saved on this phone, so you can keep it or send it on yourself.</string>
+    <!-- the release step before an approval -->
+    <string name="payroll_lane_release_title">Approve and release payslips</string>
+    <string name="payroll_lane_release_intro">Choose when the payslips go out.</string>
+    <string name="payroll_lane_release_who">Who gets emailed</string>
+    <string name="payroll_lane_release_none">No one on this run has an address on file.</string>
+    <string name="payroll_lane_release_missing">%1$d people have no address and will not be emailed.</string>
+    <string name="payroll_lane_release_now">Send now</string>
+    <string name="payroll_lane_release_scheduled">On a date</string>
+    <string name="payroll_lane_release_remind">Remind me later</string>
+    <string name="payroll_lane_release_pick">Choose the day</string>
+    <string name="payroll_lane_release_date">Payslips go out on %1$s</string>
+    <string name="payroll_lane_release_approve_now">Approve and send now</string>
+    <string name="payroll_lane_release_approve_scheduled">Approve and schedule</string>
+    <string name="payroll_lane_release_approve_remind">Approve, send later</string>
+    <string name="payroll_lane_release_no_schedule">Scheduling is off for this workspace. Send now, or be reminded later.</string>
+    <string name="payroll_lane_release_failed">The release plan could not be read.</string>
+    <string name="payroll_lane_release_due_missing">Pick the day the payslips go out.</string>
+    <string name="payroll_lane_release_not_reviewed">The run has to be marked reviewed before the payslips can be released.</string>
 </resources>

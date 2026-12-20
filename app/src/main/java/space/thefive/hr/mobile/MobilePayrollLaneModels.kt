@@ -516,6 +516,45 @@ internal object PayrollLaneJson {
         )
     }
 
+
+    fun release(body: String, workplace: String, expectedRunId: String): PayrollRelease {
+        val json = JSONObject(body)
+        require(payrollOrgOf(json) == workplace) { "payroll_org_mismatch" }
+        val id = payrollText(json, "runId") ?: error("payroll_run_missing")
+        require(id == expectedRunId) { "payroll_run_mismatch" }
+        val plan = json.optJSONObject("plan")
+        val offered = json.optJSONArray("choices")?.let { list ->
+            (0 until list.length()).mapNotNull { list.optString(it).takeIf(String::isNotBlank) }
+        }
+        val recipients = json.optJSONArray("recipients")?.let { list ->
+            require(list.length() <= 2000)
+            (0 until list.length()).mapNotNull { index ->
+                val row = list.optJSONObject(index) ?: return@mapNotNull null
+                val itemId = payrollText(row, "itemId") ?: return@mapNotNull null
+                val email = payrollText(row, "email")
+                PayrollReleaseRecipient(
+                    itemId = itemId,
+                    employeeId = payrollText(row, "employeeId"),
+                    name = payrollText(row, "name") ?: "",
+                    email = email,
+                    delivery = PayrollDelivery.parse(payrollText(row, "emailStatus")),
+                    hasAddress = row.optBoolean("hasAddress", !email.isNullOrBlank()),
+                )
+            }
+        } ?: emptyList()
+        return PayrollRelease(
+            runId = id,
+            status = PayrollRunStatus.parse(payrollText(json, "status")) ?: PayrollRunStatus.Reviewed,
+            choices = PayrollReleaseChoice.offered(offered),
+            scheduleAccess = json.optBoolean("scheduleAccess", false),
+            choice = plan?.let { PayrollReleaseChoice.parse(payrollText(it, "choice")) },
+            planState = plan?.let { payrollText(it, "state") },
+            dueAt = plan?.let { payrollText(it, "dueAt") },
+            releasedAt = plan?.let { payrollText(it, "releasedAt") },
+            recipients = recipients,
+        )
+    }
+
     fun settings(body: String, workplace: String): PayrollSettings {
         val json = JSONObject(body)
         require(payrollOrgOf(json) == workplace) { "payroll_org_mismatch" }
@@ -575,6 +614,77 @@ internal object PayrollLaneJson {
             canManage = json.optBoolean("canManage", false),
         )
     }
+}
+
+
+/* ─── the release step before an approval ───────────────────────────────────────────────────────
+ * Approving a run is not only "yes": the web asks when the payslips go out, and who receives them.
+ * The phone asks the same question in the same order, and sends the answer with the approval, so a
+ * run is never approved on the phone with the release left to chance.
+ */
+
+internal enum class PayrollReleaseChoice(val wire: String) {
+    Now("now"), Scheduled("scheduled"), Remind("remind");
+
+    companion object {
+        fun parse(raw: String?): PayrollReleaseChoice? = when (raw) {
+            "now" -> Now
+            "scheduled" -> Scheduled
+            "remind" -> Remind
+            else -> null
+        }
+        /** Only the choices the server offered, in the order it offered them. A choice the route did
+         *  not return is never drawn, because the route is what would refuse it. */
+        fun offered(raw: List<String>?): List<PayrollReleaseChoice> =
+            raw.orEmpty().mapNotNull { parse(it) }.distinct().ifEmpty { listOf(Now, Remind) }
+    }
+}
+
+internal data class PayrollReleaseRecipient(
+    val itemId: String,
+    val employeeId: String?,
+    val name: String,
+    val email: String?,
+    val delivery: PayrollDelivery,
+    val hasAddress: Boolean,
+)
+
+internal data class PayrollRelease(
+    val runId: String,
+    val status: PayrollRunStatus,
+    val choices: List<PayrollReleaseChoice>,
+    val scheduleAccess: Boolean,
+    val choice: PayrollReleaseChoice?,
+    val planState: String?,
+    val dueAt: String?,
+    val releasedAt: String?,
+    val recipients: List<PayrollReleaseRecipient>,
+) {
+    /** The people the email actually reaches. A payslip with no address is not one of them, and the
+     *  screen says so instead of quietly dropping the row. */
+    val emailing: List<PayrollReleaseRecipient>
+        get() = recipients.filter { it.hasAddress && !it.email.isNullOrBlank() }
+    val missing: List<PayrollReleaseRecipient>
+        get() = recipients.filterNot { it.hasAddress && !it.email.isNullOrBlank() }
+}
+
+/** What the approval sends: the checks acknowledged, the release choice, the day when scheduled, and
+ *  exactly who was shown as receiving it. The server refuses an empty list, which is what stops an
+ *  approval that never showed the person who gets the email. */
+internal fun approveBody(acknowledged: List<String>, choice: PayrollReleaseChoice,
+    dueAt: String?, recipients: List<PayrollReleaseRecipient>): String {
+    val json = JSONObject()
+    val ack = JSONArray()
+    acknowledged.forEach { ack.put(it) }
+    json.put("acknowledged", ack)
+    json.put("choice", choice.wire)
+    if (choice == PayrollReleaseChoice.Scheduled && dueAt != null) json.put("dueAt", dueAt)
+    val people = JSONArray()
+    recipients.filter { !it.email.isNullOrBlank() }.forEach { person ->
+        people.put(JSONObject().put("itemId", person.itemId).put("email", person.email))
+    }
+    json.put("recipients", people)
+    return json.toString()
 }
 
 /* ─── the settings form, as the server takes it ──────────────────────────────────────────────── */
