@@ -93,8 +93,14 @@ internal val personDocumentTypes = listOf("national_id", "passport", "visa", "ce
 /** The day words the record's attendance tab accepts. `pending` is a punch waiting on review
  * and `identity_review` a punch whose face identity is unresolved: both are their own state,
  * never folded into present or absent, which would say something false about the day. */
-internal val personAttendanceDayStates = setOf("present", "late", "absent", "leave", "holiday", "rest",
-    "pending", "identity_review")
+internal val personAttendanceDayStates = setOf(
+    // The web's day states, verbatim: present, absent, pending, identity_review, and the eligibility
+    // half (expected, not_scheduled, not_started, left, not_applicable, configuration_needed,
+    // on_leave, future). "leave" stays as an alias for on_leave so nothing already working breaks,
+    // and late, holiday and rest stay where the schedule summary still sends them.
+    "present", "absent", "pending", "identity_review", "expected", "not_started", "left", "on_leave",
+    "not_scheduled", "not_applicable", "configuration_needed", "future",
+    "late", "leave", "holiday", "rest")
 internal val leaveRequestStates = setOf("pending", "approved", "declined", "cancelled")
 
 private val personEmail = Regex("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")

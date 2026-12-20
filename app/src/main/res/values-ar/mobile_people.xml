@@ -14,4 +14,12 @@
     <string name="mobile_people_edit_pick">اختر من القائمة</string>
     <string name="mobile_people_attendance_pending">بانتظار المراجعة</string>
     <string name="mobile_people_attendance_identity_review">مراجعة التحقق من الوجه</string>
+    <string name="mobile_people_attendance_expected">يوم عمل</string>
+    <string name="mobile_people_attendance_not_started">لم يسجل الحضور بعد</string>
+    <string name="mobile_people_attendance_left">سجل الانصراف</string>
+    <string name="mobile_people_attendance_on_leave">في إجازة</string>
+    <string name="mobile_people_attendance_not_scheduled">غير مجدول</string>
+    <string name="mobile_people_attendance_not_applicable">لا ينطبق</string>
+    <string name="mobile_people_attendance_configuration_needed">يحتاج إعداد</string>
+    <string name="mobile_people_attendance_future">قادم</string>
 </resources>

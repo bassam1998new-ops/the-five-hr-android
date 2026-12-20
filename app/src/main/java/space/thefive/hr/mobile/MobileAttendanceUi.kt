@@ -31,6 +31,11 @@ internal fun attendanceStateLabel(state: String): Int = when (state) {
     "weekend" -> R.string.mobile_attendance_weekend
     "pending" -> R.string.mobile_attendance_pending
     "identity_review" -> R.string.mobile_attendance_identity_review
+    "expected" -> R.string.mobile_attendance_expected
+    "left" -> R.string.mobile_attendance_left
+    "on_leave" -> R.string.mobile_attendance_on_leave
+    "not_applicable" -> R.string.mobile_attendance_not_applicable
+    "configuration_needed" -> R.string.mobile_attendance_configuration_needed
     "missing_out" -> R.string.att2_state_missing_out
     "not_scheduled" -> R.string.att2_state_not_scheduled
     "future" -> R.string.att2_state_future
