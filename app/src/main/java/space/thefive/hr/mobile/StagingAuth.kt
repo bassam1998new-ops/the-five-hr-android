@@ -416,15 +416,7 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
             // body into a growable buffer: a page of chat or a hiring board is far past the old
             // fixed 16 KB, and cutting it off there failed a perfectly good response.
             val body = if (status == 200) connection.inputStream.bufferedReader().use { reader ->
-                val text = StringBuilder()
-                val chunk = CharArray(8192)
-                while (true) {
-                    val n = reader.read(chunk)
-                    if (n < 0) break
-                    text.append(chunk, 0, n)
-                    require(text.length <= MAX_RESPONSE_CHARS) { "response_too_large" }
-                }
-                text.toString()
+                readResponseBody(reader)
             } else {
                 // Drain the error body so the socket can go back to the pool instead of being
                 // dropped on the floor.
@@ -436,4 +428,17 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
         // No disconnect(): closing the streams above returns the connection to the JVM's pool, and
         // every request on the phone was paying for a fresh TCP and TLS handshake without it.
     }
+}
+
+/** Reads a whole response body, however long, up to a ceiling that no real page reaches. */
+internal fun readResponseBody(reader: java.io.Reader): String {
+    val text = StringBuilder()
+    val chunk = CharArray(8192)
+    while (true) {
+        val n = reader.read(chunk)
+        if (n < 0) break
+        text.append(chunk, 0, n)
+        require(text.length <= MAX_RESPONSE_CHARS) { "response_too_large" }
+    }
+    return text.toString()
 }
