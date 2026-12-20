@@ -60,6 +60,9 @@ internal fun Lane6AdminHub(api: Lane6Api, onBack: () -> Unit, onOpen: (Lane6Admi
     }
 }
 
+/** An import larger than this is refused before it is read into memory. */
+private const val LANE6_MAX_IMPORT_BYTES = 4L * 1024 * 1024
+
 /** One area. The same page for all of them, filled by the server. */
 @Composable
 internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack: () -> Unit,
@@ -85,15 +88,20 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
         actionDone = false
         scope.launch {
             try {
-                val text: String? = withContext(Dispatchers.IO) {
+                // The provider's own size decides first: a huge file is refused before it is read.
+                val size = withContext(Dispatchers.IO) {
+                    runCatching { context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } }
+                        .getOrNull() ?: -1L
+                }
+                val text: String? = if (size > LANE6_MAX_IMPORT_BYTES) null else withContext(Dispatchers.IO) {
                     context.contentResolver.openInputStream(uri)?.use {
                         it.readBytes().toString(Charsets.UTF_8)
                     }
                 }
-                if (text.isNullOrBlank()) {
-                    actionError = R.string.lane6_admin_import_failed
-                } else if (text.length > 2_000_000) {
+                if (size > LANE6_MAX_IMPORT_BYTES || (text?.length ?: 0) > 2_000_000) {
                     actionError = R.string.lane6_admin_import_too_large
+                } else if (text.isNullOrBlank()) {
+                    actionError = R.string.lane6_admin_import_failed
                 } else {
                     val body = JSONObject().put("csv", text)
                         .put("filename", uri.lastPathSegment ?: importName)
@@ -122,74 +130,74 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
         (filter?.let { "?filter=" + Lane6Api.query(it) } ?: "") +
         (if (applied.isBlank()) "" else (if (filter == null) "?" else "&") + "q=" + Lane6Api.query(applied))
 
-    Lane6Page(stringResource(area.label), onBack) {
-        Lane6Load(key = area.key + "|" + filter + "|" + applied, reload = reload,
-            onSessionRejected = onSessionRejected,
-            fetch = { api.read(path) },
-            parse = { Lane6AdminArea.parse(it, api.workplace) }) { page ->
-            if (page.note != null) FiveHrMessage(page.note)
-            if (actionError != 0) FiveHrMessage(stringResource(actionError), MessageTone.Attention)
-            if (actionDone) FiveHrMessage(stringResource(R.string.lane6_admin_done))
-            if (page.searchable) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FiveField(stringResource(R.string.lane6_admin_search_field), query,
-                        { query = it.take(80) }, modifier = Modifier.weight(1f),
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                            imeAction = androidx.compose.ui.text.input.ImeAction.Search))
-                    FiveSecondaryButton(stringResource(R.string.lane6_admin_search_go), {
-                        applied = query.trim()
-                    }, modifier = Modifier.width(96.dp), enabled = !sending)
+    Lane6LazyRows(title = stringResource(area.label), onBack = onBack,
+        loadKey = area.key + "|" + filter + "|" + applied, reload = reload,
+        onSessionRejected = onSessionRejected,
+        fetch = { api.read(path) },
+        parse = { Lane6AdminArea.parse(it, api.workplace) },
+        rows = { it.rows }, rowKey = { it.id },
+        empty = R.string.lane6_admin_empty,
+        header = { page ->
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (page.note != null) FiveHrMessage(page.note)
+                if (actionError != 0) FiveHrMessage(stringResource(actionError), MessageTone.Attention)
+                if (actionDone) FiveHrMessage(stringResource(R.string.lane6_admin_done))
+                if (page.searchable) {
+                    Row(Modifier.fillMaxWidth(),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FiveField(stringResource(R.string.lane6_admin_search_field), query,
+                            { query = it.take(80) }, modifier = Modifier.weight(1f),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                imeAction = androidx.compose.ui.text.input.ImeAction.Search))
+                        FiveSecondaryButton(stringResource(R.string.lane6_admin_search_go), {
+                            applied = query.trim()
+                        }, modifier = Modifier.width(96.dp), enabled = !sending)
+                    }
                 }
-            }
-            if (page.filters.isNotEmpty()) {
-                val labels = listOf(stringResource(R.string.lane6_admin_filter_all)) +
-                    page.filters.map { it.label + if (it.count > 0) " (" + it.count + ")" else "" }
-                val selected = page.filters.indexOfFirst { it.id == filter } + 1
-                FiveHrFilterStrip(labels, selected) { index ->
-                    filter = if (index == 0) null else page.filters[index - 1].id
-                }
-            }
-            if (page.rows.isEmpty()) {
-                FiveHrStatePanel(StatePanelState.Empty, stringResource(R.string.lane6_admin_empty))
-            } else {
-                Lane6Section(stringResource(area.label)) {
-                    page.rows.forEach { row ->
-                        FiveHrGroupRow(row.title,
-                            listOfNotNull(row.subtitle, row.value).joinToString(" · ").ifBlank { null },
-                            start = { Lane6GlyphTile(row.glyph ?: area.glyph) },
-                            end = row.status?.let { status ->
-                                {
-                                    Lane6Chip(status,
-                                        brand = status.lowercase() in setOf("paid", "active", "done", "approved", "delivered"))
-                                }
-                            },
-                            metadata = null,
-                            modifier = Modifier.testTag("lane6-admin-" + row.id))
+                if (page.filters.isNotEmpty()) {
+                    val labels = listOf(stringResource(R.string.lane6_admin_filter_all)) +
+                        page.filters.map { it.label + if (it.count > 0) " (" + it.count + ")" else "" }
+                    val selected = page.filters.indexOfFirst { it.id == filter } + 1
+                    FiveHrFilterStrip(labels, selected) { index ->
+                        filter = if (index == 0) null else page.filters[index - 1].id
                     }
                 }
             }
+        },
+        footer = { page ->
             when (area) {
-                Lane6AdminAreaKey.Import -> {
-                    if (page.canWrite) {
+                Lane6AdminAreaKey.Import -> if (page.canWrite) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         FivePrimaryButton(stringResource(R.string.lane6_admin_import_pick), {
                             picker.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain"))
                         }, enabled = !sending,
                             status = if (sending) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
                         Lane6Caption(stringResource(R.string.lane6_admin_import_hint))
                     }
-                }
-                Lane6AdminAreaKey.Support -> {
-                    if (page.canWrite) {
-                        FiveSecondaryButton(stringResource(R.string.lane6_admin_support_new), { compose = true },
-                            tinted = true)
-                    }
-                }
-                else -> Unit
+                } else Unit
+                Lane6AdminAreaKey.Support -> if (page.canWrite) {
+                    FiveSecondaryButton(stringResource(R.string.lane6_admin_support_new), { compose = true },
+                        tinted = true)
+                } else Unit
+                else -> Lane6TextAction(stringResource(R.string.lane6_admin_refresh), { reload++ })
             }
-            Lane6TextAction(stringResource(R.string.lane6_admin_refresh), { reload++ })
-        }
-    }
+        },
+        row = { row ->
+            FiveHrGroupRow(row.title,
+                listOfNotNull(row.subtitle, row.value).joinToString(" · ").ifBlank { null },
+                start = { Lane6GlyphTile(row.glyph ?: area.glyph) },
+                end = row.status?.let { status ->
+                    {
+                        Lane6Chip(status,
+                            brand = status.lowercase() in
+                                setOf("paid", "active", "done", "approved", "delivered"))
+                    }
+                },
+                metadata = null,
+                modifier = Modifier.testTag("lane6-admin-" + row.id))
+        })
+
     if (compose) {
         FiveHrBottomSheet(stringResource(R.string.lane6_admin_support_new), { compose = false },
             canDismiss = { !sending }) {
