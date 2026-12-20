@@ -544,58 +544,64 @@ internal fun payrollReplyBody(resolve: Boolean, text: String): String {
 /* ── Attendance requests, and their outcomes ────────────────────────────────────────────────── */
 
 internal data class AttendanceRequestRow(
+    /** The correction's own id: the identity the attendance domain gives the request. */
     val id: String,
-    val correctionId: String,
     val kind: String,
     val date: String,
     val time: String,
     val status: String,
-    val note: String?,
+    /** The employee's own words. */
+    val reason: String?,
+    /** HR's question, while the request waits on the employee. */
+    val question: String?,
     val decisionNote: String?,
-    val requestedMedia: List<String>,
-    val createdAt: String,
-    val mine: Boolean,
+    val decidedAt: String?,
+    val employeeId: String?,
     val employeeName: String?,
 )
 
-internal data class AttendanceRequestsPage(val side: QueueSide, val rows: List<AttendanceRequestRow>) {
+/**
+ * The attendance domain's own read of its requests — LANE 5'S SHAPE, because attendance owns the
+ * route: `{"orgId","requests":[Correction]}`, one Correction per request. This lane only draws it.
+ */
+internal data class AttendanceRequestsPage(val rows: List<AttendanceRequestRow>) {
     companion object {
         fun parse(body: String, org: String): AttendanceRequestsPage {
             val json = JSONObject(body)
             require(json.getString("orgId") == org)
-            val side = QueueSide.of(json.getString("side"))
-            val items = json.getJSONArray("items")
+            val items = json.getJSONArray("requests")
             require(items.length() <= 200)
             val rows = (0 until items.length()).map { index ->
                 val row = items.getJSONObject(index)
-                val id = row.getString("id")
+                val id = row.getString("correctionId")
                 require(id.isNotBlank() && id.length <= 64)
                 val kind = row.getString("kind")
                 require(kind == "in" || kind == "out")
                 val status = row.getString("status")
                 require(status in mobileAttendanceRequestStatuses)
-                val date = row.getString("date")
-                LocalDate.parse(date)
-                val media = row.optJSONArray("requestedMedia")?.let { list: JSONArray ->
-                    (0 until list.length()).map { list.getString(it) }
-                } ?: emptyList()
+                LocalDate.parse(row.getString("date"))
+                val time = row.optString("time")
+                require(time.isEmpty() || Regex("[0-9]{2}:[0-9]{2}").matches(time))
+                val decidedAt = jsonText(row, "decidedAt")
+                require(decidedAt == null || requestInstant(decidedAt) != null) {
+                    "attendance_decided_invalid"
+                }
                 AttendanceRequestRow(
                     id = id,
-                    correctionId = row.getString("correctionId"),
                     kind = kind,
-                    date = date,
-                    time = row.optString("time"),
+                    date = row.getString("date"),
+                    time = time,
                     status = status,
-                    note = jsonText(row, "note"),
+                    reason = jsonText(row, "reason"),
+                    question = jsonText(row, "question"),
                     decisionNote = jsonText(row, "decisionNote"),
-                    requestedMedia = media,
-                    createdAt = row.getString("createdAt"),
-                    mine = row.getBoolean("mine"),
+                    decidedAt = decidedAt,
+                    employeeId = jsonText(row, "employeeId"),
                     employeeName = jsonText(row, "employeeName"),
                 )
             }
             require(rows.map { it.id }.distinct().size == rows.size)
-            return AttendanceRequestsPage(side, rows)
+            return AttendanceRequestsPage(rows)
         }
     }
 }

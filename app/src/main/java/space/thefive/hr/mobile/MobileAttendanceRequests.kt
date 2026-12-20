@@ -92,7 +92,7 @@ internal fun MobileAttendanceRequests(session: MobileSession, workspace: String,
                         FiveHrGroupRow(
                             title = attendanceRequestTitle(row, dateLocale),
                             subtitle = row.employeeName,
-                            metadata = row.decisionNote ?: row.note,
+                            metadata = row.decisionNote ?: row.reason,
                             end = {
                                 FiveHrStatusDot(stringResource(attendanceRequestStatusLabel(row.status)),
                                     attendanceRequestTone(row.status))
@@ -119,13 +119,13 @@ internal fun MobileAttendanceRequests(session: MobileSession, workspace: String,
                 Text(stringResource(R.string.mobile_att_req_number,
                     requestNumber(RequestKind.Attendance, row.id) ?: row.id),
                     style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
-                if (row.requestedMedia.isNotEmpty()) {
-                    val media = row.requestedMedia.map { mediaLabel(it) }.joinToString(", ")
-                    Text(stringResource(R.string.mobile_att_req_media, media),
-                        style = FiveHrTheme.textStyles.small)
-                }
-                row.note?.let {
+                row.reason?.let {
                     Text(stringResource(R.string.mobile_att_req_said), style = FiveHrTheme.textStyles.smallBold)
+                    Text(it, style = FiveHrTheme.textStyles.body)
+                }
+                row.question?.let {
+                    Text(stringResource(R.string.mobile_att_req_question),
+                        style = FiveHrTheme.textStyles.smallBold)
                     Text(it, style = FiveHrTheme.textStyles.body)
                 }
                 Text(stringResource(R.string.mobile_att_req_decision), style = FiveHrTheme.textStyles.smallBold)
@@ -134,13 +134,6 @@ internal fun MobileAttendanceRequests(session: MobileSession, workspace: String,
             }
         }
     }
-}
-
-@Composable
-private fun mediaLabel(media: String): String = when (media) {
-    "photo" -> stringResource(R.string.mobile_att_req_media_photo)
-    "location" -> stringResource(R.string.mobile_att_req_media_location)
-    else -> media
 }
 
 @Composable

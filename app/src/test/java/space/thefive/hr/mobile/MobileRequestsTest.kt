@@ -267,19 +267,24 @@ class MobileRequestsTest {
 
     /* ── attendance requests ───────────────────────────────────────────────────────────────── */
 
-    @Test fun attendanceRequestsKeepTheirOwnFourStates() {
-        val body = """{"orgId":"$org","side":"workspace","items":[
-          {"id":"$attendanceId","correctionId":"c-1","kind":"in","date":"2026-12-14","time":"09:12",
-           "status":"more_info","note":"Which door?","decisionNote":null,
-           "requestedMedia":["photo"],"createdAt":"2026-12-14T09:20:00Z","mine":false,
-           "employeeName":"Omar"}]}"""
+    @Test fun attendanceRequestsAreReadInTheAttendanceDomainsOwnShape() {
+        val body = """{"orgId":"$org","requests":[
+          {"correctionId":"$attendanceId","kind":"in","time":"09:12","date":"2026-12-14",
+           "status":"more_info","reason":"I was at the client","question":"Which door?",
+           "decisionNote":null,"decidedAt":null,"employeeId":"emp-1","employeeName":"Omar"}]}"""
         val page = AttendanceRequestsPage.parse(body, org)
-        assertEquals(QueueSide.Workspace, page.side)
-        assertEquals("in", page.rows.single().kind)
-        assertEquals(listOf("photo"), page.rows.single().requestedMedia)
-        assertEquals(R.string.mobile_att_req_more_info, attendanceRequestStatusLabel("more_info"))
+        val row = page.rows.single()
+        assertEquals(attendanceId, row.id)
+        assertEquals("in", row.kind)
+        assertEquals("I was at the client", row.reason)
+        assertEquals("Which door?", row.question)
+        assertEquals("Omar", row.employeeName)
+        assertEquals(R.string.mobile_att_req_more_info, attendanceRequestStatusLabel(row.status))
         assertThrows(IllegalArgumentException::class.java) {
             AttendanceRequestsPage.parse(body.replace("\"kind\":\"in\"", "\"kind\":\"break\""), org)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            AttendanceRequestsPage.parse(body, "other-org")
         }
     }
 

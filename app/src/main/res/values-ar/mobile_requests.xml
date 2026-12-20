@@ -121,6 +121,7 @@
     <string name="mobile_att_req_media_photo">صورة</string>
     <string name="mobile_att_req_media_location">موقعًا</string>
     <string name="mobile_att_req_said">ما طُلب</string>
+    <string name="mobile_att_req_question">سؤال الموارد البشرية</string>
     <string name="mobile_att_req_decision">رد الموارد البشرية</string>
     <string name="mobile_att_req_no_decision">لم تقرر الموارد البشرية بعد.</string>
     <string name="mobile_att_req_check_in">حضور</string>
