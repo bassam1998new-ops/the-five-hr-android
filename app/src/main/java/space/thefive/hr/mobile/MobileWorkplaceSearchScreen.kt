@@ -1,7 +1,5 @@
 package space.thefive.hr.mobile
 
-import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -10,7 +8,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -20,10 +17,7 @@ import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrTheme
 
 /**
- * Find a person or a room in the office, and open a recording when the office keeps one.
- *
- * A recording plays in the phone's browser: the app carries no player, and a half-built player that
- * shows a black rectangle would be worse than handing the file to something that can play it.
+ * Find a person or a room in the office.
  */
 @Composable
 internal fun MobileWorkplaceSearchScreen(api: WorkplaceApi, workplace: String, onBack: () -> Unit,
@@ -36,7 +30,6 @@ internal fun MobileWorkplaceSearchScreen(api: WorkplaceApi, workplace: String, o
     var tab by remember(workplace) { mutableIntStateOf(0) }
     var openRoom by remember(workplace) { mutableStateOf<FloorRoom?>(null) }
     val scroll = rememberScrollState()
-    val context = LocalContext.current
 
     LaunchedEffect(workplace, attempt) {
         loading = true
@@ -79,7 +72,7 @@ internal fun MobileWorkplaceSearchScreen(api: WorkplaceApi, workplace: String, o
                 FiveHrStatePanel(StatePanelState.NoAccess, stringResource(officeReason(current?.reason)))
             } else {
                 FiveHrSegmentedControl(listOf(stringResource(R.string.wp2_people),
-                    stringResource(R.string.wp2_rooms), stringResource(R.string.wp2_recordings)), tab, { tab = it })
+                    stringResource(R.string.wp2_rooms)), tab, { tab = it })
                 val needle = query.trim()
                 when (tab) {
                     1 -> {
@@ -96,29 +89,6 @@ internal fun MobileWorkplaceSearchScreen(api: WorkplaceApi, workplace: String, o
                                     modifier = Modifier.testTag("wp2-search-room-" + room.id))
                             }
                         }
-                    }
-                    2 -> {
-                        val recordings = current.recordings.filter {
-                            needle.isBlank() || it.title.contains(needle, true) ||
-                                (it.room ?: "").contains(needle, true)
-                        }
-                        if (recordings.isEmpty()) {
-                            FiveHrStatePanel(StatePanelState.Empty, stringResource(R.string.wp2_no_recordings))
-                        } else FiveHrGroupedList(stringResource(R.string.wp2_recordings)) {
-                            recordings.forEach { recording ->
-                                FiveHrGroupRow(recording.title, recording.room,
-                                    onClick = if (recording.url != null) ({ runCatching {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(recording.url)))
-                                    } }) else null,
-                                    metadata = recording.at,
-                                    end = if (recording.url != null) {
-                                        { FiveGlyph("chevron", tint = FiveHrTheme.colors.textQuiet) }
-                                    } else null,
-                                    modifier = Modifier.testTag("wp2-recording-" + recording.id))
-                            }
-                        }
-                        Text(stringResource(R.string.wp2_recording_hint), style = FiveHrTheme.textStyles.small,
-                            color = FiveHrTheme.colors.textQuiet)
                     }
                     else -> {
                         val people = current.directory.filter {

@@ -1,16 +1,13 @@
 <resources>
-    <!-- Lane 5 — مساحة العمل: الأرضية والغرف والبحث والتسجيلات والإعداد. -->
+    <!-- Lane 5 — مساحة العمل: الأرضية والغرف والبحث والإعداد. -->
 
     <string name="wp2_title">المكتب</string>
     <string name="wp2_search">ابحث في المكتب</string>
-    <string name="wp2_search_hint">شخص أو غرفة أو تسجيل</string>
+    <string name="wp2_search_hint">شخص أو غرفة</string>
     <string name="wp2_people">الأشخاص</string>
     <string name="wp2_rooms">الغرف</string>
-    <string name="wp2_recordings">التسجيلات</string>
     <string name="wp2_no_rooms_match">لا توجد غرفة مطابقة.</string>
     <string name="wp2_no_people_match">لا يوجد شخص مطابق.</string>
-    <string name="wp2_no_recordings">لا يوجد تسجيل يمكن فتحه.</string>
-    <string name="wp2_recording_hint">التسجيل يُفتح في المتصفح، وهو القادر على تشغيله.</string>
     <string name="wp2_presence_live">الحضور المباشر مفعّل. الغرفة تُظهر من فيها.</string>
     <string name="wp2_presence_offline">لا أحد يظهر داخل غرفة: المكتب بلا حضور مباشر بعد. الغرفة هنا مكان، وليست ادعاءً عمّن فيها.</string>
     <string name="wp2_room_capacity">%1$s مقاعد</string>

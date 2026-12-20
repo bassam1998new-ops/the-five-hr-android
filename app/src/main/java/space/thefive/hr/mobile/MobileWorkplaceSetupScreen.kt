@@ -1,7 +1,5 @@
 package space.thefive.hr.mobile
 
-import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -10,7 +8,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -25,14 +22,11 @@ import space.thefive.hr.ui.theme.FiveHrTheme
  * how many it seats, then the floor published. The phone's version of the web's canvas is a room at a
  * time with its place and size as numbers and nudges: on a phone a drag-handle canvas fights the
  * thumb, and the numbers say exactly where the room will be.
- *
- * Recordings are listed here too, and open in the browser, which can play them.
  */
 @Composable
 internal fun MobileWorkplaceSetupScreen(api: WorkplaceApi, workplace: String, onBack: () -> Unit,
     onSessionRejected: () -> Unit) {
     var office by remember(workplace) { mutableStateOf<OfficeFloor?>(null) }
-    var recordings by remember(workplace) { mutableStateOf<List<OfficeRecording>?>(null) }
     var attempt by remember(workplace) { mutableIntStateOf(0) }
     var loading by remember(workplace) { mutableStateOf(true) }
     var error by remember(workplace) { mutableIntStateOf(0) }
@@ -41,7 +35,6 @@ internal fun MobileWorkplaceSetupScreen(api: WorkplaceApi, workplace: String, on
     var publishing by remember(workplace) { mutableStateOf(false) }
     var publishFailure by remember(workplace) { mutableIntStateOf(0) }
     val scroll = rememberScrollState()
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(workplace, attempt) {
@@ -55,10 +48,6 @@ internal fun MobileWorkplaceSetupScreen(api: WorkplaceApi, workplace: String, on
                 403 -> error = R.string.mobile_access_denied
                 429 -> error = R.string.mobile_rate_limited
                 else -> error = R.string.mobile_unavailable
-            }
-            val list = api.recordings(null)
-            if (list.status == 200) {
-                recordings = runCatching { OfficeFloor.parse(list.body, workplace).recordings }.getOrNull()
             }
         } catch (e: CancellationException) {
             throw e
@@ -146,23 +135,6 @@ internal fun MobileWorkplaceSetupScreen(api: WorkplaceApi, workplace: String, on
                     }, modifier = Modifier.fillMaxWidth(), enabled = !publishing,
                         status = if (publishing) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
                     Text(stringResource(R.string.wp2_layout_publish_hint), style = FiveHrTheme.textStyles.small,
-                        color = FiveHrTheme.colors.textQuiet)
-                }
-                val rows = recordings ?: emptyList()
-                if (rows.isEmpty()) {
-                    FiveHrStatePanel(StatePanelState.Empty, stringResource(R.string.wp2_no_recordings))
-                } else {
-                    FiveHrGroupedList(stringResource(R.string.wp2_recordings)) {
-                        rows.forEach { recording ->
-                            FiveHrGroupRow(recording.title, recording.room,
-                                onClick = if (recording.url != null) ({ runCatching {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(recording.url)))
-                                } }) else null,
-                                metadata = recording.at,
-                                modifier = Modifier.testTag("wp2-setup-recording-" + recording.id))
-                        }
-                    }
-                    Text(stringResource(R.string.wp2_recording_hint), style = FiveHrTheme.textStyles.small,
                         color = FiveHrTheme.colors.textQuiet)
                 }
                 FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
