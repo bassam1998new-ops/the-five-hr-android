@@ -254,6 +254,91 @@ class MobileWalkthroughTest {
         .put("presence", JSONObject().put("live", true))
         .toString()
 
+    // ---- lane 6: teams and Dina, from the route contracts lane 6 wrote. These are fixture frames:
+    // the live routes are not on staging yet, so what they prove is that the screens draw.
+    private fun lane6Body(path: String): String = when {
+        path == "/api/mobile/v1/teams" -> JSONObject().put("orgId", org).put("unread", 3).put("mentions", 1)
+            .put("conversations", JSONArray()
+                .put(JSONObject().put("id", "66666666-2222-4333-8444-555555555555")
+                    .put("title", "Design team").put("kind", "channel").put("unread", 2)
+                    .put("mentions", 1).put("members", 6)
+                    .put("last", "Mona: the new screens are up for review")
+                    .put("lastAt", "2026-12-20T09:12:00Z"))
+                .put(JSONObject().put("id", "77777777-2222-4333-8444-555555555555")
+                    .put("title", "Hassan").put("kind", "direct").put("unread", 1)
+                    .put("mentions", 0).put("members", 2).put("last", "Can you approve the run?")
+                    .put("lastAt", "2026-12-20T08:40:00Z"))
+                .put(JSONObject().put("id", "88888888-2222-4333-8444-555555555555")
+                    .put("title", "Everyone").put("kind", "team").put("unread", 0)
+                    .put("mentions", 0).put("members", 199).put("last", "Payroll closes on the 28th")
+                    .put("lastAt", "2026-12-19T16:05:00Z"))).toString()
+        path == "/api/mobile/v1/dina" -> JSONObject().put("orgId", org).put("canManage", true)
+            .put("automations", JSONObject().put("active", 4).put("needsAttention", 1))
+            .put("knowledge", JSONObject().put("items", 12).put("stale", 2))
+            .put("files", JSONObject().put("count", 8))
+            .put("daybook", JSONObject().put("today", 6)).toString()
+        path == "/api/mobile/v1/dina/automations" -> JSONObject().put("orgId", org).put("canManage", true)
+            .put("automations", JSONArray()
+                .put(JSONObject().put("id", "99999999-2222-4333-8444-555555555555")
+                    .put("name", "Welcome a new joiner").put("trigger", "When someone starts")
+                    .put("status", "active").put("lastRunAt", "2026-12-19T10:00:00Z").put("runs", 12)
+                    .put("needsAttention", false))
+                .put(JSONObject().put("id", "aaaaaaaa-2222-4333-8444-555555555555")
+                    .put("name", "Chase missing documents").put("trigger", "Every Monday")
+                    .put("status", "paused").put("lastRunAt", JSONObject.NULL).put("runs", 3)
+                    .put("needsAttention", true))).toString()
+        path == "/api/mobile/v1/dina/knowledge" -> JSONObject().put("orgId", org)
+            .put("items", JSONArray()
+                .put(JSONObject().put("id", "bbbbbbbb-2222-4333-8444-555555555555")
+                    .put("title", "Leave policy").put("kind", "policy").put("status", "fresh")
+                    .put("updatedAt", "2026-12-01T09:00:00Z").put("owner", "Hassan"))
+                .put(JSONObject().put("id", "cccccccc-2222-4333-8444-555555555555")
+                    .put("title", "Payroll calendar").put("kind", "guide").put("status", "stale")
+                    .put("updatedAt", "2026-09-14T09:00:00Z").put("owner", "Finance"))).toString()
+        path == "/api/mobile/v1/dina/files" -> JSONObject().put("orgId", org)
+            .put("files", JSONArray()
+                .put(JSONObject().put("id", "dddddddd-2222-4333-8444-555555555555")
+                    .put("name", "Handbook.pdf").put("kind", "pdf").put("size", 204800)
+                    .put("createdAt", "2026-12-02T09:00:00Z").put("source", "documents"))
+                .put(JSONObject().put("id", "eeeeeeee-2222-4333-8444-555555555555")
+                    .put("name", "December payroll.xlsx").put("kind", "sheet").put("size", 51200)
+                    .put("createdAt", "2026-12-18T09:00:00Z").put("source", "payroll"))).toString()
+        path == "/api/mobile/v1/dina/daybook" -> JSONObject().put("orgId", org)
+            .put("entries", JSONArray()
+                .put(JSONObject().put("id", "ffffffff-2222-4333-8444-555555555555")
+                    .put("at", "2026-12-20T08:15:00Z").put("kind", "checkin")
+                    .put("title", "Reminded three people to check in")
+                    .put("body", "Sent at 08:15").put("outcome", "done"))
+                .put(JSONObject().put("id", "11111111-3333-4333-8444-555555555555")
+                    .put("at", "2026-12-20T07:00:00Z").put("kind", "report")
+                    .put("title", "Weekly attendance summary")
+                    .put("body", JSONObject.NULL).put("outcome", "waiting"))).toString()
+        else -> ""
+    }
+
+    private fun lane6ApiForTest(): Lane6Api = Lane6Api(object : Lane6Transport {
+        override suspend fun read(path: String): MobileHttpResult {
+            val body = lane6Body(path)
+            return if (body.isEmpty()) MobileHttpResult(404, "") else MobileHttpResult(200, body)
+        }
+        override suspend fun write(path: String, body: String, idempotencyKey: String?) =
+            MobileHttpResult(404, "")
+    }, org, "fixture-user", "owner")
+
+    @Test fun teamsScreen() {
+        shot("15-teams") { Lane6Teams(lane6ApiForTest(), {}, {}) }
+    }
+
+    @Test fun dinaPages() {
+        val api = lane6ApiForTest()
+        shot("16-dina-hub") { Lane6DinaHub(api, {}, {}, onChat = {}, onAutomations = {},
+            onKnowledge = {}, onFiles = {}, onDaybook = {}) }
+        shot("17-dina-automations") { Lane6Automations(api, {}, {}, onOpen = {}) }
+        shot("18-dina-knowledge") { Lane6KnowledgeScreen(api, {}, {}) }
+        shot("19-dina-files") { Lane6DinaFilesScreen(api, {}, {}) }
+        shot("20-dina-daybook") { Lane6DaybookScreen(api, {}, {}) }
+    }
+
     private fun me() = JSONObject().put("orgId", org).put("workplace", org)
         .put("email", "fixture@example.invalid").put("company", "Fixture company")
         .put("role", "employee").put("aal", "aal1").put("userId", "fixture-user")

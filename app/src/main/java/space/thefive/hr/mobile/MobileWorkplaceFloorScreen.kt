@@ -150,13 +150,18 @@ private fun OfficeFloorPlan(office: OfficeFloor, onOpen: (FloorRoom) -> Unit) {
         if (office.hasLayout) {
             val width = maxOf(office.floorWidth, office.rooms.maxOf { it.x + it.width })
             val height = maxOf(office.floorHeight, office.rooms.maxOf { it.y + it.height })
-            BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 320.dp)) {
-                val scaleX = maxWidth / width.toFloat()
-                val scaleY = (maxHeight / height.toFloat())
+            // One scale for both axes: the plan keeps the floor's own shape, and its height follows
+            // from the width it is given. Two scales made the rooms drift apart and pushed the
+            // bottom of the plan out of the card, where it was clipped away.
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val widest = maxWidth / width.toFloat()
+                val tallest = 360.dp / height.toFloat()
+                val unit = if (widest < tallest) widest else tallest
+                Box(Modifier.fillMaxWidth().height(unit * height.toFloat())) {
                 office.rooms.forEach { room ->
-                    Box(Modifier.offset(x = scaleX * room.x, y = scaleY * room.y)
-                        .width((scaleX * room.width).coerceAtLeast(56.dp))
-                        .height((scaleY * room.height).coerceAtLeast(48.dp))
+                    Box(Modifier.offset(x = unit * room.x, y = unit * room.y)
+                        .width((unit * room.width).coerceAtLeast(44.dp))
+                        .height((unit * room.height).coerceAtLeast(40.dp))
                         .clip(FiveHrTheme.shapes.control)
                         .background(if (room.restricted) FiveHrTheme.colors.groupSurface else FiveHrTheme.colors.brandTint)
                         .border(1.dp, FiveHrTheme.colors.line, FiveHrTheme.shapes.control)
@@ -166,6 +171,7 @@ private fun OfficeFloorPlan(office: OfficeFloor, onOpen: (FloorRoom) -> Unit) {
                         Text(room.name, style = FiveHrTheme.textStyles.smallBold, maxLines = 2,
                             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                     }
+                }
                 }
             }
         } else {
