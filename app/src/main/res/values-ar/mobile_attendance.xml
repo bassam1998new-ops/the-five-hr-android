@@ -30,4 +30,11 @@
     <string name="mobile_attendance_on_leave">في إجازة</string>
     <string name="mobile_attendance_not_applicable">لا ينطبق</string>
     <string name="mobile_attendance_configuration_needed">يحتاج إعداد</string>
+    <string name="att2_week_state_working">يوم عمل</string>
+    <string name="att2_week_state_off">يوم راحة</string>
+    <string name="att2_week_state_inherits">حسب النمط</string>
+    <string name="att2_preview_title">الأيام السبعة القادمة</string>
+    <string name="att2_preview_not_started">لم يسجل الحضور بعد</string>
+    <string name="att2_preview_ended">انتهى</string>
+    <string name="att2_setup_no_preview">الأيام السبعة القادمة غير متاحة بعد.</string>
 </resources>

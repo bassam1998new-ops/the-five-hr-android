@@ -30,4 +30,11 @@
     <string name="mobile_attendance_on_leave">On leave</string>
     <string name="mobile_attendance_not_applicable">Not applicable</string>
     <string name="mobile_attendance_configuration_needed">Setup needed</string>
+    <string name="att2_week_state_working">Working day</string>
+    <string name="att2_week_state_off">Day off</string>
+    <string name="att2_week_state_inherits">Follows the pattern</string>
+    <string name="att2_preview_title">Next seven days</string>
+    <string name="att2_preview_not_started">Not checked in yet</string>
+    <string name="att2_preview_ended">Ended</string>
+    <string name="att2_setup_no_preview">The next seven days are not available yet.</string>
 </resources>
