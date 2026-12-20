@@ -211,10 +211,12 @@ internal fun profileContactDraft(phone: String, emergencyName: String, emergency
         return ProfileContactDraft(null, R.string.mobile_profile_nothing_changed)
     if (cleanPhone.isNotEmpty() && cleanPhone.length !in 6..40)
         return ProfileContactDraft(null, R.string.mobile_profile_phone_invalid)
-    if (cleanName.isEmpty() != cleanEmergencyPhone.isEmpty())
-        return ProfileContactDraft(null, R.string.mobile_profile_emergency_incomplete)
+    // A number too short to be a number is a phone error whichever field it is in, and it is said
+    // before the pair is called half-filled - the person has to fix the digits either way.
     if (cleanEmergencyPhone.isNotEmpty() && cleanEmergencyPhone.length !in 6..40)
         return ProfileContactDraft(null, R.string.mobile_profile_phone_invalid)
+    if (cleanName.isEmpty() != cleanEmergencyPhone.isEmpty())
+        return ProfileContactDraft(null, R.string.mobile_profile_emergency_incomplete)
     val body = JSONObject()
     val json = if (cleanPhone.isNotEmpty() && cleanName.isEmpty()) body.put("phone", cleanPhone).toString()
     else body.put("emergency", JSONObject().put("name", cleanName).put("phone", cleanEmergencyPhone)).toString()
