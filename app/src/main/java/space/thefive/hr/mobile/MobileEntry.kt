@@ -83,6 +83,14 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
     var showWorkplace by remember { mutableStateOf(false) }
     var showHiring by remember { mutableStateOf(false) }
     var showPayrollHr by remember { mutableStateOf(false) }
+    var showDinaHub by remember { mutableStateOf(false) }
+    var showDinaAutomations by remember { mutableStateOf(false) }
+    var showDinaKnowledge by remember { mutableStateOf(false) }
+    var showDinaFiles by remember { mutableStateOf(false) }
+    var showDinaDaybook by remember { mutableStateOf(false) }
+    var openAutomation by remember { mutableStateOf<Lane6Automation?>(null) }
+    var showAdminHub by remember { mutableStateOf(false) }
+    var adminArea by remember { mutableStateOf<Lane6AdminAreaKey?>(null) }
     var unreadNotifications by remember { mutableIntStateOf(0) }
 
     suspend fun load(active: MobileSession) {
@@ -192,9 +200,46 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                 onSessionRejected = { showWorkplace = false; home = null; message = R.string.mobile_signin_error },
                 onSearch = { showOfficeSearch = true }, onSetup = { showOfficeSetup = true })
         } else if (showTeams && session != null) {
-            MobileTeams(session, verified.workplace, verified.userId,
+            Lane6Teams(lane6Api(session, verified.workplace, verified.userId, verified.role),
                 onBack = { showTeams = false },
                 onSessionRejected = { showTeams = false; home = null; message = R.string.mobile_signin_error })
+        } else if (showDinaHub && session != null) {
+            Lane6DinaHub(lane6Api(session, verified.workplace, verified.userId, verified.role),
+                onBack = { showDinaHub = false; refreshHome() },
+                onSessionRejected = { showDinaHub = false; home = null; message = R.string.mobile_signin_error },
+                onChat = { showDina = true },
+                onAutomations = { showDinaAutomations = true },
+                onKnowledge = { showDinaKnowledge = true },
+                onFiles = { showDinaFiles = true },
+                onDaybook = { showDinaDaybook = true })
+        } else if (showDinaAutomations && session != null) {
+            Lane6Automations(lane6Api(session, verified.workplace, verified.userId, verified.role),
+                onBack = { showDinaAutomations = false },
+                onSessionRejected = { showDinaAutomations = false; home = null; message = R.string.mobile_signin_error },
+                onOpen = { openAutomation = it })
+        } else if (openAutomation != null && session != null) {
+            Lane6AutomationScreen(lane6Api(session, verified.workplace, verified.userId, verified.role),
+                checkNotNull(openAutomation), onBack = { openAutomation = null },
+                onSessionRejected = { openAutomation = null; home = null; message = R.string.mobile_signin_error })
+        } else if (showDinaKnowledge && session != null) {
+            Lane6KnowledgeScreen(lane6Api(session, verified.workplace, verified.userId, verified.role),
+                onBack = { showDinaKnowledge = false },
+                onSessionRejected = { showDinaKnowledge = false; home = null; message = R.string.mobile_signin_error })
+        } else if (showDinaFiles && session != null) {
+            Lane6DinaFilesScreen(lane6Api(session, verified.workplace, verified.userId, verified.role),
+                onBack = { showDinaFiles = false },
+                onSessionRejected = { showDinaFiles = false; home = null; message = R.string.mobile_signin_error })
+        } else if (showDinaDaybook && session != null) {
+            Lane6DaybookScreen(lane6Api(session, verified.workplace, verified.userId, verified.role),
+                onBack = { showDinaDaybook = false },
+                onSessionRejected = { showDinaDaybook = false; home = null; message = R.string.mobile_signin_error })
+        } else if (showAdminHub && session != null) {
+            Lane6AdminHub(lane6Api(session, verified.workplace, verified.userId, verified.role),
+                onBack = { showAdminHub = false }, onOpen = { adminArea = it })
+        } else if (adminArea != null && session != null) {
+            Lane6AdminAreaScreen(lane6Api(session, verified.workplace, verified.userId, verified.role),
+                checkNotNull(adminArea), onBack = { adminArea = null },
+                onSessionRejected = { adminArea = null; home = null; message = R.string.mobile_signin_error })
         } else if (showDina && session != null) {
             MobileDina(session, verified.workplace, verified.userId, arabic,
                 onBack = { showDina = false; refreshHome() },
@@ -224,8 +269,13 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
             MobileRequestsHost(session, verified.workplace, verified.userId, checkNotNull(requests),
                 onBack = { requests = null; refreshHome() },
                 onSessionRejected = { requests = null; home = null; message = R.string.mobile_signin_error })
-        } else if (showAccountSettings) {
-            MobileAccountSettings(verified, onBack = { showAccountSettings = false }, onSignOut = { confirmSignOut = true })
+        } else if (showAccountSettings && session != null) {
+            Lane6AccountScreen(lane6Api(session, verified.workplace, verified.userId, verified.role),
+                onBack = { showAccountSettings = false },
+                onSessionRejected = { showAccountSettings = false; home = null; message = R.string.mobile_signin_error },
+                onLanguage = onLanguage,
+                onSignOutAll = { confirmSignOut = true },
+                onBilling = { showAccountSettings = false; showAdminHub = true; adminArea = Lane6AdminAreaKey.Billing })
         } else if (showProfile && verified.profileAllowed && session != null) {
             MobileProfile(session, verified.workplace, verified.userId, onBack = { refreshHome() }, onSessionRejected = {
                 showProfile = false; showDocuments = false; showPeople = false; showLeave = false
@@ -267,7 +317,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
             MobileHome(verified, checkNotNull(session), arabic, onLanguage, onRefresh = { refreshHome() },
                 onAccountSettings = { showAccountSettings = true }, onLeave = { showLeave = true }, onApprovals = { requests = RequestsRoute.Approvals }, onPeople = { showPeople = true }, onDocuments = { showDocuments = true }, onAttendance = { showAttendance = true }, onPayroll = { showPayroll = true },
                 onProfile = { showProfile = true }, onNotifications = { showNotifications = true },
-                unread = unreadNotifications, onDina = { showDina = true },
+                unread = unreadNotifications, onDina = { showDinaHub = true },
                 onSessionRejected = { home = null; message = R.string.mobile_signin_error },
                 onCheckin = { checkinKind = it }, onTeams = { showTeams = true },
                 onOffice = { showWorkplace = true }, onHiring = { showHiring = true },
@@ -368,7 +418,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         confirmLabel = stringResource(R.string.settings_signout),
         keepLabel = stringResource(R.string.att_cancel), onKeep = { confirmSignOut = false },
         onConfirm = {
-            confirmSignOut = false; busy = true; mfaNeeded = false; mfaCode = ""; showNotifications = false; showDina = false; unreadNotifications = 0; showProfile = false; showDocuments = false; showAttendance = false; showPeople = false; showLeave = false; showApprovals = false; showAccountSettings = false; requests = null; personId = null; home = null; email = ""; password = ""; emailTouched = false; passwordTouched = false
+            confirmSignOut = false; busy = true; mfaNeeded = false; mfaCode = ""; showNotifications = false; showDina = false; unreadNotifications = 0; showProfile = false; showDocuments = false; showAttendance = false; showPeople = false; showLeave = false; showApprovals = false; showAccountSettings = false; requests = null; personId = null; showDinaHub = false; showDinaAutomations = false; showDinaKnowledge = false; showDinaFiles = false; showDinaDaybook = false; openAutomation = null; showAdminHub = false; adminArea = null; home = null; email = ""; password = ""; emailTouched = false; passwordTouched = false
             scope.launch {
                 try {
                     val revoked = withContext(Dispatchers.IO) { session.signOut() }
