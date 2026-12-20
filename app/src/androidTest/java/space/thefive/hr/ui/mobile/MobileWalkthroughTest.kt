@@ -6,6 +6,8 @@ import space.thefive.hr.mobile.MobileHome
 import space.thefive.hr.mobile.MobileHttpResult
 import space.thefive.hr.mobile.MobileNotifications
 import space.thefive.hr.mobile.MobilePayroll
+import space.thefive.hr.mobile.HiringFlow
+import space.thefive.hr.mobile.HiringGateway
 import space.thefive.hr.mobile.MobilePayrollHub
 import space.thefive.hr.mobile.MobilePayrollRun
 import space.thefive.hr.mobile.MobilePersonRecord
@@ -33,6 +35,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Rule
 import org.junit.Test
 
@@ -136,6 +139,7 @@ class MobileWalkthroughTest {
         .put("calculationNote", "Calculated from December attendance.")
         .put("run", JSONObject().put("id", runId).put("period", "2026-12")
             .put("status", "reviewed").put("itemCount", 2).put("headcount", 2)
+            .put("companyName", "Fixture company")
             .put("gross", 20000).put("net", 17000).put("employerCost", 23000)
             .put("currency", "EGP"))
         .put("steps", JSONArray()
@@ -155,6 +159,47 @@ class MobileWalkthroughTest {
             .put(JSONObject().put("id", "item-2").put("employeeId", "person-2")
                 .put("name", "Karim Fouad").put("net", 8000).put("delivery", "pending")
                 .put("payMethod", "bank").put("hasBankAccount", false)))
+        .toString()
+
+    /** The hiring board: the org's own stages in its own order, and who is on each. The third
+     *  person has no application, so they sit in the talent pool and the board says so. */
+    private fun hiringBoard(): String = JSONObject().put("allowed", true)
+        .put("stages", JSONArray()
+            .put(JSONObject().put("key", "applied").put("label", "Applied"))
+            .put(JSONObject().put("key", "screen").put("label", "Screening"))
+            .put(JSONObject().put("key", "interview").put("label", "Interview"))
+            .put(JSONObject().put("key", "offer").put("label", "Offer")))
+        .put("candidates", JSONArray()
+            .put(JSONObject().put("id", "c1").put("applicationId", "a1")
+                .put("name", "Yasmin Hamed").put("title", "Product Designer")
+                .put("stageKey", "screen").put("stageLabel", "Screening")
+                .put("roleId", "r1").put("roleTitle", "Product Designer")
+                .put("source", "LinkedIn").put("daysInStage", 3).put("match", 82)
+                .put("applicationVersion", "2026-12-18T09:00:00Z").put("warm", true))
+            .put(JSONObject().put("id", "c2").put("applicationId", "a2")
+                .put("name", "Omar Sabry").put("title", "Backend Engineer")
+                .put("stageKey", "interview").put("stageLabel", "Interview")
+                .put("roleId", "r2").put("roleTitle", "Backend Engineer")
+                .put("source", "Referral").put("daysInStage", 1).put("match", 76))
+            .put(JSONObject().put("id", "c3").put("applicationId", JSONObject.NULL)
+                .put("name", "Nour Adel").put("title", "QA Engineer")
+                .put("source", "Talent pool").put("match", 64)))
+        .toString()
+
+    /** The roles the org is hiring for: one published with a deadline, one still a draft. */
+    private fun hiringRoles(): String = JSONObject().put("allowed", true).put("canManage", true)
+        .put("roles", JSONArray()
+            .put(JSONObject().put("id", "r1").put("title", "Product Designer")
+                .put("state", "published").put("city", "Cairo").put("seniority", "Mid")
+                .put("department", "Design").put("salaryMin", 18000).put("salaryMax", 24000)
+                .put("vacancies", 1).put("applicationCount", 12).put("deadline", "2027-01-15")
+                .put("questionCount", 4)
+                .put("funnel", JSONObject().put("total", 12).put("offer", 1).put("filled", 0)))
+            .put(JSONObject().put("id", "r2").put("title", "Backend Engineer")
+                .put("state", "draft").put("city", "Cairo").put("seniority", "Senior")
+                .put("department", "Engineering").put("vacancies", 2)
+                .put("applicationCount", 5)
+                .put("funnel", JSONObject().put("total", 5).put("offer", 0).put("filled", 0))))
         .toString()
 
     private fun me() = JSONObject().put("orgId", org).put("workplace", org)
@@ -244,6 +289,44 @@ class MobileWalkthroughTest {
         override suspend fun act(runId: String, action: String, body: String, idempotencyKey: String) =
             PayrollHttp(404, "")
         override suspend fun export(kind: String, runId: String) = PayrollBytes(404, ByteArray(0))
+    }
+
+    private fun hiringGateway(): HiringGateway = object : HiringGateway {
+        override suspend fun board() = MobileHttpResult(200, hiringBoard())
+        override suspend fun roles() = MobileHttpResult(200, hiringRoles())
+        override suspend fun moveCandidate(applicationId: String, toStage: String, fromStage: String?,
+            version: String?, key: String) = MobileHttpResult(404, "")
+        override suspend fun archiveCandidate(candidateId: String, restore: Boolean) =
+            MobileHttpResult(404, "")
+        override suspend fun createRole(body: String) = MobileHttpResult(404, "")
+        override suspend fun saveRole(roleId: String, body: String) = MobileHttpResult(404, "")
+        override suspend fun roleState(roleId: String, action: String, version: String?) =
+            MobileHttpResult(404, "")
+        override suspend fun links() = MobileHttpResult(404, "")
+        override suspend fun createLink(body: String) = MobileHttpResult(404, "")
+        override suspend fun setLinkStatus(linkId: String, status: String) = MobileHttpResult(404, "")
+        override suspend fun interviews() = MobileHttpResult(404, "")
+        override suspend fun scheduleInterview(body: String, key: String) = MobileHttpResult(404, "")
+        override suspend fun cancelInterview(id: String) = MobileHttpResult(404, "")
+        override suspend fun dina() = MobileHttpResult(404, "")
+        override suspend fun archive() = MobileHttpResult(404, "")
+        override suspend fun importCv(filename: String, mime: String, bytes: ByteArray) =
+            MobileHttpResult(404, "")
+    }
+
+    @Test fun hiringPipelineScreen() {
+        shot("11-hiring-pipeline") { HiringFlow(hiringGateway(), org, {}, {}) }
+    }
+
+    @Test fun hiringRolesScreen() {
+        shot("11-hiring-pipeline") { HiringFlow(hiringGateway(), org, {}, {}) }
+        // The roles tab is a real tab in the bar, so the walk taps it the way a person would.
+        val roles = InstrumentationRegistry.getInstrumentation().targetContext
+            .getString(space.thefive.hr.R.string.mobile_hiring_tab_roles)
+        compose.onNodeWithText(roles).performClick()
+        compose.waitForIdle()
+        Screenshot.hold(600)
+        Screenshot.capture(compose, testLocale().language + "-12-hiring-roles")
     }
 
     @Test fun payrollHubScreen() {
