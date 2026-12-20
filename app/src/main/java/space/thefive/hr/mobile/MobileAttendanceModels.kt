@@ -55,31 +55,7 @@ internal data class AttendanceEvidence(val photoUrl: String?, val lat: Double?, 
 }
 
 /** One punch, as the day detail lists it: when, where, how, and what proves it. */
-internal data class AttendancePunch(val id: String, val kind: String, val at: String,
-    val place: String?, val method: String?, val evidence: AttendanceEvidence?) {
-    companion object {
-        fun parse(row: JSONObject): AttendancePunch {
-            val id = row.getString("id")
-            require(mobilePunchKey.matches(id)) { "punch_id_invalid" }
-            val kind = row.getString("kind")
-            require(kind in correctionKinds) { "punch_kind_invalid" }
-            val evidence = row.optJSONObject("evidence")?.let { AttendanceEvidence.parse(it) }
-            return AttendancePunch(id, kind, row.clockOrNull("at") ?: throw IllegalArgumentException("punch_time_missing"),
-                row.textOrNull("place"), row.textOrNull("method"), evidence)
-        }
-    }
-}
-
 /** One line of "who changed what": the day's own history, oldest first as the server sends it. */
-internal data class AttendanceChange(val at: String, val by: String, val what: String) {
-    companion object {
-        fun parse(row: JSONObject): AttendanceChange = AttendanceChange(
-            row.textOrNull("at") ?: throw IllegalArgumentException("change_time_missing"),
-            row.textOrNull("by") ?: throw IllegalArgumentException("change_actor_missing"),
-            row.textOrNull("what") ?: throw IllegalArgumentException("change_text_missing"))
-    }
-}
-
 /** A correction on one day, whether the viewer raised it or HR did. */
 internal data class AttendanceCorrection(val id: String, val kind: String, val time: String,
     val date: String?, val status: String, val note: String?, val question: String?, val decisionNote: String?,
@@ -103,29 +79,27 @@ internal data class AttendanceCorrection(val id: String, val kind: String, val t
 }
 
 /** One person's day, as the detail screen reads it. */
+/**
+ * One person's day, as the web shows it: first in, last out, and the corrections on the day with
+ * their evidence. The web has no reader that lists a person's individual punches or a day's change
+ * history, so the phone does not carry either.
+ */
 internal data class AttendancePersonDay(val employeeId: String, val name: String, val state: String,
     val firstIn: String?, val lastOut: String?, val minutes: Int?, val lateMin: Int?,
     val missingCheckout: Boolean, val autoCloseNeedsReview: Boolean, val manualCorrected: Boolean,
-    val punches: List<AttendancePunch>, val corrections: List<AttendanceCorrection>,
-    val changes: List<AttendanceChange>) {
+    val corrections: List<AttendanceCorrection>) {
     companion object {
         fun parse(row: JSONObject): AttendancePersonDay {
             val state = row.optString("state", "unknown")
             require(state in attendanceDayStates) { "day_state_invalid" }
-            val punches = row.array("punches").let { rows ->
-                (0 until rows.length()).map { AttendancePunch.parse(rows.getJSONObject(it)) }
-            }
             val corrections = row.array("corrections").let { rows ->
                 (0 until rows.length()).map { AttendanceCorrection.parse(rows.getJSONObject(it)) }
-            }
-            val changes = row.array("changes").let { rows ->
-                (0 until rows.length()).map { AttendanceChange.parse(rows.getJSONObject(it)) }
             }
             return AttendancePersonDay(row.getString("employeeId"), row.getString("name"), state,
                 row.clockOrNull("firstIn"), row.clockOrNull("lastOut"), row.minutesOrNull("minutes"),
                 row.minutesOrNull("lateMin"), row.optBoolean("missingCheckout", false),
                 row.optBoolean("autoCloseNeedsReview", false), row.optBoolean("manualCorrected", false),
-                punches, corrections, changes)
+                corrections)
         }
     }
 }

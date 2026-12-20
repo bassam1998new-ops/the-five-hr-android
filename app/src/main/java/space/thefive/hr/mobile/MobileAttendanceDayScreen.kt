@@ -22,7 +22,7 @@ import space.thefive.hr.ui.theme.FiveHrTheme
 
 /**
  * One day of attendance, as the web's day review draws it: the day's numbers, the corrections that
- * need a person, and one person's punches with the evidence behind them, their corrections and who
+ * need a person, and that person's first in, last out and corrections with their evidence, and who
  * changed what. HR may also open anybody on the day from here.
  *
  * [employeeId] null is the viewer's own day. [canManage] is the server's answer, not a guess from a
@@ -39,7 +39,6 @@ internal fun AttendanceDayScreen(api: AttendanceApi, workplace: String, date: St
     var attempt by remember(workplace) { mutableIntStateOf(0) }
     var loading by remember(workplace) { mutableStateOf(true) }
     var error by remember(workplace) { mutableIntStateOf(0) }
-    var evidence by remember(workplace) { mutableStateOf<AttendancePunch?>(null) }
     var deciding by remember(workplace) { mutableStateOf<AttendanceCorrection?>(null) }
     val scroll = rememberScrollState()
 
@@ -125,23 +124,6 @@ internal fun AttendanceDayScreen(api: AttendanceApi, workplace: String, date: St
                 }
                 current.person?.let { detail ->
                     PersonDayCard(detail)
-                    if (detail.punches.isEmpty()) {
-                        FiveHrStatePanel(StatePanelState.Empty, stringResource(R.string.att2_punches_empty))
-                    } else {
-                        FiveHrGroupedList(stringResource(R.string.att2_punches)) {
-                            detail.punches.forEach { punch ->
-                                FiveHrGroupRow(
-                                    (if (punch.kind == "in") stringResource(R.string.att2_punch_in)
-                                        else stringResource(R.string.att2_punch_out)) + "  " + punch.at,
-                                    punch.place ?: punch.method,
-                                    onClick = if (punch.evidence != null) ({ evidence = punch }) else null,
-                                    end = if (punch.evidence != null) {
-                                        { FiveGlyph("camera", tint = FiveHrTheme.colors.textQuiet) }
-                                    } else null,
-                                    modifier = Modifier.testTag("att2-punch-" + punch.id))
-                            }
-                        }
-                    }
                     if (detail.corrections.isNotEmpty()) {
                         FiveHrGroupedList(stringResource(R.string.att2_corrections)) {
                             detail.corrections.forEach { request ->
@@ -150,13 +132,6 @@ internal fun AttendanceDayScreen(api: AttendanceApi, workplace: String, date: St
                                         ({ deciding = request }) else null,
                                     end = { FiveHrStatusDot(correctionStatusLabel(request.status),
                                         correctionStatusColor(request.status)) })
-                            }
-                        }
-                    }
-                    if (detail.changes.isNotEmpty()) {
-                        FiveHrGroupedList(stringResource(R.string.att2_changes)) {
-                            detail.changes.forEach { change ->
-                                FiveHrGroupRow(change.what, change.by, metadata = change.at)
                             }
                         }
                     }
@@ -180,41 +155,6 @@ internal fun AttendanceDayScreen(api: AttendanceApi, workplace: String, date: St
                         modifier = Modifier.fillMaxWidth())
                 }
                 FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
-            }
-        }
-    }
-
-    evidence?.let { punch ->
-        FiveHrBottomSheet(stringResource(R.string.att2_evidence), { evidence = null }) {
-            Text((if (punch.kind == "in") stringResource(R.string.att2_punch_in)
-                else stringResource(R.string.att2_punch_out)) + "  " + punch.at,
-                style = FiveHrTheme.textStyles.itemTitle)
-            punch.place?.let { Text(it, style = FiveHrTheme.textStyles.small) }
-            val proof = punch.evidence
-            if (proof == null) {
-                Text(stringResource(R.string.att2_evidence_no_photo), style = FiveHrTheme.textStyles.small,
-                    color = FiveHrTheme.colors.textQuiet)
-            } else {
-                if (proof.hasPhoto) {
-                    FiveSecondaryButton(stringResource(R.string.att2_evidence_open_photo),
-                        { open(proof.photoUrl) }, modifier = Modifier.fillMaxWidth())
-                } else {
-                    Text(stringResource(R.string.att2_evidence_no_photo), style = FiveHrTheme.textStyles.small,
-                        color = FiveHrTheme.colors.textQuiet)
-                }
-                if (proof.hasPoint) {
-                    Text(stringResource(R.string.att2_evidence_where, proof.lat.toString(), proof.lng.toString()),
-                        style = FiveHrTheme.textStyles.small)
-                    proof.accuracyM?.let {
-                        Text(stringResource(R.string.att2_evidence_accuracy, it.toInt().toString()),
-                            style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
-                    }
-                    FiveSecondaryButton(stringResource(R.string.att2_evidence_open_map),
-                        { open(proof.mapUri) }, modifier = Modifier.fillMaxWidth())
-                }
-                proof.capturedAt?.let {
-                    Text(it, style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
-                }
             }
         }
     }

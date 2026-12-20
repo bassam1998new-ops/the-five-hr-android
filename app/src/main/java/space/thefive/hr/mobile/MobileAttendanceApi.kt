@@ -13,8 +13,8 @@ internal interface AttendanceApi {
     /** The month the viewer may see: their own, or one person's when [employeeId] is given. */
     suspend fun month(month: String, employeeId: String?): MobileHttpResult
 
-    /** One day: the day's numbers and people, and the person's punches, evidence, corrections and
-     * history. Without [employeeId] the server answers with the viewer's own day. */
+    /** One day: the day's numbers and people, and the person's first in, last out and corrections
+     * with their evidence. Without [employeeId] the server answers with the viewer's own day. */
     suspend fun day(date: String, employeeId: String?): MobileHttpResult
 
     /** The viewer's own attendance requests: open, with HR, and decided with HR's reason. */
