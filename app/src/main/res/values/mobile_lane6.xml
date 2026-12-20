@@ -122,9 +122,6 @@
     <string name="lane6_home_done_today">Done for today.</string>
     <string name="lane6_home_attention">Needs attention</string>
     <string name="lane6_home_requests">Requests</string>
-    <string name="lane6_home_dina">Dina</string>
-    <string name="lane6_home_ask">Ask</string>
-    <string name="lane6_home_shortcuts">Shortcuts</string>
     <string name="lane6_home_status_pending">Pending</string>
     <string name="lane6_home_status_approved">Approved</string>
     <string name="lane6_home_status_declined">Declined</string>

@@ -119,9 +119,6 @@
     <string name="lane6_home_done_today">انتهى يومك.</string>
     <string name="lane6_home_attention">يحتاج إلى مراجعة</string>
     <string name="lane6_home_requests">الطلبات</string>
-    <string name="lane6_home_dina">دينا</string>
-    <string name="lane6_home_ask">اسأل</string>
-    <string name="lane6_home_shortcuts">اختصارات</string>
     <string name="lane6_home_status_pending">قيد الانتظار</string>
     <string name="lane6_home_status_approved">مقبول</string>
     <string name="lane6_home_status_declined">مرفوض</string>
