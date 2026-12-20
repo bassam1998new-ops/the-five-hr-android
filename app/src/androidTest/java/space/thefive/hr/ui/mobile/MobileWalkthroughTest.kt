@@ -27,7 +27,10 @@ import space.thefive.hr.ui.setReadyContent
 import org.json.JSONArray
 import space.thefive.hr.ui.testLocale
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Rule
@@ -254,6 +257,14 @@ class MobileWalkthroughTest {
             MobilePayrollRun(payrollGateway(), org, "44444444-2222-4333-8444-555555555555",
                 onChanged = {}, onOpenPayslips = {}, onBack = {}, onSessionRejected = {})
         }
+        // The run is longer than one screen. The warning and the action row sit at the bottom, so
+        // the second frame is the part a person actually acts on.
+        repeat(3) {
+            compose.onRoot().performTouchInput { swipeUp() }
+            compose.waitForIdle()
+        }
+        Screenshot.hold(400)
+        Screenshot.capture(compose, testLocale().language + "-10b-payroll-run-actions")
     }
 
     @Test fun personRecordScreen() {
