@@ -114,4 +114,20 @@
     <string name="lane6_dina_outcome_waiting">بالانتظار</string>
     <string name="lane6_dina_outcome_failed">فشل</string>
     <string name="lane6_dina_outcome_skipped">تم تجاوزه</string>
+
+    <string name="lane6_home_today">اليوم</string>
+    <string name="lane6_home_in_at">سُجّل الحضور %1$s</string>
+    <string name="lane6_home_out_at">سُجّل الانصراف %1$s</string>
+    <string name="lane6_home_pending">تسجيل الحضور يحتاج مراجعة</string>
+    <string name="lane6_home_not_in">لم يُسجّل الحضور</string>
+    <string name="lane6_home_done_today">انتهى يومك.</string>
+    <string name="lane6_home_attention">يحتاج إلى مراجعة</string>
+    <string name="lane6_home_requests">الطلبات</string>
+    <string name="lane6_home_dina">دينا</string>
+    <string name="lane6_home_ask">اسأل</string>
+    <string name="lane6_home_shortcuts">اختصارات</string>
+    <string name="lane6_home_status_pending">قيد الانتظار</string>
+    <string name="lane6_home_status_approved">مقبول</string>
+    <string name="lane6_home_status_declined">مرفوض</string>
+    <string name="lane6_home_status_cancelled">ملغى</string>
 </resources>
