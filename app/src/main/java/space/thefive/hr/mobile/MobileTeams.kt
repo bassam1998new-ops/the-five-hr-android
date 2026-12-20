@@ -195,7 +195,7 @@ internal fun MobileTeams(session: MobileSession, workplace: String, userId: Stri
                             modifier = Modifier.testTag("mobile-team-" + conversation.id))
                     }
                 }
-                FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
+                RefreshAccessLink { attempt++ }
             } else {
                 val rows = messages?.messages ?: emptyList()
                 if (rows.isEmpty()) FiveHrStatePanel(StatePanelState.Empty, stringResource(R.string.mobile_teams_no_messages))
