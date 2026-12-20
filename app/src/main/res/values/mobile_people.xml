@@ -1,5 +1,5 @@
 <resources>
-    <string name="mobile_people_read_only">Employee directory and basic details. Read only.</string>
+    <string name="mobile_people_read_only">Employee directory and each person\'s record.</string>
     <string name="mobile_people_directory_only">Your access is limited to directory information.</string>
     <string name="mobile_people_team">Employees in your team</string>
     <string name="mobile_people_active">Active</string>

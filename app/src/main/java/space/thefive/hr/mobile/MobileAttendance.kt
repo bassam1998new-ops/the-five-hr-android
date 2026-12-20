@@ -2,6 +2,7 @@ package space.thefive.hr.mobile
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -202,10 +203,15 @@ internal fun MobileAttendance(session: MobileSession, workplace: String, userId:
                     AttendanceCalendar(month)
                     AttendanceLegend()
                 }
+                /* The numbers count the very days the calendar draws, so the two can never
+                 * disagree: a day with a dot is a day in the count. */
                 FiveHrNumberTiles(listOf(
-                    stringResource(R.string.mobile_attendance_present) to month.summary.present.toString(),
-                    stringResource(R.string.mobile_attendance_absent) to month.summary.absent.toString(),
-                    stringResource(R.string.mobile_attendance_leave) to month.summary.leave.toString(),
+                    stringResource(R.string.mobile_attendance_present) to
+                        month.days.count { it.status == "present" }.toString(),
+                    stringResource(R.string.mobile_attendance_absent) to
+                        month.days.count { it.status == "absent" }.toString(),
+                    stringResource(R.string.mobile_attendance_leave) to
+                        month.days.count { it.status == "leave" }.toString(),
                     stringResource(R.string.mobile_attendance_hours) to month.summary.hours))
                 if(month.days.isEmpty()) FiveHrStatePanel(StatePanelState.Empty, stringResource(R.string.mobile_attendance_empty))
                 else FiveHrGroupedList(stringResource(R.string.mobile_attendance_log)) {
@@ -228,7 +234,7 @@ internal fun MobileAttendance(session: MobileSession, workplace: String, userId:
                 FiveSecondaryButton(stringResource(R.string.att2_requests_title), onRequests)
                 if (canManage) FiveSecondaryButton(stringResource(R.string.att2_verify_title), onVerify)
                 FiveSecondaryButton(stringResource(R.string.att2_help_title), onHelp)
-                FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
+                RefreshAccessLink { attempt++ }
             }
         }
     }
@@ -277,9 +283,21 @@ private fun AttendanceCalendar(month: AttendanceMonth) {
                             Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                                 Text(date.dayOfMonth.toString(), style = FiveHrTheme.textStyles.small,
                                     color = FiveHrTheme.colors.text)
-                                Box(Modifier.size(5.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                                    .background(if(status == null) androidx.compose.ui.graphics.Color.Transparent
-                                    else statusColour(status)))
+                                /* A day with nothing recorded still shows a ring, so a quiet day is
+                                 * not mistaken for a missing one. */
+                                if (status == null) {
+                                    Spacer(Modifier.size(5.dp))
+                                } else if (status == "weekend" || status == "not_recorded" ||
+                                    status == "upcoming" || status == "not_started") {
+                                    Box(Modifier.size(5.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                        .background(androidx.compose.ui.graphics.Color.Transparent,
+                                            androidx.compose.foundation.shape.CircleShape)
+                                        .then(Modifier.border(1.dp, FiveHrTheme.colors.lineStrong,
+                                            androidx.compose.foundation.shape.CircleShape)))
+                                } else {
+                                    Box(Modifier.size(5.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                        .background(statusColour(status)))
+                                }
                             }
                         }
                     }

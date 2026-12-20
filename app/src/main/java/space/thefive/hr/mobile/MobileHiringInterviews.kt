@@ -146,7 +146,7 @@ internal fun HiringInterviewsTab(gateway: HiringGateway, workplace: String, toas
                     style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
             }
         }
-        FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
+        RefreshAccessLink { attempt++ }
     }
 
     val row = open

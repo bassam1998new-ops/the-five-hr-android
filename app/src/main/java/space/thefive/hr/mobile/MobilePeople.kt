@@ -162,7 +162,6 @@ internal fun MobilePeople(session: MobileSession, workplace: String, userId: Str
         bottomBar = {}, toastHostState = toast) { insets ->
         Column(Modifier.fillMaxSize().padding(insets).verticalScroll(scroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(stringResource(R.string.mobile_people_read_only), style = FiveHrTheme.textStyles.small)
             if(selected == null) FiveField(stringResource(R.string.mobile_people_search), query, { query = it },
                 hint = stringResource(R.string.mobile_people_search_hint),
                 modifier = Modifier.testTag("mobile-people-search"))
@@ -192,13 +191,19 @@ internal fun MobilePeople(session: MobileSession, workplace: String, userId: Str
                         PersonRow(row, data.canOpenDetail, onOpenPerson)
                     }
                 }
-                Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.SpaceBetween) {
-                    if(page > 1) TextButton(onClick={page--},modifier=Modifier.heightIn(min=48.dp).testTag("mobile-people-prev")) { Text(stringResource(R.string.mobile_people_previous)) }
-                    Text(stringResource(R.string.mobile_people_page,page.toString()),style=FiveHrTheme.textStyles.smallBold)
-                    if(data.hasMore && page < MOBILE_PEOPLE_MAX_PAGE) TextButton(onClick={page++},modifier=Modifier.heightIn(min=48.dp).testTag("mobile-people-next")) { Text(stringResource(R.string.mobile_people_next)) }
+                /* A page number with no way to move is worse than neither: the row exists only
+                 * when there is somewhere to go. */
+                val canGoBack = page > 1
+                val canGoOn = data.hasMore && page < MOBILE_PEOPLE_MAX_PAGE
+                if (canGoBack || canGoOn) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.SpaceBetween) {
+                        if(canGoBack) TextButton(onClick={page--},modifier=Modifier.heightIn(min=48.dp).testTag("mobile-people-prev")) { Text(stringResource(R.string.mobile_people_previous)) }
+                        Text(stringResource(R.string.mobile_people_page,page.toString()),style=FiveHrTheme.textStyles.smallBold)
+                        if(canGoOn) TextButton(onClick={page++},modifier=Modifier.heightIn(min=48.dp).testTag("mobile-people-next")) { Text(stringResource(R.string.mobile_people_next)) }
+                    }
                 }
                 if(data.hasMore && page == MOBILE_PEOPLE_MAX_PAGE) Text(stringResource(R.string.mobile_people_limit),style=FiveHrTheme.textStyles.small)
-                FiveSecondaryButton(stringResource(R.string.mobile_refresh_access),{attempt++})
+                RefreshAccessLink { attempt++ }
             } else person?.let { row ->
                 FiveCard {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -220,7 +225,7 @@ internal fun MobilePeople(session: MobileSession, workplace: String, userId: Str
                         formatPickerDate(it.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),locale,true)
                     } ?: unset)
                 }
-                FiveSecondaryButton(stringResource(R.string.mobile_refresh_access),{attempt++})
+                RefreshAccessLink { attempt++ }
             }
         }
     }

@@ -131,7 +131,7 @@ internal fun MobilePayroll(session: MobileSession, workplace: String, userId: St
                             modifier = Modifier.testTag("mobile-payslip-" + month.period))
                     }
                 }
-                FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
+                RefreshAccessLink { attempt++ }
             } else detail?.let { row ->
                 FiveCard {
                     Text(payslipMonthLabel(row.period, fiveHrDateLocale()), style = FiveHrTheme.textStyles.smallBold,

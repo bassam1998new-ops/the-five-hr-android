@@ -366,7 +366,7 @@ internal fun MobileLeave(session: MobileSession, workspace: String,
                     // The board's history, as the web keeps it on the same page: every request
                     // and how it ended, not only the ones still waiting.
                     FiveSecondaryButton(stringResource(R.string.mobile_leave_history), onHistory)
-                    FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
+                    RefreshAccessLink { attempt++ }
                 }
             }
         }

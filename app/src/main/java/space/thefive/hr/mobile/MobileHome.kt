@@ -231,7 +231,7 @@ internal fun MobileHome(verified: VerifiedHome, session: MobileSession, arabic: 
             if (verified.profileAllowed) {
                 FiveSecondaryButton(stringResource(R.string.mobile_profile_title), onProfile, tinted = true)
             }
-            FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), onRefresh, tinted = true)
+            RefreshAccessLink(onRefresh)
         }
     }
 }

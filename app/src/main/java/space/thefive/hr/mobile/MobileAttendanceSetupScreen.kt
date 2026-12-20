@@ -163,7 +163,7 @@ internal fun MobileAttendanceSetupScreen(api: AttendanceApi, workplace: String, 
                         modifier = Modifier.fillMaxWidth())
                 }
             }
-            FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
+            RefreshAccessLink { attempt++ }
         }
     }
 
