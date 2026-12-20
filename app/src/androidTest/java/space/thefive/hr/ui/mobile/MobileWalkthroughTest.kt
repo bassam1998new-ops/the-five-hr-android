@@ -28,6 +28,7 @@ import space.thefive.hr.ui.TestLocaleTheme
 import space.thefive.hr.ui.setReadyContent
 import org.json.JSONArray
 import space.thefive.hr.ui.testLocale
+import space.thefive.hr.ui.testText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -321,8 +322,7 @@ class MobileWalkthroughTest {
     @Test fun hiringRolesScreen() {
         shot("11-hiring-pipeline") { HiringFlow(hiringGateway(), org, {}, {}) }
         // The roles tab is a real tab in the bar, so the walk taps it the way a person would.
-        val roles = InstrumentationRegistry.getInstrumentation().targetContext
-            .getString(space.thefive.hr.R.string.mobile_hiring_tab_roles)
+        val roles = testText(space.thefive.hr.R.string.mobile_hiring_tab_roles)
         compose.onNodeWithText(roles).performClick()
         compose.waitForIdle()
         Screenshot.hold(600)
