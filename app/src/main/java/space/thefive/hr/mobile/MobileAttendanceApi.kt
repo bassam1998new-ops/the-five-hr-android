@@ -35,7 +35,7 @@ internal interface AttendanceApi {
     /** The company's shifts. */
     suspend fun shifts(): MobileHttpResult
 
-    /** The company's working days: the week's pattern and the exceptions to it. */
+    /** The company's working days: the week's three states and the seven-day view. */
     suspend fun workingDays(): MobileHttpResult
 
     /** The directory, for opening one person's month. Names and ids only. */
@@ -61,12 +61,6 @@ internal interface AttendanceApi {
 
     /** The working week: seven answers. */
     suspend fun saveWeek(body: String): MobileHttpResult
-
-    /** One day that is not what the week says. */
-    suspend fun saveException(body: String): MobileHttpResult
-
-    /** Take one exception away. */
-    suspend fun deleteException(date: String): MobileHttpResult
 
     /** Who holds a shift, and who could. */
     suspend fun shiftPeople(shiftId: String): MobileHttpResult

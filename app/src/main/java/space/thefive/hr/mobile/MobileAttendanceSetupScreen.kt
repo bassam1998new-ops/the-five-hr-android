@@ -43,7 +43,6 @@ internal fun MobileAttendanceSetupScreen(api: AttendanceApi, workplace: String, 
     var spotFor by remember(workplace) { mutableStateOf<AttendancePlace?>(null) }
     var qrFor by remember(workplace) { mutableStateOf<AttendancePlace?>(null) }
     var assignFor by remember(workplace) { mutableStateOf<AttendanceShift?>(null) }
-    var exceptionForm by remember(workplace) { mutableStateOf(false) }
     var weekDraft by remember(workplace) { mutableStateOf<Map<String, String>?>(null) }
     var weekPickerDay by remember(workplace) { mutableStateOf<String?>(null) }
     var closingPlace by remember(workplace) { mutableStateOf<AttendancePlace?>(null) }
@@ -238,10 +237,6 @@ internal fun MobileAttendanceSetupScreen(api: AttendanceApi, workplace: String, 
                 weekPickerDay = null
             },
             onDismiss = { weekPickerDay = null })
-    }
-    if (exceptionForm) {
-        ExceptionSheet(api = api, workplace = workplace, onDismiss = { exceptionForm = false },
-            onSaved = { exceptionForm = false; attempt++ }, onSessionRejected = onSessionRejected)
     }
     closingPlace?.let { place ->
         FiveHrDangerConfirm(title = stringResource(R.string.att2_place_close),
@@ -525,54 +520,6 @@ private fun ShiftAssignSheet(api: AttendanceApi, workplace: String, shift: Atten
 }
 
 @Composable
-private fun ExceptionSheet(api: AttendanceApi, workplace: String, onDismiss: () -> Unit,
-    onSaved: () -> Unit, onSessionRejected: () -> Unit) {
-    var date by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
-    var working by remember { mutableStateOf(false) }
-    var note by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    var failure by remember { mutableIntStateOf(0) }
-    val scope = rememberCoroutineScope()
-    val dateOk = attendanceDayPattern.matches(date)
-
-    FiveHrBottomSheet(stringResource(R.string.att2_exception_add), onDismiss) {
-        FiveField(stringResource(R.string.att2_form_date), date, { date = it.take(10) },
-            hint = stringResource(R.string.att2_form_date_hint),
-            error = if (dateOk) null else stringResource(R.string.att2_form_date_invalid))
-        FiveHrToggleRow(stringResource(R.string.att2_exception_working), working) { working = it }
-        FiveHrTextareaField(stringResource(R.string.att2_exception_note), note, { note = it.take(120) })
-        if (failure != 0) Text(stringResource(failure), color = FiveHrTheme.colors.failed,
-            style = FiveHrTheme.textStyles.small)
-        FivePrimaryButton(stringResource(R.string.att2_save), {
-            if (!busy) {
-                busy = true
-                failure = 0
-                scope.launch {
-                    try {
-                        val response = api.saveException(exceptionBody(date, working, note))
-                        when (response.status) {
-                            200, 201, 204 -> onSaved()
-                            401 -> onSessionRejected()
-                            403 -> failure = R.string.mobile_access_denied
-                            else -> failure = R.string.att2_save_failed
-                        }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        failure = R.string.att2_save_failed
-                    } finally {
-                        busy = false
-                    }
-                }
-            }
-        }, modifier = Modifier.fillMaxWidth(), enabled = dateOk,
-            disabledReason = stringResource(R.string.att2_form_date_invalid),
-            status = if (busy) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
-        FiveSecondaryButton(stringResource(R.string.att_cancel), onDismiss, modifier = Modifier.fillMaxWidth())
-    }
-}
-
-@Composable
 private fun WeekSaveButton(api: AttendanceApi, workplace: String, draft: Map<String, String>,
     saved: Map<String, String>, onSaved: (Map<String, String>) -> Unit, onSessionRejected: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
@@ -606,22 +553,6 @@ private fun WeekSaveButton(api: AttendanceApi, workplace: String, draft: Map<Str
     }, modifier = Modifier.fillMaxWidth(), enabled = changed,
         disabledReason = stringResource(R.string.att2_week_unchanged),
         status = if (busy) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
-}
-
-private fun onDeleteException(api: AttendanceApi, workplace: String, date: String, onDone: () -> Unit,
-    onSessionRejected: () -> Unit) {
-    // One call, fired from a row action; the screen re-reads on success.
-    kotlinx.coroutines.MainScope().launch {
-        try {
-            val response = api.deleteException(date)
-            if (response.status == 401) onSessionRejected()
-            else if (response.status in 200..204) onDone()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // A failed delete leaves the list as it was; the refresh button is the way back.
-        }
-    }
 }
 
 private fun onArchivePlace(api: AttendanceApi, workplace: String, place: AttendancePlace, onDone: () -> Unit,
