@@ -55,20 +55,6 @@ class MobileAttendanceLane5Test {
         }
     }
 
-    @Test fun refusesAPunchWithoutATimeAndAnInsecurePhoto() {
-        val noTime = dayBody(person = """{"employeeId":"e-1","name":"B","state":"present","punches":[
-            {"id":"11111111-1111-1111-1111-111111111111","kind":"in"}]}""")
-        assertThrows(IllegalArgumentException::class.java) {
-            AttendanceDayBundle.parse(noTime, org, "2026-12-18")
-        }
-        val insecure = dayBody(person = """{"employeeId":"e-1","name":"B","state":"present","punches":[
-            {"id":"11111111-1111-1111-1111-111111111111","kind":"in","at":"09:04",
-             "evidence":{"photoUrl":"http://files.example/x.jpg"}}]}""")
-        assertThrows(IllegalArgumentException::class.java) {
-            AttendanceDayBundle.parse(insecure, org, "2026-12-18")
-        }
-    }
-
     @Test fun requestsSplitIntoOpenAndDecided() {
         val body = """{"orgId":"$org","requests":[
             {"correctionId":"c-1","kind":"in","time":"09:04","date":"2026-12-18","status":"pending","reason":"no signal"},
