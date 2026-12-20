@@ -25,7 +25,9 @@ import space.thefive.hr.ui.theme.FiveHrSpacing
 
 @Composable
 fun FiveHrNumberTiles(tiles: List<Pair<String,String>>) {
-    require(tiles.size in 2..4)
+    // The count comes from the server: a workspace may have one leave type, or seven. The grid
+    // takes whatever arrives instead of asserting a range and crashing the screen.
+    if (tiles.isEmpty()) return
     FiveCard {
         tiles.chunked(2).forEachIndexed { index, group ->
             if(index>0) HorizontalDivider(color=FiveHrTheme.colors.line)

@@ -131,7 +131,9 @@ internal fun HiringFlow(gateway: HiringGateway, workplace: String,
         return
     }
 
-    BackHandler(tab != HiringTab.Pipeline) { tab = HiringTab.Pipeline }
+    // Back returns to the pipeline from any other tab, and leaves Hiring from the pipeline. The
+    // old form disabled the handler on the pipeline tab, so back closed the whole app.
+    BackHandler { if (tab != HiringTab.Pipeline) tab = HiringTab.Pipeline else onBack() }
     FiveHrScreenScaffold(topBar = {
         FiveHrTopBar(stringResource(R.string.mobile_hiring_title), onBack)
     }, bottomBar = {

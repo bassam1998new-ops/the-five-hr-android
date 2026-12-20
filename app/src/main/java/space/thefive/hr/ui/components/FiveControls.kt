@@ -44,7 +44,9 @@ fun FiveSecondaryButton(label: String, onClick: () -> Unit, modifier: Modifier =
 fun FiveHrButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     enabled: Boolean = true, disabledReason: String? = null,
     status: ButtonFeedbackStatus = ButtonFeedbackStatus.Idle, secondary: Boolean = false, tinted: Boolean = false) {
-    require(enabled || !disabledReason.isNullOrBlank())
+    // A disabled button with no reason is a UI state, not a programming error: it draws without
+    // the line underneath. Throwing here crashed the screen the moment a write set its pending
+    // state, because the reason was only supplied for the "not allowed" case.
     val colors = FiveHrTheme.colors
     val motion = FiveHrTheme.motion
     val interaction = remember { MutableInteractionSource() }
@@ -91,7 +93,7 @@ fun FiveHrButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifi
                     color = LocalContentColor.current)
             }
         }
-        if (!enabled) Text(requireNotNull(disabledReason), style = FiveHrTheme.textStyles.small,
+        if (!enabled && disabledReason != null) Text(disabledReason, style = FiveHrTheme.textStyles.small,
             color = colors.disabledText)
     }
 }

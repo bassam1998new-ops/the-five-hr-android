@@ -117,6 +117,27 @@ class MobilePeopleDocsTest {
         assertEquals("Mona Adel", json.getString("name"))
     }
 
+    /* The deployed record read carries no birth date, so a save must not send one the form never read. */
+    @Test fun onlyTheChangedFieldsTravel() {
+        val original = PersonEdit.of(PersonRecord.parse(record(), org, personId))
+        val json = JSONObject(original.copy(phone = "+201000000000").changes(original))
+        assertEquals(setOf("phone"), json.keys().asSequence().toSet())
+        assertEquals("+201000000000", json.getString("phone"))
+    }
+
+    @Test fun anUntouchedBirthDateIsNeverSent() {
+        val original = PersonEdit.of(PersonRecord.parse(record(), org, personId))
+        assertNull(original.birthDate)
+        val json = JSONObject(original.copy(name = "Mona Adel Hassan").changes(original))
+        assertFalse(json.has("birthDate"))
+    }
+
+    @Test fun aBirthDateTheRecordCarriesStartsInTheForm() {
+        val withBirthDate = PersonRecord.parse(
+            record(mapOf("birthDate" to "1996-04-02")), org, personId)
+        assertEquals(LocalDate.of(1996, 4, 2), PersonEdit.of(withBirthDate).birthDate)
+    }
+
     @Test fun readsAPersonsDocuments() {
         val body = JSONObject().put("orgId", org).put("items", JSONArray().put(JSONObject()
             .put("id", personId).put("name", "Passport.pdf").put("docType", "passport")

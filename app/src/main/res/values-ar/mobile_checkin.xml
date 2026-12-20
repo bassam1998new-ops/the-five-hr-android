@@ -33,4 +33,5 @@
     <string name="mobile_checkin_recorded_at">&#1587;&#1615;&#1580;&#1617;&#1604; &#1601;&#1610;</string>
     <string name="mobile_checkin_secure">&#1578;&#1581;&#1602;&#1602; &#1570;&#1605;&#1606; &#1580;&#1575;&#1585;&#1613;</string>
     <string name="mobile_checkin_cancel_verification">&#1573;&#1604;&#1594;&#1575;&#1569; &#1575;&#1604;&#1578;&#1581;&#1602;&#1602;</string>
+    <string name="mobile_checkin_face_retry">أعد التحقق من الوجه</string>
 </resources>

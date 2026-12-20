@@ -87,6 +87,11 @@ internal fun MobileDina(session: MobileSession, workplace: String, userId: Strin
     }
 
     BackHandler { onBack() }
+    // The newest turn stays in view: on open, after a send, and while the answer streams in.
+    LaunchedEffect(turns.size, turns.lastOrNull()?.text) {
+        repeat(2) { withFrameNanos { } }
+        scroll.animateScrollTo(scroll.maxValue)
+    }
     val toast = remember { SnackbarHostState() }
     FiveHrScreenScaffold(
         topBar = { FiveHrTopBar(stringResource(R.string.mobile_dina_title), onBack = onBack) {
@@ -99,32 +104,14 @@ internal fun MobileDina(session: MobileSession, workplace: String, userId: Strin
                 })
             }
         } },
-        bottomBar = {
-            // A bottom bar is measured with the whole screen available; without a cap this
-            // composer takes all of it and leaves the conversation no height at all.
-            Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).background(FiveHrTheme.colors.surface)
-                .navigationBarsPadding().imePadding().padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if(error != 0) Text(stringResource(error), color = FiveHrTheme.colors.failed,
-                    style = FiveHrTheme.textStyles.small)
-                FiveField(stringResource(R.string.mobile_dina_hint), input, { entered ->
-                    input = entered.take(DINA_MESSAGE_MAX)
-                }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send))
-                // The button takes the full width under the field, so its own line saying why it is
-                // disabled has room to wrap inside the screen instead of running off the edge.
-                if(streaming) {
-                    FiveSecondaryButton(stringResource(R.string.mobile_dina_stop), onClick = { stop() })
-                } else {
-                    FivePrimaryButton(stringResource(R.string.mobile_dina_send), { send() },
-                        enabled = input.isNotBlank(),
-                        disabledReason = if(input.isBlank()) stringResource(R.string.mobile_dina_type_first) else null)
-                }
-            }
-        },
+        bottomBar = {},
         toastHostState = toast,
     ) { insets ->
-        Column(Modifier.fillMaxSize().padding(insets).verticalScroll(scroll).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // The conversation scrolls; the composer sits under it, riding the keyboard. In the
+        // scaffold's bottom slot it was dropped the moment the keyboard opened.
+        Column(Modifier.fillMaxSize().padding(insets)) {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if(turns.isEmpty()) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -169,6 +156,25 @@ internal fun MobileDina(session: MobileSession, workplace: String, userId: Strin
                     }
                 }
             }
+            }
+                Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).background(FiveHrTheme.colors.surface)
+                    .imePadding().padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if(error != 0) Text(stringResource(error), color = FiveHrTheme.colors.failed,
+                        style = FiveHrTheme.textStyles.small)
+                    FiveField(stringResource(R.string.mobile_dina_hint), input, { entered ->
+                        input = entered.take(DINA_MESSAGE_MAX)
+                    }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send))
+                    // The button takes the full width under the field, so its own line saying why it is
+                    // disabled has room to wrap inside the screen instead of running off the edge.
+                    if(streaming) {
+                        FiveSecondaryButton(stringResource(R.string.mobile_dina_stop), onClick = { stop() })
+                    } else {
+                        FivePrimaryButton(stringResource(R.string.mobile_dina_send), { send() },
+                            enabled = input.isNotBlank(),
+                            disabledReason = if(input.isBlank()) stringResource(R.string.mobile_dina_type_first) else null)
+                    }
+                }
         }
     }
 }
