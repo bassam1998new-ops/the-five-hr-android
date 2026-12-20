@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lane 6: chat, Dina, home, account and admin. Shared failure words first. -->
+    <string name="lane6_denied">You do not have access to this. Ask your company owner.</string>
+    <string name="lane6_missing">This is not available.</string>
+    <string name="lane6_rate_limited">Too many requests. Wait a moment and try again.</string>
+    <string name="lane6_unavailable">Something went wrong. Try again.</string>
+
+    <string name="lane6_chat_title">Team chat</string>
+    <string name="lane6_chat_conversations">Conversations</string>
+    <string name="lane6_chat_unread">Unread</string>
+    <string name="lane6_chat_mentions">Mentions</string>
+    <string name="lane6_chat_all">All</string>
+    <string name="lane6_chat_mentions_tab">Mentions</string>
+    <string name="lane6_chat_unread_tab">Unread</string>
+    <string name="lane6_chat_empty">No conversations yet.</string>
+    <string name="lane6_chat_no_mentions">Nobody has mentioned you.</string>
+    <string name="lane6_chat_all_read">Nothing unread.</string>
+    <string name="lane6_chat_untitled">Conversation</string>
+    <string name="lane6_chat_no_messages">No messages yet.</string>
+    <string name="lane6_chat_hint">Mentions and files reach the same people on the phone as on the web.</string>
+    <string name="lane6_chat_channel_hint">%1$d people in this room</string>
+    <string name="lane6_chat_members">People in this conversation</string>
+    <string name="lane6_chat_mention">Mention someone</string>
+    <string name="lane6_chat_mentioned_you">Mentioned you</string>
+    <string name="lane6_chat_missing">This conversation is not available.</string>
+    <string name="lane6_chat_deleted">Message deleted</string>
+    <string name="lane6_chat_someone">Someone</string>
+    <string name="lane6_chat_you">You</string>
+    <string name="lane6_chat_send">Send</string>
+    <string name="lane6_chat_sending">Sending</string>
+    <string name="lane6_chat_send_failed">Message not sent. Try again.</string>
+    <string name="lane6_chat_send_denied">You cannot post in this conversation.</string>
+    <string name="lane6_chat_hint_field">Write a message</string>
+    <string name="lane6_chat_notify_all">Notify everyone in this room</string>
+    <string name="lane6_chat_attach">Attach a file</string>
+    <string name="lane6_chat_attach_title">Attach</string>
+    <string name="lane6_chat_attach_upload">Upload from this phone</string>
+    <string name="lane6_chat_attach_failed">The file did not upload. Try again.</string>
+    <string name="lane6_chat_attach_too_large">That file is too large to send.</string>
+    <string name="lane6_chat_attach_denied">You cannot attach files here.</string>
+    <string name="lane6_chat_attachment">Attachment</string>
+    <string name="lane6_chat_uploading">Uploading</string>
+    <string name="lane6_chat_remove">Remove</string>
+    <string name="lane6_chat_document">Document</string>
+    <string name="lane6_chat_no_documents">No documents to attach yet.</string>
+    <string name="lane6_chat_channels">Channels</string>
+    <string name="lane6_chat_people">People</string>
+    <string name="lane6_chat_no_channels">No channels yet.</string>
+    <string name="lane6_chat_private">Private, %1$d people</string>
+    <string name="lane6_chat_open">Open, %1$d people</string>
+    <string name="lane6_chat_new_channel">New channel</string>
+    <string name="lane6_chat_channel_name">Channel name</string>
+    <string name="lane6_chat_create">Create channel</string>
+    <string name="lane6_chat_channel_exists">A channel with that name already exists.</string>
+    <string name="lane6_chat_admin_denied">Only an owner or admin can change the team.</string>
+    <string name="lane6_chat_admin_read_only">You can read the team. Only an owner or admin can change it.</string>
+    <string name="lane6_chat_admin_group">Teams</string>
+    <string name="lane6_chat_admin_members">Members and channels</string>
+    <string name="lane6_chat_admin_members_detail">Who is in the company and which rooms exist</string>
+    <string name="lane6_chat_admin_title">Teams administration</string>
+    <string name="lane6_chat_add_to_channel">Add to a channel</string>
+    <string name="lane6_chat_add">Add</string>
+    <string name="lane6_chat_pick_channel">Pick a channel first.</string>
+    <string name="lane6_chat_no_members">Nobody is in this conversation yet.</string>
+</resources>
