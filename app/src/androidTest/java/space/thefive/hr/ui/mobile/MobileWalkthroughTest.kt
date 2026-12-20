@@ -47,6 +47,10 @@ class MobileWalkthroughTest {
             override suspend fun notifications(access: String, workplace: String, filter: String) =
                 MobileHttpResult(200, notifications())
             override suspend fun home(access: String, workplace: String) = MobileHttpResult(200, homeData())
+            override suspend fun call(access: String, workplace: String, path: String, method: String,
+                body: String?, idempotencyKey: String?): MobileHttpResult =
+                if (path.startsWith("/api/mobile/v1/requests")) MobileHttpResult(200, requestsQueue())
+                else MobileHttpResult(404, "")
             override suspend fun payslips(access: String, workplace: String) = MobileHttpResult(200, payslips())
             override suspend fun profile(access: String, workplace: String) = MobileHttpResult(200, profile())
         }
@@ -67,6 +71,18 @@ class MobileWalkthroughTest {
         .put("recent", JSONArray().put(JSONObject().put("id", "r1")
             .put("title", "Payslip ready").put("body", "November is paid").put("tone", "done")
             .put("createdAt", "2026-11-30T09:00:00Z").put("read", false))).toString()
+
+    /** The unified queue, as the workspace side reads it: leave and attendance asks from people. */
+    private fun requestsQueue(): String = JSONObject()
+        .put("orgId", org).put("userId", "fixture-user").put("side", "workspace")
+        .put("items", JSONArray()
+            .put(JSONObject().put("kind", "leave").put("id", "lr-1").put("status", "pending")
+                .put("title", "Annual leave").put("detail", "21 to 24 December").put("mine", false)
+                .put("person", "Mona").put("raisedAt", "2026-12-18T09:00:00Z"))
+            .put(JSONObject().put("kind", "attendance").put("id", "ar-1").put("status", "pending")
+                .put("title", "Correction").put("detail", "Missing check-out").put("mine", false)
+                .put("person", "Ali").put("raisedAt", "2026-12-17T09:00:00Z")))
+        .toString()
 
     private fun me() = JSONObject().put("orgId", org).put("workplace", org)
         .put("email", "fixture@example.invalid").put("company", "Fixture company")
@@ -130,6 +146,14 @@ class MobileWalkthroughTest {
     @Test fun profileScreen() {
         val session = session()
         shot("05-profile") { MobileProfile(session, org, "fixture-user", {}, {}) }
+    }
+
+    @Test fun requestsScreen() {
+        val session = session()
+        shot("07-requests") {
+            MobileRequestsHost(session, org, "fixture-user", RequestsRoute.Queue(), onBack = {},
+                onSessionRejected = {})
+        }
     }
 
     @Test fun settingsScreen() {
