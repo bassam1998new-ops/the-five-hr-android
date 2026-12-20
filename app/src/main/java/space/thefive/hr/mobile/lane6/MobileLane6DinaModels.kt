@@ -42,15 +42,32 @@ internal data class Lane6Automations(val items: List<Lane6Automation>, val canMa
 }
 
 /** A document Dina learns from. `status` says whether it still matches what the company runs. */
+/** One automation opened: the same record, and whether this person may change it.
+ * The web's automation is a trigger and a version, so there is no steps key to read here. */
+internal data class Lane6AutomationDetail(
+    val automation: Lane6Automation,
+    val canEdit: Boolean,
+) {
+    companion object {
+        fun parse(body: String, workplace: String, expected: String): Lane6AutomationDetail {
+            val json = JSONObject(body)
+            require(json.getString("orgId") == workplace)
+            val automation = Lane6Automation.parse(json.getJSONObject("automation"))
+            require(automation.id == expected)
+            return Lane6AutomationDetail(automation, json.optBoolean("canEdit", false))
+        }
+    }
+}
+
 internal data class Lane6KnowledgeItem(val id: String, val title: String, val kind: String,
-    val status: String, val updatedAt: String?, val owner: String?) {
+    val updatedAt: String?, val owner: String?) {
     companion object {
         fun parse(row: JSONObject): Lane6KnowledgeItem {
             val id = row.getString("id")
             require(mobilePeopleId.matches(id))
-            val status = row.optString("status", "fresh")
-            require(status in setOf("fresh", "stale", "processing"))
-            return Lane6KnowledgeItem(id, row.getString("title"), row.optString("kind", "document"), status,
+            // No status key is read: the web's documents carry status, version and visibility, and
+            // "stale" there is a refusal code for a document that changed under you, not a state.
+            return Lane6KnowledgeItem(id, row.getString("title"), row.optString("kind", "document"),
                 if (row.isNull("updatedAt")) null else row.getString("updatedAt"),
                 if (row.isNull("owner")) null else row.getString("owner"))
         }
@@ -129,7 +146,6 @@ internal data class Lane6DinaSummary(
     val activeAutomations: Int,
     val automationsNeedAttention: Int,
     val knowledgeItems: Int,
-    val knowledgeStale: Int,
     val files: Int,
     val daybookToday: Int,
     val canManage: Boolean,
@@ -146,7 +162,6 @@ internal data class Lane6DinaSummary(
                 activeAutomations = automations.optInt("active", 0).coerceAtLeast(0),
                 automationsNeedAttention = automations.optInt("needsAttention", 0).coerceAtLeast(0),
                 knowledgeItems = knowledge.optInt("items", 0).coerceAtLeast(0),
-                knowledgeStale = knowledge.optInt("stale", 0).coerceAtLeast(0),
                 files = files.optInt("count", 0).coerceAtLeast(0),
                 daybookToday = daybook.optInt("today", 0).coerceAtLeast(0),
                 canManage = json.optBoolean("canManage", false),

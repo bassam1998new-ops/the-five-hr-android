@@ -106,20 +106,9 @@
         <item quantity="many">%1$d مستندًا تجيب دينا منها</item>
         <item quantity="other">%1$d مستند تجيب دينا منها</item>
     </plurals>
-    <plurals name="lane6_dina_knowledge_stale">
-        <item quantity="zero">%1$d مستندات قديمة</item>
-        <item quantity="one">%1$d مستند قديم</item>
-        <item quantity="two">%1$d مستندان قديمان</item>
-        <item quantity="few">%1$d مستندات قديمة</item>
-        <item quantity="many">%1$d مستندًا قديمًا</item>
-        <item quantity="other">%1$d مستند قديم</item>
-    </plurals>
     <string name="lane6_dina_knowledge_empty">لا يوجد ما تجيب منه دينا بعد.</string>
     <string name="lane6_dina_knowledge_document">مستند</string>
     <string name="lane6_dina_knowledge_owner">من %1$s</string>
-    <string name="lane6_dina_knowledge_status_fresh">حديث</string>
-    <string name="lane6_dina_knowledge_status_stale">قديم</string>
-    <string name="lane6_dina_knowledge_status_processing">قيد القراءة</string>
     <string name="lane6_dina_files">ملفات دينا</string>
     <plurals name="lane6_dina_files_detail">
         <item quantity="zero">%1$d ملفات أنشأتها أو قرأتها</item>

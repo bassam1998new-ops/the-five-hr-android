@@ -49,10 +49,7 @@ internal fun Lane6DinaHub(api: Lane6Api, onBack: () -> Unit, onSessionRejected: 
                     "settings", onAutomations,
                     end = { Lane6Badge(summary.automationsNeedAttention, mention = true) })
                 Lane6NavRow(stringResource(R.string.lane6_dina_knowledge),
-                    if (summary.knowledgeStale > 0)
-                        fiveHrQuantityString(R.plurals.lane6_dina_knowledge_stale,
-                            summary.knowledgeStale, summary.knowledgeStale)
-                    else fiveHrQuantityString(R.plurals.lane6_dina_knowledge_detail,
+                    fiveHrQuantityString(R.plurals.lane6_dina_knowledge_detail,
                         summary.knowledgeItems, summary.knowledgeItems),
                     "document", onKnowledge)
                 Lane6NavRow(stringResource(R.string.lane6_dina_files),
@@ -202,7 +199,7 @@ internal fun Lane6AutomationScreen(api: Lane6Api, automation: Lane6Automation, o
     }
 }
 
-/** What Dina answers from. A stale document is the one worth looking at first. */
+/** What Dina answers from: the documents, who they came from, and when they last changed. */
 @Composable
 internal fun Lane6KnowledgeScreen(api: Lane6Api, onBack: () -> Unit, onSessionRejected: () -> Unit) {
     var reload by remember { mutableIntStateOf(0) }
@@ -218,21 +215,7 @@ internal fun Lane6KnowledgeScreen(api: Lane6Api, onBack: () -> Unit, onSessionRe
             FiveHrGroupRow(item.title,
                 item.owner?.let { stringResource(R.string.lane6_dina_knowledge_owner, it) }
                     ?: stringResource(R.string.lane6_dina_knowledge_document),
-                start = {
-                    Lane6GlyphTile("document",
-                        if (item.status == "stale") Lane6Tone.Attention else Lane6Tone.Brand)
-                },
-                end = {
-                    FiveHrStatusDot(
-                        stringResource(when (item.status) {
-                            "stale" -> R.string.lane6_dina_knowledge_status_stale
-                            "processing" -> R.string.lane6_dina_knowledge_status_processing
-                            else -> R.string.lane6_dina_knowledge_status_fresh
-                        }),
-                        if (item.status == "stale") FiveHrTheme.colors.attention
-                        else if (item.status == "processing") FiveHrTheme.colors.textQuiet
-                        else FiveHrTheme.colors.done)
-                },
+                start = { Lane6GlyphTile("document") },
                 metadata = lane6Stamp(item.updatedAt))
         })
 }
