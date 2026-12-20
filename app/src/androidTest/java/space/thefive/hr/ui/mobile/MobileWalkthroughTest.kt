@@ -46,6 +46,7 @@ class MobileWalkthroughTest {
             override suspend fun get(access: String, workplace: String?) = MobileHttpResult(200, me())
             override suspend fun notifications(access: String, workplace: String, filter: String) =
                 MobileHttpResult(200, notifications())
+            override suspend fun home(access: String, workplace: String) = MobileHttpResult(200, homeData())
             override suspend fun payslips(access: String, workplace: String) = MobileHttpResult(200, payslips())
             override suspend fun profile(access: String, workplace: String) = MobileHttpResult(200, profile())
         }
@@ -53,6 +54,19 @@ class MobileWalkthroughTest {
             runBlocking { it.signIn("fixture@example.invalid", "fixture", false); it.selectWorkspace(org) }
         }
     }
+
+    /** Home's one read, so the walk shows the dashboard and not a failure card. */
+    private fun homeData() = JSONObject().put("orgId", org)
+        .put("today", JSONObject().put("status", "checked_in").put("checkedInAt", "09:02")
+            .put("checkedOutAt", JSONObject.NULL))
+        .put("leaveBalance", JSONObject().put("name", "Annual").put("remaining", 12).put("allowance", 21))
+        .put("latestPayslip", JSONObject().put("period", "2026-11").put("net", 12500.0)
+            .put("currency", "EGP").put("paidAt", "2026-11-30"))
+        .put("documents", JSONObject().put("count", 4).put("expiring", 1))
+        .put("requests", JSONObject().put("pending", 2))
+        .put("recent", org.json.JSONArray().put(JSONObject().put("id", "r1")
+            .put("title", "Payslip ready").put("body", "November is paid").put("tone", "done")
+            .put("createdAt", "2026-11-30T09:00:00Z").put("read", false)))
 
     private fun me() = JSONObject().put("orgId", org).put("workplace", org)
         .put("email", "fixture@example.invalid").put("company", "Fixture company")
