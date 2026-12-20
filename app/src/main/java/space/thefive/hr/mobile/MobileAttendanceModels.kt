@@ -380,10 +380,26 @@ internal fun correctionRequestBody(kind: String, date: String, time: String, not
     }.toString()
 }
 
-/** The body one HR decision sends: the decision, the note HR wrote, and nothing else. */
-internal fun decisionRequestBody(decision: String, note: String): String {
+/** The body one HR decision sends: the decision, the words HR wrote, and — for an approval — the
+ *  witness code the employee showed them. The code is the proof the person was there, and the server
+ *  consumes it in the same transaction that approves; a refusal and a question count nothing, so they
+ *  carry no code. */
+internal fun decisionRequestBody(decision: String, note: String, witnessCode: String): String {
     require(decision in attendanceDecisions) { "decision_invalid" }
     require(note.length <= 500) { "decision_note_invalid" }
     if (decision != "approve") require(note.isNotBlank()) { "decision_note_required" }
-    return JSONObject().apply { put("decision", decision); put("note", note.trim()) }.toString()
+    val trimmedCode = witnessCode.trim()
+    if (decision == "approve") {
+        require(trimmedCode.isNotEmpty() && trimmedCode.length <= 128) { "witness_code_required" }
+    }
+    return JSONObject().apply {
+        put("decision", decision); put("note", note.trim())
+        if (decision == "approve") put("witnessCode", trimmedCode)
+    }.toString()
 }
+
+/** The word a refused write answered with, when it sent one. The body is the server's, so a body
+ *  that is not JSON is simply a refusal with no word. */
+internal fun refusalWord(body: String): String? = runCatching {
+    JSONObject(body).optString("code").takeIf { it.isNotBlank() }
+}.getOrNull()

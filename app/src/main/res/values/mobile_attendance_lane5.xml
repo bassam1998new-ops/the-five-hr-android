@@ -81,6 +81,17 @@
     <string name="att2_verify_send">Send the decision</string>
     <string name="att2_verify_failed">The decision did not reach the server. Try again.</string>
     <string name="att2_verify_conflict">Someone already decided this one.</string>
+    <string name="att2_witness_code">The employee\'s witness code</string>
+    <string name="att2_witness_code_hint">The short-lived code the employee shows you in person. It works once.</string>
+    <string name="att2_witness_caution">Approve only when the employee is in front of you. A picture or a forwarded code is not proof.</string>
+    <string name="att2_witness_code_required">Enter the code the employee shows you</string>
+    <string name="att2_witness_refused">That code was not accepted, so nothing was approved. Ask the employee for a fresh one.</string>
+    <string name="att2_witness_expired">That code has expired. Ask the employee for a new one. No attendance was counted.</string>
+    <string name="att2_witness_used">That code was already used. Check the request before trying again.</string>
+    <string name="att2_witness_self">You cannot witness your own attendance. Another HR colleague has to be with the employee.</string>
+    <string name="att2_witness_gone">This request is no longer open. It may already have been decided.</string>
+    <string name="att2_witness_unknown">That code is not a witness code for this workspace, or it is not for this request.</string>
+    <string name="att2_witness_busy">Too many attempts in a short time. Wait a minute and try again.</string>
     <string name="att2_verify_open_day">Open the day</string>
     <string name="att2_verify_open_day_hint">Opening the day shows the punches behind the request.</string>
 

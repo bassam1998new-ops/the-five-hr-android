@@ -190,9 +190,28 @@ class MobileAttendanceLane5Test {
         assertThrows(IllegalArgumentException::class.java) {
             correctionRequestBody("in", "18/12/2026", "09:04", "why", null)
         }
-        assertThrows(IllegalArgumentException::class.java) { decisionRequestBody("reject", "  ") }
-        assertTrue(decisionRequestBody("approve", "").contains("\"decision\":\"approve\""))
-        assertThrows(IllegalArgumentException::class.java) { decisionRequestBody("maybe", "no") }
+        assertThrows(IllegalArgumentException::class.java) { decisionRequestBody("reject", "  ", "") }
+        assertThrows(IllegalArgumentException::class.java) { decisionRequestBody("maybe", "no", "") }
+    }
+
+    /* AN APPROVAL CARRIES THE WITNESS CODE. Without one it is the tap the web refuses to count. */
+    @Test fun anApprovalCarriesTheWitnessCodeAndNothingElseDoes() {
+        val approve = decisionRequestBody("approve", "", "  abc123  ")
+        assertTrue(approve.contains("\"decision\":\"approve\""))
+        assertTrue(approve.contains("\"witnessCode\":\"abc123\""))
+        assertThrows(IllegalArgumentException::class.java) { decisionRequestBody("approve", "", "   ") }
+        val reject = decisionRequestBody("reject", "not mine", "")
+        assertFalse(reject.contains("witnessCode"))
+        val more = decisionRequestBody("more_info", "which gate?", "")
+        assertFalse(more.contains("witnessCode"))
+    }
+
+    /* The server's refusal word is what HR is told; a body that is not JSON is no word at all. */
+    @Test fun aRefusalWordIsReadOnlyWhenTheServerSentOne() {
+        assertEquals("expired", refusalWord("""{"code":"expired"}"""))
+        assertNull(refusalWord("""{"code":""}"""))
+        assertNull(refusalWord("<html>502</html>"))
+        assertNull(refusalWord(""))
     }
 
     @Test fun aMissingPersonIsNullRatherThanEmpty() {

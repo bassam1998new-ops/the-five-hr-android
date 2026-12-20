@@ -81,6 +81,17 @@
     <string name="att2_verify_send">أرسل القرار</string>
     <string name="att2_verify_failed">لم يصل القرار إلى الخادم. حاول مرة أخرى.</string>
     <string name="att2_verify_conflict">سبق أن بتّ شخص في هذا الطلب.</string>
+    <string name="att2_witness_code">رمز الشهادة من الموظف</string>
+    <string name="att2_witness_code_hint">الرمز المؤقت الذي يعرضه الموظف أمامك شخصيًا. يُستخدم مرة واحدة.</string>
+    <string name="att2_witness_caution">لا توافق إلا والموظف أمامك. الصورة أو الرمز المُعاد إرساله ليس دليلاً.</string>
+    <string name="att2_witness_code_required">أدخل الرمز الذي يعرضه الموظف</string>
+    <string name="att2_witness_refused">لم يُقبل هذا الرمز، ولم تتم الموافقة. اطلب من الموظف رمزًا جديدًا.</string>
+    <string name="att2_witness_expired">انتهت صلاحية هذا الرمز. اطلب من الموظف رمزًا جديدًا. لم يُحتسب أي حضور.</string>
+    <string name="att2_witness_used">استُخدم هذا الرمز من قبل. راجع الطلب قبل المحاولة مرة أخرى.</string>
+    <string name="att2_witness_self">لا يمكنك أن تكون شاهدًا على حضورك أنت. يجب أن يكون زميل آخر من الموارد البشرية مع الموظف.</string>
+    <string name="att2_witness_gone">لم يعد هذا الطلب مفتوحًا. ربما تم البت فيه.</string>
+    <string name="att2_witness_unknown">هذا الرمز ليس رمز شهادة في مساحة العمل هذه، أو أنه ليس لهذا الطلب.</string>
+    <string name="att2_witness_busy">محاولات كثيرة في وقت قصير. انتظر دقيقة وحاول مرة أخرى.</string>
     <string name="att2_verify_open_day">افتح اليوم</string>
     <string name="att2_verify_open_day_hint">فتح اليوم يُظهر البصمات التي وراء الطلب.</string>
 

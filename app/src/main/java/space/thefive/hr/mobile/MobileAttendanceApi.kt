@@ -26,7 +26,11 @@ internal interface AttendanceApi {
     /** HR's queue: corrections waiting on the workspace, whoever raised them. */
     suspend fun verifyQueue(): MobileHttpResult
 
-    /** Decide one correction: approve, reject, or ask the employee for more. */
+    /** Decide one correction: approve, reject, or ask the employee for more.
+     *
+     *  An approval is not a tap: its body carries the short-lived `witnessCode` the employee shows HR
+     *  in person, and the server consumes that code in the same transaction that approves. A refusal
+     *  and a question count nothing, so their bodies carry only the words HR wrote. */
     suspend fun decideCorrection(correctionId: String, body: String, idempotencyKey: String): MobileHttpResult
 
     /** The company's places with their checkpoints, spot QR state and printed QR. */
