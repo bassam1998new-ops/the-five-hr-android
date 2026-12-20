@@ -451,7 +451,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
             confirmSignOut = false; busy = true; mfaNeeded = false; mfaCode = ""; showNotifications = false; showDina = false; unreadNotifications = 0; showProfile = false; showDocuments = false; showAttendance = false; showPeople = false; showLeave = false; showApprovals = false; showAccountSettings = false; requests = null; personId = null; showDinaHub = false; showDinaAutomations = false; showDinaKnowledge = false; showDinaFiles = false; showDinaDaybook = false; openAutomation = null; showAdminHub = false; adminArea = null; home = null; email = ""; password = ""; emailTouched = false; passwordTouched = false
             scope.launch {
                 try {
-                    withContext(Dispatchers.IO) { runCatching { MobilePush.forget(context, session) } }
+                    withContext(Dispatchers.IO) { runCatching { session?.let { MobilePush.forget(context, it) } } }
                     val revoked = withContext(Dispatchers.IO) { session.signOut() }
                     message = if (revoked) 0 else R.string.mobile_revocation_unknown
                 } catch (e: CancellationException) { throw e }
