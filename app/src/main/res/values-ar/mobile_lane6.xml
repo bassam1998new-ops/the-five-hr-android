@@ -31,7 +31,6 @@
     <string name="lane6_chat_send_failed">لم تُرسل الرسالة. حاول مرة أخرى.</string>
     <string name="lane6_chat_send_denied">لا يمكنك الكتابة في هذه المحادثة.</string>
     <string name="lane6_chat_hint_field">اكتب رسالة</string>
-    <string name="lane6_chat_notify_all">إشعار كل من في هذه الغرفة</string>
     <string name="lane6_chat_attach">إرفاق ملف</string>
     <string name="lane6_chat_attach_title">إرفاق</string>
     <string name="lane6_chat_attach_upload">تحميل من هذا الهاتف</string>
@@ -51,7 +50,6 @@
     <string name="lane6_chat_new_channel">قناة جديدة</string>
     <string name="lane6_chat_channel_name">اسم القناة</string>
     <string name="lane6_chat_create">إنشاء قناة</string>
-    <string name="lane6_chat_channel_exists">توجد قناة بهذا الاسم بالفعل.</string>
     <string name="lane6_chat_admin_denied">المالك أو المدير فقط يمكنه تعديل الفريق.</string>
     <string name="lane6_chat_admin_read_only">يمكنك قراءة الفريق. المالك أو المدير فقط يمكنه تعديله.</string>
     <string name="lane6_chat_admin_group">الفريق</string>
@@ -233,4 +231,5 @@
     <string name="lane6_admin_support_send">إرسال</string>
     <string name="lane6_admin_support_hint">عنوان وسطور قليلة عمّا حدث تكفي.</string>
     <string name="lane6_chat_attach_no_body">تم تحميل الملف لكن الهاتف لم يستطع إرفاقه. حاول مرة أخرى.</string>
+    <string name="lane6_chat_channel_invalid">لا يمكن استخدام هذا الاسم: إما أنه مستخدم أو لا يحقق الشرط.</string>
 </resources>

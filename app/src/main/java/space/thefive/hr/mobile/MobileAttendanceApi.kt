@@ -23,13 +23,20 @@ internal interface AttendanceApi {
     /** Ask for one correction: kind, date, the time asked for, and the employee's own words. */
     suspend fun askCorrection(body: String, idempotencyKey: String): MobileHttpResult
 
-    /** HR's queue: corrections waiting on the workspace, whoever raised them. */
+    /** HR's queue: corrections waiting on the workspace, whoever raised them. Each row carries
+     *  `witnessRequest: true` when the employee asked HR to witness their attendance in person — the
+     *  only kind of correction whose approval needs a code. */
     suspend fun verifyQueue(): MobileHttpResult
 
-    /** Decide one correction: approve, reject, or ask the employee for more. */
+    /** Decide one correction: approve, reject, or ask the employee for more.
+     *
+     *  A witness request's approval is not a tap: its body carries the short-lived `witnessCode` the
+     *  employee shows HR in person, and the server consumes that code in the same transaction that
+     *  approves. A plain correction has no code to give and is approved on its own. A refusal and a
+     *  question count nothing, so their bodies carry only the words HR wrote. */
     suspend fun decideCorrection(correctionId: String, body: String, idempotencyKey: String): MobileHttpResult
 
-    /** The company's places with their checkpoints, spot QR state and printed QR. */
+    /** The company's places, each with its one pin, spot QR state and printed QR. */
     suspend fun setup(): MobileHttpResult
 
     /** The company's shifts. */
@@ -47,25 +54,40 @@ internal interface AttendanceApi {
     /** Close a place. */
     suspend fun archivePlace(placeId: String): MobileHttpResult
 
-    /** Add a checkpoint, or move one that exists. */
-    suspend fun saveCheckpoint(placeId: String, body: String): MobileHttpResult
+    /** Set the place's one pin: the point, its radius and the accuracy a fix needs. */
+    suspend fun setPin(placeId: String, body: String): MobileHttpResult
 
-    /** Remove one checkpoint. */
-    suspend fun deleteCheckpoint(placeId: String, checkpointId: String): MobileHttpResult
+    /** Start a spot setup: a draft, and the reference photos it already holds. */
+    suspend fun spotStart(placeId: String): MobileHttpResult
 
-    /** The spot photo that lets the spot check work. One JPEG, base64 in the body. */
-    suspend fun uploadSpotPhoto(placeId: String, body: String): MobileHttpResult
+    /** Add one of the three reference photos to the draft. */
+    suspend fun spotPhoto(placeId: String, body: String): MobileHttpResult
+
+    /** Remove one reference photo from the draft, or start the three slots again. */
+    suspend fun spotPhotos(placeId: String, body: String): MobileHttpResult
+
+    /** Turn the spot on: the draft, its label, and the words HR confirmed on screen. */
+    suspend fun spotActivate(placeId: String, body: String): MobileHttpResult
 
     /** Turn the printed code on or off, and read the sheet to print. */
     suspend fun printedQr(placeId: String, body: String): MobileHttpResult
 
-    /** The working week: seven answers. */
+    /** What applying a working week would do: the counts, whether it may be applied and why not, the
+     *  token an apply must carry back, and the first few people it touches. Nothing is written. */
+    suspend fun previewWeek(body: String): MobileHttpResult
+
+    /** Apply the working week: the previewed week with its token and request hash, under an
+     *  operation id a retry reuses. Nothing is applied without a preview of the same week. */
     suspend fun saveWeek(body: String): MobileHttpResult
 
     /** Who holds a shift, and who could. */
     suspend fun shiftPeople(shiftId: String): MobileHttpResult
 
-    /** Give a shift to people. */
+    /** What giving the shift to these people would do. Nothing is written. */
+    suspend fun previewShiftAssign(shiftId: String, body: String): MobileHttpResult
+
+    /** Give a shift to people: the previewed people with its token and request hash, under an
+     *  operation id a retry reuses. */
     suspend fun assignShift(shiftId: String, body: String): MobileHttpResult
 }
 
