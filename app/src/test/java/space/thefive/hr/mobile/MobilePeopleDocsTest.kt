@@ -89,10 +89,6 @@ class MobilePeopleDocsTest {
             base.copy(birthDate = today.plusDays(1)).errors(today).birthDate)
         assertEquals(R.string.mobile_people_error_start_date,
             base.copy(startDate = today.plusYears(2)).errors(today).startDate)
-        assertEquals(R.string.mobile_people_error_payment_method,
-            base.copy(paymentMethod = "cheque").errors(today).paymentMethod)
-        assertEquals(R.string.mobile_people_error_account_long,
-            base.copy(account = "1".repeat(PERSON_ACCOUNT_MAX + 1)).errors(today).account)
     }
 
     @Test fun thePhoneRuleFollowsEgyptWithoutInventingOthers() {
@@ -108,12 +104,11 @@ class MobilePeopleDocsTest {
 
     @Test fun clearingAFieldTravelsAsNull() {
         val edit = PersonEdit.of(PersonRecord.parse(record(), org, personId)).copy(
-            phone = "  ", email = "", managerId = "not-an-id", paymentMethod = "")
+            phone = "  ", email = "", managerId = "not-an-id")
         val json = JSONObject(edit.toJson())
         assertTrue(json.isNull("phone"))
         assertTrue(json.isNull("email"))
         assertTrue(json.isNull("managerId"))
-        assertTrue(json.isNull("paymentMethod"))
         assertEquals("Mona Adel", json.getString("name"))
     }
 

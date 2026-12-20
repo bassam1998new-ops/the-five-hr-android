@@ -56,11 +56,8 @@ internal fun MobilePersonEdit(
     var code by remember(person.id) { mutableStateOf(person.code ?: "") }
     var startDate by remember(person.id) { mutableStateOf(person.startDate) }
     var birthDate by remember(person.id) { mutableStateOf<LocalDate?>(null) }
-    var method by remember(person.id) { mutableStateOf(person.paymentMethod ?: "") }
-    var account by remember(person.id) { mutableStateOf(person.account ?: "") }
     var dateTarget by remember(person.id) { mutableStateOf<String?>(null) }
     var pickerManager by remember(person.id) { mutableStateOf(false) }
-    var pickerMethod by remember(person.id) { mutableStateOf(false) }
     var showErrors by remember(person.id) { mutableStateOf(false) }
     var saving by remember(person.id) { mutableStateOf(false) }
     var failure by remember(person.id) { mutableIntStateOf(0) }
@@ -82,7 +79,7 @@ internal fun MobilePersonEdit(
         }.getOrNull()
     }
     val draft = PersonEdit(name, position, department, branch, managerId, email, phone, nationalId, code,
-        startDate, birthDate, method, account)
+        startDate, birthDate)
     val errors = draft.errors(today)
     val dirty = draft != original
 
@@ -156,25 +153,13 @@ internal fun MobilePersonEdit(
                     dateTarget = "birth"
                 }
             }
+            // Pay details are not edited here. The web's employee update has no such write - they live
+            // on the payroll surface - and a field that saves without saving would be worse than none.
             FiveCard {
                 Text(stringResource(R.string.mobile_people_payment), style = FiveHrTheme.textStyles.smallBold,
                     color = FiveHrTheme.colors.textQuiet)
-                Text(stringResource(R.string.mobile_people_payment_method), style = FiveHrTheme.textStyles.smallBold)
-                FiveSecondaryButton(
-                    if (method.isBlank()) stringResource(R.string.mobile_people_edit_choose_method)
-                    else stringResource(paymentMethodLabel(method)),
-                    { pickerMethod = true }, modifier = Modifier.testTag("mobile-person-payment-method"))
-                if (method.isNotBlank()) {
-                    TextButton(onClick = { method = ""; account = "" }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.mobile_people_edit_clear_method))
-                    }
-                }
-                FiveField(stringResource(R.string.mobile_people_account), account, { account = it },
-                    error = shown(showErrors, errors.account),
-                    hint = stringResource(R.string.mobile_people_edit_account_hint),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done))
-                if (errors.paymentMethod != 0) Text(stringResource(errors.paymentMethod),
-                    color = FiveHrTheme.colors.failed, style = FiveHrTheme.textStyles.small)
+                Text(stringResource(R.string.mobile_people_payment_elsewhere),
+                    style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
             }
             if (showErrors && !errors.isEmpty) {
                 Text(stringResource(R.string.mobile_people_edit_fix_errors), style = FiveHrTheme.textStyles.small,
@@ -241,15 +226,6 @@ internal fun MobilePersonEdit(
                 TextButton(onClick = { dateTarget = null }) { Text(stringResource(R.string.mobile_leave_cancel)) }
             }) {
             FiveHrModalContent { DatePicker(state = state) }
-        }
-    }
-    if (pickerMethod) {
-        FiveHrBottomSheet(stringResource(R.string.mobile_people_payment_method), { pickerMethod = false }) {
-            personPaymentMethods.forEach { option ->
-                FiveHrGroupRow(stringResource(paymentMethodLabel(option)),
-                    onClick = { method = option; pickerMethod = false },
-                    end = if (option == method) ({ FiveGlyph("check", tint = FiveHrTheme.colors.brand) }) else null)
-            }
         }
     }
     val picking = pickerField

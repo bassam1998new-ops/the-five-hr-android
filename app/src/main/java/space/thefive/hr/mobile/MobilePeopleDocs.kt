@@ -339,8 +339,6 @@ internal data class PersonEdit(
     val code: String,
     val startDate: LocalDate?,
     val birthDate: LocalDate?,
-    val paymentMethod: String,
-    val account: String,
 ) {
     fun errors(today: LocalDate): PersonEditErrors = PersonEditErrors(
         name = when {
@@ -371,13 +369,6 @@ internal data class PersonEdit(
             R.string.mobile_people_error_start_date else 0,
         birthDate = if (birthDate != null && birthDate.isAfter(today))
             R.string.mobile_people_error_birth_date else 0,
-        paymentMethod = if (paymentMethod.isNotBlank() && paymentMethod !in personPaymentMethods)
-            R.string.mobile_people_error_payment_method else 0,
-        account = when {
-            account.isBlank() -> 0
-            account.trim().length > PERSON_ACCOUNT_MAX -> R.string.mobile_people_error_account_long
-            else -> 0
-        },
     )
 
     /** Only a form with nothing wrong may be sent. */
@@ -418,15 +409,15 @@ internal data class PersonEdit(
         "code" to code.trim().ifBlank { null },
         "startDate" to startDate?.toString(),
         "birthDate" to birthDate?.toString(),
-        "paymentMethod" to paymentMethod.trim().ifBlank { null },
-        "account" to account.trim().ifBlank { null },
     )
 
     companion object {
-        fun of(record: PersonRecord, paymentMethod: String? = record.paymentMethod, account: String? = record.account) =
+        /** Pay details are not part of this form: the web's employee update has no such write, and a
+         * field the server accepts but never writes is worse than no field at all. */
+        fun of(record: PersonRecord) =
             PersonEdit(record.name, record.position ?: "", record.department ?: "", record.branch ?: "",
                 record.managerId, record.email ?: "", record.phone ?: "", record.nationalId ?: "",
-                record.code ?: "", record.startDate, record.birthDate, paymentMethod ?: "", account ?: "")
+                record.code ?: "", record.startDate, record.birthDate)
 
         /** The same phone rule the web applies, including Egypt's mobile shape and nothing more. */
         fun phoneProblem(raw: String): Int {
@@ -447,8 +438,8 @@ internal data class PersonEdit(
 
 internal data class PersonEditErrors(
     val name: Int = 0, val email: Int = 0, val phone: Int = 0, val nationalId: Int = 0, val code: Int = 0,
-    val startDate: Int = 0, val birthDate: Int = 0, val paymentMethod: Int = 0, val account: Int = 0,
+    val startDate: Int = 0, val birthDate: Int = 0,
 ) {
     val isEmpty: Boolean get() = name == 0 && email == 0 && phone == 0 && nationalId == 0 && code == 0 &&
-        startDate == 0 && birthDate == 0 && paymentMethod == 0 && account == 0
+        startDate == 0 && birthDate == 0
 }
