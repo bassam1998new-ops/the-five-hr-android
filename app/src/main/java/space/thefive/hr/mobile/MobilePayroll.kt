@@ -183,3 +183,12 @@ internal fun money(value: Double): String {
     val grouped = whole.toString().reversed().chunked(3).joinToString(",").reversed()
     return if(cents == 0) grouped else grouped + "." + cents.toString().padStart(2, '0')
 }
+
+/** Money as a person reads it: two decimals and a thousands separator, in the run's own currency.
+ *  The digits and the separator are the Latin ones whatever the phone's language is, so a payroll
+ *  card never mixes ٣ with 3. The currency itself is the reader's: see [fiveHrCurrencyLabel].
+ *  This lived in MobilePayrollHr.kt, which was a dead screen but held this live function. */
+internal fun money(value: Double, currency: String): String {
+    val whole = String.format(java.util.Locale.US, "%,.2f", value)
+    return if (currency.isBlank()) whole else whole + " " + currency
+}
