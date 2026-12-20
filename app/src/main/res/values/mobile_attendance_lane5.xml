@@ -174,7 +174,6 @@
     <string name="att2_place_rename">Rename this place</string>
     <string name="att2_qr_none">This place has no printed code yet</string>
     <string name="att2_qr_open">Printed code</string>
-    <string name="att2_qr_print">Print the code</string>
     <string name="att2_qr_turn_off">Turn the code off</string>
     <string name="att2_qr_turn_on">Turn the code on</string>
     <string name="att2_save">Save</string>
@@ -240,4 +239,5 @@
     <string name="wp2_room_taller">Taller</string>
     <string name="wp2_room_up">Up</string>
     <string name="wp2_room_wider">Wider</string>
+    <string name="att2_qr_print_web">Printing the code is done from the web.</string>
 </resources>

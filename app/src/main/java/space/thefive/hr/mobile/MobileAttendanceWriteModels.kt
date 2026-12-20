@@ -44,17 +44,14 @@ internal data class SpotResult(val photos: Int, val ready: Boolean) {
     }
 }
 
-/** The printed code on a place's wall, and the sheet the phone hands to the printer. */
-internal data class PrintedQr(val code: String, val active: Boolean, val imageUrl: String?) {
-    val printable: Boolean get() = active && imageUrl != null
-
+/** The code printed on a place's wall: the code itself and whether it is switched on. The printed
+ *  sheet is the web's — the phone carries no image and no printer. */
+internal data class PrintedQr(val code: String, val active: Boolean) {
     companion object {
         fun parse(body: String, workplace: String): PrintedQr {
             val json = JSONObject(body)
             require(json.getString("orgId") == workplace) { "wrong_workspace" }
-            val image = json.optString("imageUrl").ifBlank { null }
-            require(image == null || image.startsWith("https://")) { "qr_image_insecure" }
-            return PrintedQr(json.getString("code"), json.optBoolean("active", false), image)
+            return PrintedQr(json.getString("code"), json.optBoolean("active", false))
         }
     }
 }

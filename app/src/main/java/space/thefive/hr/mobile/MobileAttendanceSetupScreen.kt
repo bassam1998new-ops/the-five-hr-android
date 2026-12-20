@@ -1,7 +1,5 @@
 package space.thefive.hr.mobile
 
-import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -10,7 +8,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -358,7 +355,6 @@ private fun PinEditorSheet(api: AttendanceApi, workplace: String, place: Attenda
 @Composable
 private fun PrintedQrSheet(api: AttendanceApi, workplace: String, place: AttendancePlace,
     onDismiss: () -> Unit, onChanged: () -> Unit, onSessionRejected: () -> Unit) {
-    val context = LocalContext.current
     var printed by remember(place.id) { mutableStateOf<PrintedQr?>(null) }
     var busy by remember { mutableStateOf(false) }
     var failure by remember { mutableIntStateOf(0) }
@@ -407,13 +403,9 @@ private fun PrintedQrSheet(api: AttendanceApi, workplace: String, place: Attenda
         FivePrimaryButton(stringResource(if (active) R.string.att2_qr_turn_off else R.string.att2_qr_turn_on),
             { send(!active) }, modifier = Modifier.fillMaxWidth(),
             status = if (busy) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
-        val sheet = printed?.imageUrl
-        if (sheet != null) {
-            // The printable sheet is a page the system can print; the phone hands it over.
-            FiveSecondaryButton(stringResource(R.string.att2_qr_print), {
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(sheet))) }
-            }, modifier = Modifier.fillMaxWidth())
-        }
+        /* The printed sheet is the web's: the phone has no image and no printer to hand it to. */
+        Text(stringResource(R.string.att2_qr_print_web), style = FiveHrTheme.textStyles.small,
+            color = FiveHrTheme.colors.textQuiet)
         FiveSecondaryButton(stringResource(R.string.att_cancel), onDismiss, modifier = Modifier.fillMaxWidth())
     }
 }

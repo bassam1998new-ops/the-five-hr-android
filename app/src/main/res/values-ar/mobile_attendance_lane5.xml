@@ -162,7 +162,6 @@
     <string name="att2_place_rename">غيّر اسم المكان</string>
     <string name="att2_qr_none">هذا المكان بلا رمز مطبوع بعد</string>
     <string name="att2_qr_open">الرمز المطبوع</string>
-    <string name="att2_qr_print">اطبع الرمز</string>
     <string name="att2_qr_turn_off">أوقف الرمز</string>
     <string name="att2_qr_turn_on">فعّل الرمز</string>
     <string name="att2_save">احفظ</string>
@@ -240,4 +239,5 @@
     <string name="att2_pin_accuracy_hint">أي تحديد أدق من هذا غير مقبول</string>
     <string name="att2_pin_accuracy_invalid">بين 5 و1000 متر</string>
     <string name="att2_pin_required">حدد نصف القطر والدقة أولاً</string>
+    <string name="att2_qr_print_web">Printing the code is done from the web.</string>
 </resources>

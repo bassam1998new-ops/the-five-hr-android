@@ -293,14 +293,15 @@ class MobileAttendanceWriteTest {
         }
     }
 
-    @Test fun thePrintedCodeRefusesAPlainHttpSheet() {
-        val qr = PrintedQr.parse("""{"orgId":"$org","code":"ABCD","active":true,
-            "imageUrl":"https://files.example/qr.png"}""", org)
-        assertTrue(qr.printable)
-        val off = PrintedQr.parse("""{"orgId":"$org","code":"ABCD","active":false}""", org)
-        assertFalse(off.printable)
+    /* The code and whether it is on. The printed sheet is the web's, so the phone carries no image
+     * and has nothing to print. */
+    @Test fun thePrintedCodeIsItsCodeAndItsSwitch() {
+        val qr = PrintedQr.parse("""{"orgId":"$org","code":"ABCD","active":true}""", org)
+        assertEquals("ABCD", qr.code)
+        assertTrue(qr.active)
+        assertFalse(PrintedQr.parse("""{"orgId":"$org","code":"ABCD","active":false}""", org).active)
         assertThrows(IllegalArgumentException::class.java) {
-            PrintedQr.parse("""{"orgId":"$org","code":"A","active":true,"imageUrl":"http://x/y.png"}""", org)
+            PrintedQr.parse("""{"orgId":"other","code":"ABCD","active":true}""", org)
         }
     }
 
