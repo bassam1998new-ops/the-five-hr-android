@@ -40,8 +40,6 @@
     <string name="lane6_chat_attachment">مرفق</string>
     <string name="lane6_chat_uploading">جارٍ التحميل</string>
     <string name="lane6_chat_remove">إزالة</string>
-    <string name="lane6_chat_document">مستند</string>
-    <string name="lane6_chat_no_documents">لا توجد مستندات لإرفاقها بعد.</string>
     <string name="lane6_chat_channels">القنوات</string>
     <string name="lane6_chat_people">الأشخاص</string>
     <string name="lane6_chat_no_channels">لا توجد قنوات بعد.</string>
@@ -231,4 +229,5 @@
     <string name="lane6_admin_support_send">إرسال</string>
     <string name="lane6_admin_support_hint">عنوان وسطور قليلة عمّا حدث تكفي.</string>
     <string name="lane6_chat_channel_invalid">لا يمكن استخدام هذا الاسم: إما أنه مستخدم أو لا يحقق الشرط.</string>
+    <string name="lane6_chat_attach_from_phone">المرفقات من هذا الهاتف. لا توجد مكتبة مستندات هنا.</string>
 </resources>

@@ -41,8 +41,6 @@
     <string name="lane6_chat_attachment">Attachment</string>
     <string name="lane6_chat_uploading">Uploading</string>
     <string name="lane6_chat_remove">Remove</string>
-    <string name="lane6_chat_document">Document</string>
-    <string name="lane6_chat_no_documents">No documents to attach yet.</string>
     <string name="lane6_chat_channels">Channels</string>
     <string name="lane6_chat_people">People</string>
     <string name="lane6_chat_no_channels">No channels yet.</string>
@@ -236,4 +234,5 @@
     <string name="lane6_admin_support_send">Send</string>
     <string name="lane6_admin_support_hint">A subject and a few lines about what happened are enough.</string>
     <string name="lane6_chat_channel_invalid">That name cannot be used: it is either taken or it does not meet the rule.</string>
+    <string name="lane6_chat_attach_from_phone">Attachments come from this phone. There is no document library here.</string>
 </resources>

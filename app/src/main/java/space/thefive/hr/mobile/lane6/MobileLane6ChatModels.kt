@@ -166,27 +166,6 @@ internal data class Lane6TeamsAdmin(
     }
 }
 
-/** A document this person may attach to a message. Read from the same library the web offers. */
-internal data class Lane6Attachable(val id: String, val name: String, val kind: String, val size: Long?) {
-    companion object {
-        fun parse(body: String, workplace: String): List<Lane6Attachable> {
-            val json = JSONObject(body)
-            require(json.getString("orgId") == workplace)
-            val rows = json.getJSONArray("documents")
-            require(rows.length() <= 50)
-            val items = (0 until rows.length()).map { index ->
-                val row = rows.getJSONObject(index)
-                val id = row.getString("id")
-                require(mobilePeopleId.matches(id))
-                Lane6Attachable(id, row.getString("name"), row.optString("kind", "file"),
-                    if (row.isNull("size")) null else row.optLong("size"))
-            }
-            require(items.map { it.id }.distinct().size == items.size)
-            return items
-        }
-    }
-}
-
 /** What a mention picker offers: the people in this conversation. */
 internal fun mentionQuery(text: String): String? {
     val at = text.lastIndexOf('@')

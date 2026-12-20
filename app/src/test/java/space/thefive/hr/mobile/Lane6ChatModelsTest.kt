@@ -93,11 +93,11 @@ class Lane6ChatModelsTest {
         assertEquals(4, admin.channels.single().members)
     }
 
-    @Test fun readsAttachableDocuments() {
-        val documents = Lane6Attachable.parse("""{"orgId":"$org","documents":[""" +
-            """{"id":"$person","name":"id.pdf","kind":"file","size":1024}]}""", org)
-        assertEquals("id.pdf", documents.single().name)
-        assertEquals("1 KB", lane6Size(documents.single().size))
+    /* A message carries a file from the phone. There is no document library to read, because the
+     * web's composer has none and a document in a room would be a disclosure the web never offered. */
+    @Test fun aChatSizeIsSpokenPlainly() {
+        assertEquals("1 KB", lane6Size(1024))
         assertEquals("1.5 MB", lane6Size(1572864))
+        assertNull(lane6Size(null))
     }
 }
