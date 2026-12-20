@@ -23,6 +23,10 @@ import space.thefive.hr.R
 import space.thefive.hr.ui.components.*
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrTheme
+import space.thefive.hr.telemetry.Telemetry
+import space.thefive.hr.telemetry.TelemetryErrorBoundary
+import space.thefive.hr.telemetry.TelemetryLevel
+import space.thefive.hr.telemetry.TelemetryNames
 
 @Composable
 internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
@@ -96,10 +100,12 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
     suspend fun load(active: MobileSession) {
         val response = active.me()
         if (response.status == 200) {
-            val verified = VerifiedHome.parse(response.body)
+            val verified = Telemetry.parse("/api/mobile/v1/me") { VerifiedHome.parse(response.body) }
             active.selectWorkspace(verified.workplace)
             home = verified
             message = 0
+            // A signed-in moment is the first chance to send anything buffered before it.
+            Telemetry.flush()
             unreadNotifications = runCatching {
                 val response = active.notifications()
                 if(response.status == 200) NotificationList.parse(response.body, verified.workplace).unread else 0
@@ -113,6 +119,10 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
             // A valid Auth token is not enough to admit a user to the app.
             active.signOut()
             home = null
+            // A refusal here is the session or the workspace, not a rendering problem: it is
+            // counted with its status so a wave of them is visible without reading any screen.
+            Telemetry.record(TelemetryNames.SESSION_REJECTED, TelemetryLevel.WARN, "entry",
+                mapOf("status" to response.status, "stage" to "session", "route" to "/api/mobile/v1/me"))
             message = when(response.status) {
                 403 -> R.string.mobile_access_denied
                 429 -> R.string.mobile_rate_limited
@@ -156,6 +166,54 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
 
     if (home != null && !busy) {
         val verified = checkNotNull(home)
+        // One failing screen falls back to its own card instead of closing the app. The name
+        // follows the same order as the dispatch below, so a report says which screen broke.
+        val screenId = when {
+            showPayrollHr -> "payroll_hr"
+            showHiring -> "hiring"
+            showAttendanceVerify -> "attendance_day"
+            showAttendanceRequests -> "attendance_requests"
+            showCheckinHelp -> "checkin_help"
+            attendanceDate != null -> "attendance_day"
+            showOfficeSearch -> "workplace_search"
+            showOfficeSetup -> "workplace_setup"
+            showWorkplace -> "workplace"
+            showTeams -> "teams"
+            showDinaHub -> "dina_hub"
+            showDinaAutomations -> "dina_automations"
+            openAutomation != null -> "dina_automations"
+            showDinaKnowledge -> "dina_knowledge"
+            showDinaFiles -> "dina_files"
+            showDinaDaybook -> "dina_daybook"
+            showAdminHub -> "admin"
+            adminArea != null -> "admin_area"
+            showDina -> "dina"
+            showNotifications -> "notifications"
+            personId != null -> "person"
+            requests != null -> "requests"
+            showAccountSettings -> "account"
+            showProfile -> "profile"
+            showDocuments -> "documents"
+            showPayroll -> "payroll"
+            checkinKind != null -> "checkin"
+            showAttendance -> "attendance"
+            showPeople -> "people"
+            showLeave -> "leave"
+            showApprovals -> "approvals"
+            else -> "home"
+        }
+        TelemetryErrorBoundary(screen = screenId, onLeave = {
+            showPayrollHr = false; showHiring = false; showAttendanceVerify = false
+            showAttendanceRequests = false; showCheckinHelp = false; attendanceDate = null
+            showOfficeSearch = false; showOfficeSetup = false; showWorkplace = false
+            showTeams = false; showDinaHub = false; showDinaAutomations = false
+            openAutomation = null; showDinaKnowledge = false; showDinaFiles = false
+            showDinaDaybook = false; showAdminHub = false; adminArea = null; showDina = false
+            showNotifications = false; personId = null; requests = null
+            showAccountSettings = false; showProfile = false; showDocuments = false
+            showPayroll = false; checkinKind = null; showAttendance = false
+            showPeople = false; showLeave = false; showApprovals = false
+        }) {
         if (showPayrollHr && session != null) {
             MobilePayrollHub(SessionPayrollGateway(session), verified.workplace,
                 onBack = { showPayrollHr = false },
@@ -323,6 +381,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                 onOffice = { showWorkplace = true }, onHiring = { showHiring = true },
                 onPayrollHr = { showPayrollHr = true }, onRequests = { requests = RequestsRoute.Queue() })
         }
+        }
     } else {
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -397,7 +456,10 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                             load(session)
                         } catch (e: CancellationException) { throw e }
                         catch (_: MfaRequired) { mfaNeeded = true; mfaCode = ""; message = 0 }
-                        catch (_: Exception) {
+                        catch (failed: Exception) {
+                            // Never the address or the password: only what kind of failure it was.
+                            Telemetry.error(failed, TelemetryNames.AUTH_FAILED, "entry",
+                                mapOf("stage" to "sign_in"))
                             withContext(Dispatchers.IO) { session.signOut() }
                             message = R.string.mobile_signin_error
                         } finally { busy = false }

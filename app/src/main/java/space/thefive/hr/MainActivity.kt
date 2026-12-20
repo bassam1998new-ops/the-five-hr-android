@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import java.util.Locale
 import space.thefive.hr.ui.entry.EntryHome
 import space.thefive.hr.mobile.MobileEntry
+import space.thefive.hr.telemetry.Telemetry
 import space.thefive.hr.ui.components.LocalFiveHrResources
 import space.thefive.hr.ui.components.LocalFiveHrDirection
 import space.thefive.hr.ui.theme.TheFiveHrTheme
@@ -26,6 +27,9 @@ import space.thefive.hr.ui.theme.TheFiveHrTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // First-party error reporting starts before the first screen, so a crash during
+        // start-up is recorded too. It never changes what this activity draws.
+        Telemetry.install(applicationContext)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))

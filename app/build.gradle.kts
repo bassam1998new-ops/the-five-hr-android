@@ -39,6 +39,11 @@ android {
         buildConfigField("String", "FIVEHR_SUPABASE_URL", quotedEnv("FIVEHR_SUPABASE_URL"))
         buildConfigField("String", "FIVEHR_SUPABASE_ANON_KEY", quotedEnv("FIVEHR_SUPABASE_ANON_KEY"))
         buildConfigField("boolean", "LOCAL_PREVIEW", "false")
+        // One switch for first-party error reporting. Off is a supported build: the app
+        // works exactly the same and nothing is recorded or sent.
+        buildConfigField("boolean", "FIVEHR_TELEMETRY_ENABLED",
+            (providers.environmentVariable("FIVEHR_TELEMETRY_ENABLED").orNull ?: "true")
+                .trim().lowercase().let { it == "true" || it == "1" }.toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; buildConfig = true }

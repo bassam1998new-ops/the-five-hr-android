@@ -13,6 +13,7 @@ import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
+import space.thefive.hr.telemetry.Telemetry
 
 internal class StagingAuth(private val config: MobileConfig) : NativeAuth {
     private val client = createSupabaseClient(config.auth, config.publicKey) {
@@ -63,6 +64,12 @@ internal class StagingAuth(private val config: MobileConfig) : NativeAuth {
     }
 
     private suspend fun authCall(method: String, path: String, access: String, body: String?): Pair<Int, String> =
+        Telemetry.trace<Pair<Int, String>>("/auth/v1" + path, method, { it.first }) {
+            Telemetry.noteSession(access, null)
+            authCallUntraced(method, path, access, body)
+        }
+
+    private suspend fun authCallUntraced(method: String, path: String, access: String, body: String?): Pair<Int, String> =
         withContext(Dispatchers.IO) {
             val connection = URL(config.auth + "/auth/v1" + path).openConnection() as HttpURLConnection
             try {
@@ -180,6 +187,12 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
 
     /** Any file the mobile API serves for a document: a PDF or an image, so no PDF-only assumption. */
     override suspend fun callBytes(access: String, workplace: String, path: String): MobileBytesResult =
+        Telemetry.trace<MobileBytesResult>(path, "GET", { it.status }) {
+            Telemetry.noteSession(access, workplace)
+            callBytesUntraced(path, access, workplace)
+        }
+
+    private suspend fun callBytesUntraced(path: String, access: String, workplace: String): MobileBytesResult =
         withContext(Dispatchers.IO) {
             val connection = URL(config.api + path).openConnection() as HttpURLConnection
             try {
@@ -202,6 +215,13 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
         }
 
     override suspend fun dinaStream(access: String, workplace: String, body: String,
+        onEvent: (DinaEvent) -> Unit): Int =
+        Telemetry.trace<Int>("/api/ai/stream", "POST", { it }) {
+            Telemetry.noteSession(access, workplace)
+            dinaStreamUntraced(access, workplace, body, onEvent)
+        }
+
+    private suspend fun dinaStreamUntraced(access: String, workplace: String, body: String,
         onEvent: (DinaEvent) -> Unit): Int = runInterruptible(Dispatchers.IO) {
         val connection = URL(config.api + "/api/ai/stream").openConnection() as HttpURLConnection
         try {
@@ -285,6 +305,13 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
      * person, the organisation or the storage path travels from here. */
     private suspend fun upload(path: String, access: String, workplace: String, docType: String,
         expiresAt: String?, filename: String, mime: String, bytes: ByteArray): MobileHttpResult =
+        Telemetry.trace<MobileHttpResult>(path, "POST", { it.status }) {
+            Telemetry.noteSession(access, workplace)
+            uploadDocumentUntraced(path, access, workplace, docType, expiresAt, filename, mime, bytes)
+        }
+
+    private suspend fun uploadDocumentUntraced(path: String, access: String, workplace: String, docType: String,
+        expiresAt: String?, filename: String, mime: String, bytes: ByteArray): MobileHttpResult =
         withContext(Dispatchers.IO) {
             val boundary = "fivehr-" + java.util.UUID.randomUUID().toString()
             val connection = URL(config.api + path).openConnection() as HttpURLConnection
@@ -326,6 +353,13 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
     /** One file into a mobile route, with the route's fields beside it. */
     override suspend fun upload(access: String, workplace: String, path: String, fields: Map<String, String>,
         filename: String, mime: String, bytes: ByteArray): MobileHttpResult =
+        Telemetry.trace<MobileHttpResult>(path, "POST", { it.status }) {
+            Telemetry.noteSession(access, workplace)
+            uploadFileUntraced(path, access, workplace, fields, filename, mime, bytes)
+        }
+
+    private suspend fun uploadFileUntraced(path: String, access: String, workplace: String, fields: Map<String, String>,
+        filename: String, mime: String, bytes: ByteArray): MobileHttpResult =
         withContext(Dispatchers.IO) {
             val boundary = "fivehr-" + java.util.UUID.randomUUID().toString()
             val connection = URL(config.api + path).openConnection() as HttpURLConnection
@@ -364,6 +398,12 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
         }
 
     private suspend fun requestBytes(path: String, access: String, workplace: String?): MobileBytesResult =
+        Telemetry.trace<MobileBytesResult>(path, "GET", { it.status }) {
+            Telemetry.noteSession(access, workplace)
+            requestBytesUntraced(path, access, workplace)
+        }
+
+    private suspend fun requestBytesUntraced(path: String, access: String, workplace: String?): MobileBytesResult =
         withContext(Dispatchers.IO) {
             val connection = URL(config.api + path).openConnection() as HttpURLConnection
             try {
@@ -390,6 +430,13 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
         request(path, access, workplace)
 
     private suspend fun request(path: String, access: String, workplace: String?, method: String = "GET",
+        body: String = "{}", idempotencyKey: String? = null): MobileHttpResult =
+        Telemetry.trace<MobileHttpResult>(path, method, { it.status }) {
+            Telemetry.noteSession(access, workplace)
+            requestUntraced(path, access, workplace, method, body, idempotencyKey)
+        }
+
+    private suspend fun requestUntraced(path: String, access: String, workplace: String?, method: String = "GET",
         body: String = "{}", idempotencyKey: String? = null): MobileHttpResult = withContext(Dispatchers.IO) {
         val connection = URL(config.api + path).openConnection() as HttpURLConnection
         try {
