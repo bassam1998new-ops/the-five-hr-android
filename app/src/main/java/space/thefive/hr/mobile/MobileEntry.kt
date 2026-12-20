@@ -25,7 +25,12 @@ import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrTheme
 
 @Composable
-internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
+/**
+ * The app's root. [initialArea] is where a tapped notification asked to land, and [onAreaConsumed]
+ * clears it so the same tap does not move the person again after a recomposition.
+ */
+internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: String? = null,
+                         onAreaConsumed: () -> Unit = {}) {
     val context = LocalContext.current.applicationContext
     val apiBase = BuildConfig.FIVEHR_API_BASE_URL
     var config by remember {
@@ -134,6 +139,29 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         }
     }
 
+    // Push: register this handset once the session can serve a request, and drop the registration when
+    // the person signs out below. A failure here is silent: notifications are a convenience, never a
+    // reason a screen stops working.
+    LaunchedEffect(home) {
+        val active = session ?: return@LaunchedEffect
+        if (home != null) runCatching { MobilePush.sync(context, active) }
+    }
+    // A tapped notification opens the part of the app it is about. Areas the phone cannot reach yet
+    // (a single payroll run, one document) land on their section instead; deep links are a later lane.
+    LaunchedEffect(home, initialArea) {
+        val verified = home ?: return@LaunchedEffect
+        val area = initialArea ?: return@LaunchedEffect
+        if (verified.homeAllowed) {
+            when (area) {
+                "approvals" -> requests = RequestsRoute.Approvals
+                "payroll" -> showPayroll = true
+                "documents" -> showDocuments = true
+                "attendance" -> showAttendance = true
+            }
+        }
+        onAreaConsumed()
+    }
+
     fun refreshHome() {
         // Clear old capabilities before rechecking; do not expose stale grants.
         showProfile = false; showDocuments = false; showAttendance = false; showPeople = false
@@ -154,6 +182,8 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         }
     }
 
+    // Asked once, after the person has signed in and seen the app, with the reason in plain words.
+    MobilePushPrompt(visible = home != null && !busy && !MobilePush.askedBefore(context), onDone = {})
     if (home != null && !busy) {
         val verified = checkNotNull(home)
         if (showPayrollHr && session != null) {
@@ -421,6 +451,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
             confirmSignOut = false; busy = true; mfaNeeded = false; mfaCode = ""; showNotifications = false; showDina = false; unreadNotifications = 0; showProfile = false; showDocuments = false; showAttendance = false; showPeople = false; showLeave = false; showApprovals = false; showAccountSettings = false; requests = null; personId = null; showDinaHub = false; showDinaAutomations = false; showDinaKnowledge = false; showDinaFiles = false; showDinaDaybook = false; openAutomation = null; showAdminHub = false; adminArea = null; home = null; email = ""; password = ""; emailTouched = false; passwordTouched = false
             scope.launch {
                 try {
+                    withContext(Dispatchers.IO) { runCatching { MobilePush.forget(context, session) } }
                     val revoked = withContext(Dispatchers.IO) { session.signOut() }
                     message = if (revoked) 0 else R.string.mobile_revocation_unknown
                 } catch (e: CancellationException) { throw e }

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "495126867416",
+    "project_id": "the-five-hr-9f3b0",
+    "storage_bucket": "the-five-hr-9f3b0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:495126867416:android:a7a55229321fba7caad6ad",
+        "android_client_info": {
+          "package_name": "space.thefive.hr"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC15SPWw-_KLHK4kp-RGM8EtGvuaGg-5rc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

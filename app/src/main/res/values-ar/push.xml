@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="push_prompt_title">هل تريد تشغيل الإشعارات؟</string>
+    <string name="push_prompt_detail">طلب إجازة في انتظار قرارك، أو طلب تمت الموافقة عليه، أو قسيمة راتب، أو مسير رواتب يحتاج اعتمادك — كلها تصل إلى هذا الهاتف. الإشعارات لا تُظهر الرواتب ولا أرقام الهوية ولا محتوى المستندات.</string>
+    <string name="push_prompt_allow">تشغيل</string>
+    <string name="push_prompt_not_now">ليس الآن</string>
+    <string name="push_default_title">The Five HR</string>
+    <string name="push_default_body">افتح التطبيق لمعرفة ما تغيّر.</string>
+    <string name="push_channel_approvals">الموافقات</string>
+    <string name="push_channel_approvals_detail">طلبات الإجازة وغيرها في انتظار قرارك، والقرارات على طلباتك.</string>
+    <string name="push_channel_payroll">الرواتب</string>
+    <string name="push_channel_payroll_detail">مسير رواتب يحتاج اعتمادك أو صرفه، وقسائم الرواتب.</string>
+    <string name="push_channel_documents">المستندات</string>
+    <string name="push_channel_documents_detail">مستندات على وشك الانتهاء أو طلبتها إدارة الموارد البشرية.</string>
+    <string name="push_channel_attendance">الحضور</string>
+    <string name="push_channel_attendance_detail">تسجيلات حضور تحتاج مراجعة.</string>
+    <string name="push_channel_general">تحديثات أخرى</string>
+    <string name="push_channel_general_detail">كل ما يتعلق بمساحة عملك.</string>
+</resources>
