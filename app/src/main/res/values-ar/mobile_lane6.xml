@@ -40,8 +40,6 @@
     <string name="lane6_chat_attachment">مرفق</string>
     <string name="lane6_chat_uploading">جارٍ التحميل</string>
     <string name="lane6_chat_remove">إزالة</string>
-    <string name="lane6_chat_document">مستند</string>
-    <string name="lane6_chat_no_documents">لا توجد مستندات لإرفاقها بعد.</string>
     <string name="lane6_chat_channels">القنوات</string>
     <string name="lane6_chat_people">الأشخاص</string>
     <string name="lane6_chat_no_channels">لا توجد قنوات بعد.</string>
@@ -120,14 +118,6 @@
     <string name="lane6_home_not_in">لم يُسجّل الحضور</string>
     <string name="lane6_home_done_today">انتهى يومك.</string>
     <string name="lane6_home_attention">يحتاج إلى مراجعة</string>
-    <string name="lane6_home_requests">الطلبات</string>
-    <string name="lane6_home_dina">دينا</string>
-    <string name="lane6_home_ask">اسأل</string>
-    <string name="lane6_home_shortcuts">اختصارات</string>
-    <string name="lane6_home_status_pending">قيد الانتظار</string>
-    <string name="lane6_home_status_approved">مقبول</string>
-    <string name="lane6_home_status_declined">مرفوض</string>
-    <string name="lane6_home_status_cancelled">ملغى</string>
 
     <string name="lane6_close">إغلاق</string>
     <string name="lane6_account_title">الحساب والأمان</string>
@@ -232,4 +222,5 @@
     <string name="lane6_admin_support_hint">عنوان وسطور قليلة عمّا حدث تكفي.</string>
     <string name="lane6_chat_attach_no_body">تم تحميل الملف لكن الهاتف لم يستطع إرفاقه. حاول مرة أخرى.</string>
     <string name="lane6_chat_channel_invalid">لا يمكن استخدام هذا الاسم: إما أنه مستخدم أو لا يحقق الشرط.</string>
+    <string name="lane6_chat_attach_from_phone">المرفقات من هذا الهاتف. لا توجد مكتبة مستندات هنا.</string>
 </resources>

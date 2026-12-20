@@ -139,7 +139,6 @@ private fun Lane6ThreadScreen(api: Lane6Api, conversation: Lane6Conversation, on
     var sending by remember(conversation.id) { mutableStateOf(false) }
     var sendError by remember(conversation.id) { mutableIntStateOf(0) }
     var reload by remember(conversation.id) { mutableIntStateOf(0) }
-    var attach by remember(conversation.id) { mutableStateOf<List<Lane6Attachable>>(emptyList()) }
     var attachSheet by remember { mutableStateOf(false) }
     var mentionSheet by remember { mutableStateOf(false) }
     val threadHolder = remember(conversation.id) { Lane6ThreadHolder() }
@@ -293,33 +292,12 @@ private fun Lane6ThreadScreen(api: Lane6Api, conversation: Lane6Conversation, on
         }
     }
     if (attachSheet) {
+        /* A file from this phone and nothing else: the web's composer has no document library, and a
+         * document in a room would be a disclosure the web never offered. */
         FiveHrBottomSheet(stringResource(R.string.lane6_chat_attach_title), { attachSheet = false }) {
+            Lane6Caption(stringResource(R.string.lane6_chat_attach_from_phone))
             FiveSecondaryButton(stringResource(R.string.lane6_chat_attach_upload), { picker.launch(arrayOf("*/*")) },
                 enabled = !uploading, status = if (uploading) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
-            val documents = attach
-            if (documents.isEmpty()) {
-                Lane6Load(key = "attach-" + conversation.id, reload = reload, onSessionRejected = onSessionRejected,
-                    fetch = { api.read("/api/mobile/v1/teams/attachments?source=documents") },
-                    parse = { Lane6Attachable.parse(it, api.workplace) }) { list ->
-                    attach = list
-                    if (list.isEmpty()) Lane6Caption(stringResource(R.string.lane6_chat_no_documents))
-                    else list.forEach { document ->
-                        FiveHrGroupRow(document.name, lane6Size(document.size)
-                            ?: stringResource(R.string.lane6_chat_document), onClick = {
-                            uploaded = Lane6Attachment(document.id, document.name, document.kind, document.size)
-                            attachSheet = false
-                        }, start = { Lane6GlyphTile("document") })
-                    }
-                }
-            } else {
-                documents.forEach { document ->
-                    FiveHrGroupRow(document.name, lane6Size(document.size)
-                        ?: stringResource(R.string.lane6_chat_document), onClick = {
-                        uploaded = Lane6Attachment(document.id, document.name, document.kind, document.size)
-                        attachSheet = false
-                    }, start = { Lane6GlyphTile("document") })
-                }
-            }
         }
     }
 }
