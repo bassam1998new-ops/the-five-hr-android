@@ -59,7 +59,10 @@ internal data class AttendanceEvidence(val photoUrl: String?, val lat: Double?, 
 /** A correction on one day, whether the viewer raised it or HR did. */
 internal data class AttendanceCorrection(val id: String, val kind: String, val time: String,
     val date: String?, val status: String, val note: String?, val question: String?, val decisionNote: String?,
-    val decidedAt: String?, val employeeId: String?, val employeeName: String?) {
+    val decidedAt: String?, val employeeId: String?, val employeeName: String?,
+    /** True when the employee asked HR to witness their attendance in person. Only such a request
+     *  carries a witness code; a plain time correction has no code to give. */
+    val witnessRequest: Boolean) {
     companion object {
         fun parse(row: JSONObject): AttendanceCorrection {
             val id = row.getString("correctionId")
@@ -73,7 +76,8 @@ internal data class AttendanceCorrection(val id: String, val kind: String, val t
             return AttendanceCorrection(id, kind, row.clockOrNull("time") ?: throw IllegalArgumentException("correction_time_missing"),
                 date, status, row.textOrNull("reason") ?: row.textOrNull("note"), row.textOrNull("question"),
                 row.textOrNull("decisionNote"), row.textOrNull("decidedAt"),
-                row.textOrNull("employeeId"), row.textOrNull("employeeName"))
+                row.textOrNull("employeeId"), row.textOrNull("employeeName"),
+                row.optBoolean("witnessRequest", false))
         }
     }
 }
@@ -384,17 +388,19 @@ internal fun correctionRequestBody(kind: String, date: String, time: String, not
  *  witness code the employee showed them. The code is the proof the person was there, and the server
  *  consumes it in the same transaction that approves; a refusal and a question count nothing, so they
  *  carry no code. */
-internal fun decisionRequestBody(decision: String, note: String, witnessCode: String): String {
+internal fun decisionRequestBody(decision: String, note: String, witnessCode: String,
+    witnessRequired: Boolean): String {
     require(decision in attendanceDecisions) { "decision_invalid" }
     require(note.length <= 500) { "decision_note_invalid" }
     if (decision != "approve") require(note.isNotBlank()) { "decision_note_required" }
+    val approvingWithCode = decision == "approve" && witnessRequired
     val trimmedCode = witnessCode.trim()
-    if (decision == "approve") {
+    if (approvingWithCode) {
         require(trimmedCode.isNotEmpty() && trimmedCode.length <= 128) { "witness_code_required" }
     }
     return JSONObject().apply {
         put("decision", decision); put("note", note.trim())
-        if (decision == "approve") put("witnessCode", trimmedCode)
+        if (approvingWithCode) put("witnessCode", trimmedCode)
     }.toString()
 }
 

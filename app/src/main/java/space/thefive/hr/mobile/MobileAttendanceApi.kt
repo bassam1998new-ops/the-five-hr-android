@@ -23,14 +23,17 @@ internal interface AttendanceApi {
     /** Ask for one correction: kind, date, the time asked for, and the employee's own words. */
     suspend fun askCorrection(body: String, idempotencyKey: String): MobileHttpResult
 
-    /** HR's queue: corrections waiting on the workspace, whoever raised them. */
+    /** HR's queue: corrections waiting on the workspace, whoever raised them. Each row carries
+     *  `witnessRequest: true` when the employee asked HR to witness their attendance in person — the
+     *  only kind of correction whose approval needs a code. */
     suspend fun verifyQueue(): MobileHttpResult
 
     /** Decide one correction: approve, reject, or ask the employee for more.
      *
-     *  An approval is not a tap: its body carries the short-lived `witnessCode` the employee shows HR
-     *  in person, and the server consumes that code in the same transaction that approves. A refusal
-     *  and a question count nothing, so their bodies carry only the words HR wrote. */
+     *  A witness request's approval is not a tap: its body carries the short-lived `witnessCode` the
+     *  employee shows HR in person, and the server consumes that code in the same transaction that
+     *  approves. A plain correction has no code to give and is approved on its own. A refusal and a
+     *  question count nothing, so their bodies carry only the words HR wrote. */
     suspend fun decideCorrection(correctionId: String, body: String, idempotencyKey: String): MobileHttpResult
 
     /** The company's places with their checkpoints, spot QR state and printed QR. */

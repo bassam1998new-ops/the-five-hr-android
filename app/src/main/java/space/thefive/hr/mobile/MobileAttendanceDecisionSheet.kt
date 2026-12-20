@@ -14,11 +14,13 @@ import space.thefive.hr.ui.theme.FiveHrTheme
 /**
  * HR's decision on one correction: approve it, refuse it, or ask the employee for more.
  *
- * AN APPROVAL IS NOT A TAP. The web counts a correction only when HR enters the short-lived code the
- * employee shows them in person: the code is the proof somebody was there, and it is consumed once,
- * in the same transaction that approves. So this sheet asks for that code, sends it with the
+ * AN APPROVAL OF A WITNESS REQUEST IS NOT A TAP. When the employee asked HR to witness their
+ * attendance in person, the web counts it only when HR enters the short-lived code the employee
+ * shows them: the code is the proof somebody was there, and it is consumed once, in the same
+ * transaction that approves. So this sheet asks for that code on such a request, sends it with the
  * approval, and repeats the server's own reason when it refuses one — expired, already used, the
- * reviewer's own attendance, or a request that is no longer open.
+ * reviewer's own attendance, or a request that is no longer open. A plain time correction has no
+ * code to give, so it keeps its one-tap approval.
  *
  * A refusal and a question both carry words, because the employee reads them: the button stays
  * disabled until HR has written something. Neither counts attendance, so neither takes a code.
@@ -36,6 +38,7 @@ internal fun AttendanceDecisionSheet(api: AttendanceApi, workplace: String, requ
     val codes = listOf("approve", "reject", "more_info")
     val scope = rememberCoroutineScope()
     val approving = codes[decision] == "approve"
+    val needsCode = approving && request.witnessRequest
 
     FiveHrBottomSheet(stringResource(R.string.att2_verify_decide), onDismiss) {
         Text(request.employeeName ?: "", style = FiveHrTheme.textStyles.itemTitle)
@@ -48,7 +51,7 @@ internal fun AttendanceDecisionSheet(api: AttendanceApi, workplace: String, requ
                 color = FiveHrTheme.colors.attentionInk)
         }
         FiveHrSegmentedControl(options, decision, { decision = it; failure = 0 })
-        if (approving) {
+        if (needsCode) {
             FiveField(stringResource(R.string.att2_witness_code), code, { code = it.take(128) },
                 hint = stringResource(R.string.att2_witness_code_hint))
             Text(stringResource(R.string.att2_witness_caution), style = FiveHrTheme.textStyles.small,
@@ -64,16 +67,16 @@ internal fun AttendanceDecisionSheet(api: AttendanceApi, workplace: String, requ
                 scope.launch {
                     try {
                         val response = api.decideCorrection(request.id,
-                            decisionRequestBody(codes[decision], note, code),
+                            decisionRequestBody(codes[decision], note, code, request.witnessRequest),
                             java.util.UUID.randomUUID().toString())
                         when (response.status) {
                             200, 201, 204 -> onDone()
                             401 -> onSessionRejected()
                             403 -> failure = R.string.mobile_access_denied
                             429 -> failure = R.string.mobile_rate_limited
-                            409 -> failure = if (approving) witnessRefusal(response.body)
+                            409 -> failure = if (needsCode) witnessRefusal(response.body)
                                 else R.string.att2_verify_conflict
-                            400, 422 -> failure = if (approving) witnessRefusal(response.body)
+                            400, 422 -> failure = if (needsCode) witnessRefusal(response.body)
                                 else R.string.att2_verify_failed
                             else -> failure = R.string.att2_verify_failed
                         }
@@ -87,8 +90,12 @@ internal fun AttendanceDecisionSheet(api: AttendanceApi, workplace: String, requ
                 }
             }
         }, modifier = Modifier.fillMaxWidth(),
-            enabled = if (approving) code.isNotBlank() else note.isNotBlank(),
-            disabledReason = stringResource(if (approving) R.string.att2_witness_code_required
+            enabled = when {
+                needsCode -> code.isNotBlank()
+                approving -> true
+                else -> note.isNotBlank()
+            },
+            disabledReason = stringResource(if (needsCode) R.string.att2_witness_code_required
                 else R.string.att2_verify_note_required),
             status = if (busy) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
         FiveSecondaryButton(stringResource(R.string.att_cancel), onDismiss, modifier = Modifier.fillMaxWidth())

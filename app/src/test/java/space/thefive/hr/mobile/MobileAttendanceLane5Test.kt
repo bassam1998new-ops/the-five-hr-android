@@ -190,20 +190,37 @@ class MobileAttendanceLane5Test {
         assertThrows(IllegalArgumentException::class.java) {
             correctionRequestBody("in", "18/12/2026", "09:04", "why", null)
         }
-        assertThrows(IllegalArgumentException::class.java) { decisionRequestBody("reject", "  ", "") }
-        assertThrows(IllegalArgumentException::class.java) { decisionRequestBody("maybe", "no", "") }
+        assertThrows(IllegalArgumentException::class.java) { decisionRequestBody("reject", "  ", "", false) }
+        assertThrows(IllegalArgumentException::class.java) { decisionRequestBody("maybe", "no", "", false) }
     }
 
-    /* AN APPROVAL CARRIES THE WITNESS CODE. Without one it is the tap the web refuses to count. */
-    @Test fun anApprovalCarriesTheWitnessCodeAndNothingElseDoes() {
-        val approve = decisionRequestBody("approve", "", "  abc123  ")
-        assertTrue(approve.contains("\"decision\":\"approve\""))
-        assertTrue(approve.contains("\"witnessCode\":\"abc123\""))
-        assertThrows(IllegalArgumentException::class.java) { decisionRequestBody("approve", "", "   ") }
-        val reject = decisionRequestBody("reject", "not mine", "")
+    /* A WITNESS REQUEST'S APPROVAL CARRIES THE CODE. Without one it is the tap the web refuses to
+     * count; a plain time correction has no code to give and keeps its one-tap approval. */
+    @Test fun aWitnessApprovalCarriesTheCodeAndAPlainOneDoesNot() {
+        val witnessed = decisionRequestBody("approve", "", "  abc123  ", true)
+        assertTrue(witnessed.contains("\"decision\":\"approve\""))
+        assertTrue(witnessed.contains("\"witnessCode\":\"abc123\""))
+        assertThrows(IllegalArgumentException::class.java) { decisionRequestBody("approve", "", "   ", true) }
+
+        val plain = decisionRequestBody("approve", "", "", false)
+        assertTrue(plain.contains("\"decision\":\"approve\""))
+        assertFalse(plain.contains("witnessCode"))
+
+        val reject = decisionRequestBody("reject", "not mine", "", true)
         assertFalse(reject.contains("witnessCode"))
-        val more = decisionRequestBody("more_info", "which gate?", "")
+        val more = decisionRequestBody("more_info", "which gate?", "", true)
         assertFalse(more.contains("witnessCode"))
+    }
+
+    /* The queue's own flag is what decides: absent means a plain correction, never a witness. */
+    @Test fun theQueueSaysWhichCorrectionsAreWitnessRequests() {
+        val queue = AttendanceVerifyQueue.parse("""{"orgId":"$org","requests":[
+            {"correctionId":"c1","kind":"in","time":"09:04","status":"pending","reason":"the gate was shut",
+             "employeeId":"e-2","employeeName":"Nour"},
+            {"correctionId":"c2","kind":"out","time":"17:10","status":"pending","reason":"ask HR",
+             "employeeId":"e-3","employeeName":"Hala","witnessRequest":true}]}""", org)
+        assertFalse(queue.requests.first { it.id == "c1" }.witnessRequest)
+        assertTrue(queue.requests.first { it.id == "c2" }.witnessRequest)
     }
 
     /* The server's refusal word is what HR is told; a body that is not JSON is no word at all. */
