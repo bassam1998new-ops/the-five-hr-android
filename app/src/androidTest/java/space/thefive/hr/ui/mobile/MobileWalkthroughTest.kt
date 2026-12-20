@@ -64,7 +64,7 @@ class MobileWalkthroughTest {
             .put("currency", "EGP").put("paidAt", "2026-11-30"))
         .put("documents", JSONObject().put("count", 4).put("expiring", 1))
         .put("requests", JSONObject().put("pending", 2))
-        .put("recent", org.json.JSONArray().put(JSONObject().put("id", "r1")
+        .put("recent", JSONArray().put(JSONObject().put("id", "r1")
             .put("title", "Payslip ready").put("body", "November is paid").put("tone", "done")
             .put("createdAt", "2026-11-30T09:00:00Z").put("read", false)))
 
