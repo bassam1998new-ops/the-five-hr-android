@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- مسار الرواتب (القسائم والرواتب). تخص فرع الرواتب؛ لا يقرأها غيره. -->
+<resources>
+    <!-- كلمات مشتركة -->
+    <string name="payroll_lane_title">الرواتب</string>
+    <string name="payroll_lane_retry">حاول مرة أخرى</string>
+    <string name="payroll_lane_cancel">إلغاء</string>
+    <string name="payroll_lane_confirm">تأكيد</string>
+    <string name="payroll_lane_close">إغلاق</string>
+    <string name="payroll_lane_loading">جارٍ التحميل</string>
+    <string name="payroll_lane_unavailable">تعذر تحميل الرواتب. حاول مرة أخرى.</string>
+    <string name="payroll_lane_denied">لا تملك صلاحية الوصول إلى الرواتب.</string>
+    <string name="payroll_lane_rate_limited">طلبات كثيرة. انتظر قليلًا ثم حاول مرة أخرى.</string>
+    <string name="payroll_lane_missing">لم يعد هذا السجل موجودًا.</string>
+    <string name="payroll_lane_dash">—</string>
+
+    <!-- الحالات -->
+    <string name="payroll_lane_status_draft">مسودة</string>
+    <string name="payroll_lane_status_reviewed">تمت مراجعتها</string>
+    <string name="payroll_lane_status_approved">معتمدة</string>
+    <string name="payroll_lane_status_paid">مدفوعة</string>
+
+    <!-- الخطوات -->
+    <string name="payroll_lane_step_employees">الموظفون</string>
+    <string name="payroll_lane_step_earnings">الاستحقاقات</string>
+    <string name="payroll_lane_step_review">المراجعة</string>
+    <string name="payroll_lane_step_approve">الاعتماد</string>
+    <string name="payroll_lane_step_pay">الدفع</string>
+    <string name="payroll_lane_step_of">الخطوة %1$d من 5 · %2$s</string>
+
+    <!-- التسليم -->
+    <string name="payroll_lane_delivery_sent">أُرسلت</string>
+    <string name="payroll_lane_delivery_failed">فشل الإرسال</string>
+    <string name="payroll_lane_delivery_skipped">بلا بريد</string>
+    <string name="payroll_lane_delivery_pending">لم تُرسل</string>
+    <string name="payroll_lane_delivery">تسليم القسائم</string>
+
+    <!-- رئيسية الرواتب -->
+    <string name="payroll_lane_home_pay_date">يوم الدفع · %1$s</string>
+    <string name="payroll_lane_home_pay_day">يوم الدفع · اليوم %1$d</string>
+    <string name="payroll_lane_kpi_employees">الموظفون</string>
+    <string name="payroll_lane_kpi_net">الصافي هذا الشهر</string>
+    <string name="payroll_lane_kpi_runs">مسيرات مدفوعة</string>
+    <string name="payroll_lane_next_run">الراتب القادم</string>
+    <string name="payroll_lane_no_run">لا يوجد مسير قيد الإعداد</string>
+    <string name="payroll_lane_no_run_body">ابدأ مسيرًا على الويب. المسيرات المدفوعة في الأسفل.</string>
+    <string name="payroll_lane_open_run">فتح المسير</string>
+    <string name="payroll_lane_needs_fixing">ما يحتاج إصلاحًا</string>
+    <string name="payroll_lane_nothing_blocking">لا شيء يعطل هذا المسير.</string>
+    <string name="payroll_lane_not_checked">تعذرت قراءة المراجعات، فلا شيء هنا يعني أن المسير سليم.</string>
+    <string name="payroll_lane_more_checks">%1$d أخرى</string>
+    <string name="payroll_lane_recent_runs">أحدث المسيرات</string>
+    <string name="payroll_lane_runs_link">مسيرات الرواتب</string>
+    <string name="payroll_lane_payslips_link">القسائم</string>
+    <string name="payroll_lane_employees_link">موظفو الرواتب</string>
+    <string name="payroll_lane_settings_link">إعدادات الرواتب</string>
+    <string name="payroll_lane_help_link">مساعدة القسائم</string>
+    <string name="payroll_lane_people_on_run">%1$d شخصًا</string>
+    <string name="payroll_lane_you_are_employee">قسائمك تجدها في تبويب القسائم.</string>
+
+    <!-- المسير -->
+    <string name="payroll_lane_run_title">رواتب %1$s</string>
+    <string name="payroll_lane_run_progress">التقدم</string>
+    <string name="payroll_lane_total_gross">الإجمالي</string>
+    <string name="payroll_lane_total_net">صافي الراتب</string>
+    <string name="payroll_lane_total_employer">تكلفة صاحب العمل</string>
+    <string name="payroll_lane_paid_on">دُفع في %1$s</string>
+    <string name="payroll_lane_checks">مراجعات الرواتب</string>
+    <string name="payroll_lane_checks_all">الكل</string>
+    <string name="payroll_lane_checks_blockers">المعوقات</string>
+    <string name="payroll_lane_checks_warnings">التنبيهات</string>
+    <string name="payroll_lane_blocks_the_run">يمنع المسير</string>
+    <string name="payroll_lane_needs_a_look">يحتاج مراجعة</string>
+    <string name="payroll_lane_no_checks">لا مراجعات لهذه الخطوة.</string>
+    <string name="payroll_lane_affected">%1$d أشخاص متأثرون</string>
+    <string name="payroll_lane_affected_names">%1$s</string>
+    <string name="payroll_lane_affected_more">%1$s و%2$d غيرهم</string>
+    <string name="payroll_lane_fix_recalculate">إعادة حساب القسائم</string>
+    <string name="payroll_lane_fix_reopen">إرجاعها إلى مسودة</string>
+    <string name="payroll_lane_fixer_payroll">مدير الرواتب هو من يصلح هذا.</string>
+    <string name="payroll_lane_fixer_people">صحّح سجل الشخص في الموظفين.</string>
+    <string name="payroll_lane_fixer_support">هذا يحتاج الدعم.</string>
+    <string name="payroll_lane_ack">راجعت هذا</string>
+    <string name="payroll_lane_ack_required">أشّر على كل مراجعة نظرت فيها قبل المتابعة.</string>
+    <string name="payroll_lane_stuck_title">هذا المسير لا يمكن أن يتقدم</string>
+    <string name="payroll_lane_stuck_reopen">الإصلاح يغيّر الأرقام، والمسودة وحدها تقبل التغيير. أرجعه إلى مسودة، أصلحه، ثم راجعه من جديد.</string>
+    <string name="payroll_lane_stuck_recalculate">أعد حساب القسائم ليلتقط المسير الإصلاحات.</string>
+    <string name="payroll_lane_stuck_ask">لا شيء في هذه الشاشة يستطيع إزالة هذا.</string>
+    <string name="payroll_lane_not_checked_title">لم تُقرأ المراجعات</string>
+    <string name="payroll_lane_not_checked_body">تعذرت قراءة مراجعات المسير، فلا يمكن تحريكه من هنا.</string>
+    <string name="payroll_lane_final_title">مدفوع ونهائي</string>
+    <string name="payroll_lane_final_body">المسير المدفوع أصبح سجلًا. لا يمكن إرجاعه إلى مسودة، وتبقى قسائمه وأرقامه كما دُفعت.</string>
+    <string name="payroll_lane_action_review">تحديدها كمراجَعة</string>
+    <string name="payroll_lane_action_approve">اعتماد</string>
+    <string name="payroll_lane_action_pay">تحديدها كمدفوعة</string>
+    <string name="payroll_lane_action_reopen">إرجاعها إلى مسودة</string>
+    <string name="payroll_lane_review_question">تحديد هذا المسير كمراجَع؟</string>
+    <string name="payroll_lane_approve_question">اعتماد هذا المسير للدفع؟</string>
+    <string name="payroll_lane_pay_question">تحديد هذا المسير كمدفوع؟ تصبح القسائم نهائية ولا يمكن التراجع.</string>
+    <string name="payroll_lane_reopen_question">إرجاع هذا المسير إلى مسودة؟ تعود قسائصه قابلة للتعديل، ويجب مراجعته واعتماده مرة أخرى.</string>
+    <string name="payroll_lane_keep">اتركه كما هو</string>
+    <string name="payroll_lane_action_done">تم</string>
+    <string name="payroll_lane_action_failed">لم يكتمل الإجراء. لم يتغير شيء هنا.</string>
+    <string name="payroll_lane_action_unknown">تعذر تأكيد النتيجة. أعد تحميل المسير وتحقق قبل المحاولة مرة أخرى.</string>
+    <string name="payroll_lane_items">الأشخاص في هذا المسير</string>
+    <string name="payroll_lane_items_empty">لا قسائم في هذا المسير بعد.</string>
+    <string name="payroll_lane_items_more">هناك %1$d شخصًا آخرين في هذا المسير.</string>
+    <string name="payroll_lane_files">الملفات</string>
+    <string name="payroll_lane_export_bank">ملف البنك</string>
+    <string name="payroll_lane_export_eta">ملف مصلحة الضرائب</string>
+    <string name="payroll_lane_export_sheet">ملف إكسل</string>
+    <string name="payroll_lane_export_bank_hint">كل حساب في هذا المسير، للبنك.</string>
+    <string name="payroll_lane_export_eta_hint">إجماليات الضريبة والتأمينات لمصلحة الضرائب.</string>
+    <string name="payroll_lane_export_sheet_hint">الجدول كاملًا، عمودًا بعمود.</string>
+    <string name="payroll_lane_export_ready">حُفظ على هاتفك</string>
+    <string name="payroll_lane_export_failed">تعذر تنزيل الملف.</string>
+    <string name="payroll_lane_export_no_viewer">حُفظ الملف، لكن لا يوجد تطبيق على هذا الهاتف يفتحه.</string>
+    <string name="payroll_lane_calculation_note">%1$s</string>
+
+    <!-- الإعدادات -->
+    <string name="payroll_lane_settings_title">إعدادات الرواتب</string>
+    <string name="payroll_lane_settings_pay_date">يوم الدفع</string>
+    <string name="payroll_lane_settings_pay_day">اليوم من الشهر</string>
+    <string name="payroll_lane_settings_weekend">إذا وقع هذا اليوم في عطلة</string>
+    <string name="payroll_lane_weekend_previous">يوم العمل الذي قبله</string>
+    <string name="payroll_lane_weekend_next">يوم العمل الذي بعده</string>
+    <string name="payroll_lane_weekend_exact">هذا اليوم تحديدًا</string>
+    <string name="payroll_lane_settings_approval">الاعتماد</string>
+    <string name="payroll_lane_settings_dual_on">شخص ثانٍ يعتمد المسيرات</string>
+    <string name="payroll_lane_settings_dual_off">مدير واحد يعد ويعتمد</string>
+    <string name="payroll_lane_settings_dual_note">إعداد على مستوى مساحة العمل، يُغيَّر من الإعدادات على الويب.</string>
+    <string name="payroll_lane_settings_calc">طريقة حساب الراتب</string>
+    <string name="payroll_lane_calc_simple">مبسطة</string>
+    <string name="payroll_lane_calc_statutory">قانونية</string>
+    <string name="payroll_lane_settings_basis">أيام العمل في الشهر</string>
+    <string name="payroll_lane_basis_26">26</string>
+    <string name="payroll_lane_basis_30">30</string>
+    <string name="payroll_lane_basis_actual">الفعلية</string>
+    <string name="payroll_lane_settings_daily_hours">ساعات يوم العمل</string>
+    <string name="payroll_lane_settings_required_hours">الساعات المطلوبة شهريًا</string>
+    <string name="payroll_lane_settings_required_hours_hint">اتركها فارغة إن لم يكن للشهر ساعات ثابتة.</string>
+    <string name="payroll_lane_settings_contact">مسؤول الرواتب</string>
+    <string name="payroll_lane_settings_contact_name">الاسم</string>
+    <string name="payroll_lane_settings_contact_email">البريد</string>
+    <string name="payroll_lane_settings_save">حفظ الإعدادات</string>
+    <string name="payroll_lane_settings_saved">تم حفظ الإعدادات</string>
+    <string name="payroll_lane_settings_future">التغييرات تسري على المسيرات التي تُنشأ بعدها.</string>
+    <string name="payroll_lane_settings_attendance">الحضور مصدره %1$s</string>
+    <string name="payroll_lane_attendance_checkin">تسجيل الحضور</string>
+    <string name="payroll_lane_attendance_external">ملف تستوردونه</string>
+    <string name="payroll_lane_attendance_none">لا شيء بعد</string>
+    <string name="payroll_lane_err_pay_day">أدخل يومًا من 1 إلى 31.</string>
+    <string name="payroll_lane_err_daily_hours">أدخل ساعات بين 1 و24.</string>
+    <string name="payroll_lane_err_required_hours">أدخل ساعات بين 1 و400، أو اتركها فارغة.</string>
+    <string name="payroll_lane_err_email">أدخل بريدًا صحيحًا، أو اتركه فارغًا.</string>
+    <string name="payroll_lane_discard_title">تجاهل التغييرات؟</string>
+    <string name="payroll_lane_discard_body">تعديلاتك لم تُحفظ.</string>
+    <string name="payroll_lane_discard_keep">متابعة التعديل</string>
+    <string name="payroll_lane_discard_leave">تجاهل</string>
+
+    <!-- الموظفون -->
+    <string name="payroll_lane_employees_title">موظفو الرواتب</string>
+    <string name="payroll_lane_employees_search">ابحث عن شخص</string>
+    <string name="payroll_lane_employees_empty">لا أحد على الرواتب بعد.</string>
+    <string name="payroll_lane_employees_nomatch">لا أحد يطابق هذا البحث.</string>
+    <string name="payroll_lane_employee_salary">الراتب الأساسي</string>
+    <string name="payroll_lane_employee_no_salary">لا راتب أساسي محدد</string>
+    <string name="payroll_lane_employee_no_bank">لا حساب بنكي</string>
+    <string name="payroll_lane_employee_paid_by">طريقة الدفع</string>
+    <string name="payroll_lane_pay_method_bank">تحويل بنكي</string>
+    <string name="payroll_lane_pay_method_cash">نقدًا</string>
+    <string name="payroll_lane_pay_method_wallet">محفظة</string>
+    <string name="payroll_lane_pay_method_visa">بطاقة</string>
+    <string name="payroll_lane_pay_method_unknown">غير محددة</string>
+    <string name="payroll_lane_profile_title">ملف الراتب</string>
+    <string name="payroll_lane_profile_calc">طريقة الحساب</string>
+    <string name="payroll_lane_profile_insurance">رقم التأمين</string>
+    <string name="payroll_lane_profile_national">الرقم القومي</string>
+    <string name="payroll_lane_profile_bank">البنك</string>
+    <string name="payroll_lane_profile_account">الحساب</string>
+    <string name="payroll_lane_profile_earnings">الاستحقاقات</string>
+    <string name="payroll_lane_profile_deductions">الخصومات</string>
+    <string name="payroll_lane_profile_edit_note">تعديل راتب الشخص وبياناته البنكية في الموظفين.</string>
+    <string name="payroll_lane_load_more">تحميل المزيد</string>
+    <string name="payroll_lane_no_more">هذا الجميع.</string>
+    <string name="payroll_lane_calc_monthly">شهري</string>
+    <string name="payroll_lane_calc_daily">يومي</string>
+    <string name="payroll_lane_calc_hourly">بالساعة</string>
+
+    <!-- القسائم -->
+    <string name="payroll_lane_payslips_title">القسائم</string>
+    <string name="payroll_lane_payslips_month">الشهر</string>
+    <string name="payroll_lane_payslips_none">لا قسائم في هذا المسير بعد.</string>
+    <string name="payroll_lane_payslips_noruns">لا مسيرات بعد.</string>
+    <string name="payroll_lane_resend">إعادة الإرسال</string>
+    <string name="payroll_lane_resend_sent">أُرسلت مرة أخرى</string>
+    <string name="payroll_lane_resend_failed">تعذر إرسالها مرة أخرى.</string>
+    <string name="payroll_lane_resend_question">إعادة إرسال قسيمة %1$s؟ الرابط السابق يتوقف.</string>
+    <string name="payroll_lane_payslips_count">%1$d قسيمة</string>
+    <string name="payroll_lane_payslips_hint">اضغط على قسيمة فشل إرسالها أو بلا بريد لإعادة إرسالها.</string>
+
+    <!-- مساعدة القسائم -->
+    <string name="payroll_lane_help_title">مساعدة القسائم</string>
+    <string name="payroll_lane_help_intro">أجوبة قصيرة عن القسيمة التي تنظر إليها.</string>
+    <string name="payroll_lane_help_what_title">ما في القسيمة</string>
+    <string name="payroll_lane_help_what_body">الاستحقاقات هي ما دُفع لك عن الشهر: الراتب والبدلات والمكافآت والعمولات وغيرها. الخصومات هي ما خُصم: ضريبة الدخل وحصتك من التأمينات وأي سلفة أو قرض. صافي الراتب هو الاستحقاقات ناقص الخصومات.</string>
+    <string name="payroll_lane_help_net_title">لماذا الصافي أقل من الراتب</string>
+    <string name="payroll_lane_help_net_body">راتبك الأساسي هو الرقم الذي يُحسب منه أجرك، وليس المبلغ الذي يصلك. تُخصم منه ضريبة الدخل وحصتك في التأمينات. وقد تُخصم أيام لم تعملها إن كانت شركتك تحسب بالأيام.</string>
+    <string name="payroll_lane_help_when_title">متى تُدفع</string>
+    <string name="payroll_lane_help_when_body">تظهر القسيمة هنا بعد أن تعتمد شركتك الشهر وتدفعه. إذا مرّ يوم الدفع ولا شيء هنا، اسأل مسؤول الرواتب.</string>
+    <string name="payroll_lane_help_wrong_title">إن بدا شيء خطأ</string>
+    <string name="payroll_lane_help_wrong_body">أخبر مسؤول الرواتب بالشهر وبالبند الذي يبدو خطأ. لا تغيّر شيئًا بنفسك. وإذا صدرت قسيمة مصححة، تصبح هي السجل بدل السابقة.</string>
+    <string name="payroll_lane_help_link_title">الرابط في البريد</string>
+    <string name="payroll_lane_help_link_body">الرابط في بريد القسيمة يعمل لمدة محدودة ويتوقف عند إرسال قسيمة أحدث. النسخة هنا على الهاتف لا تنتهي.</string>
+    <string name="payroll_lane_help_pdf_title">حفظ القسيمة</string>
+    <string name="payroll_lane_help_pdf_body">افتح القسيمة واختر ملف PDF. يُحفظ الملف على هذا الهاتف، فتحتفظ به أو ترسله بنفسك.</string>
+</resources>

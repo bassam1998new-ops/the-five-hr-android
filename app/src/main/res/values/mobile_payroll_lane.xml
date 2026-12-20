@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Payroll lane (Payslips and Payroll). Owned by the payroll branch; nothing else reads these. -->
+<resources>
+    <!-- shared words -->
+    <string name="payroll_lane_title">Payroll</string>
+    <string name="payroll_lane_retry">Try again</string>
+    <string name="payroll_lane_cancel">Cancel</string>
+    <string name="payroll_lane_confirm">Confirm</string>
+    <string name="payroll_lane_close">Close</string>
+    <string name="payroll_lane_loading">Loading</string>
+    <string name="payroll_lane_unavailable">Payroll could not be loaded. Try again.</string>
+    <string name="payroll_lane_denied">You do not have access to payroll.</string>
+    <string name="payroll_lane_rate_limited">Too many requests. Wait a moment and try again.</string>
+    <string name="payroll_lane_missing">That record is no longer there.</string>
+    <string name="payroll_lane_dash">—</string>
+
+    <!-- statuses -->
+    <string name="payroll_lane_status_draft">Draft</string>
+    <string name="payroll_lane_status_reviewed">Reviewed</string>
+    <string name="payroll_lane_status_approved">Approved</string>
+    <string name="payroll_lane_status_paid">Paid</string>
+
+    <!-- steps -->
+    <string name="payroll_lane_step_employees">Employees</string>
+    <string name="payroll_lane_step_earnings">Earnings</string>
+    <string name="payroll_lane_step_review">Review</string>
+    <string name="payroll_lane_step_approve">Approve</string>
+    <string name="payroll_lane_step_pay">Pay</string>
+    <string name="payroll_lane_step_of">Step %1$d of 5 · %2$s</string>
+
+    <!-- delivery -->
+    <string name="payroll_lane_delivery_sent">Sent</string>
+    <string name="payroll_lane_delivery_failed">Failed</string>
+    <string name="payroll_lane_delivery_skipped">No address</string>
+    <string name="payroll_lane_delivery_pending">Not sent</string>
+    <string name="payroll_lane_delivery">Payslip delivery</string>
+
+    <!-- payroll home -->
+    <string name="payroll_lane_home_pay_date">Pay day · %1$s</string>
+    <string name="payroll_lane_home_pay_day">Pay day · day %1$d</string>
+    <string name="payroll_lane_kpi_employees">Employees</string>
+    <string name="payroll_lane_kpi_net">Net this month</string>
+    <string name="payroll_lane_kpi_runs">Runs paid</string>
+    <string name="payroll_lane_next_run">Next payroll</string>
+    <string name="payroll_lane_no_run">No run is being prepared</string>
+    <string name="payroll_lane_no_run_body">Start a run on the web. Runs already paid are below.</string>
+    <string name="payroll_lane_open_run">Open the run</string>
+    <string name="payroll_lane_needs_fixing">What needs fixing</string>
+    <string name="payroll_lane_nothing_blocking">Nothing is blocking this run.</string>
+    <string name="payroll_lane_not_checked">The checks could not be read, so nothing here is an all-clear.</string>
+    <string name="payroll_lane_more_checks">%1$d more</string>
+    <string name="payroll_lane_recent_runs">Recent runs</string>
+    <string name="payroll_lane_runs_link">Payroll runs</string>
+    <string name="payroll_lane_payslips_link">Payslips</string>
+    <string name="payroll_lane_employees_link">Payroll employees</string>
+    <string name="payroll_lane_settings_link">Payroll settings</string>
+    <string name="payroll_lane_help_link">Payslip help</string>
+    <string name="payroll_lane_people_on_run">%1$d people</string>
+    <string name="payroll_lane_you_are_employee">Your own payslips are on the Payslips tab.</string>
+
+    <!-- run -->
+    <string name="payroll_lane_run_title">%1$s payroll</string>
+    <string name="payroll_lane_run_progress">Progress</string>
+    <string name="payroll_lane_total_gross">Gross</string>
+    <string name="payroll_lane_total_net">Net pay</string>
+    <string name="payroll_lane_total_employer">Employer cost</string>
+    <string name="payroll_lane_paid_on">Paid %1$s</string>
+    <string name="payroll_lane_checks">Payroll checks</string>
+    <string name="payroll_lane_checks_all">All</string>
+    <string name="payroll_lane_checks_blockers">Blockers</string>
+    <string name="payroll_lane_checks_warnings">Warnings</string>
+    <string name="payroll_lane_blocks_the_run">Blocks the run</string>
+    <string name="payroll_lane_needs_a_look">Needs a look</string>
+    <string name="payroll_lane_no_checks">No checks for this step.</string>
+    <string name="payroll_lane_affected">%1$d people affected</string>
+    <string name="payroll_lane_affected_names">%1$s</string>
+    <string name="payroll_lane_affected_more">%1$s and %2$d more</string>
+    <string name="payroll_lane_fix_recalculate">Recalculate payslips</string>
+    <string name="payroll_lane_fix_reopen">Reopen to draft</string>
+    <string name="payroll_lane_fixer_payroll">A payroll manager has to fix this.</string>
+    <string name="payroll_lane_fixer_people">Fix the person\'s record in People.</string>
+    <string name="payroll_lane_fixer_support">This needs support.</string>
+    <string name="payroll_lane_ack">I have checked this</string>
+    <string name="payroll_lane_ack_required">Tick every check you have looked at before you go on.</string>
+    <string name="payroll_lane_stuck_title">This run cannot move forward</string>
+    <string name="payroll_lane_stuck_reopen">The fix changes the numbers, and only a draft run can change. Reopen it to draft, fix it, then review it again.</string>
+    <string name="payroll_lane_stuck_recalculate">Recalculate the payslips so the run picks up the fixes.</string>
+    <string name="payroll_lane_stuck_ask">Nothing on this screen can clear this one.</string>
+    <string name="payroll_lane_not_checked_title">Checks not read</string>
+    <string name="payroll_lane_not_checked_body">The run\'s checks could not be read, so it cannot be moved forward from here.</string>
+    <string name="payroll_lane_final_title">Paid and final</string>
+    <string name="payroll_lane_final_body">A paid run is history. It cannot be reopened, and its payslips and totals stay as they were paid.</string>
+    <string name="payroll_lane_action_review">Mark reviewed</string>
+    <string name="payroll_lane_action_approve">Approve</string>
+    <string name="payroll_lane_action_pay">Mark paid</string>
+    <string name="payroll_lane_action_reopen">Reopen to draft</string>
+    <string name="payroll_lane_review_question">Mark this run reviewed?</string>
+    <string name="payroll_lane_approve_question">Approve this run for payment?</string>
+    <string name="payroll_lane_pay_question">Mark this run paid? The payslips are final and this cannot be undone.</string>
+    <string name="payroll_lane_reopen_question">Reopen this run to draft? Its payslips go back to being edited, and it has to be reviewed and approved again.</string>
+    <string name="payroll_lane_keep">Keep as it is</string>
+    <string name="payroll_lane_action_done">Done</string>
+    <string name="payroll_lane_action_failed">That did not go through. Nothing changed here.</string>
+    <string name="payroll_lane_action_unknown">The result could not be confirmed. Reload the run and check before trying again.</string>
+    <string name="payroll_lane_items">People on this run</string>
+    <string name="payroll_lane_items_empty">This run has no payslips yet.</string>
+    <string name="payroll_lane_items_more">%1$d more people are on this run.</string>
+    <string name="payroll_lane_files">Files</string>
+    <string name="payroll_lane_export_bank">Bank file</string>
+    <string name="payroll_lane_export_eta">ETA file</string>
+    <string name="payroll_lane_export_sheet">Excel sheet</string>
+    <string name="payroll_lane_export_bank_hint">Every account on this run, for the bank.</string>
+    <string name="payroll_lane_export_eta_hint">PAYE and insurance totals for the ETA.</string>
+    <string name="payroll_lane_export_sheet_hint">The whole sheet, column by column.</string>
+    <string name="payroll_lane_export_ready">Saved to your phone</string>
+    <string name="payroll_lane_export_failed">Could not download the file.</string>
+    <string name="payroll_lane_export_no_viewer">The file was saved, but no app on this phone can open it.</string>
+    <string name="payroll_lane_calculation_note">%1$s</string>
+
+    <!-- settings -->
+    <string name="payroll_lane_settings_title">Payroll settings</string>
+    <string name="payroll_lane_settings_pay_date">Pay date</string>
+    <string name="payroll_lane_settings_pay_day">Day of the month</string>
+    <string name="payroll_lane_settings_weekend">When that day is a weekend</string>
+    <string name="payroll_lane_weekend_previous">The working day before</string>
+    <string name="payroll_lane_weekend_next">The working day after</string>
+    <string name="payroll_lane_weekend_exact">That day exactly</string>
+    <string name="payroll_lane_settings_approval">Approval</string>
+    <string name="payroll_lane_settings_dual_on">A second person approves runs</string>
+    <string name="payroll_lane_settings_dual_off">One manager can prepare and approve</string>
+    <string name="payroll_lane_settings_dual_note">A workspace setting. It is changed in Settings on the web.</string>
+    <string name="payroll_lane_settings_calc">How pay is worked out</string>
+    <string name="payroll_lane_calc_simple">Simple</string>
+    <string name="payroll_lane_calc_statutory">Statutory</string>
+    <string name="payroll_lane_settings_basis">Working days in a month</string>
+    <string name="payroll_lane_basis_26">26</string>
+    <string name="payroll_lane_basis_30">30</string>
+    <string name="payroll_lane_basis_actual">Actual</string>
+    <string name="payroll_lane_settings_daily_hours">Hours in a working day</string>
+    <string name="payroll_lane_settings_required_hours">Required hours a month</string>
+    <string name="payroll_lane_settings_required_hours_hint">Leave it empty when a month has no fixed hours.</string>
+    <string name="payroll_lane_settings_contact">Payroll contact</string>
+    <string name="payroll_lane_settings_contact_name">Name</string>
+    <string name="payroll_lane_settings_contact_email">Email</string>
+    <string name="payroll_lane_settings_save">Save settings</string>
+    <string name="payroll_lane_settings_saved">Settings saved</string>
+    <string name="payroll_lane_settings_future">Changes apply to runs created after this.</string>
+    <string name="payroll_lane_settings_attendance">Attendance comes from %1$s</string>
+    <string name="payroll_lane_attendance_checkin">check-in</string>
+    <string name="payroll_lane_attendance_external">a file you import</string>
+    <string name="payroll_lane_attendance_none">nothing yet</string>
+    <string name="payroll_lane_err_pay_day">Enter a day from 1 to 31.</string>
+    <string name="payroll_lane_err_daily_hours">Enter hours between 1 and 24.</string>
+    <string name="payroll_lane_err_required_hours">Enter hours between 1 and 400, or leave it empty.</string>
+    <string name="payroll_lane_err_email">Enter a valid email, or leave it empty.</string>
+    <string name="payroll_lane_discard_title">Discard changes?</string>
+    <string name="payroll_lane_discard_body">Your edits are not saved.</string>
+    <string name="payroll_lane_discard_keep">Keep editing</string>
+    <string name="payroll_lane_discard_leave">Discard</string>
+
+    <!-- employees -->
+    <string name="payroll_lane_employees_title">Payroll employees</string>
+    <string name="payroll_lane_employees_search">Search people</string>
+    <string name="payroll_lane_employees_empty">No one is on payroll yet.</string>
+    <string name="payroll_lane_employees_nomatch">No one matches that search.</string>
+    <string name="payroll_lane_employee_salary">Basic salary</string>
+    <string name="payroll_lane_employee_no_salary">No basic salary set</string>
+    <string name="payroll_lane_employee_no_bank">No bank account</string>
+    <string name="payroll_lane_employee_paid_by">Paid by</string>
+    <string name="payroll_lane_pay_method_bank">Bank transfer</string>
+    <string name="payroll_lane_pay_method_cash">Cash</string>
+    <string name="payroll_lane_pay_method_wallet">Wallet</string>
+    <string name="payroll_lane_pay_method_visa">Card</string>
+    <string name="payroll_lane_pay_method_unknown">Not set</string>
+    <string name="payroll_lane_profile_title">Pay profile</string>
+    <string name="payroll_lane_profile_calc">Worked out</string>
+    <string name="payroll_lane_profile_insurance">Insurance number</string>
+    <string name="payroll_lane_profile_national">National ID</string>
+    <string name="payroll_lane_profile_bank">Bank</string>
+    <string name="payroll_lane_profile_account">Account</string>
+    <string name="payroll_lane_profile_earnings">Earnings</string>
+    <string name="payroll_lane_profile_deductions">Deductions</string>
+    <string name="payroll_lane_profile_edit_note">Editing a person\'s pay and bank details is in People.</string>
+    <string name="payroll_lane_load_more">Load more</string>
+    <string name="payroll_lane_no_more">That is everyone.</string>
+    <string name="payroll_lane_calc_monthly">Monthly</string>
+    <string name="payroll_lane_calc_daily">Daily</string>
+    <string name="payroll_lane_calc_hourly">Hourly</string>
+
+    <!-- payslips admin -->
+    <string name="payroll_lane_payslips_title">Payslips</string>
+    <string name="payroll_lane_payslips_month">Month</string>
+    <string name="payroll_lane_payslips_none">No payslips on this run yet.</string>
+    <string name="payroll_lane_payslips_noruns">No runs yet.</string>
+    <string name="payroll_lane_resend">Send again</string>
+    <string name="payroll_lane_resend_sent">Sent again</string>
+    <string name="payroll_lane_resend_failed">It could not be sent again.</string>
+    <string name="payroll_lane_resend_question">Send %1$s\'s payslip again? The earlier link stops working.</string>
+    <string name="payroll_lane_payslips_count">%1$d payslips</string>
+    <string name="payroll_lane_payslips_hint">Tap a payslip that failed or has no address to send it again.</string>
+
+    <!-- payslip help -->
+    <string name="payroll_lane_help_title">Payslip help</string>
+    <string name="payroll_lane_help_intro">Short answers about the payslip you are looking at.</string>
+    <string name="payroll_lane_help_what_title">What is on a payslip</string>
+    <string name="payroll_lane_help_what_body">Earnings are what you were paid for the month: salary, allowances, bonus, commission and anything else. Deductions are what was taken out: income tax, your share of social insurance, and any advance or loan. Net pay is earnings minus deductions.</string>
+    <string name="payroll_lane_help_net_title">Why net is less than salary</string>
+    <string name="payroll_lane_help_net_body">Your basic salary is the figure your pay is worked out from, not the amount that reaches you. Income tax and your insurance share come off it. Days you did not work can come off too, if your company pays by attendance.</string>
+    <string name="payroll_lane_help_when_title">When you are paid</string>
+    <string name="payroll_lane_help_when_body">The payslip appears here once your company has approved and paid the month. If the pay date has passed and nothing is here, ask your payroll contact.</string>
+    <string name="payroll_lane_help_wrong_title">If something looks wrong</string>
+    <string name="payroll_lane_help_wrong_body">Tell your payroll contact which month it is and which line looks wrong. Do not change anything yourself. If a corrected payslip is issued, the earlier one stops being the record.</string>
+    <string name="payroll_lane_help_link_title">The link in the email</string>
+    <string name="payroll_lane_help_link_body">The link in the payslip email works for a limited time and stops when a newer payslip is sent. The copy here on the phone does not expire.</string>
+    <string name="payroll_lane_help_pdf_title">Saving your payslip</string>
+    <string name="payroll_lane_help_pdf_body">Open the payslip and choose the PDF. The file is saved on this phone, so you can keep it or send it on yourself.</string>
+</resources>
