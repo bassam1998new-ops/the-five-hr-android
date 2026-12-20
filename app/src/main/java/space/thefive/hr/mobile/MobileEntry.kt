@@ -203,7 +203,6 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
             showAttendance -> "attendance"
             showPeople -> "people"
             showLeave -> "leave"
-            showApprovals -> "approvals"
             else -> "home"
         }
         TelemetryErrorBoundary(screen = screenId, onLeave = {
@@ -216,7 +215,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
             showNotifications = false; personId = null; requests = null
             showAccountSettings = false; showProfile = false; showDocuments = false
             showPayroll = false; checkinKind = null; showAttendance = false
-            showPeople = false; showLeave = false; showApprovals = false
+            showPeople = false; showLeave = false
         }) {
         if (showPayrollHr && session != null) {
             MobilePayrollHub(SessionPayrollGateway(session), verified.workplace,
