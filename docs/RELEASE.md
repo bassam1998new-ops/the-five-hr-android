@@ -58,6 +58,10 @@ Locally, put it in `keystore.properties` at the repo root (git-ignored):
 
 In CI the same four values come from environment variables, never from a committed file.
 
+The keystore is PKCS12 (what `keytool` produces by default on any current JDK), and the build
+sets no store type on purpose so the signer detects the file. Do not add `-storetype JKS` to a
+workflow or a Gradle block: naming JKS explicitly makes a PKCS12 keystore fail to open.
+
 ## The secrets to add to GitHub
 
 Repository → Settings → Secrets and variables → Actions → New repository secret:

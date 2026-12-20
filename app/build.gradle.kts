@@ -82,6 +82,9 @@ android {
     signingConfigs {
         if (hasReleaseSigning) {
             create("release") {
+                // storeType is deliberately unset: keytool has produced PKCS12 by default since
+                // JDK 9, and leaving it unset lets the signer detect the file. Never force JKS
+                // here - a PKCS12 keystore fails to open when JKS is named explicitly.
                 storeFile = rootProject.file(releaseStoreFile!!)
                 storePassword = releaseStorePassword
                 keyAlias = releaseKeyAlias
