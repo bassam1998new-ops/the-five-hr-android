@@ -16,9 +16,15 @@
 -dontwarn com.amplifyframework.**
 
 # --- AWS SDK used by Amplify ----------------------------------------------
--keep class com.amazonaws.** { *; }
--keep interface com.amazonaws.** { *; }
--dontwarn com.amazonaws.**
+# Amplify 2.x pulls the Kotlin AWS SDK, not the old com.amazonaws Android SDK:
+# the classes live under aws.sdk.kotlin.* and aws.smithy.kotlin.*. Neither jar
+# ships consumer rules, and Amplify reaches its signer through them, so keep
+# both. This is broad on purpose; narrow it once a release build has been
+# smoke-tested on a device.
+-keep class aws.sdk.kotlin.** { *; }
+-keep class aws.smithy.kotlin.** { *; }
+-dontwarn aws.sdk.kotlin.**
+-dontwarn aws.smithy.kotlin.**
 -dontwarn org.apache.commons.codec.**
 -dontwarn org.apache.http.**
 
