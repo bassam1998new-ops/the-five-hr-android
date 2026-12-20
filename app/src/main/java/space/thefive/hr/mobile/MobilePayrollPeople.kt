@@ -114,8 +114,9 @@ internal fun MobilePayrollEmployees(gateway: PayrollGateway, workplace: String,
     }
 }
 
+@Composable
 private fun salaryLine(person: PayrollEmployeeRow): String {
-    val salary = person.basicSalary?.let { money(it, person.currency ?: "") }
+    val salary = person.basicSalary?.let { money(it, fiveHrCurrencyLabel(person.currency ?: "")) }
         ?: "\u2014"
     return salary
 }
@@ -175,7 +176,7 @@ internal fun MobilePayrollPerson(gateway: PayrollGateway, workplace: String, id:
                                     style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
                             }
                         }
-                        Text(data.basicSalary?.let { money(it, data.currency ?: "") }
+                        Text(data.basicSalary?.let { money(it, fiveHrCurrencyLabel(data.currency ?: "")) }
                             ?: stringResource(R.string.payroll_lane_employee_no_salary),
                             style = FiveHrTheme.textStyles.screenTitle)
                         Text(stringResource(R.string.payroll_lane_employee_salary),
@@ -214,7 +215,7 @@ internal fun MobilePayrollPerson(gateway: PayrollGateway, workplace: String, id:
                         FiveHrGroupedList(stringResource(R.string.payroll_lane_profile_earnings)) {
                             data.earnings.forEach { line ->
                                 FiveHrGroupRow(line.label,
-                                    end = { Text(line.amount?.let { money(it, data.currency ?: "") } ?: "\u2014",
+                                    end = { Text(line.amount?.let { money(it, fiveHrCurrencyLabel(data.currency ?: "")) } ?: "\u2014",
                                         style = FiveHrTheme.textStyles.small) })
                             }
                         }
@@ -223,7 +224,7 @@ internal fun MobilePayrollPerson(gateway: PayrollGateway, workplace: String, id:
                         FiveHrGroupedList(stringResource(R.string.payroll_lane_profile_deductions)) {
                             data.deductions.forEach { line ->
                                 FiveHrGroupRow(line.label,
-                                    end = { Text(line.amount?.let { money(it, data.currency ?: "") } ?: "\u2014",
+                                    end = { Text(line.amount?.let { money(it, fiveHrCurrencyLabel(data.currency ?: "")) } ?: "\u2014",
                                         style = FiveHrTheme.textStyles.small) })
                             }
                         }

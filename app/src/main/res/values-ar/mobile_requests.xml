@@ -31,7 +31,14 @@
     <string name="mobile_req_empty_all">لا توجد طلبات بعد.</string>
     <string name="mobile_req_empty_resolved">لا توجد طلبات محسومة بعد.</string>
     <string name="mobile_req_more">عرض أول 200 طلب.</string>
-    <string name="mobile_req_days">%1$s يوم</string>
+    <plurals name="mobile_req_days">
+        <item quantity="zero">%1$s يوم</item>
+        <item quantity="one">%1$s يوم</item>
+        <item quantity="two">%1$s يومان</item>
+        <item quantity="few">%1$s أيام</item>
+        <item quantity="many">%1$s يومًا</item>
+        <item quantity="other">%1$s يوم</item>
+    </plurals>
     <string name="mobile_req_gone">هذا الطلب لم يعد موجودًا.</string>
     <string name="mobile_req_changed">قام شخص آخر بتغييره أولًا. السجل يوضح حالته الآن.</string>
     <string name="mobile_req_saved">تم الحفظ.</string>
@@ -81,7 +88,14 @@
     <string name="mobile_leave_history_from">من</string>
     <string name="mobile_leave_history_to">إلى</string>
     <string name="mobile_leave_history_range_error">التاريخ الأول بعد الثاني.</string>
-    <string name="mobile_leave_history_count">%1$d طلب</string>
+    <plurals name="mobile_leave_history_count">
+        <item quantity="zero">%1$d طلب</item>
+        <item quantity="one">%1$d طلب</item>
+        <item quantity="two">%1$d طلبان</item>
+        <item quantity="few">%1$d طلبات</item>
+        <item quantity="many">%1$d طلبًا</item>
+        <item quantity="other">%1$d طلب</item>
+    </plurals>
     <string name="mobile_leave_history_empty">لا توجد طلبات مغلقة في هذا النطاق.</string>
     <string name="mobile_leave_history_clear">مسح عوامل التصفية</string>
     <string name="mobile_leave_history_more">عرض المزيد</string>

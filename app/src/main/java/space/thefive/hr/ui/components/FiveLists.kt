@@ -65,7 +65,8 @@ fun FiveHrGroupedList(title: String? = null, content: @Composable ColumnScope.()
 
 @Composable
 fun FiveHrGroupRow(title:String,subtitle:String?=null,onClick:(()->Unit)?=null,
-    start:(@Composable ()->Unit)?=null,end:(@Composable ()->Unit)?=null, modifier: Modifier = Modifier, emphasized: Boolean = false, metadata: String? = null) {
+    start:(@Composable ()->Unit)?=null,end:(@Composable ()->Unit)?=null, modifier: Modifier = Modifier, emphasized: Boolean = false, metadata: String? = null,
+    subtitleDirection: androidx.compose.ui.text.style.TextDirection = androidx.compose.ui.text.style.TextDirection.Unspecified) {
     Row(modifier.fillMaxWidth().heightIn(min=FiveHrSpacing.RowMinHeight)
         .then(if(onClick!=null) Modifier.clickable(role=Role.Button,onClick=onClick) else Modifier)
         .padding(horizontal=16.dp,vertical=8.dp),
@@ -77,7 +78,8 @@ fun FiveHrGroupRow(title:String,subtitle:String?=null,onClick:(()->Unit)?=null,
         Column(Modifier.weight(1f)) {
             Text(title,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 style=if(emphasized) FiveHrTheme.textStyles.itemTitle.copy(fontWeight=androidx.compose.ui.text.font.FontWeight.Bold) else FiveHrTheme.textStyles.itemTitle.copy(fontWeight=androidx.compose.ui.text.font.FontWeight.Normal))
-            if(subtitle!=null) Text(subtitle,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=FiveHrTheme.textStyles.small,color=FiveHrTheme.colors.textQuiet)
+            if(subtitle!=null) Text(subtitle,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                style=FiveHrTheme.textStyles.small.copy(textDirection=subtitleDirection),color=FiveHrTheme.colors.textQuiet)
             if(metadata!=null) Text(metadata,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=FiveHrTheme.textStyles.small.copy(
                 textDirection=androidx.compose.ui.text.style.TextDirection.Content),color=FiveHrTheme.colors.textQuiet)
         }

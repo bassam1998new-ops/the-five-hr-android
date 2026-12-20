@@ -21,7 +21,10 @@
     <string name="mobile_home_checkin_pending">Check-in needs a review</string>
     <string name="mobile_home_checkin_helper">Uses your camera. Takes about two seconds.</string>
     <string name="mobile_home_leave_balance">Leave balance</string>
-    <string name="mobile_home_days">%1$d days</string>
+    <plurals name="mobile_home_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
     <string name="mobile_home_of_allowance">of %1$d %2$s</string>
     <string name="mobile_home_latest_payslip">Latest payslip</string>
     <string name="mobile_home_paid_on">Paid %1$s</string>

@@ -76,7 +76,7 @@ internal fun HiringRolesTab(gateway: HiringGateway, workplace: String, toast: Sn
                             metadata = listOfNotNull(
                                 roleSalaryBand(role.salaryMin, role.salaryMax, stringResource(R.string.mobile_hiring_band_unit)),
                                 stringResource(roleStateLabel(role.state)),
-                                stringResource(R.string.mobile_hiring_roles_applicants_count, role.applicants),
+                                fiveHrQuantityString(R.plurals.mobile_hiring_roles_applicants_count, role.applicants, role.applicants),
                             ).joinToString(" · "),
                             end = if (role.needsAttention) {
                                 { FiveHrStatusDot("", FiveHrTheme.colors.attentionInk) }
@@ -152,7 +152,7 @@ private fun HiringRoleSheet(role: HiringRole, canManage: Boolean, gateway: Hirin
             band?.let { FiveHrGroupRow(stringResource(R.string.mobile_hiring_role_band), it) }
             FiveHrGroupRow(stringResource(R.string.mobile_hiring_role_vacancies_short),
                 role.seatsLeft.toString() + " / " + role.vacancies.toString())
-            FiveHrGroupRow(stringResource(R.string.mobile_hiring_roles_applicants_count, role.applicants))
+            FiveHrGroupRow(fiveHrQuantityString(R.plurals.mobile_hiring_roles_applicants_count, role.applicants, role.applicants))
             role.deadline?.let {
                 FiveHrGroupRow(stringResource(R.string.mobile_hiring_role_deadline), shortDate(it.take(10)))
             }

@@ -150,7 +150,7 @@ internal fun MobileLeaveHistory(session: MobileSession, workspace: String,
                     onRetry = if (error == R.string.mobile_access_denied) null else { { attempt++ } })
             } else {
                 total?.let {
-                    Text(stringResource(R.string.mobile_leave_history_count, it),
+                    Text(fiveHrQuantityString(R.plurals.mobile_leave_history_count, it, it),
                         style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
                 }
                 if (rows.isEmpty()) {
@@ -168,7 +168,8 @@ internal fun MobileLeaveHistory(session: MobileSession, workspace: String,
                                 title = row.employeeName ?: row.typeName
                                     ?: stringResource(R.string.mobile_leave_unknown_employee),
                                 subtitle = listOfNotNull(row.typeName, historyRange(row, dateLocale),
-                                    stringResource(R.string.mobile_req_days, daysLabel(row.days)))
+                                    fiveHrQuantityString(R.plurals.mobile_req_days, fiveHrDayQuantity(row.days),
+                                        daysLabel(row.days)))
                                     .distinct().joinToString(" · "),
                                 end = {
                                     FiveHrStatusDot(stringResource(leaveStatusLabel(row.status)),

@@ -143,7 +143,8 @@ private fun PersonHeader(person: PersonRecord) {
         if (person.email != null || person.phone != null) {
             FiveHrGroupedList {
                 person.email?.let { FiveHrGroupRow(stringResource(R.string.mobile_people_email), it) }
-                person.phone?.let { FiveHrGroupRow(stringResource(R.string.mobile_people_phone), it) }
+                person.phone?.let { FiveHrGroupRow(stringResource(R.string.mobile_people_phone), it,
+                    subtitleDirection = androidx.compose.ui.text.style.TextDirection.Ltr) }
             }
         }
     }
@@ -170,8 +171,10 @@ private fun OverviewTab(person: PersonRecord, onEdit: (() -> Unit)?) {
     val unset = stringResource(R.string.review_not_set)
     FiveHrGroupedList(stringResource(R.string.mobile_people_about)) {
         FiveHrGroupRow(stringResource(R.string.mobile_people_email), person.email ?: unset)
-        FiveHrGroupRow(stringResource(R.string.mobile_people_phone), person.phone ?: unset)
-        FiveHrGroupRow(stringResource(R.string.mobile_people_national_id), person.nationalId ?: unset)
+        FiveHrGroupRow(stringResource(R.string.mobile_people_phone), person.phone ?: unset,
+            subtitleDirection = androidx.compose.ui.text.style.TextDirection.Ltr)
+        FiveHrGroupRow(stringResource(R.string.mobile_people_national_id), person.nationalId ?: unset,
+            subtitleDirection = androidx.compose.ui.text.style.TextDirection.Ltr)
         FiveHrGroupRow(stringResource(R.string.mobile_people_code), person.code ?: unset)
         FiveHrGroupRow(stringResource(R.string.people_department), person.department ?: unset)
         FiveHrGroupRow(stringResource(R.string.mobile_people_position), person.position ?: unset)
@@ -318,8 +321,8 @@ private fun PersonPayrollTab(api: PeopleDocsApi, workplace: String, personId: St
                 data!!.rows.forEach { row ->
                     FiveHrGroupRow(row.company,
                         if (!data!!.canSeeMoney) null else listOfNotNull(
-                            row.baseSalary?.let { stringResource(R.string.mobile_people_base_salary) + " " + money(it, row.currency) },
-                            row.latestNet?.let { stringResource(R.string.mobile_people_latest_net) + " " + money(it, row.currency) },
+                            row.baseSalary?.let { stringResource(R.string.mobile_people_base_salary) + " " + money(it, fiveHrCurrencyLabel(row.currency)) },
+                            row.latestNet?.let { stringResource(R.string.mobile_people_latest_net) + " " + money(it, fiveHrCurrencyLabel(row.currency)) },
                         ).joinToString(" · ").ifBlank { null })
                 }
             }
@@ -427,7 +430,7 @@ private fun PersonLeaveTab(api: PeopleDocsApi, workplace: String, personId: Stri
         else -> FiveHrGroupedList {
             items!!.forEach { row ->
                 FiveHrGroupRow(row.type, personDayLabel(row.start) + " - " + personDayLabel(row.end),
-                    metadata = stringResource(R.string.mobile_people_leave_days, row.days),
+                    metadata = fiveHrQuantityString(R.plurals.mobile_people_leave_days, row.days, row.days.toString()),
                     end = { FiveHrStatusDot(stringResource(leaveStateLabel(row.status)), leaveStateColor(row.status)) })
             }
         }

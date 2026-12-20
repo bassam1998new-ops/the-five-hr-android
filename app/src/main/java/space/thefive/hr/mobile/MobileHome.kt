@@ -38,6 +38,16 @@ private fun navLabel(section: HomeSection): Int = when(section) {
     else -> section.label
 }
 
+/** The bar draws these instead of [navLabel]: the Arabic names for approvals, documents and
+ *  people measured 66dp against a 68dp fifth of a 360dp phone and ellipsised at the first larger
+ *  system text size. The section titles keep the full name. */
+private fun navShortLabel(section: HomeSection): Int = when(section) {
+    HomeSection.Approvals -> R.string.nav_approvals_short
+    HomeSection.Documents -> R.string.nav_documents_short
+    HomeSection.People -> R.string.nav_people_short
+    else -> navLabel(section)
+}
+
 private fun greetingLabel(hour: Int): Int = when {
     hour < 12 -> R.string.mobile_home_morning
     hour < 17 -> R.string.mobile_home_afternoon
@@ -66,7 +76,8 @@ internal fun MobileHome(verified: VerifiedHome, session: MobileSession, arabic: 
         HomeSection.Approvals, HomeSection.Documents, HomeSection.People)
         .filter { it in connected }.take(3)
     val destinations = listOf(NavDestination("home", stringResource(R.string.nav_home), "home")) +
-        inBar.map { NavDestination(it.key, stringResource(navLabel(it)), it.glyph) } +
+        inBar.map { NavDestination(it.key, stringResource(navLabel(it)), it.glyph,
+            stringResource(navShortLabel(it))) } +
         NavDestination("account", stringResource(R.string.nav_account), "more")
 
     var data by remember(verified.workplace) { mutableStateOf<MobileHomeData?>(null) }
@@ -241,7 +252,7 @@ private fun StatTiles(home: MobileHomeData, onLeave: () -> Unit, onPayroll: () -
     val tiles = mutableListOf<StatTileData>()
     home.leaveBalance?.let { balance ->
         tiles += StatTileData(stringResource(R.string.mobile_home_leave_balance),
-            stringResource(R.string.mobile_home_days, balance.remaining),
+            fiveHrQuantityString(R.plurals.mobile_home_days, balance.remaining, balance.remaining),
             stringResource(R.string.mobile_home_of_allowance, balance.allowance, balance.name),
             onLeave)
     }

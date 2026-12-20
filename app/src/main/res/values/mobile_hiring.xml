@@ -52,7 +52,10 @@
     <string name="mobile_hiring_roles_seats">Seats left</string>
     <string name="mobile_hiring_roles_applicants">Applicants</string>
     <string name="mobile_hiring_roles_attention">Need a look</string>
-    <string name="mobile_hiring_roles_applicants_count">%1$d applicants</string>
+    <plurals name="mobile_hiring_roles_applicants_count">
+        <item quantity="one">%1$d applicant</item>
+        <item quantity="other">%1$d applicants</item>
+    </plurals>
     <string name="mobile_hiring_band_unit">EGP</string>
     <string name="mobile_hiring_role_state">State</string>
     <string name="mobile_hiring_role_published">Live</string>
@@ -144,7 +147,10 @@
     <string name="mobile_hiring_links_role">Role</string>
     <string name="mobile_hiring_links_channel">Channel</string>
     <string name="mobile_hiring_links_state">State</string>
-    <string name="mobile_hiring_links_applicants">%1$d applicants</string>
+    <plurals name="mobile_hiring_links_applicants">
+        <item quantity="one">%1$d applicant</item>
+        <item quantity="other">%1$d applicants</item>
+    </plurals>
     <string name="mobile_hiring_links_create">Create link</string>
     <string name="mobile_hiring_links_created">Link created</string>
     <string name="mobile_hiring_links_name_required">Name the link first.</string>

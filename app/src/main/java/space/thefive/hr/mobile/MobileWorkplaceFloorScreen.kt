@@ -114,7 +114,8 @@ internal fun MobileWorkplaceFloorScreen(api: WorkplaceApi, workplace: String, on
                     color = FiveHrTheme.colors.brand)
                 Text(stringResource(if (room.restricted) R.string.wp2_room_restricted else R.string.wp2_room_open),
                     style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
-                Text(stringResource(R.string.wp2_room_capacity, room.capacity.toString()),
+                Text(fiveHrQuantityString(R.plurals.wp2_room_capacity,
+                    room.capacity, room.capacity.toString()),
                     style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
             }
             Text(stringResource(R.string.wp2_room_people), style = FiveHrTheme.textStyles.smallBold)
@@ -159,7 +160,9 @@ private fun OfficeFloorPlan(office: OfficeFloor, onOpen: (FloorRoom) -> Unit) {
                 val unit = if (widest < tallest) widest else tallest
                 Box(Modifier.fillMaxWidth().height(unit * height.toFloat())) {
                 office.rooms.forEach { room ->
-                    Box(Modifier.offset(x = unit * room.x, y = unit * room.y)
+                    // A floor plan is a claim about the building, so its coordinates are absolute: Modifier.offset
+                    // is layout-direction aware and would mirror the whole plan in Arabic.
+                    Box(Modifier.absoluteOffset(x = unit * room.x, y = unit * room.y)
                         .width((unit * room.width).coerceAtLeast(44.dp))
                         .height((unit * room.height).coerceAtLeast(40.dp))
                         .clip(FiveHrTheme.shapes.control)

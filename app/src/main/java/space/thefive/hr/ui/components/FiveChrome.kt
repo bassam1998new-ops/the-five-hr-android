@@ -146,7 +146,10 @@ fun FiveHrTopBar(title: String, onBack: (() -> Unit)? = null,
     }
 }
 
-data class NavDestination(val id: String, val label: String, val glyph: String)
+/** [shortLabel] is what the bottom bar draws: a destination name that fits a fifth of a narrow
+ *  phone without ellipsising at the first larger system text size. */
+data class NavDestination(val id: String, val label: String, val glyph: String,
+    val shortLabel: String = label)
 
 @Composable
 fun FiveHrBottomBar(destinations: List<NavDestination>, selected: String, onSelect: (String)->Unit) {
@@ -159,7 +162,7 @@ fun FiveHrBottomBar(destinations: List<NavDestination>, selected: String, onSele
                 NavigationBarItem(selected=item.id==selected,onClick={onSelect(item.id)},
                     modifier=Modifier.weight(1f),
                     icon={FiveGlyph(item.glyph,Modifier.size(24.dp),if(item.id==selected) FiveHrTheme.colors.brand else FiveHrTheme.colors.textQuiet)},
-                    label={Text(item.label,style=FiveHrTheme.textStyles.smallBold,maxLines=1,
+                    label={Text(item.shortLabel,style=FiveHrTheme.textStyles.smallBold,maxLines=1,
                         overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center,
                         modifier=Modifier.fillMaxWidth())},
                     colors=NavigationBarItemDefaults.colors(indicatorColor=FiveHrTheme.colors.brandTint,

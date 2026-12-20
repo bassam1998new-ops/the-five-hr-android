@@ -104,7 +104,8 @@ internal fun MobileAttendanceSetupScreen(api: AttendanceApi, workplace: String, 
                             FiveHrGroupRow(shift.name, shift.start + " \u2013 " + shift.end,
                                 onClick = { assignFor = shift },
                                 metadata = shift.days.map { weekdayLabel(it) }.joinToString(", ") + "  ·  " +
-                                    stringResource(R.string.att2_setup_shift_assigned, shift.assigned.toString()),
+                                    fiveHrQuantityString(R.plurals.att2_setup_shift_assigned,
+                                    shift.assigned, shift.assigned.toString()),
                                 modifier = Modifier.testTag("att2-shift-" + shift.id))
                         }
                     }
@@ -156,7 +157,8 @@ internal fun MobileAttendanceSetupScreen(api: AttendanceApi, workplace: String, 
                     } else FiveHrGroupedList(stringResource(R.string.att2_setup_places)) {
                         rows.forEach { place ->
                             FiveHrGroupRow(place.name,
-                                stringResource(R.string.att2_setup_checkpoint_count, place.checkpoints.size.toString()),
+                                fiveHrQuantityString(R.plurals.att2_setup_checkpoint_count,
+                                place.checkpoints.size, place.checkpoints.size.toString()),
                                 onClick = { placeSheet = place },
                                 end = {
                                     FiveHrStatusDot(

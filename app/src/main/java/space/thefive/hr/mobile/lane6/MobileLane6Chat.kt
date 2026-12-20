@@ -259,7 +259,8 @@ private fun Lane6ThreadScreen(api: Lane6Api, conversation: Lane6Conversation, on
                 }
             }
             if (conversation.isChannel) {
-                Lane6Caption(stringResource(R.string.lane6_chat_channel_hint, conversation.members))
+                Lane6Caption(fiveHrQuantityString(R.plurals.lane6_chat_channel_hint,
+                    conversation.members, conversation.members))
             }
         }
     }
@@ -440,9 +441,10 @@ private fun Lane6TeamsAdmin(api: Lane6Api, onBack: () -> Unit, onSessionRejected
                     Lane6Section(stringResource(R.string.lane6_chat_channels)) {
                         admin.channels.forEach { channel ->
                             FiveHrGroupRow(channel.name,
-                                if (channel.isPrivate) stringResource(R.string.lane6_chat_private,
-                                    channel.members)
-                                else stringResource(R.string.lane6_chat_open, channel.members),
+                                if (channel.isPrivate) fiveHrQuantityString(R.plurals.lane6_chat_private,
+                                    channel.members, channel.members)
+                                else fiveHrQuantityString(R.plurals.lane6_chat_open,
+                                    channel.members, channel.members),
                                 start = { Lane6GlyphTile("people") },
                                 end = if (channel.isPrivate) {
                                     { FiveGlyph("lock", Modifier.size(16.dp), FiveHrTheme.colors.textQuiet) }
@@ -456,7 +458,7 @@ private fun Lane6TeamsAdmin(api: Lane6Api, onBack: () -> Unit, onSessionRejected
                             style = FiveHrTheme.textStyles.smallBold)
                         FiveField(stringResource(R.string.lane6_chat_channel_name), channelName,
                             { channelName = it.take(60) },
-                            hint = stringResource(R.string.lane6_chat_channel_hint))
+                            hint = stringResource(R.string.lane6_chat_name_hint))
                         if (createError != 0) {
                             Text(stringResource(createError), style = FiveHrTheme.textStyles.small,
                                 color = FiveHrTheme.colors.failed)
@@ -487,7 +489,7 @@ private fun Lane6TeamsAdmin(api: Lane6Api, onBack: () -> Unit, onSessionRejected
                                 }
                             }
                         }, enabled = channelName.trim().length >= 2 && !creating,
-                            disabledReason = stringResource(R.string.lane6_chat_channel_hint),
+                            disabledReason = stringResource(R.string.lane6_chat_name_hint),
                             status = if (creating) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
                     }
                 }

@@ -282,7 +282,8 @@ private fun Lane6TwoFactorSheet(api: Lane6Api, onDismiss: () -> Unit, onSessionR
             FiveHrSkeleton()
         } else if (mfa.enrolled) {
             Text(stringResource(R.string.lane6_account_two_factor_on), style = FiveHrTheme.textStyles.itemTitle)
-            Lane6Caption(stringResource(R.string.lane6_account_recovery_left, mfa.recoveryCodesLeft))
+            Lane6Caption(fiveHrQuantityString(R.plurals.lane6_account_recovery_left,
+                mfa.recoveryCodesLeft, mfa.recoveryCodesLeft))
             FiveField(stringResource(R.string.lane6_account_code), code,
                 { entered -> code = entered.filter { it.isDigit() }.take(6) }, enabled = !busy,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done))

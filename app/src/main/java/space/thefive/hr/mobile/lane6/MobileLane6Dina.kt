@@ -43,17 +43,21 @@ internal fun Lane6DinaHub(api: Lane6Api, onBack: () -> Unit, onSessionRejected: 
             Lane6Section(stringResource(R.string.lane6_dina_work)) {
                 Lane6NavRow(stringResource(R.string.lane6_dina_automations),
                     if (summary.automationsNeedAttention > 0)
-                        stringResource(R.string.lane6_dina_automations_attention, summary.automationsNeedAttention)
+                        fiveHrQuantityString(R.plurals.lane6_dina_automations_attention,
+                            summary.automationsNeedAttention, summary.automationsNeedAttention)
                     else stringResource(R.string.lane6_dina_automations_detail),
                     "settings", onAutomations,
                     end = { Lane6Badge(summary.automationsNeedAttention, mention = true) })
                 Lane6NavRow(stringResource(R.string.lane6_dina_knowledge),
                     if (summary.knowledgeStale > 0)
-                        stringResource(R.string.lane6_dina_knowledge_stale, summary.knowledgeStale)
-                    else stringResource(R.string.lane6_dina_knowledge_detail, summary.knowledgeItems),
+                        fiveHrQuantityString(R.plurals.lane6_dina_knowledge_stale,
+                            summary.knowledgeStale, summary.knowledgeStale)
+                    else fiveHrQuantityString(R.plurals.lane6_dina_knowledge_detail,
+                        summary.knowledgeItems, summary.knowledgeItems),
                     "document", onKnowledge)
                 Lane6NavRow(stringResource(R.string.lane6_dina_files),
-                    stringResource(R.string.lane6_dina_files_detail, summary.files), "document", onFiles)
+                    fiveHrQuantityString(R.plurals.lane6_dina_files_detail,
+                        summary.files, summary.files), "document", onFiles)
                 Lane6NavRow(stringResource(R.string.lane6_dina_daybook),
                     stringResource(R.string.lane6_dina_daybook_detail), "clock", onDaybook)
             }
@@ -163,7 +167,8 @@ internal fun Lane6AutomationScreen(api: Lane6Api, automation: Lane6Automation, o
                         else R.string.lane6_dina_paused),
                         if (detail.automation.isActive) FiveHrTheme.colors.done else FiveHrTheme.colors.textQuiet)
                     Spacer(Modifier.weight(1f))
-                    Lane6Caption(stringResource(R.string.lane6_dina_runs, detail.automation.runs))
+                    Lane6Caption(fiveHrQuantityString(R.plurals.lane6_dina_runs,
+                        detail.automation.runs, detail.automation.runs))
                 }
                 Text(detail.automation.trigger.ifBlank { stringResource(R.string.lane6_dina_no_trigger) },
                     style = FiveHrTheme.textStyles.body)

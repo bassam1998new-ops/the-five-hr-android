@@ -10,4 +10,7 @@
     <string name="nav_account">&#1575;&#1604;&#1581;&#1587;&#1575;&#1576;</string>
     <string name="mobile_requests_row">&#1575;&#1604;&#1591;&#1604;&#1576;&#1575;&#1578;</string>
     <string name="mobile_requests_row_section">&#1575;&#1604;&#1573;&#1580;&#1575;&#1586;&#1577; &#1608;&#1575;&#1604;&#1581;&#1590;&#1608;&#1585; &#1608;&#1575;&#1604;&#1585;&#1608;&#1575;&#1578;&#1576; &#1601;&#1610; &#1605;&#1603;&#1575;&#1606; &#1608;&#1575;&#1581;&#1583;</string>
+    <string name="nav_approvals_short">الطلبات</string>
+    <string name="nav_documents_short">الملفات</string>
+    <string name="nav_people_short">الفريق</string>
 </resources>

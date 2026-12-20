@@ -162,7 +162,8 @@ internal fun MobileLeaveRequest(session: MobileSession, workspace: String, id: S
                             leaveStatusTone(request.status))
                     }
                     Text(rangeText(request, dateLocale), style = FiveHrTheme.textStyles.itemTitle)
-                    Text(stringResource(R.string.mobile_req_days, daysLabel(request.days)),
+                    Text(fiveHrQuantityString(R.plurals.mobile_req_days, fiveHrDayQuantity(request.days),
+                        daysLabel(request.days)),
                         style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
                     Text(stringResource(R.string.mobile_leave_detail_sent, dayText(request.sentAt, dateLocale)),
                         style = FiveHrTheme.textStyles.small)

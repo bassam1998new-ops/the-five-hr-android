@@ -55,7 +55,10 @@
     <string name="payroll_lane_employees_link">Payroll employees</string>
     <string name="payroll_lane_settings_link">Payroll settings</string>
     <string name="payroll_lane_help_link">Payslip help</string>
-    <string name="payroll_lane_people_on_run">%1$d people</string>
+    <plurals name="payroll_lane_people_on_run">
+        <item quantity="one">%1$d person</item>
+        <item quantity="other">%1$d people</item>
+    </plurals>
     <string name="payroll_lane_you_are_employee">Your own payslips are on the Payslips tab.</string>
 
     <!-- run -->
@@ -104,7 +107,10 @@
     <string name="payroll_lane_action_unknown">The result could not be confirmed. Reload the run and check before trying again.</string>
     <string name="payroll_lane_items">People on this run</string>
     <string name="payroll_lane_items_empty">This run has no payslips yet.</string>
-    <string name="payroll_lane_items_more">%1$d more people are on this run.</string>
+    <plurals name="payroll_lane_items_more">
+        <item quantity="one">%1$d more person is on this run.</item>
+        <item quantity="other">%1$d more people are on this run.</item>
+    </plurals>
     <string name="payroll_lane_files">Files</string>
     <string name="payroll_lane_export_bank">Bank file</string>
     <string name="payroll_lane_export_eta">ETA file</string>
@@ -201,7 +207,10 @@
     <string name="payroll_lane_resend_checking">Checking the address…</string>
     <string name="payroll_lane_resend_no_address">No email address is on file for this payslip, so there is nothing to send to.</string>
     <string name="payroll_lane_resend_address_failed">The address could not be read, so nothing was sent.</string>
-    <string name="payroll_lane_payslips_count">%1$d payslips</string>
+    <plurals name="payroll_lane_payslips_count">
+        <item quantity="one">%1$d payslip</item>
+        <item quantity="other">%1$d payslips</item>
+    </plurals>
     <string name="payroll_lane_payslips_hint">Tap a payslip that failed to send, to send it again.</string>
 
     <!-- payslip help -->
@@ -224,7 +233,10 @@
     <string name="payroll_lane_release_intro">Choose when the payslips go out.</string>
     <string name="payroll_lane_release_who">Who gets emailed</string>
     <string name="payroll_lane_release_none">No one on this run has an address on file.</string>
-    <string name="payroll_lane_release_missing">%1$d people have no address and will not be emailed.</string>
+    <plurals name="payroll_lane_release_missing">
+        <item quantity="one">%1$d person has no address and will not be emailed.</item>
+        <item quantity="other">%1$d people have no address and will not be emailed.</item>
+    </plurals>
     <string name="payroll_lane_release_now">Send now</string>
     <string name="payroll_lane_release_scheduled">On a date</string>
     <string name="payroll_lane_release_remind">Remind me later</string>

@@ -5,7 +5,7 @@
     <string name="mobile_dina_send">إرسال</string>
     <string name="mobile_dina_stop">إيقاف</string>
     <string name="mobile_dina_thinking">دينا تفكر&#8230;</string>
-    <string name="mobile_dina_failed">تعذر رد دينا. جرّب تاني.</string>
+    <string name="mobile_dina_failed">تعذر رد دينا. حاول مرة أخرى.</string>
     <string name="mobile_dina_empty">اسأل دينا أي حاجة عن فريقك.</string>
     <string name="mobile_dina_ask_leave">مين في إجازة الأسبوع ده؟</string>
     <string name="mobile_dina_ask_attendance">مين اتأخر النهاردة؟</string>

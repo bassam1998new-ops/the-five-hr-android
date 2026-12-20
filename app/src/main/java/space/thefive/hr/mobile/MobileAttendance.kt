@@ -314,7 +314,7 @@ internal fun shiftMonth(month: String, delta: Long): String =
 @Composable
 internal fun monthName(month: String, short: Boolean): String = runCatching {
     java.time.YearMonth.parse(month).format(java.time.format.DateTimeFormatter.ofPattern(
-        if(short) "MMMM" else "MMMM yyyy", fiveHrDateLocale()))
+        if(short) "MMM" else "MMMM yyyy", fiveHrDateLocale()))
 }.getOrDefault(month)
 
 @Composable

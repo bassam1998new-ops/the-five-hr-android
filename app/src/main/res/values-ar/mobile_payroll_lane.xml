@@ -55,7 +55,14 @@
     <string name="payroll_lane_employees_link">موظفو الرواتب</string>
     <string name="payroll_lane_settings_link">إعدادات الرواتب</string>
     <string name="payroll_lane_help_link">مساعدة القسائم</string>
-    <string name="payroll_lane_people_on_run">%1$d شخصًا</string>
+    <plurals name="payroll_lane_people_on_run">
+        <item quantity="zero">%1$d شخص</item>
+        <item quantity="one">%1$d شخص</item>
+        <item quantity="two">%1$d شخصان</item>
+        <item quantity="few">%1$d أشخاص</item>
+        <item quantity="many">%1$d شخصًا</item>
+        <item quantity="other">%1$d شخص</item>
+    </plurals>
     <string name="payroll_lane_you_are_employee">قسائمك تجدها في تبويب القسائم.</string>
 
     <!-- المسير -->
@@ -97,14 +104,21 @@
     <string name="payroll_lane_review_question">تحديد هذا المسير كمراجَع؟</string>
     <string name="payroll_lane_approve_question">اعتماد هذا المسير للدفع؟</string>
     <string name="payroll_lane_pay_question">تحديد هذا المسير كمدفوع؟ تصبح القسائم نهائية ولا يمكن التراجع.</string>
-    <string name="payroll_lane_reopen_question">إرجاع هذا المسير إلى مسودة؟ تعود قسائصه قابلة للتعديل، ويجب مراجعته واعتماده مرة أخرى.</string>
+    <string name="payroll_lane_reopen_question">إرجاع هذا المسير إلى مسودة؟ تعود قسائمه قابلة للتعديل، ويجب مراجعته واعتماده مرة أخرى.</string>
     <string name="payroll_lane_keep">اتركه كما هو</string>
     <string name="payroll_lane_action_done">تم</string>
     <string name="payroll_lane_action_failed">لم يكتمل الإجراء. لم يتغير شيء هنا.</string>
     <string name="payroll_lane_action_unknown">تعذر تأكيد النتيجة. أعد تحميل المسير وتحقق قبل المحاولة مرة أخرى.</string>
     <string name="payroll_lane_items">الأشخاص في هذا المسير</string>
     <string name="payroll_lane_items_empty">لا قسائم في هذا المسير بعد.</string>
-    <string name="payroll_lane_items_more">هناك %1$d شخصًا آخرين في هذا المسير.</string>
+    <plurals name="payroll_lane_items_more">
+        <item quantity="zero">لا أحد آخر في هذا المسير.</item>
+        <item quantity="one">هناك شخص آخر في هذا المسير.</item>
+        <item quantity="two">هناك شخصان آخران في هذا المسير.</item>
+        <item quantity="few">هناك %1$d أشخاص آخرين في هذا المسير.</item>
+        <item quantity="many">هناك %1$d شخصًا آخر في هذا المسير.</item>
+        <item quantity="other">هناك %1$d شخص آخر في هذا المسير.</item>
+    </plurals>
     <string name="payroll_lane_files">الملفات</string>
     <string name="payroll_lane_export_bank">ملف البنك</string>
     <string name="payroll_lane_export_eta">ملف مصلحة الضرائب</string>
@@ -183,7 +197,7 @@
     <string name="payroll_lane_profile_edit_note">تعديل راتب الشخص وبياناته البنكية في الموظفين.</string>
     <string name="payroll_lane_load_more">تحميل المزيد</string>
     <string name="payroll_lane_no_more">هذا الجميع.</string>
-    <string name="payroll_lane_no_more_runs">هذه كل الجولات.</string>
+    <string name="payroll_lane_no_more_runs">هذه كل المسيرات.</string>
     <string name="payroll_lane_calc_monthly">شهري</string>
     <string name="payroll_lane_calc_daily">يومي</string>
     <string name="payroll_lane_calc_hourly">بالساعة</string>
@@ -201,7 +215,14 @@
     <string name="payroll_lane_resend_checking">جارٍ التحقق من العنوان…</string>
     <string name="payroll_lane_resend_no_address">لا يوجد بريد إلكتروني محفوظ لهذه القسيمة، فلا شيء يُرسل إليه.</string>
     <string name="payroll_lane_resend_address_failed">تعذر قراءة العنوان، فلم يُرسل شيء.</string>
-    <string name="payroll_lane_payslips_count">%1$d قسيمة</string>
+    <plurals name="payroll_lane_payslips_count">
+        <item quantity="zero">%1$d قسيمة</item>
+        <item quantity="one">%1$d قسيمة</item>
+        <item quantity="two">%1$d قسيمتان</item>
+        <item quantity="few">%1$d قسائم</item>
+        <item quantity="many">%1$d قسيمة</item>
+        <item quantity="other">%1$d قسيمة</item>
+    </plurals>
     <string name="payroll_lane_payslips_hint">اضغط على قسيمة تعذّر إرسالها لإعادة إرسالها.</string>
 
     <!-- مساعدة القسائم -->
@@ -224,7 +245,14 @@
     <string name="payroll_lane_release_intro">اختر متى تُرسل القسائم.</string>
     <string name="payroll_lane_release_who">من سيصله البريد</string>
     <string name="payroll_lane_release_none">لا يوجد بريد مسجل لأي شخص في هذا المسير.</string>
-    <string name="payroll_lane_release_missing">%1$d أشخاص بلا بريد ولن تُرسل لهم قسائمهم.</string>
+    <plurals name="payroll_lane_release_missing">
+        <item quantity="zero">%1$d أشخاص بلا بريد ولن تُرسل لهم قسائمهم.</item>
+        <item quantity="one">%1$d شخص بلا بريد ولن تُرسل له قسيمته.</item>
+        <item quantity="two">%1$d شخصان بلا بريد ولن تُرسل لهما قسائمهما.</item>
+        <item quantity="few">%1$d أشخاص بلا بريد ولن تُرسل لهم قسائمهم.</item>
+        <item quantity="many">%1$d شخصًا بلا بريد ولن تُرسل لهم قسائمهم.</item>
+        <item quantity="other">%1$d شخص بلا بريد ولن تُرسل لهم قسائمهم.</item>
+    </plurals>
     <string name="payroll_lane_release_now">أرسلها الآن</string>
     <string name="payroll_lane_release_scheduled">في تاريخ محدد</string>
     <string name="payroll_lane_release_remind">ذكّرني لاحقًا</string>

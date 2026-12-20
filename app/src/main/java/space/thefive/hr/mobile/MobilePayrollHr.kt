@@ -38,18 +38,18 @@ internal data class PayrollOverview(val period: String, val current: PayrollRunL
     }
 }
 
-/** Money as a person reads it: two decimals and a thousands separator, in the run's own currency. */
+/** Money as a person reads it: two decimals and a thousands separator, in the run's own currency.
+ *  The digits and the separator are the Latin ones whatever the phone's language is, so a payroll
+ *  card never mixes ٣ with 3. The currency itself is the reader's: see [fiveHrCurrencyLabel]. */
 internal fun money(value: Double, currency: String): String {
-    val whole = String.format("%,.2f", value)
+    val whole = String.format(java.util.Locale.US, "%,.2f", value)
     return if (currency.isBlank()) whole else whole + " " + currency
 }
 
-private fun monthName(period: String): String {
-    val month = period.substringAfter('-').toIntOrNull() ?: return period
-    val names = listOf("January", "February", "March", "April", "May", "June", "July",
-        "August", "September", "October", "November", "December")
-    return (names.getOrNull(month - 1) ?: period) + " " + period.take(4)
-}
+/** "2026-08" reads as "August 2026", or the Arabic month on an Arabic screen, the same call every
+ *  other date in the app makes. */
+@Composable
+private fun monthName(period: String): String = payslipMonthLabel(period, fiveHrDateLocale())
 
 /** Payroll for the people who run it: the run being prepared, and what was paid before.
  *
@@ -114,15 +114,15 @@ internal fun MobilePayrollHr(session: MobileSession, workplace: String, userId: 
                         Text(monthName(run.period), style = FiveHrTheme.textStyles.itemTitle)
                         Text(stringResource(statusCopy(run.status)), style = FiveHrTheme.textStyles.body,
                             color = FiveHrTheme.colors.text)
-                        Text(money(run.net, run.currency), style = FiveHrTheme.textStyles.sectionTitle)
-                        Text(stringResource(R.string.mobile_payroll_hr_people, run.people),
+                        Text(money(run.net, fiveHrCurrencyLabel(run.currency)), style = FiveHrTheme.textStyles.sectionTitle)
+                        Text(fiveHrQuantityString(R.plurals.mobile_payroll_hr_people, run.people, run.people),
                             style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
                     }
                 }
                 if (current.completed.isNotEmpty()) {
                     FiveHrGroupedList(stringResource(R.string.mobile_payroll_hr_paid)) {
                         current.completed.forEach { run ->
-                            FiveHrGroupRow(monthName(run.period), money(run.net, run.currency),
+                            FiveHrGroupRow(monthName(run.period), money(run.net, fiveHrCurrencyLabel(run.currency)),
                                 metadata = run.paidAt?.let { stringResource(R.string.mobile_payroll_hr_paid_on, shortDate(it.take(10))) },
                                 modifier = Modifier.testTag("mobile-payroll-run-" + run.id))
                         }
