@@ -1,0 +1,142 @@
+<resources>
+    <!-- Lane 5 — attendance: the day, its evidence, corrections, HR verify, setup and help. -->
+
+    <string name="att2_day_title">Day</string>
+    <string name="att2_day_today">Today</string>
+    <string name="att2_day_not_ready">This day is not ready yet</string>
+    <string name="att2_numbers_present">In</string>
+    <string name="att2_numbers_late">Late</string>
+    <string name="att2_numbers_missing">No out</string>
+    <string name="att2_numbers_pending">Waiting</string>
+    <string name="att2_needs_you">Needs you</string>
+    <string name="att2_needs_you_empty">Nothing is waiting on you today.</string>
+    <string name="att2_someone">Someone</string>
+    <string name="att2_punches">Punches</string>
+    <string name="att2_punches_empty">No punch was recorded on this day.</string>
+    <string name="att2_punch_in">Check in</string>
+    <string name="att2_punch_out">Check out</string>
+    <string name="att2_corrections">Corrections</string>
+    <string name="att2_changes">Who changed what</string>
+    <string name="att2_people_today">Everyone today</string>
+    <string name="att2_first_in">In %1$s</string>
+    <string name="att2_last_out">Out %1$s</string>
+    <string name="att2_worked">Worked</string>
+    <string name="att2_late_by">%1$s minutes late</string>
+    <string name="att2_missing_checkout_notice">The checkout is missing or was closed by the system. It needs a person to confirm it.</string>
+    <string name="att2_manual_corrected">A person corrected this day.</string>
+    <string name="att2_ask_correction">Ask for a correction</string>
+
+    <string name="att2_evidence">Evidence</string>
+    <string name="att2_evidence_no_photo">No photo was kept for this punch.</string>
+    <string name="att2_evidence_open_photo">Open the photo</string>
+    <string name="att2_evidence_where">Where: %1$s, %2$s</string>
+    <string name="att2_evidence_accuracy">Accurate to %1$s m</string>
+    <string name="att2_evidence_open_map">Open on the map</string>
+
+    <string name="att2_state_late">Late</string>
+    <string name="att2_state_missing_out">No checkout</string>
+    <string name="att2_state_not_scheduled">Not scheduled</string>
+    <string name="att2_state_future">Later</string>
+
+    <string name="att2_requests_title">Attendance requests</string>
+    <string name="att2_requests_open">With HR</string>
+    <string name="att2_requests_decided">Decided</string>
+    <string name="att2_requests_empty">You have no open request.</string>
+    <string name="att2_requests_no_history">Nothing has been decided yet.</string>
+    <string name="att2_requests_more_info_hint">HR asked you for more. Open the request to answer.</string>
+    <string name="att2_request_pending">With HR</string>
+    <string name="att2_request_more_info">Needs your answer</string>
+    <string name="att2_request_rejected">Refused</string>
+    <string name="att2_request_approved">Approved</string>
+    <string name="att2_request_question">HR asks: %1$s</string>
+    <string name="att2_request_hr_note">HR said: %1$s</string>
+
+    <string name="att2_form_title">Ask for a correction</string>
+    <string name="att2_form_in">Check in</string>
+    <string name="att2_form_out">Check out</string>
+    <string name="att2_form_date">Day</string>
+    <string name="att2_form_date_hint">Year-Month-Day, for example 2026-12-18</string>
+    <string name="att2_form_date_invalid">Use the form 2026-12-18</string>
+    <string name="att2_form_time">Time</string>
+    <string name="att2_form_time_hint">24-hour, for example 09:04</string>
+    <string name="att2_form_time_invalid">Use the form 09:04</string>
+    <string name="att2_form_note">What happened</string>
+    <string name="att2_form_note_hint">HR reads this. Say what stopped the punch and what time it really was.</string>
+    <string name="att2_form_submit">Send to HR</string>
+    <string name="att2_form_required">Fill the day, the time and what happened</string>
+    <string name="att2_form_failed">The request did not reach HR. Try again.</string>
+    <string name="att2_form_conflict">A request for this day is already open.</string>
+
+    <string name="att2_verify_title">Verify attendance</string>
+    <string name="att2_verify_all">All</string>
+    <string name="att2_verify_waiting_workspace">With HR</string>
+    <string name="att2_verify_waiting_employee">With the person</string>
+    <string name="att2_verify_empty">Nothing is waiting to be verified.</string>
+    <string name="att2_verify_decide">Decide</string>
+    <string name="att2_verify_approve">Approve</string>
+    <string name="att2_verify_reject">Refuse</string>
+    <string name="att2_verify_more">Ask for more</string>
+    <string name="att2_verify_note">Note for the person</string>
+    <string name="att2_verify_note_required">A refusal or a question needs words</string>
+    <string name="att2_verify_send">Send the decision</string>
+    <string name="att2_verify_failed">The decision did not reach the server. Try again.</string>
+    <string name="att2_verify_conflict">Someone already decided this one.</string>
+    <string name="att2_verify_open_day">Open the day</string>
+    <string name="att2_verify_open_day_hint">Opening the day shows the punches behind the request.</string>
+
+    <string name="att2_person_title">One person</string>
+    <string name="att2_person_search">Find a person</string>
+    <string name="att2_person_empty">No person matches.</string>
+    <string name="att2_person_month_missing">This month could not be read for this person.</string>
+    <string name="att2_person_month_ahead">This month has not started yet</string>
+    <string name="att2_person_no_days">Nothing is recorded in this month.</string>
+
+    <string name="att2_setup_title">Check-in setup</string>
+    <string name="att2_setup_places">Places</string>
+    <string name="att2_setup_shifts">Shifts</string>
+    <string name="att2_setup_days">Working days</string>
+    <string name="att2_setup_no_places">No place is set up yet.</string>
+    <string name="att2_setup_no_shifts">No shift is set up yet.</string>
+    <string name="att2_setup_no_checkpoints">This place has no checkpoint yet.</string>
+    <string name="att2_setup_checkpoints">Checkpoints</string>
+    <string name="att2_setup_checkpoint_count">%1$s checkpoints</string>
+    <string name="att2_setup_radius">Within %1$s m</string>
+    <string name="att2_setup_open_map">Open on the map</string>
+    <string name="att2_setup_spot">Spot check</string>
+    <string name="att2_setup_spot_ready">Ready, from %1$s photos</string>
+    <string name="att2_setup_spot_missing">Not ready yet, from %1$s photos</string>
+    <string name="att2_setup_printed">Printed code</string>
+    <string name="att2_setup_printed_on">Active, code %1$s</string>
+    <string name="att2_setup_printed_off">No printed code is active</string>
+    <string name="att2_setup_place_on">Open</string>
+    <string name="att2_setup_place_off">Closed</string>
+    <string name="att2_setup_shift_assigned">%1$s people</string>
+    <string name="att2_setup_week">The week</string>
+    <string name="att2_setup_working">Working</string>
+    <string name="att2_setup_off">Off</string>
+    <string name="att2_setup_exceptions">Exceptions</string>
+    <string name="att2_setup_no_exceptions">No exception is set.</string>
+    <string name="att2_setup_edit_web">Setting up a place, moving its pin, photographing a spot and editing the week are done on the web. A phone is the wrong place to place a pin.</string>
+
+    <string name="att2_week_sat">Saturday</string>
+    <string name="att2_week_sun">Sunday</string>
+    <string name="att2_week_mon">Monday</string>
+    <string name="att2_week_tue">Tuesday</string>
+    <string name="att2_week_wed">Wednesday</string>
+    <string name="att2_week_thu">Thursday</string>
+    <string name="att2_week_fri">Friday</string>
+
+    <string name="att2_help_title">Check-in help</string>
+    <string name="att2_help_intro">If a punch will not go through, one of these is usually why. Each one takes a moment to fix.</string>
+    <string name="att2_help_step_location_title">Location is on</string>
+    <string name="att2_help_step_location_body">Check-in needs the phone to know where it is. Turn location on, and let the app use it while you are at work.</string>
+    <string name="att2_help_step_place_title">You are inside the place</string>
+    <string name="att2_help_step_place_body">The office checks that you are within the place radius. Step inside, and give the phone a few seconds to find you.</string>
+    <string name="att2_help_step_qr_title">The code is the right one</string>
+    <string name="att2_help_step_qr_body">If the place uses a code, scan the one on the wall of the place you are standing in. A code from another place is refused.</string>
+    <string name="att2_help_step_face_title">The face check can see you</string>
+    <string name="att2_help_step_face_body">Face the camera in good light, without a mask or a hat, and hold still for the few seconds it asks for.</string>
+    <string name="att2_help_ask">Ask HR for a correction</string>
+    <string name="att2_help_open_requests">See my requests</string>
+    <string name="att2_help_requests_unreadable">Your open requests could not be read right now.</string>
+</resources>
