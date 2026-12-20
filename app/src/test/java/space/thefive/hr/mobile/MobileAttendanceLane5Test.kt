@@ -196,3 +196,113 @@ class MobileAttendanceLane5Test {
         assertEquals(0, day.people.size)
     }
 }
+
+class MobileAttendanceWriteTest {
+    private val org = "org-1"
+
+    @Test fun aPlaceIsANameAndOnlyAnIdWhenItExists() {
+        assertTrue(placeBody(null, "  Maadi  ").contains("\"name\":\"Maadi\""))
+        assertFalse(placeBody(null, "Maadi").contains("\"id\""))
+        assertTrue(placeBody("p-1", "Maadi").contains("\"id\":\"p-1\""))
+        assertThrows(IllegalArgumentException::class.java) { placeBody(null, "   ") }
+    }
+
+    @Test fun aCheckpointRefusesAPointOrRadiusOutsideTheWorld() {
+        val body = checkpointBody(null, "Door", 30.1, 31.2, 120)
+        assertTrue(body.contains("\"radiusM\":120"))
+        assertThrows(IllegalArgumentException::class.java) { checkpointBody(null, "Door", 91.0, 31.2, 120) }
+        assertThrows(IllegalArgumentException::class.java) { checkpointBody(null, "Door", 30.1, 181.0, 120) }
+        assertThrows(IllegalArgumentException::class.java) { checkpointBody(null, "Door", 30.1, 31.2, 5) }
+        assertThrows(IllegalArgumentException::class.java) { checkpointBody(null, "Door", 30.1, 31.2, 4000) }
+        assertThrows(IllegalArgumentException::class.java) { checkpointBody(null, " ", 30.1, 31.2, 120) }
+    }
+
+    @Test fun aSpotPhotoTravelsAsBase64AndHasACeiling() {
+        val body = spotPhotoBody(byteArrayOf(1, 2, 3), "2026-12-20T09:00:00Z")
+        assertTrue(body.contains("\"photoBase64\":\"AQID\""))
+        assertThrows(IllegalArgumentException::class.java) { spotPhotoBody(ByteArray(0), "x") }
+        assertThrows(IllegalArgumentException::class.java) {
+            spotPhotoBody(ByteArray(1_600_001), "x")
+        }
+        val spot = SpotResult.parse("""{"orgId":"$org","photos":3,"ready":true}""", org)
+        assertEquals(3, spot.photos)
+        assertTrue(spot.ready)
+        assertThrows(IllegalArgumentException::class.java) {
+            SpotResult.parse("""{"orgId":"org-2","photos":3,"ready":true}""", org)
+        }
+    }
+
+    @Test fun thePrintedCodeRefusesAPlainHttpSheet() {
+        val qr = PrintedQr.parse("""{"orgId":"$org","code":"ABCD","active":true,
+            "imageUrl":"https://files.example/qr.png"}""", org)
+        assertTrue(qr.printable)
+        val off = PrintedQr.parse("""{"orgId":"$org","code":"ABCD","active":false}""", org)
+        assertFalse(off.printable)
+        assertThrows(IllegalArgumentException::class.java) {
+            PrintedQr.parse("""{"orgId":"$org","code":"A","active":true,"imageUrl":"http://x/y.png"}""", org)
+        }
+    }
+
+    @Test fun theWeekNeedsSevenAnswers() {
+        val week = attendanceWeekdays.associateWith { it != "fri" && it != "sat" }
+        assertTrue(weekBody(week).contains("\"fri\":false"))
+        assertThrows(IllegalArgumentException::class.java) { weekBody(mapOf("sun" to true)) }
+        val saved = WeekSaved.parse("""{"orgId":"$org","week":{"sun":false,"mon":true,"tue":true,
+            "wed":true,"thu":true,"fri":false,"sat":false}}""", org)
+        assertTrue(saved.week.getValue("mon"))
+        assertFalse(saved.week.getValue("sun"))
+        assertThrows(IllegalArgumentException::class.java) {
+            WeekSaved.parse("""{"orgId":"$org","week":{"mon":true}}""", org)
+        }
+    }
+
+    @Test fun anExceptionIsOneDayWithAReason() {
+        assertTrue(exceptionBody("2026-12-24", false, " Holiday ").contains("\"working\":false"))
+        assertThrows(IllegalArgumentException::class.java) { exceptionBody("24-12-2026", false, "") }
+        assertThrows(IllegalArgumentException::class.java) { exceptionBody("2026-12-24", false, "x".repeat(121)) }
+        val saved = ExceptionsSaved.parse("""{"orgId":"$org","exceptions":[
+            {"date":"2026-12-25","working":false},{"date":"2026-12-24","working":true,"note":"Half day"}]}""", org)
+        assertEquals("2026-12-24", saved.exceptions.first().date)
+        assertEquals("Half day", saved.exceptions.first().note)
+    }
+
+    @Test fun aShiftAssignmentCarriesEachPersonOnce() {
+        val body = shiftAssignBody(listOf("e-1", "e-2", "e-1"))
+        assertEquals(2, Regex("\"e-").findAll(body).count())
+        assertThrows(IllegalArgumentException::class.java) { shiftAssignBody(emptyList()) }
+        assertThrows(IllegalArgumentException::class.java) { shiftAssignBody(listOf(" ")) }
+        val people = ShiftPeople.parse("""{"orgId":"$org","shiftId":"s-1","people":[
+            {"employeeId":"e-1","name":"Bassam","assigned":true},
+            {"employeeId":"e-2","name":"Nour","assigned":false}]}""", org, "s-1")
+        assertEquals(2, people.people.size)
+        assertTrue(people.people.first().assigned)
+        assertThrows(IllegalArgumentException::class.java) {
+            ShiftPeople.parse("""{"orgId":"$org","shiftId":"s-2","people":[]}""", org, "s-1")
+        }
+        assertEquals(3, ShiftAssigned.parse("""{"orgId":"$org","assigned":3}""", org).assigned)
+    }
+
+    @Test fun aRoomKeepsItsPlaceAndItsPurpose() {
+        val body = roomBody(null, "Studio", "Ideas happen here", "meeting", "open", 6, 40, 20, 200, 140)
+        assertTrue(body.contains("\"worldWidth\":200"))
+        assertTrue(body.contains("\"privacy\":\"open\""))
+        assertThrows(IllegalArgumentException::class.java) {
+            roomBody(null, "Studio", "", "kitchen", "open", 6, 40, 20, 200, 140)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            roomBody(null, "Studio", "", "meeting", "secret", 6, 40, 20, 200, 140)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            roomBody(null, "Studio", "", "meeting", "open", 6, 40, 20, 10, 140)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            roomBody(null, "Studio", "", "meeting", "open", 0, 40, 20, 200, 140)
+        }
+        val room = FloorRoom("r-1", "Studio", "Ideas happen here", "meeting", "open", 6, 40, 20, 200, 140,
+            emptyList())
+        val layout = layoutBody(800, 600, listOf(room))
+        assertTrue(layout.contains("\"width\":800"))
+        assertThrows(IllegalArgumentException::class.java) { layoutBody(800, 600, emptyList()) }
+        assertEquals("r-9", RoomSaved.parse("""{"orgId":"$org","roomId":"r-9","version":3}""", org).roomId)
+    }
+}

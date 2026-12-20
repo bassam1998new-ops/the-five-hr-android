@@ -10,4 +10,13 @@ package space.thefive.hr.mobile
  */
 internal interface WorkplaceApi {
     suspend fun office(): MobileHttpResult
+
+    /** Add a room to the office, or change one: its name, what it is for, and where it sits. */
+    suspend fun saveRoom(body: String): MobileHttpResult
+
+    /** Publish the floor: its size and every room on it, in one go. */
+    suspend fun publishLayout(body: String): MobileHttpResult
+
+    /** The recordings of one room, or of the whole office. */
+    suspend fun recordings(roomId: String?): MobileHttpResult
 }
