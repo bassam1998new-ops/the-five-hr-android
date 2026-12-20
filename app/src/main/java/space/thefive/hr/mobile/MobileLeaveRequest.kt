@@ -84,8 +84,17 @@ internal fun MobileLeaveRequest(session: MobileSession, workspace: String, id: S
         actionError = 0
         /* No retry of its own: a lost answer is read back from the record, never guessed at. */
         val messaging = chosen == LeaveAction.Ask || chosen == LeaveAction.Reply
-        val path = "/api/mobile/v1/leave/" + id + (if (messaging) "/message" else "/decision")
-        val body = if (messaging) leaveMessageBody(chosen, text) else leaveDecisionBody(chosen, text)
+        /* Withdrawing is its own route; a decision and a message are each their own too. */
+        val path = when {
+            chosen == LeaveAction.Cancel -> "/api/mobile/v1/leave/" + id + "/cancel"
+            messaging -> "/api/mobile/v1/leave/" + id + "/message"
+            else -> "/api/mobile/v1/leave/" + id + "/decision"
+        }
+        val body = when {
+            chosen == LeaveAction.Cancel -> "{}"
+            messaging -> leaveMessageBody(chosen, text)
+            else -> leaveDecisionBody(chosen, text)
+        }
         scope.launch {
             try {
                 val response = session.call(path, "POST", body)

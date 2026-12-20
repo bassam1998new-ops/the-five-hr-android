@@ -310,13 +310,14 @@ class MobileRequestsTest {
         }
     }
 
-    @Test fun theThreeApprovalDecisionsEachSayWhatTheyNeed() {
+    @Test fun anApprovalIsAnsweredYesOrNoAndNoIsAlwaysExplained() {
         assertEquals("approve", JSONObject(approvalDecisionBody(ApprovalAction.Approve, "")).getString("decision"))
-        val ask = JSONObject(approvalDecisionBody(ApprovalAction.Ask, " who is paid? "))
-        assertEquals("ask", ask.getString("decision"))
-        assertEquals("who is paid?", ask.getString("note"))
+        val decline = JSONObject(approvalDecisionBody(ApprovalAction.Decline, " not this run "))
+        assertEquals("decline", decline.getString("decision"))
+        assertEquals("not this run", decline.getString("note"))
         assertEquals(R.string.mobile_req_note_required, approvalActionError(ApprovalAction.Decline, ""))
-        assertEquals(R.string.mobile_req_question_required, approvalActionError(ApprovalAction.Ask, ""))
         assertEquals(0, approvalActionError(ApprovalAction.Approve, ""))
+        /* There is no "ask" path on any surface, so there is no such decision to send. */
+        assertEquals(2, ApprovalAction.values().size)
     }
 }

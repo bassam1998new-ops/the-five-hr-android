@@ -139,8 +139,6 @@
     <string name="mobile_appr_after">بعد</string>
     <string name="mobile_appr_approve">اعتماد</string>
     <string name="mobile_appr_decline">رفض</string>
-    <string name="mobile_appr_ask">طلب المزيد</string>
-    <string name="mobile_appr_ask_label">ما الذي تريد معرفته أولًا؟ (مطلوب)</string>
     <string name="mobile_appr_confirm_approve">اعتماد هذا التغيير؟</string>
     <string name="mobile_appr_saved">تم.</string>
     <string name="mobile_appr_failed">تعذر حفظ هذا القرار.</string>

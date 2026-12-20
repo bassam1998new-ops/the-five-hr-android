@@ -659,7 +659,8 @@ internal data class DinaApproval(
     }
 }
 
-internal enum class ApprovalAction(val code: String) { Approve("approve"), Decline("decline"), Ask("ask") }
+/** A saved approval is answered yes or no: there is no "ask" path on any surface. */
+internal enum class ApprovalAction(val code: String) { Approve("approve"), Decline("decline") }
 
 internal fun approvalActionError(action: ApprovalAction, text: String): Int {
     val trimmed = text.trim()
@@ -667,11 +668,6 @@ internal fun approvalActionError(action: ApprovalAction, text: String): Int {
         ApprovalAction.Approve -> 0
         ApprovalAction.Decline -> when {
             trimmed.isEmpty() -> R.string.mobile_req_note_required
-            trimmed.length > MOBILE_REQUEST_MESSAGE_MAX -> R.string.mobile_req_note_long
-            else -> 0
-        }
-        ApprovalAction.Ask -> when {
-            trimmed.isEmpty() -> R.string.mobile_req_question_required
             trimmed.length > MOBILE_REQUEST_MESSAGE_MAX -> R.string.mobile_req_note_long
             else -> 0
         }

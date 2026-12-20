@@ -21,9 +21,10 @@ import space.thefive.hr.ui.theme.FiveHrTheme
 /* DINA'S APPROVALS, WITH THE THREE DECISIONS ON THEM.
  *
  * The phone used to show these three lists and nothing else. The web's page
- * (components/ai/dina-workspace/approvals-view.tsx) lets the person confirm a waiting change,
- * decline it, or ask for more before deciding — and the confirm is what makes the change happen, so
- * a list without it was a list of things the person could not act on.
+ * (components/ai/dina-workspace/approvals-view.tsx) lets the person confirm a waiting change or
+ * decline it, and the confirm is what makes the change happen, so a list without it was a list of
+ * things the person could not act on. A saved approval is answered yes or no: there is no "ask"
+ * path on any surface, so none is offered here.
  *
  * The three lists are the server's own (`/approvals`, the route the phone already read): Waiting,
  * To check, History. Only a waiting request opens a decision, and only when the saved run still
@@ -265,10 +266,8 @@ internal fun MobileDinaApproval(session: MobileSession, workspace: String, userI
                         onConfirm = { submit(ApprovalAction.Approve) },
                         enabled = !busy,
                         disabledReason = if (busy) stringResource(R.string.mobile_leave_detail_sending) else null)
-                    ApprovalAction.Decline, ApprovalAction.Ask -> FiveCard {
-                        FiveHrTextareaField(
-                            stringResource(if (action == ApprovalAction.Decline) R.string.mobile_leave_detail_note_label
-                            else R.string.mobile_appr_ask_label),
+                    ApprovalAction.Decline -> FiveCard {
+                        FiveHrTextareaField(stringResource(R.string.mobile_leave_detail_note_label),
                             text, { text = it })
                         if (busy) {
                             FivePrimaryButton(stringResource(R.string.mobile_leave_detail_sending), {},
@@ -276,9 +275,7 @@ internal fun MobileDinaApproval(session: MobileSession, workspace: String, userI
                                 disabledReason = stringResource(R.string.mobile_leave_detail_sending),
                                 status = ButtonFeedbackStatus.Busy)
                         } else {
-                            FivePrimaryButton(
-                                stringResource(if (action == ApprovalAction.Decline) R.string.mobile_appr_decline
-                                else R.string.mobile_appr_ask),
+                            FivePrimaryButton(stringResource(R.string.mobile_appr_decline),
                                 { submit(checkNotNull(action)) },
                                 modifier = Modifier.testTag("mobile-approval-send"))
                         }
@@ -292,8 +289,6 @@ internal fun MobileDinaApproval(session: MobileSession, workspace: String, userI
                                 modifier = Modifier.testTag("mobile-approval-approve"))
                             FiveSecondaryButton(stringResource(R.string.mobile_appr_decline),
                                 { action = ApprovalAction.Decline; text = ""; actionError = 0 })
-                            FiveSecondaryButton(stringResource(R.string.mobile_appr_ask),
-                                { action = ApprovalAction.Ask; text = ""; actionError = 0 })
                         } else {
                             FiveHrMessage(stringResource(R.string.mobile_appr_stale))
                         }
