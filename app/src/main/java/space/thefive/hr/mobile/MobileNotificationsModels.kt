@@ -69,6 +69,17 @@ internal fun notificationIsToday(createdAt: String, today: LocalDate, zone: Zone
 
 /** Where a notification's own link belongs inside this app. A link this build
  * cannot open returns null, so the row never offers a button that goes nowhere. */
+/** A notification that points at one request opens that request in the queue, the way the
+ * web's link does, instead of dropping the person on the section that holds it. */
+internal fun requestsRouteFor(link: String?): RequestsRoute? {
+    val path = link?.trim()?.trimStart('/')?.lowercase() ?: return null
+    if (path.isEmpty()) return null
+    if (path == "requests" || path == "requests/queue") return RequestsRoute.Queue()
+    val kind = path.substringBefore(':')
+    val known = setOf("leave", "leaves", "attendance", "payroll", "approval", "approvals")
+    return if (path.contains(':') && kind in known) RequestsRoute.Queue(path) else null
+}
+
 internal fun notificationTarget(link: String?): HomeSection? {
     val path = link?.trim()?.trimStart('/')?.lowercase() ?: return null
     if (path.isEmpty()) return null

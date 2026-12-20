@@ -52,7 +52,8 @@ internal fun MobileHome(verified: VerifiedHome, session: MobileSession, arabic: 
     onPeople: () -> Unit, onDocuments: () -> Unit, onProfile: () -> Unit, onAttendance: () -> Unit,
     onPayroll: () -> Unit, onNotifications: () -> Unit, unread: Int, onDina: () -> Unit,
     onSessionRejected: () -> Unit, onCheckin: (PunchKind) -> Unit, onTeams: () -> Unit,
-    onOffice: () -> Unit = {}, onHiring: () -> Unit = {}, onPayrollHr: () -> Unit = {}) {
+    onOffice: () -> Unit = {}, onHiring: () -> Unit = {}, onPayrollHr: () -> Unit = {},
+    onRequests: () -> Unit = {}) {
     val toast = remember { SnackbarHostState() }
     val connected = verified.sections.filter {
         verified.homeAllowed &&
@@ -169,6 +170,14 @@ internal fun MobileHome(verified: VerifiedHome, session: MobileSession, arabic: 
                             onClick = action, start = { FiveGlyph(section.glyph) })
                     }
                 }
+            }
+            // Requests: leave, attendance and payroll asks in one queue, the way the web's
+            // requests page gathers them. The row appears when any of the three can be opened.
+            if (connected.any { it == HomeSection.Leave || it == HomeSection.Attendance ||
+                    it == HomeSection.Payroll }) {
+                FiveHrGroupRow(stringResource(R.string.mobile_requests_row),
+                    stringResource(R.string.mobile_requests_row_section), onClick = onRequests,
+                    start = { FiveGlyph("check") })
             }
             // The office is one shared space every employee walks into, so it sits here rather than
             // in the grant list; its own door decides who may enter and says why when it refuses.

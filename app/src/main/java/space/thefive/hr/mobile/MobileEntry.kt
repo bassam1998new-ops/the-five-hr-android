@@ -62,6 +62,8 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
     var showPeople by remember { mutableStateOf(false) }
     var showLeave by remember { mutableStateOf(false) }
     var showApprovals by remember { mutableStateOf(false) }
+    // The requests lane keeps its own stack; a route here opens it, and back returns to Home.
+    var requests by remember { mutableStateOf<RequestsRoute?>(null) }
     var showAccountSettings by remember { mutableStateOf(false) }
     var showRecovery by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
@@ -173,7 +175,12 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                         else -> {}
                     }
                 },
-                onSessionRejected = { showNotifications = false; home = null; message = R.string.mobile_signin_error })
+                onSessionRejected = { showNotifications = false; home = null; message = R.string.mobile_signin_error },
+                onOpenRequests = { showNotifications = false; requests = it })
+        } else if (requests != null && session != null) {
+            MobileRequestsHost(session, verified.workplace, verified.userId, checkNotNull(requests),
+                onBack = { requests = null; refreshHome() },
+                onSessionRejected = { requests = null; home = null; message = R.string.mobile_signin_error })
         } else if (showAccountSettings) {
             MobileAccountSettings(verified, onBack = { showAccountSettings = false }, onSignOut = { confirmSignOut = true })
         } else if (showProfile && verified.profileAllowed && session != null) {
@@ -206,7 +213,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                 showDocuments = false; showPeople = false; showLeave = false; showApprovals = false; home = null; message = R.string.mobile_signin_error
             })
         } else if (showLeave && verified.homeAllowed && HomeSection.Leave in verified.sections && session != null) {
-            MobileLeave(session, verified.workplace, onBack = { refreshHome() }, onSessionRejected = {
+            MobileLeave(session, verified.workplace, onBack = { refreshHome() }, onHistory = { requests = RequestsRoute.LeaveHistory }, onSessionRejected = {
                 showLeave = false; showApprovals = false; home = null; message = R.string.mobile_signin_error
             })
         } else if (showApprovals && verified.homeAllowed && HomeSection.Approvals in verified.sections && session != null) {
@@ -215,13 +222,13 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
             })
         } else {
             MobileHome(verified, checkNotNull(session), arabic, onLanguage, onRefresh = { refreshHome() },
-                onAccountSettings = { showAccountSettings = true }, onLeave = { showLeave = true }, onApprovals = { showApprovals = true }, onPeople = { showPeople = true }, onDocuments = { showDocuments = true }, onAttendance = { showAttendance = true }, onPayroll = { showPayroll = true },
+                onAccountSettings = { showAccountSettings = true }, onLeave = { showLeave = true }, onApprovals = { requests = RequestsRoute.Approvals }, onPeople = { showPeople = true }, onDocuments = { showDocuments = true }, onAttendance = { showAttendance = true }, onPayroll = { showPayroll = true },
                 onProfile = { showProfile = true }, onNotifications = { showNotifications = true },
                 unread = unreadNotifications, onDina = { showDina = true },
                 onSessionRejected = { home = null; message = R.string.mobile_signin_error },
                 onCheckin = { checkinKind = it }, onTeams = { showTeams = true },
                 onOffice = { showWorkplace = true }, onHiring = { showHiring = true },
-                onPayrollHr = { showPayrollHr = true })
+                onPayrollHr = { showPayrollHr = true }, onRequests = { requests = RequestsRoute.Queue() })
         }
     } else {
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -318,7 +325,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         confirmLabel = stringResource(R.string.settings_signout),
         keepLabel = stringResource(R.string.att_cancel), onKeep = { confirmSignOut = false },
         onConfirm = {
-            confirmSignOut = false; busy = true; mfaNeeded = false; mfaCode = ""; showNotifications = false; showDina = false; unreadNotifications = 0; showProfile = false; showDocuments = false; showAttendance = false; showPeople = false; showLeave = false; showApprovals = false; showAccountSettings = false; home = null; email = ""; password = ""; emailTouched = false; passwordTouched = false
+            confirmSignOut = false; busy = true; mfaNeeded = false; mfaCode = ""; showNotifications = false; showDina = false; unreadNotifications = 0; showProfile = false; showDocuments = false; showAttendance = false; showPeople = false; showLeave = false; showApprovals = false; showAccountSettings = false; requests = null; home = null; email = ""; password = ""; emailTouched = false; passwordTouched = false
             scope.launch {
                 try {
                     val revoked = withContext(Dispatchers.IO) { session.signOut() }

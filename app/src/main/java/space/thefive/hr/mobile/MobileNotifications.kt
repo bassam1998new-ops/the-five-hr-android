@@ -22,7 +22,8 @@ import space.thefive.hr.ui.theme.FiveHrTheme
  * all read. A row's link opens the screen it points at only when this build has it. */
 @Composable
 internal fun MobileNotifications(session: MobileSession, workplace: String, userId: String,
-    onBack: () -> Unit, onOpenSection: (HomeSection) -> Unit, onSessionRejected: () -> Unit) {
+    onBack: () -> Unit, onOpenSection: (HomeSection) -> Unit, onSessionRejected: () -> Unit,
+    onOpenRequests: (RequestsRoute) -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val zone = remember { ZoneId.systemDefault() }
     val now = remember { Instant.now() }
@@ -139,7 +140,13 @@ internal fun MobileNotifications(session: MobileSession, workplace: String, user
             Text(row.title, style = FiveHrTheme.textStyles.itemTitle)
             row.body?.let { Text(it) }
             Text(notificationAge(row.createdAt, now, zone), style = FiveHrTheme.textStyles.small)
-            notificationTarget(row.link)?.let { section ->
+            val request = requestsRouteFor(row.link)
+            if (request != null) {
+                FiveSecondaryButton(stringResource(R.string.mobile_notifications_open), onClick = {
+                    opened = null
+                    onOpenRequests(request)
+                })
+            } else notificationTarget(row.link)?.let { section ->
                 FiveSecondaryButton(stringResource(R.string.mobile_notifications_open), onClick = {
                     opened = null
                     onOpenSection(section)

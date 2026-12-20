@@ -161,7 +161,7 @@ internal data class LeaveRequest(val leaveTypeId: String, val start: LocalDate, 
 
 @Composable
 internal fun MobileLeave(session: MobileSession, workspace: String,
-    onBack: () -> Unit, onSessionRejected: () -> Unit) {
+    onBack: () -> Unit, onSessionRejected: () -> Unit, onHistory: () -> Unit = {}) {
     var list by remember(workspace) { mutableStateOf<LeaveList?>(null) }
     var attempt by remember(workspace) { mutableIntStateOf(0) }
     var loading by remember(workspace) { mutableStateOf(true) }
@@ -340,6 +340,9 @@ internal fun MobileLeave(session: MobileSession, workspace: String,
                         }
                     }
                     if(data.hasMore) Text(stringResource(R.string.mobile_leave_more), style = FiveHrTheme.textStyles.small)
+                    // The board's history, as the web keeps it on the same page: every request
+                    // and how it ended, not only the ones still waiting.
+                    FiveSecondaryButton(stringResource(R.string.mobile_leave_history), onHistory)
                     FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
                 }
             }
