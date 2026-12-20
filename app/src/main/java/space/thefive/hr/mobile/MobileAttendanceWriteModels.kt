@@ -53,23 +53,15 @@ internal fun spotPhotosBody(setupId: String, action: String, index: Int? = null)
     }.toString()
 }
 
-/** The words a label is made of, as the route keeps them: at most ten, forty characters each. HR sees
- *  these and confirms them before the spot is turned on. */
-internal fun spotWords(label: String): List<String> = label.trim().split(Regex("\\s+"))
-    .filter { it.isNotBlank() }.map { it.take(40) }.take(10)
-
-/** Turning the spot on: the draft, what it is called, and the words HR confirmed. */
-internal fun spotActivateBody(setupId: String, label: String, words: List<String>): String {
+/** Turning the spot on: the draft and what it is called. The web's own activation sends the label
+ *  and nothing else; a word list is not the phone's to make up. */
+internal fun spotActivateBody(setupId: String, label: String): String {
     require(setupId.isNotBlank() && setupId.length <= 64 && setupId.none { it.isWhitespace() }) {
         "spot_setup_invalid"
     }
     val clean = label.trim()
     require(clean.isNotEmpty() && clean.length <= 80) { "spot_label_invalid" }
-    require(words.isNotEmpty()) { "spot_words_required" }
-    return JSONObject().apply {
-        put("setupId", setupId.trim()); put("label", clean)
-        put("confirmedWords", org.json.JSONArray().also { array -> words.forEach { array.put(it) } })
-    }.toString()
+    return JSONObject().apply { put("setupId", setupId.trim()); put("label", clean) }.toString()
 }
 
 /** The draft a spot setup starts: its id, and the photos already in it — a null slot is an empty one. */

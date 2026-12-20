@@ -361,12 +361,10 @@ private fun SpotSetupSheet(api: AttendanceApi, workplace: String, place: Attenda
     var saved by remember(place.id) { mutableStateOf(listOf(false, false, false)) }
     var capturing by remember(place.id) { mutableIntStateOf(0) }
     var label by remember(place.id) { mutableStateOf("") }
-    var confirmed by remember(place.id) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var failure by remember { mutableIntStateOf(0) }
     var note by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
-    val words = spotWords(label)
     val allSaved = saved.all { it }
 
     fun upload(index: Int, jpeg: ByteArray) {
@@ -430,13 +428,12 @@ private fun SpotSetupSheet(api: AttendanceApi, workplace: String, place: Attenda
         failure = 0
         scope.launch {
             try {
-                val response = api.spotActivate(place.id,
-                    spotActivateBody(current.setupId, label, words))
+                val response = api.spotActivate(place.id, spotActivateBody(current.setupId, label))
                 when (response.status) {
                     200, 201, 204 -> onChanged()
                     401 -> onSessionRejected()
                     403 -> failure = R.string.mobile_access_denied
-                    400 -> failure = R.string.att2_spot_words_needed
+                    400 -> failure = R.string.att2_spot_label_needed
                     422 -> failure = R.string.att2_spot_rejected
                     else -> failure = R.string.att2_spot_failed
                 }
@@ -491,26 +488,16 @@ private fun SpotSetupSheet(api: AttendanceApi, workplace: String, place: Attenda
                         enabled = !busy)
                 }) else null)
         }
-        FiveField(stringResource(R.string.att2_spot_label), label, { label = it.take(80); confirmed = false })
-        if (words.isNotEmpty()) {
-            Text(stringResource(R.string.att2_spot_words_title), style = FiveHrTheme.textStyles.smallBold)
-            Text(words.joinToString(" · "), style = FiveHrTheme.textStyles.body)
-            Text(stringResource(R.string.att2_spot_words_hint), style = FiveHrTheme.textStyles.small,
-                color = FiveHrTheme.colors.textQuiet)
-            FiveHrToggleRow(stringResource(R.string.att2_spot_confirm_words), confirmed, { confirmed = it })
-        }
+        FiveField(stringResource(R.string.att2_spot_label), label, { label = it.take(80) })
         if (failure != 0) Text(stringResource(failure), color = FiveHrTheme.colors.failed,
             style = FiveHrTheme.textStyles.small)
         if (note != 0) Text(stringResource(note), style = FiveHrTheme.textStyles.small,
             color = FiveHrTheme.colors.textQuiet)
         FivePrimaryButton(stringResource(R.string.att2_spot_activate), { activate() },
             modifier = Modifier.fillMaxWidth(),
-            enabled = draft != null && allSaved && words.isNotEmpty() && confirmed && !busy,
-            disabledReason = stringResource(when {
-                !allSaved -> R.string.att2_spot_need_photos
-                words.isEmpty() -> R.string.att2_spot_need_label
-                else -> R.string.att2_spot_need_words
-            }),
+            enabled = draft != null && allSaved && label.isNotBlank() && !busy,
+            disabledReason = stringResource(if (!allSaved) R.string.att2_spot_need_photos
+            else R.string.att2_spot_need_label),
             status = if (busy) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
         FiveSecondaryButton(stringResource(R.string.att_cancel), onDismiss, modifier = Modifier.fillMaxWidth())
     }

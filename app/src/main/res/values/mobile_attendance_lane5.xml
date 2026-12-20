@@ -245,17 +245,12 @@
     <string name="att2_spot_empty">Not taken yet</string>
     <string name="att2_spot_remove">Remove</string>
     <string name="att2_spot_label">What the spot is</string>
-    <string name="att2_spot_words_title">Words to confirm</string>
-    <string name="att2_spot_words_hint">These are the words of the name you typed. Confirm them only if they name the spot.</string>
-    <string name="att2_spot_confirm_words">I confirm these words</string>
     <string name="att2_spot_activate">Turn the spot on</string>
     <string name="att2_spot_need_photos">Three reference photos are needed</string>
     <string name="att2_spot_need_label">Give the spot a name</string>
-    <string name="att2_spot_need_words">Confirm the words first</string>
     <string name="att2_spot_start_failed">The setup could not be started. Try again.</string>
     <string name="att2_spot_photo_failed">That photo did not reach the server. Try again.</string>
     <string name="att2_spot_rejected">That photo was not accepted. Take it again.</string>
-    <string name="att2_spot_words_needed">The words have to be confirmed before the spot is turned on.</string>
     <string name="att2_spot_failed">The spot was not turned on.</string>
     <string name="att2_shift_review">Review the assignment</string>
     <string name="att2_shift_apply">Give them the shift</string>
@@ -266,4 +261,5 @@
     <string name="att2_shift_stale">The shift changed while you were deciding. Review it again.</string>
     <string name="att2_shift_expired">That preview has expired. Review it again.</string>
     <string name="att2_shift_preview_failed">The preview could not be read. Try again.</string>
+    <string name="att2_spot_label_needed">Give the spot a name before turning it on.</string>
 </resources>

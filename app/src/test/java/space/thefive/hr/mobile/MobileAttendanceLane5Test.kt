@@ -300,17 +300,14 @@ class MobileAttendanceWriteTest {
         }
     }
 
-    /* The words are the label's own, and the activation refuses to go without them. */
-    @Test fun theSpotWordsComeFromTheLabelAndAreRequired() {
-        assertEquals(listOf("Reception", "desk"), spotWords("  Reception   desk "))
-        assertEquals(10, spotWords((1..12).joinToString(" ")).size)
-        val body = spotActivateBody("s-1", "Reception desk", spotWords("Reception desk"))
+    /* THE ACTIVATION IS THE DRAFT AND ITS NAME, the way the web's own saveSpot sends it. No word
+     * list: the phone has no words the server gave it, so it invents none. */
+    @Test fun theSpotIsTurnedOnWithItsNameAndNothingElse() {
+        val body = spotActivateBody("s-1", "  Reception desk  ")
         assertTrue(body.contains("\"label\":\"Reception desk\""))
-        assertTrue(body.contains("\"confirmedWords\":["))
-        assertThrows(IllegalArgumentException::class.java) {
-            spotActivateBody("s-1", "Reception desk", emptyList())
-        }
-        assertThrows(IllegalArgumentException::class.java) { spotActivateBody("s-1", "   ", listOf("a")) }
+        assertTrue(body.contains("\"setupId\":\"s-1\""))
+        assertFalse(body.contains("confirmedWords"))
+        assertThrows(IllegalArgumentException::class.java) { spotActivateBody("s-1", "   ") }
         assertEquals("spot-9", SpotActivated.parse("""{"orgId":"$org","spotId":"spot-9"}""", org).spotId)
     }
 
