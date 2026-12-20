@@ -17,14 +17,21 @@ internal object Screenshot {
         File(context.filesDir, "screens").apply { mkdirs() }
     }
 
-    /** Holds the screen still long enough for the runner's screencap loop to catch it. */
-    fun hold(millis: Long = 20000) {
-        Thread.sleep(millis)
+    /** Kept for callers that still want a beat on screen before the next assertion. */
+    fun hold(millis: Long = 0) {
+        if (millis > 0) Thread.sleep(millis)
     }
 
+    /**
+     * Takes the device screen, not the Compose root. The root capture asserts when the
+     * window it lives in is not a drawable layer, which is what failed on the emulator
+     * before; the automation screenshot works for every screen, sheets and dialogs too.
+     */
     fun capture(rule: ComposeContentTestRule, name: String) {
         rule.waitForIdle()
-        val bitmap = rule.onRoot().captureToImage().asAndroidBitmap()
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val bitmap: Bitmap = instrumentation.uiAutomation?.takeScreenshot()
+            ?: rule.onRoot().captureToImage().asAndroidBitmap()
         dir.mkdirs()
         File(dir, "$name.png").outputStream().use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
