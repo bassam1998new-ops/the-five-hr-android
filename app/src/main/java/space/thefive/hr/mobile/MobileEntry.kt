@@ -70,6 +70,9 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
     var showOfficeSearch by remember { mutableStateOf(false) }
     var showOfficeSetup by remember { mutableStateOf(false) }
     var attendanceDate by remember { mutableStateOf<String?>(null) }
+    var showAttendanceVerify by remember { mutableStateOf(false) }
+    var showAttendanceRequests by remember { mutableStateOf(false) }
+    var showCheckinHelp by remember { mutableStateOf(false) }
     var showAccountSettings by remember { mutableStateOf(false) }
     var showRecovery by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
@@ -154,6 +157,21 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
             MobileHiring(session, verified.workplace, verified.userId,
                 onBack = { showHiring = false },
                 onSessionRejected = { showHiring = false; home = null; message = R.string.mobile_signin_error })
+        } else if (showAttendanceVerify && session != null) {
+            AttendanceVerifyScreen(SessionAttendanceApi(session), verified.workplace,
+                onBack = { showAttendanceVerify = false },
+                onSessionRejected = { showAttendanceVerify = false; home = null; message = R.string.mobile_signin_error },
+                onOpenDay = { date, person -> showAttendanceVerify = false; attendanceDate = date })
+        } else if (showAttendanceRequests && session != null) {
+            AttendanceRequestsScreen(SessionAttendanceApi(session), verified.workplace, openOn = null,
+                onBack = { showAttendanceRequests = false },
+                onSessionRejected = { showAttendanceRequests = false; home = null; message = R.string.mobile_signin_error })
+        } else if (showCheckinHelp && session != null) {
+            MobileCheckinHelpScreen(SessionAttendanceApi(session), verified.workplace,
+                onBack = { showCheckinHelp = false },
+                onSessionRejected = { showCheckinHelp = false; home = null; message = R.string.mobile_signin_error },
+                onOpenRequests = { showCheckinHelp = false; showAttendanceRequests = true },
+                onAskCorrection = { showCheckinHelp = false; requests = RequestsRoute.Attendance() })
         } else if (attendanceDate != null && session != null) {
             AttendanceDayScreen(SessionAttendanceApi(session), verified.workplace,
                 checkNotNull(attendanceDate), employeeId = null,
@@ -168,7 +186,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         } else if (showOfficeSetup && session != null) {
             MobileWorkplaceSetupScreen(SessionWorkplaceApi(session), verified.workplace,
                 onBack = { showOfficeSetup = false },
-                onSessionRejected = { showOfficeSetup = false; attendanceDate = null; home = null; message = R.string.mobile_signin_error })
+                onSessionRejected = { showOfficeSetup = false; attendanceDate = null; showAttendanceVerify = false; showAttendanceRequests = false; showCheckinHelp = false; home = null; message = R.string.mobile_signin_error })
         } else if (showWorkplace && session != null) {
             MobileWorkplaceFloorScreen(SessionWorkplaceApi(session), verified.workplace,
                 onBack = { showWorkplace = false },
@@ -234,7 +252,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                     checkinKind = null; showAttendance = false; home = null; message = R.string.mobile_signin_error
                 })
         } else if (showAttendance && verified.homeAllowed && HomeSection.Attendance in verified.sections && session != null) {
-            MobileAttendance(session, verified.workplace, verified.userId, onBack = { refreshHome() }, onCheckin = { checkinKind = it }, onOpenDay = { attendanceDate = it }, onSessionRejected = {
+            MobileAttendance(session, verified.workplace, verified.userId, onBack = { refreshHome() }, onCheckin = { checkinKind = it }, onOpenDay = { attendanceDate = it }, canManage = verified.role in setOf("owner", "admin", "hr"), onVerify = { showAttendanceVerify = true }, onRequests = { showAttendanceRequests = true }, onHelp = { showCheckinHelp = true }, onSessionRejected = {
                 showAttendance = false; showProfile = false; showDocuments = false; showPeople = false
                 showLeave = false; showApprovals = false; home = null; message = R.string.mobile_signin_error
             })

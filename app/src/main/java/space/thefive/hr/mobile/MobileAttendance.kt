@@ -143,7 +143,8 @@ private fun durationLabel(minutes: Int): String = (minutes / 60).toString() + ":
 @Composable
 internal fun MobileAttendance(session: MobileSession, workplace: String, userId: String,
     onBack: () -> Unit, onSessionRejected: () -> Unit, onCheckin: (PunchKind) -> Unit,
-    onOpenDay: (String) -> Unit = {}) {
+    onOpenDay: (String) -> Unit = {}, onVerify: () -> Unit = {}, onRequests: () -> Unit = {},
+    onHelp: () -> Unit = {}, canManage: Boolean = false) {
     val thisMonth = remember { LocalDate.now().toString().substring(0, 7) }
     var month by remember(workplace) { mutableStateOf(thisMonth) }
     var attempt by remember(workplace) { mutableIntStateOf(0) }
@@ -221,6 +222,12 @@ internal fun MobileAttendance(session: MobileSession, workplace: String, userId:
                             onClick = { onOpenDay(day.date.toString()) })
                     }
                 }
+                // A day that looks wrong has three ways forward, and each has its own page: the
+                // person asks for a correction, HR clears the flagged punches, and the help page
+                // explains what to do when the phone refused the check-in.
+                FiveSecondaryButton(stringResource(R.string.att2_requests_title), onRequests)
+                if (canManage) FiveSecondaryButton(stringResource(R.string.att2_verify_title), onVerify)
+                FiveSecondaryButton(stringResource(R.string.att2_help_title), onHelp)
                 FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
             }
         }
