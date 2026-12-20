@@ -183,6 +183,7 @@
     <string name="payroll_lane_profile_edit_note">تعديل راتب الشخص وبياناته البنكية في الموظفين.</string>
     <string name="payroll_lane_load_more">تحميل المزيد</string>
     <string name="payroll_lane_no_more">هذا الجميع.</string>
+    <string name="payroll_lane_no_more_runs">هذه كل الجولات.</string>
     <string name="payroll_lane_calc_monthly">شهري</string>
     <string name="payroll_lane_calc_daily">يومي</string>
     <string name="payroll_lane_calc_hourly">بالساعة</string>

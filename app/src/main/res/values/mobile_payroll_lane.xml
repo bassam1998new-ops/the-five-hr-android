@@ -183,6 +183,7 @@
     <string name="payroll_lane_profile_edit_note">Editing a person\'s pay and bank details is in People.</string>
     <string name="payroll_lane_load_more">Load more</string>
     <string name="payroll_lane_no_more">That is everyone.</string>
+    <string name="payroll_lane_no_more_runs">That is every run.</string>
     <string name="payroll_lane_calc_monthly">Monthly</string>
     <string name="payroll_lane_calc_daily">Daily</string>
     <string name="payroll_lane_calc_hourly">Hourly</string>

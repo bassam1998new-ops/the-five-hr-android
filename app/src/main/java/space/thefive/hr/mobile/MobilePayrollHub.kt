@@ -463,7 +463,8 @@ internal fun MobilePayrollHistory(gateway: PayrollGateway, workplace: String,
                     if (hasMore) FiveSecondaryButton(stringResource(R.string.payroll_lane_load_more),
                         { page++ }, enabled = !loadingMore,
                         disabledReason = if (loadingMore) stringResource(R.string.payroll_lane_loading) else null)
-                    else Text(stringResource(R.string.payroll_lane_no_more),
+                    // The runs list ends with runs, not with people.
+                    else Text(stringResource(R.string.payroll_lane_no_more_runs),
                         style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
                 }
             }
