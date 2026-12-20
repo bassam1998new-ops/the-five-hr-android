@@ -257,4 +257,13 @@
     <string name="att2_spot_rejected">لم تُقبل هذه الصورة. التقطها مرة أخرى.</string>
     <string name="att2_spot_words_needed">يجب تأكيد الكلمات قبل تشغيل الموقع.</string>
     <string name="att2_spot_failed">لم يُشغَّل الموقع.</string>
+    <string name="att2_shift_review">راجع الإسناد</string>
+    <string name="att2_shift_apply">أعطهم الوردية</string>
+    <string name="att2_shift_starts_today">يبدأ هذا اليوم، بتوقيت القاهرة. الهاتف لا يسأل عن تاريخ.</string>
+    <string name="att2_shift_preview_title">من يتغير لهذا</string>
+    <string name="att2_shift_nothing">لن يتغير شيء لهؤلاء.</string>
+    <string name="att2_shift_refused">لا يمكن تطبيق هذا كما هو.</string>
+    <string name="att2_shift_stale">تغيرت الوردية أثناء قرارك. راجعها مرة أخرى.</string>
+    <string name="att2_shift_expired">انتهت صلاحية هذه المعاينة. راجعها مرة أخرى.</string>
+    <string name="att2_shift_preview_failed">تعذّرت قراءة المعاينة. حاول مرة أخرى.</string>
 </resources>

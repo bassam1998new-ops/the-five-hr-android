@@ -226,6 +226,6 @@ private fun weekDayLine(day: WeekDayChange): String {
 
 /** Whether the preview the server handed out has already run out. An expiry this phone cannot read is
  *  left to the server, which refuses a stale token with its own word. */
-private fun weekPreviewExpired(expiresAt: String): Boolean = runCatching {
+internal fun weekPreviewExpired(expiresAt: String): Boolean = runCatching {
     java.time.Instant.parse(expiresAt).isBefore(java.time.Instant.now())
 }.getOrDefault(false)

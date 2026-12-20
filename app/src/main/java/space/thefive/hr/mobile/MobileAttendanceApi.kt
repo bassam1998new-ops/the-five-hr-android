@@ -83,7 +83,11 @@ internal interface AttendanceApi {
     /** Who holds a shift, and who could. */
     suspend fun shiftPeople(shiftId: String): MobileHttpResult
 
-    /** Give a shift to people. */
+    /** What giving the shift to these people would do. Nothing is written. */
+    suspend fun previewShiftAssign(shiftId: String, body: String): MobileHttpResult
+
+    /** Give a shift to people: the previewed people with its token and request hash, under an
+     *  operation id a retry reuses. */
     suspend fun assignShift(shiftId: String, body: String): MobileHttpResult
 }
 

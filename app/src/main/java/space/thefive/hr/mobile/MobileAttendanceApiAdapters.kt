@@ -82,6 +82,9 @@ internal class SessionAttendanceApi(private val session: MobileSession) : Attend
     override suspend fun shiftPeople(shiftId: String) =
         session.call("/api/mobile/v1/attendance/shifts/" + segment(shiftId) + "/people")
 
+    override suspend fun previewShiftAssign(shiftId: String, body: String) =
+        session.call("/api/mobile/v1/attendance/shifts/" + segment(shiftId) + "/assign/preview", "POST", body)
+
     override suspend fun assignShift(shiftId: String, body: String) =
         session.call("/api/mobile/v1/attendance/shifts/" + segment(shiftId) + "/assign", "POST", body)
 }

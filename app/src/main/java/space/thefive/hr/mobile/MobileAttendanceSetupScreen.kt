@@ -516,6 +516,26 @@ private fun SpotSetupSheet(api: AttendanceApi, workplace: String, place: Attenda
     }
 }
 
+/** What giving the shift would do, in plain words, and the date nobody asked for. */
+@Composable
+private fun ShiftPreviewBlock(preview: ShiftAssignPreview) {
+    Text(stringResource(R.string.att2_shift_starts_today), style = FiveHrTheme.textStyles.small,
+        color = FiveHrTheme.colors.attentionInk)
+    if (preview.people.isNotEmpty()) {
+        FiveHrGroupedList(stringResource(R.string.att2_shift_preview_title)) {
+            preview.people.forEach { person ->
+                FiveHrGroupRow(person.name,
+                    subtitle = if (person.changed) null else stringResource(R.string.att2_week_person_same))
+            }
+        }
+    }
+    if (!preview.canApply) {
+        Text(stringResource(if (preview.reason == "no_changes") R.string.att2_shift_nothing
+        else R.string.att2_shift_refused), style = FiveHrTheme.textStyles.small,
+            color = FiveHrTheme.colors.attentionInk)
+    }
+}
+
 @Composable
 private fun PrintedQrSheet(api: AttendanceApi, workplace: String, place: AttendancePlace,
     onDismiss: () -> Unit, onChanged: () -> Unit, onSessionRejected: () -> Unit) {
@@ -583,6 +603,8 @@ private fun ShiftAssignSheet(api: AttendanceApi, workplace: String, shift: Atten
     var failure by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var query by remember(shift.id) { mutableStateOf("") }
+    var preview by remember(shift.id) { mutableStateOf<ShiftAssignPreview?>(null) }
+    var operationId by remember(shift.id) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(shift.id) {
@@ -629,18 +651,48 @@ private fun ShiftAssignSheet(api: AttendanceApi, workplace: String, shift: Atten
                 }
             }
         }
-        FivePrimaryButton(stringResource(R.string.att2_shift_assign_save), {
+        /* Giving a shift to people moves their whole week, so it is reviewed before it is applied,
+         * and the review says the date HR was never asked for: it starts today, in Cairo. */
+        preview?.let { read -> ShiftPreviewBlock(read) }
+        FivePrimaryButton(stringResource(if (preview == null) R.string.att2_shift_review
+        else R.string.att2_shift_apply), {
             if (!busy) {
                 busy = true
                 failure = 0
+                val read: ShiftAssignPreview? = preview
                 scope.launch {
                     try {
-                        val response = api.assignShift(shift.id, shiftAssignBody(chosen.toList()))
-                        when (response.status) {
-                            200, 201, 204 -> onSaved()
-                            401 -> onSessionRejected()
-                            403 -> failure = R.string.mobile_access_denied
-                            else -> failure = R.string.att2_save_failed
+                        if (read == null) {
+                            val response = api.previewShiftAssign(shift.id,
+                                shiftAssignPreviewBody(chosen.toList()))
+                            when (response.status) {
+                                200 -> {
+                                    preview = ShiftAssignPreview.parse(response.body, workplace, shift.id)
+                                    operationId = java.util.UUID.randomUUID().toString()
+                                }
+                                401 -> onSessionRejected()
+                                403 -> failure = R.string.mobile_access_denied
+                                else -> failure = R.string.att2_shift_preview_failed
+                            }
+                        } else {
+                            val id = operationId
+                            if (id == null || weekPreviewExpired(read.expiresAt)) {
+                                preview = null
+                                failure = R.string.att2_shift_expired
+                            } else {
+                                val response = api.assignShift(shift.id,
+                                    shiftAssignBody(chosen.toList(), id, read.token, read.requestHash))
+                                when (response.status) {
+                                    200, 201, 204 -> onSaved()
+                                    401 -> onSessionRejected()
+                                    403 -> failure = R.string.mobile_access_denied
+                                    409 -> {
+                                        failure = R.string.att2_shift_stale
+                                        preview = null
+                                    }
+                                    else -> failure = R.string.att2_shift_refused
+                                }
+                            }
                         }
                     } catch (e: CancellationException) {
                         throw e
@@ -651,8 +703,10 @@ private fun ShiftAssignSheet(api: AttendanceApi, workplace: String, shift: Atten
                     }
                 }
             }
-        }, modifier = Modifier.fillMaxWidth(), enabled = chosen.isNotEmpty() && !loading,
-            disabledReason = stringResource(R.string.att2_shift_assign_empty),
+        }, modifier = Modifier.fillMaxWidth(),
+            enabled = chosen.isNotEmpty() && !loading && (preview?.canApply != false),
+            disabledReason = stringResource(if (chosen.isEmpty()) R.string.att2_shift_assign_empty
+            else R.string.att2_shift_nothing),
             status = if (busy) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
         FiveSecondaryButton(stringResource(R.string.att_cancel), onDismiss, modifier = Modifier.fillMaxWidth())
     }

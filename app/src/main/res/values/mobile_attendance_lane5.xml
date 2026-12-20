@@ -257,4 +257,13 @@
     <string name="att2_spot_rejected">That photo was not accepted. Take it again.</string>
     <string name="att2_spot_words_needed">The words have to be confirmed before the spot is turned on.</string>
     <string name="att2_spot_failed">The spot was not turned on.</string>
+    <string name="att2_shift_review">Review the assignment</string>
+    <string name="att2_shift_apply">Give them the shift</string>
+    <string name="att2_shift_starts_today">This starts today, in Cairo. The phone asks for no date.</string>
+    <string name="att2_shift_preview_title">Who this changes</string>
+    <string name="att2_shift_nothing">Nothing would change for these people.</string>
+    <string name="att2_shift_refused">This cannot be applied as it stands.</string>
+    <string name="att2_shift_stale">The shift changed while you were deciding. Review it again.</string>
+    <string name="att2_shift_expired">That preview has expired. Review it again.</string>
+    <string name="att2_shift_preview_failed">The preview could not be read. Try again.</string>
 </resources>

@@ -372,6 +372,27 @@ class MobileAttendanceWriteTest {
         }
     }
 
+    /* GIVING A SHIFT IS REVIEWED TOO: the preview names the people, says whether it may be applied,
+     * and hands back the token and hash the apply must carry. */
+    @Test fun theShiftAssignmentIsPreviewedBeforeItIsApplied() {
+        val hash = "d".repeat(64)
+        val body = """{"orgId":"$org","shiftId":"sh-1","summary":{},"canApply":true,"reason":null,
+            "token":"1712345678.$hash","requestHash":"$hash","expiresAt":"2026-12-20T21:00:00.000Z",
+            "people":[{"employeeId":"e-1","name":"Nour","changed":true},
+                      {"employeeId":"e-2","name":"Hala","changed":false}]}"""
+        val preview = ShiftAssignPreview.parse(body, org, "sh-1")
+        assertTrue(preview.canApply)
+        assertEquals(listOf("Nour", "Hala"), preview.people.map { it.name })
+        assertEquals(listOf(true, false), preview.people.map { it.changed })
+        assertThrows(IllegalArgumentException::class.java) {
+            ShiftAssignPreview.parse(body, org, "sh-2")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ShiftAssignPreview.parse(body.replace("\"canApply\":true,\"reason\":null",
+                "\"canApply\":false,\"reason\":\"no_changes\"").replace("\"reason\":null", "\"reason\":\"x\""), org, "sh-1")
+        }
+    }
+
     /* The apply carries the previewed week and the three things that make it that write. */
     @Test fun theWeekApplyCarriesItsPreviewAndOperation() {
         val week = attendanceWeekdays.associateWith { if (it == "fri") "off" else "working" }
@@ -396,9 +417,16 @@ class MobileAttendanceWriteTest {
     }
 
     @Test fun aShiftAssignmentCarriesEachPersonOnce() {
-        val body = shiftAssignBody(listOf("e-1", "e-2", "e-1"))
+        val hash = "c".repeat(64)
+        val body = shiftAssignBody(listOf("e-1", "e-2", "e-1"), "op-1", "1712345678.$hash", hash)
         assertEquals(2, Regex("\"e-").findAll(body).count())
-        assertThrows(IllegalArgumentException::class.java) { shiftAssignBody(emptyList()) }
+        assertTrue(body.contains("\"operationId\":\"op-1\""))
+        assertThrows(IllegalArgumentException::class.java) {
+            shiftAssignBody(emptyList(), "op-1", "t", hash)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            shiftAssignBody(listOf("e-1"), " ", "t", hash)
+        }
         assertThrows(IllegalArgumentException::class.java) { shiftAssignBody(listOf(" ")) }
         val people = ShiftPeople.parse("""{"orgId":"$org","shiftId":"s-1","people":[
             {"employeeId":"e-1","name":"Bassam","assigned":true},

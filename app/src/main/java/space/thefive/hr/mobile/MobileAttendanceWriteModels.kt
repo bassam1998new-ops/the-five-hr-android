@@ -273,12 +273,67 @@ internal data class ShiftPeople(val shiftId: String, val people: List<ShiftPerso
     }
 }
 
-internal fun shiftAssignBody(employeeIds: List<String>): String {
+internal fun shiftAssignBody(employeeIds: List<String>, operationId: String, token: String,
+    requestHash: String): String {
+    require(employeeIds.isNotEmpty()) { "assignment_empty" }
+    require(employeeIds.all { it.isNotBlank() && it.length <= 64 }) { "assignment_id_invalid" }
+    val id = operationId.trim()
+    require(id.isNotEmpty() && id.length <= 64 && id.none { it.isWhitespace() }) { "operation_id_invalid" }
+    val previewToken = token.trim()
+    require(previewToken.isNotEmpty() && previewToken.length <= 96 && previewToken.none { it.isWhitespace() }) {
+        "preview_token_invalid"
+    }
+    require(weekHashPattern.matches(requestHash)) { "preview_hash_invalid" }
+    return JSONObject().apply {
+        put("employeeIds", JSONArray().apply { employeeIds.distinct().forEach { put(it) } })
+        put("operationId", id); put("token", previewToken); put("requestHash", requestHash)
+    }.toString()
+}
+
+/** The preview asks about the same people the apply would send, and nothing else. */
+internal fun shiftAssignPreviewBody(employeeIds: List<String>): String {
     require(employeeIds.isNotEmpty()) { "assignment_empty" }
     require(employeeIds.all { it.isNotBlank() && it.length <= 64 }) { "assignment_id_invalid" }
     return JSONObject().apply {
         put("employeeIds", JSONArray().apply { employeeIds.distinct().forEach { put(it) } })
     }.toString()
+}
+
+/**
+ * What giving the shift to these people would do, as the server answered it: whether it may be
+ * applied at all and why not, the token and hash an apply must carry back, when the preview expires,
+ * and the people it names with whether this changes them. The summary's own counts are not read here
+ * — the phone draws the people the server named rather than a number it worked out.
+ */
+internal data class ShiftAssignPreview(val shiftId: String, val canApply: Boolean, val reason: String?,
+    val token: String, val requestHash: String, val expiresAt: String, val people: List<WeekPerson>) {
+    companion object {
+        fun parse(body: String, workplace: String, expectedShift: String): ShiftAssignPreview {
+            val json = JSONObject(body)
+            require(json.getString("orgId") == workplace) { "wrong_workspace" }
+            require(json.getString("shiftId") == expectedShift) { "wrong_shift" }
+            val canApply = json.getBoolean("canApply")
+            val reason = json.optString("reason").takeIf { it.isNotBlank() }
+            require(canApply == (reason == null)) { "preview_reason_invalid" }
+            val token = json.getString("token")
+            require(token.isNotBlank() && token.length <= 96 && token.none { it.isWhitespace() }) {
+                "preview_token_invalid"
+            }
+            val hash = json.getString("requestHash")
+            require(weekHashPattern.matches(hash)) { "preview_hash_invalid" }
+            val expiresAt = json.getString("expiresAt")
+            require(expiresAt.isNotBlank()) { "preview_expiry_missing" }
+            val rows = json.optJSONArray("people") ?: JSONArray()
+            require(rows.length() <= 25) { "preview_people_too_long" }
+            val people = (0 until rows.length()).map { index ->
+                val row = rows.getJSONObject(index)
+                val name = row.getString("name")
+                require(name.isNotBlank()) { "preview_name_blank" }
+                WeekPerson(row.getString("employeeId"), name, row.optBoolean("changed", false))
+            }
+            return ShiftAssignPreview(expectedShift, canApply, reason, token.trim(), hash, expiresAt, people)
+        }
+    }
 }
 
 internal data class ShiftAssigned(val assigned: Int) {
