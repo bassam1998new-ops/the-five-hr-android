@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="push_prompt_title">Turn on notifications?</string>
+    <string name="push_prompt_detail">A leave request waiting on you, an approved request, a payslip or a payroll run that needs your approval can reach this phone. Notifications never show salaries, national ID numbers or document contents.</string>
+    <string name="push_prompt_allow">Turn on</string>
+    <string name="push_prompt_not_now">Not now</string>
+    <string name="push_default_title">The Five HR</string>
+    <string name="push_default_body">Open the app to see what changed.</string>
+    <string name="push_channel_approvals">Approvals</string>
+    <string name="push_channel_approvals_detail">Leave and other requests waiting on your decision, and decisions on yours.</string>
+    <string name="push_channel_payroll">Payroll</string>
+    <string name="push_channel_payroll_detail">A payroll run that needs your approval or payment, and payslips.</string>
+    <string name="push_channel_documents">Documents</string>
+    <string name="push_channel_documents_detail">Documents that are expiring or that HR has asked you for.</string>
+    <string name="push_channel_attendance">Attendance</string>
+    <string name="push_channel_attendance_detail">Check-ins that need review.</string>
+    <string name="push_channel_general">Other updates</string>
+    <string name="push_channel_general_detail">Everything else about your workspace.</string>
+</resources>

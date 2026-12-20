@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A notification icon is drawn as a mask: one flat white silhouette, no colours, 24dp grid. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M12,2C10.9,2 10,2.9 10,4v0.3C7.1,5.2 5,7.9 5,11v5l-2,2v1h18v-1l-2,-2v-5c0,-3.1 -2.1,-5.8 -5,-6.7V4C14,2.9 13.1,2 12,2zM9.5,20c0,1.4 1.1,2.5 2.5,2.5s2.5,-1.1 2.5,-2.5H9.5z"/>
+</vector>

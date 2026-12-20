@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Android 13+ asks the person; the app requests it after the first sign-in, not on launch. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Android 12+ requires COARSE beside FINE, and the person may grant only COARSE.
          The location preflight asks for both and treats a coarse-only fix as not enough. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -17,6 +19,15 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/payslip_paths" />
         </provider>
+        <!-- The default channel and icon the system uses when a message arrives while the app is
+             closed; the per-kind channel id travels on each message. -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="general" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_push" />
+        <service android:name=".mobile.MobilePushService" android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

@@ -1,5 +1,6 @@
 package space.thefive.hr
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -19,12 +20,22 @@ import androidx.compose.ui.unit.LayoutDirection
 import java.util.Locale
 import space.thefive.hr.ui.entry.EntryHome
 import space.thefive.hr.mobile.MobileEntry
+import space.thefive.hr.mobile.MobilePush
 import space.thefive.hr.telemetry.Telemetry
 import space.thefive.hr.ui.components.LocalFiveHrResources
 import space.thefive.hr.ui.components.LocalFiveHrDirection
 import space.thefive.hr.ui.theme.TheFiveHrTheme
 
 class MainActivity : ComponentActivity() {
+    /** Where a tapped notification asked to land, until the app has acted on it. */
+    private var pushArea by mutableStateOf<String?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pushArea = intent.getStringExtra(MobilePush.EXTRA_AREA)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // First-party error reporting starts before the first screen, so a crash during
@@ -33,12 +44,13 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
-        setContent { FoundationScreen() }
+        pushArea = intent?.getStringExtra(MobilePush.EXTRA_AREA)
+        setContent { FoundationScreen(pushArea) { pushArea = null } }
     }
 }
 
 @Composable
-internal fun FoundationScreen() {
+internal fun FoundationScreen(pushArea: String? = null, onPushConsumed: () -> Unit = {}) {
     val context=LocalContext.current
     val config=LocalConfiguration.current
     var arabic by rememberSaveable { mutableStateOf(config.locales[0].language=="ar") }
@@ -54,7 +66,7 @@ internal fun FoundationScreen() {
         TheFiveHrTheme(isRtlOverride=arabic) {
             Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
                 if (BuildConfig.DEBUG && BuildConfig.LOCAL_PREVIEW) EntryHome(arabic){arabic=!arabic}
-                else MobileEntry(arabic){arabic=!arabic}
+                else MobileEntry(arabic,{arabic=!arabic},initialArea=pushArea,onAreaConsumed=onPushConsumed)
             }
         }
     }
