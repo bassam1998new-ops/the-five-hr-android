@@ -29,6 +29,9 @@ internal class PeopleDocsApi(
     val personLeave: suspend (String) -> MobileHttpResult = { error("person_leave_unavailable") },
     /** GET /api/mobile/v1/documents/{id}/file — a short-lived signed URL for the stored file. */
     val documentFile: suspend (String) -> MobileHttpResult = { error("document_file_unavailable") },
+    /** POST the same route with the reason the owner asks for before an ID document opens. */
+    val documentFileWithReason: suspend (String, String) -> MobileHttpResult =
+        { _, _ -> error("document_file_reason_unavailable") },
     /** PATCH /api/mobile/v1/people/{id} */
     val updatePerson: suspend (String, String) -> MobileHttpResult =
         { _, _ -> error("person_write_unavailable") },
@@ -61,6 +64,10 @@ internal fun peopleDocsApi(session: MobileSession): PeopleDocsApi = PeopleDocsAp
     },
     personLeave = { id -> session.call("/api/mobile/v1/people/" + id + "/leave", "GET") },
     documentFile = { id -> session.call("/api/mobile/v1/documents/" + id + "/file", "GET") },
+    documentFileWithReason = { id, reason ->
+        session.call("/api/mobile/v1/documents/" + id + "/file", "POST",
+            JSONObject().put("reason", reason).toString())
+    },
     updatePerson = { id, body -> session.call("/api/mobile/v1/people/" + id, "PATCH", body) },
     archiveDocument = { id, key ->
         session.call("/api/mobile/v1/documents/" + id + "/archive", "POST", withRequestKey("{}", key))
@@ -77,10 +84,17 @@ internal const val PERSON_NAME_MAX = 120
 internal const val PERSON_EMAIL_MAX = 160
 internal const val PERSON_CODE_MAX = 40
 internal const val PERSON_ACCOUNT_MAX = 34
+/** The web's own bounds for a document access reason (lib/settings/sensitive-access.ts). */
+internal const val DOCUMENT_REASON_MIN = 2
+internal const val DOCUMENT_REASON_MAX = 300
 
 internal val personPaymentMethods = listOf("bank", "cash", "wallet", "visa")
 internal val personDocumentTypes = listOf("national_id", "passport", "visa", "certificate", "other")
-internal val personAttendanceDayStates = setOf("present", "late", "absent", "leave", "holiday", "rest")
+/** The day words the record's attendance tab accepts. `pending` is a punch waiting on review
+ * and `identity_review` a punch whose face identity is unresolved: both are their own state,
+ * never folded into present or absent, which would say something false about the day. */
+internal val personAttendanceDayStates = setOf("present", "late", "absent", "leave", "holiday", "rest",
+    "pending", "identity_review")
 internal val leaveRequestStates = setOf("pending", "approved", "declined", "cancelled")
 
 private val personEmail = Regex("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")

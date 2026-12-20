@@ -22,4 +22,10 @@
     <string name="mobile_documents_type_visa">&#1578;&#1571;&#1588;&#1610;&#1585;&#1577;</string>
     <string name="mobile_documents_type_certificate">&#1588;&#1607;&#1575;&#1583;&#1577;</string>
     <string name="mobile_documents_type_other">&#1571;&#1582;&#1585;&#1609;</string>
+    <string name="mobile_documents_reason_title">لماذا تحتاج إلى هذا المستند؟</string>
+    <string name="mobile_documents_reason_help">طلب المالك ذكر سبب قبل فتح مستند الهوية. يُحفظ السبب مع سجل الوصول.</string>
+    <string name="mobile_documents_reason_label">السبب</string>
+    <string name="mobile_documents_reason_open">فتح المستند</string>
+    <string name="mobile_documents_reason_short">اكتب حرفين على الأقل.</string>
+    <string name="mobile_documents_reason_refused">لم يُقبل السبب. اكتبه مرة أخرى وجرّب.</string>
 </resources>
