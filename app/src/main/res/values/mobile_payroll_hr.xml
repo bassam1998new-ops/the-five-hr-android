@@ -4,7 +4,10 @@
     <string name="mobile_payroll_hr_preparing">Being prepared</string>
     <string name="mobile_payroll_hr_no_run">No run yet</string>
     <string name="mobile_payroll_hr_period">Period %1$s</string>
-    <string name="mobile_payroll_hr_people">%1$d people on this run</string>
+    <plurals name="mobile_payroll_hr_people">
+        <item quantity="one">%1$d person on this run</item>
+        <item quantity="other">%1$d people on this run</item>
+    </plurals>
     <string name="mobile_payroll_hr_paid">Paid</string>
     <string name="mobile_payroll_hr_paid_on">Paid %1$s</string>
     <string name="mobile_payroll_hr_none_paid">Nothing paid yet.</string>

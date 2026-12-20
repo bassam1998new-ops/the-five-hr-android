@@ -56,7 +56,10 @@
     <string name="mobile_people_attendance_rest">Rest day</string>
     <string name="mobile_people_attendance_empty">No attendance recorded for this month.</string>
     <string name="mobile_people_leave_empty">No leave requests for this person.</string>
-    <string name="mobile_people_leave_days">%1$s days</string>
+    <plurals name="mobile_people_leave_days">
+        <item quantity="one">%1$s day</item>
+        <item quantity="other">%1$s days</item>
+    </plurals>
     <string name="mobile_people_leave_approved">Approved</string>
     <string name="mobile_people_leave_declined">Declined</string>
     <string name="mobile_people_leave_cancelled">Cancelled</string>

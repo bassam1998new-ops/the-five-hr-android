@@ -31,7 +31,10 @@
     <string name="mobile_req_empty_all">No requests yet.</string>
     <string name="mobile_req_empty_resolved">No decided requests yet.</string>
     <string name="mobile_req_more">Showing the first 200 requests.</string>
-    <string name="mobile_req_days">%1$s days</string>
+    <plurals name="mobile_req_days">
+        <item quantity="one">%1$s day</item>
+        <item quantity="other">%1$s days</item>
+    </plurals>
     <string name="mobile_req_gone">That request is no longer there.</string>
     <string name="mobile_req_changed">Someone else changed it first. The record now shows where it stands.</string>
     <string name="mobile_req_saved">Saved.</string>
@@ -81,7 +84,10 @@
     <string name="mobile_leave_history_from">From</string>
     <string name="mobile_leave_history_to">To</string>
     <string name="mobile_leave_history_range_error">The first date is after the second.</string>
-    <string name="mobile_leave_history_count">%1$d requests</string>
+    <plurals name="mobile_leave_history_count">
+        <item quantity="one">%1$d request</item>
+        <item quantity="other">%1$d requests</item>
+    </plurals>
     <string name="mobile_leave_history_empty">No closed requests in this range.</string>
     <string name="mobile_leave_history_clear">Clear filters</string>
     <string name="mobile_leave_history_more">Show more</string>

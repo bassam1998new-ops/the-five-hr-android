@@ -159,15 +159,19 @@ internal fun MobileProfile(session: MobileSession, workplace: String, userId: St
     if (editing) {
         FiveHrBottomSheet(stringResource(R.string.mobile_profile_edit), onDismiss = { if(!saving) editing = false }) {
             Text(stringResource(R.string.mobile_profile_edit_detail), style = FiveHrTheme.textStyles.small)
+            // A phone number is left to right even in an Arabic screen: without this the digit
+            // groups are reordered while the person types, in the field that reaches payroll.
             FiveField(stringResource(R.string.mobile_profile_phone), phone, { phone = it.take(40) },
                 error = if (saveError == R.string.mobile_profile_phone_invalid) stringResource(saveError) else null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                textDirection = androidx.compose.ui.text.style.TextDirection.Ltr)
             Text(stringResource(R.string.mobile_profile_emergency), style = FiveHrTheme.textStyles.smallBold)
             FiveField(stringResource(R.string.mobile_profile_emergency_name), emergencyName, { emergencyName = it.take(120) },
                 error = if (saveError == R.string.mobile_profile_emergency_incomplete) stringResource(saveError) else null)
             FiveField(stringResource(R.string.mobile_profile_emergency_phone), emergencyPhone, { emergencyPhone = it.take(40) },
                 error = if (saveError == R.string.mobile_profile_emergency_incomplete) stringResource(saveError) else null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                textDirection = androidx.compose.ui.text.style.TextDirection.Ltr)
             if(saveError != 0) Text(stringResource(saveError), color = FiveHrTheme.colors.failed,
                 style = FiveHrTheme.textStyles.small)
             if(saved) Text(stringResource(R.string.mobile_profile_saved), color = FiveHrTheme.colors.done,

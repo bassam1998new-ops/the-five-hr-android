@@ -101,7 +101,8 @@ internal fun MobileAttendanceSetupScreen(api: AttendanceApi, workplace: String, 
                             FiveHrGroupRow(shift.name, shift.start + " \u2013 " + shift.end,
                                 onClick = { assignFor = shift },
                                 metadata = shift.days.map { weekdayLabel(it) }.joinToString(", ") + "  ·  " +
-                                    stringResource(R.string.att2_setup_shift_assigned, shift.assigned.toString()),
+                                    fiveHrQuantityString(R.plurals.att2_setup_shift_assigned,
+                                    shift.assigned, shift.assigned.toString()),
                                 modifier = Modifier.testTag("att2-shift-" + shift.id))
                         }
                     }

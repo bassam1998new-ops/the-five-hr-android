@@ -125,7 +125,7 @@ internal fun MobilePayroll(session: MobileSession, workplace: String, userId: St
                 else FiveHrGroupedList(stringResource(R.string.mobile_payroll_paid)) {
                     data.paid.forEach { month ->
                         FiveHrGroupRow(payslipMonthLabel(month.period, fiveHrDateLocale()),
-                            stringResource(R.string.mobile_payslip_net_pay) + " · " + month.currency + " " + money(month.net),
+                            stringResource(R.string.mobile_payslip_net_pay) + " · " + fiveHrCurrencyLabel(month.currency) + " " + money(month.net),
                             onClick = { selected = month.period },
                             end = { FiveHrStatusDot(stringResource(R.string.mobile_payslip_paid), FiveHrTheme.colors.done) },
                             modifier = Modifier.testTag("mobile-payslip-" + month.period))
@@ -136,7 +136,7 @@ internal fun MobilePayroll(session: MobileSession, workplace: String, userId: St
                 FiveCard {
                     Text(payslipMonthLabel(row.period, fiveHrDateLocale()), style = FiveHrTheme.textStyles.smallBold,
                         color = FiveHrTheme.colors.textQuiet)
-                    Text(row.currency + " " + money(row.net), style = FiveHrTheme.textStyles.screenTitle)
+                    Text(fiveHrCurrencyLabel(row.currency) + " " + money(row.net), style = FiveHrTheme.textStyles.screenTitle)
                     Text(stringResource(R.string.mobile_payslip_net_pay) + " · " + payslipMonthLabel(row.period, fiveHrDateLocale()),
                         style = FiveHrTheme.textStyles.small)
                     row.paidAt?.let {

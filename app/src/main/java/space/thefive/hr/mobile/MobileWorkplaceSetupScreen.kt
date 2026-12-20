@@ -77,7 +77,8 @@ internal fun MobileWorkplaceSetupScreen(api: WorkplaceApi, workplace: String, on
             } else {
                 FiveCard {
                     Text(current.spaceName ?: stringResource(R.string.wp2_setup), style = FiveHrTheme.textStyles.itemTitle)
-                    Text(stringResource(R.string.wp2_setup_room_count, current.rooms.size.toString()),
+                    Text(fiveHrQuantityString(R.plurals.wp2_setup_room_count,
+                        current.rooms.size, current.rooms.size.toString()),
                         style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
                     Text(stringResource(if (current.hasLayout) R.string.wp2_setup_published
                     else R.string.wp2_setup_unpublished), style = FiveHrTheme.textStyles.small,

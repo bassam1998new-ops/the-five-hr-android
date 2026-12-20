@@ -7,7 +7,14 @@
     <string name="mobile_leave_cancelled">&#1605;&#1604;&#1594;&#1609;</string>
     <string name="mobile_leave_unknown">&#1575;&#1604;&#1581;&#1575;&#1604;&#1577; &#1594;&#1610;&#1585; &#1605;&#1578;&#1575;&#1581;&#1577;</string>
     <string name="mobile_leave_unknown_employee">&#1575;&#1587;&#1605; &#1575;&#1604;&#1605;&#1608;&#1592;&#1601; &#1594;&#1610;&#1585; &#1605;&#1578;&#1575;&#1581;</string>
-    <string name="mobile_leave_used_total">&#1575;&#1604;&#1605;&#1587;&#1578;&#1582;&#1583;&#1605; / &#1575;&#1604;&#1573;&#1580;&#1605;&#1575;&#1604;&#1610;&#1548; &#1607;&#1584;&#1575; &#1575;&#1604;&#1593;&#1575;&#1605;</string>
-    <string name="mobile_leave_days_meta">%1$s &#1610;&#1608;&#1605; · %2$s</string>
+    <string name="mobile_leave_used_total">المستخدم من الإجمالي، هذا العام</string>
+    <plurals name="mobile_leave_days_meta">
+        <item quantity="zero">%1$s يوم · %2$s</item>
+        <item quantity="one">%1$s يوم · %2$s</item>
+        <item quantity="two">%1$s يومان · %2$s</item>
+        <item quantity="few">%1$s أيام · %2$s</item>
+        <item quantity="many">%1$s يومًا · %2$s</item>
+        <item quantity="other">%1$s يوم · %2$s</item>
+    </plurals>
     <string name="mobile_leave_history">&#1587;&#1580;&#1604; &#1575;&#1604;&#1591;&#1604;&#1576;&#1575;&#1578;</string>
 </resources>

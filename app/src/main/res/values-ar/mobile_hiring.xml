@@ -55,7 +55,14 @@
     <string name="mobile_hiring_roles_seats">مقاعد متبقية</string>
     <string name="mobile_hiring_roles_applicants">متقدمون</string>
     <string name="mobile_hiring_roles_attention">تحتاج مراجعة</string>
-    <string name="mobile_hiring_roles_applicants_count">%1$d متقدم</string>
+    <plurals name="mobile_hiring_roles_applicants_count">
+        <item quantity="zero">%1$d متقدم</item>
+        <item quantity="one">%1$d متقدم</item>
+        <item quantity="two">%1$d متقدمان</item>
+        <item quantity="few">%1$d متقدمين</item>
+        <item quantity="many">%1$d متقدمًا</item>
+        <item quantity="other">%1$d متقدم</item>
+    </plurals>
     <string name="mobile_hiring_band_unit">ج.م</string>
     <string name="mobile_hiring_role_state">الحالة</string>
     <string name="mobile_hiring_role_published">منشورة</string>
@@ -147,7 +154,14 @@
     <string name="mobile_hiring_links_role">الوظيفة</string>
     <string name="mobile_hiring_links_channel">القناة</string>
     <string name="mobile_hiring_links_state">الحالة</string>
-    <string name="mobile_hiring_links_applicants">%1$d متقدم</string>
+    <plurals name="mobile_hiring_links_applicants">
+        <item quantity="zero">%1$d متقدم</item>
+        <item quantity="one">%1$d متقدم</item>
+        <item quantity="two">%1$d متقدمان</item>
+        <item quantity="few">%1$d متقدمين</item>
+        <item quantity="many">%1$d متقدمًا</item>
+        <item quantity="other">%1$d متقدم</item>
+    </plurals>
     <string name="mobile_hiring_links_create">إنشاء الرابط</string>
     <string name="mobile_hiring_links_created">تم إنشاء الرابط</string>
     <string name="mobile_hiring_links_name_required">سمِّ الرابط أولًا.</string>

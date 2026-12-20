@@ -20,4 +20,5 @@
     <string name="mobile_people_search">Search people</string>
     <string name="mobile_people_search_hint">Type a name, a department or a branch</string>
     <string name="mobile_people_search_none">Nobody matches that search.</string>
+    <string name="mobile_currency_egp">EGP</string>
 </resources>

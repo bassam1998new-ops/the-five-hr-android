@@ -184,15 +184,15 @@ internal fun MobilePayrollRequest(session: MobileSession, workspace: String, id:
                     }
                     if (slipOpen) {
                         data.earnings.forEach { line ->
-                            MoneyRow(line.label, money(line.amount, data.currency))
+                            MoneyRow(line.label, money(line.amount, fiveHrCurrencyLabel(data.currency)))
                         }
                         data.deductions.forEach { line ->
-                            MoneyRow(line.label, "\u2212" + money(line.amount, data.currency))
+                            MoneyRow(line.label, "\u2212" + money(line.amount, fiveHrCurrencyLabel(data.currency)))
                         }
-                        MoneyRow(stringResource(R.string.mobile_pay_req_gross), money(data.gross, data.currency))
+                        MoneyRow(stringResource(R.string.mobile_pay_req_gross), money(data.gross, fiveHrCurrencyLabel(data.currency)))
                         MoneyRow(stringResource(R.string.mobile_pay_req_deductions),
-                            money(data.deductionsTotal, data.currency))
-                        MoneyRow(stringResource(R.string.mobile_pay_req_net), money(data.net, data.currency))
+                            money(data.deductionsTotal, fiveHrCurrencyLabel(data.currency)))
+                        MoneyRow(stringResource(R.string.mobile_pay_req_net), money(data.net, fiveHrCurrencyLabel(data.currency)))
                     }
                 }
 

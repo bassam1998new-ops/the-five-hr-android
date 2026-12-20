@@ -10,14 +10,28 @@
     <string name="wp2_no_people_match">لا يوجد شخص مطابق.</string>
     <string name="wp2_presence_live">الحضور المباشر مفعّل. الغرفة تُظهر من فيها.</string>
     <string name="wp2_presence_offline">لا أحد يظهر داخل غرفة: المكتب بلا حضور مباشر بعد. الغرفة هنا مكان، وليست ادعاءً عمّن فيها.</string>
-    <string name="wp2_room_capacity">%1$s مقاعد</string>
+    <plurals name="wp2_room_capacity">
+        <item quantity="zero">%1$s مقاعد</item>
+        <item quantity="one">%1$s مقعد</item>
+        <item quantity="two">%1$s مقعدان</item>
+        <item quantity="few">%1$s مقاعد</item>
+        <item quantity="many">%1$s مقعدًا</item>
+        <item quantity="other">%1$s مقعد</item>
+    </plurals>
     <string name="wp2_room_open">غرفة مفتوحة</string>
     <string name="wp2_room_restricted">غرفة مقيّدة</string>
     <string name="wp2_room_people">داخل الغرفة</string>
     <string name="wp2_room_empty">لا أحد داخل الغرفة.</string>
     <string name="wp2_available">متاح</string>
     <string name="wp2_setup">إعداد المكتب</string>
-    <string name="wp2_setup_room_count">%1$s غرف</string>
+    <plurals name="wp2_setup_room_count">
+        <item quantity="zero">%1$s غرف</item>
+        <item quantity="one">%1$s غرفة</item>
+        <item quantity="two">%1$s غرفتان</item>
+        <item quantity="few">%1$s غرف</item>
+        <item quantity="many">%1$s غرفة</item>
+        <item quantity="other">%1$s غرفة</item>
+    </plurals>
     <string name="wp2_setup_published">المخطط منشور.</string>
     <string name="wp2_setup_unpublished">لا يوجد مخطط منشور بعد، لذلك لا مواضع للغرف على الأرضية.</string>
     <string name="wp2_setup_web_note">تخطيط المكتب وإضافة الغرف ونشر المخطط تتم على الويب على المخطط نفسه. هذه الشاشة تُظهر مما يتكوّن المكتب.</string>

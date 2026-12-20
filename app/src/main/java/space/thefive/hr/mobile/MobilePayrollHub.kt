@@ -161,7 +161,8 @@ internal fun payrollCalcLabel(method: String?): Int = when (method) {
 @Composable
 internal fun payrollMonth(period: String): String = payslipMonthLabel(period, fiveHrDateLocale())
 
-/** A missing amount is the dash the web draws, never a nought. */
+/** A missing amount is the dash the web draws, never a nought. The caller passes the currency as
+ *  its reader spells it: [fiveHrCurrencyLabel]. */
 internal fun payrollMoney(value: Double?, currency: String): String =
     if (value == null) "\u2014" else money(value, currency)
 
@@ -304,7 +305,7 @@ internal fun MobilePayrollHome(gateway: PayrollGateway, workplace: String, epoch
                         stringResource(R.string.payroll_lane_kpi_employees) to
                             (data.employees?.toString() ?: stringResource(R.string.payroll_lane_dash)),
                         stringResource(R.string.payroll_lane_kpi_net) to
-                            payrollMoney(data.netThisMonth, data.currency),
+                            payrollMoney(data.netThisMonth, fiveHrCurrencyLabel(data.currency)),
                         stringResource(R.string.payroll_lane_kpi_runs) to
                             (data.paidRunsThisMonth?.toString() ?: stringResource(R.string.payroll_lane_dash))))
 
@@ -334,10 +335,10 @@ internal fun MobilePayrollHome(gateway: PayrollGateway, workplace: String, epoch
                                 Column(Modifier.weight(1f)) {
                                     Text(stringResource(R.string.payroll_lane_total_net),
                                         style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
-                                    Text(payrollMoney(run.net, run.currency), style = FiveHrTheme.textStyles.sectionTitle)
+                                    Text(payrollMoney(run.net, fiveHrCurrencyLabel(run.currency)), style = FiveHrTheme.textStyles.sectionTitle)
                                 }
                                 Column {
-                                    Text(stringResource(R.string.payroll_lane_people_on_run, run.headcount),
+                                    Text(fiveHrQuantityString(R.plurals.payroll_lane_people_on_run, run.headcount, run.headcount),
                                         style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
                                 }
                             }
@@ -376,8 +377,8 @@ internal fun MobilePayrollHome(gateway: PayrollGateway, workplace: String, epoch
                         FiveHrGroupedList(stringResource(R.string.payroll_lane_recent_runs)) {
                             data.recentRuns.take(5).forEach { row ->
                                 FiveHrGroupRow(payrollMonth(row.period),
-                                    subtitle = payrollMoney(row.net, row.currency),
-                                    metadata = stringResource(R.string.payroll_lane_people_on_run, row.headcount),
+                                    subtitle = payrollMoney(row.net, fiveHrCurrencyLabel(row.currency)),
+                                    metadata = fiveHrQuantityString(R.plurals.payroll_lane_people_on_run, row.headcount, row.headcount),
                                     onClick = { onOpenRun(row.id) },
                                     end = { PayrollStatusChip(row.status) },
                                     modifier = Modifier.testTag("payroll-recent-" + row.id))
@@ -452,9 +453,9 @@ internal fun MobilePayrollHistory(gateway: PayrollGateway, workplace: String,
                     FiveHrGroupedList {
                         rows.forEach { run ->
                             FiveHrGroupRow(payrollMonth(run.period),
-                                subtitle = payrollMoney(run.net, run.currency),
+                                subtitle = payrollMoney(run.net, fiveHrCurrencyLabel(run.currency)),
                                 metadata = run.paidAt?.let { stringResource(R.string.payroll_lane_paid_on, shortDate(it.take(10))) }
-                                    ?: stringResource(R.string.payroll_lane_people_on_run, run.headcount),
+                                    ?: fiveHrQuantityString(R.plurals.payroll_lane_people_on_run, run.headcount, run.headcount),
                                 onClick = { onOpenRun(run.id) },
                                 end = { PayrollStatusChip(run.status) },
                                 modifier = Modifier.testTag("payroll-history-" + run.id))

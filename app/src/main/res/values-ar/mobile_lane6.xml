@@ -18,7 +18,14 @@
     <string name="lane6_chat_untitled">محادثة</string>
     <string name="lane6_chat_no_messages">لا توجد رسائل بعد.</string>
     <string name="lane6_chat_hint">الإشارات والملفات تصل إلى نفس الأشخاص على الهاتف كما على الويب.</string>
-    <string name="lane6_chat_channel_hint">%1$d أشخاص في هذه الغرفة</string>
+    <plurals name="lane6_chat_channel_hint">
+        <item quantity="zero">%1$d أشخاص في هذه الغرفة</item>
+        <item quantity="one">%1$d شخص في هذه الغرفة</item>
+        <item quantity="two">%1$d شخصان في هذه الغرفة</item>
+        <item quantity="few">%1$d أشخاص في هذه الغرفة</item>
+        <item quantity="many">%1$d شخصًا في هذه الغرفة</item>
+        <item quantity="other">%1$d شخص في هذه الغرفة</item>
+    </plurals>
     <string name="lane6_chat_members">الأشخاص في هذه المحادثة</string>
     <string name="lane6_chat_mention">أشِر إلى شخص</string>
     <string name="lane6_chat_mentioned_you">أشار إليك</string>
@@ -33,18 +40,32 @@
     <string name="lane6_chat_hint_field">اكتب رسالة</string>
     <string name="lane6_chat_attach">إرفاق ملف</string>
     <string name="lane6_chat_attach_title">إرفاق</string>
-    <string name="lane6_chat_attach_upload">تحميل من هذا الهاتف</string>
-    <string name="lane6_chat_attach_failed">لم يُحمّل الملف. حاول مرة أخرى.</string>
+    <string name="lane6_chat_attach_upload">رفع من هذا الهاتف</string>
+    <string name="lane6_chat_attach_failed">لم يُرفع الملف. حاول مرة أخرى.</string>
     <string name="lane6_chat_attach_too_large">هذا الملف كبير جدًا للإرسال.</string>
     <string name="lane6_chat_attach_denied">لا يمكنك إرفاق ملفات هنا.</string>
     <string name="lane6_chat_attachment">مرفق</string>
-    <string name="lane6_chat_uploading">جارٍ التحميل</string>
+    <string name="lane6_chat_uploading">جارٍ الرفع</string>
     <string name="lane6_chat_remove">إزالة</string>
     <string name="lane6_chat_channels">القنوات</string>
     <string name="lane6_chat_people">الأشخاص</string>
     <string name="lane6_chat_no_channels">لا توجد قنوات بعد.</string>
-    <string name="lane6_chat_private">خاصة، %1$d أشخاص</string>
-    <string name="lane6_chat_open">مفتوحة، %1$d أشخاص</string>
+    <plurals name="lane6_chat_private">
+        <item quantity="zero">خاصة، %1$d أشخاص</item>
+        <item quantity="one">خاصة، %1$d شخص</item>
+        <item quantity="two">خاصة، %1$d شخصان</item>
+        <item quantity="few">خاصة، %1$d أشخاص</item>
+        <item quantity="many">خاصة، %1$d شخصًا</item>
+        <item quantity="other">خاصة، %1$d شخص</item>
+    </plurals>
+    <plurals name="lane6_chat_open">
+        <item quantity="zero">مفتوحة، %1$d أشخاص</item>
+        <item quantity="one">مفتوحة، %1$d شخص</item>
+        <item quantity="two">مفتوحة، %1$d شخصان</item>
+        <item quantity="few">مفتوحة، %1$d أشخاص</item>
+        <item quantity="many">مفتوحة، %1$d شخصًا</item>
+        <item quantity="other">مفتوحة، %1$d شخص</item>
+    </plurals>
     <string name="lane6_chat_new_channel">قناة جديدة</string>
     <string name="lane6_chat_channel_name">اسم القناة</string>
     <string name="lane6_chat_create">إنشاء قناة</string>
@@ -67,11 +88,32 @@
     <string name="lane6_dina_work">ما تفعله دينا</string>
     <string name="lane6_dina_automations">الأتمتة</string>
     <string name="lane6_dina_automations_detail">ما يعمل تلقائيًا ومتى</string>
-    <string name="lane6_dina_automations_attention">%1$d تحتاج مراجعة</string>
+    <plurals name="lane6_dina_automations_attention">
+        <item quantity="zero">لا شيء يحتاج مراجعة.</item>
+        <item quantity="one">%1$d تحتاج مراجعة</item>
+        <item quantity="two">%1$d تحتاجان مراجعة</item>
+        <item quantity="few">%1$d تحتاج مراجعة</item>
+        <item quantity="many">%1$d تحتاج مراجعة</item>
+        <item quantity="other">%1$d تحتاج مراجعة</item>
+    </plurals>
     <string name="lane6_dina_automations_empty">لا توجد أتمتة بعد.</string>
     <string name="lane6_dina_knowledge">معرفة الشركة</string>
-    <string name="lane6_dina_knowledge_detail">%1$d مستندًا تجيب دينا منها</string>
-    <string name="lane6_dina_knowledge_stale">%1$d مستندًا قديم</string>
+    <plurals name="lane6_dina_knowledge_detail">
+        <item quantity="zero">%1$d مستند تجيب دينا منها</item>
+        <item quantity="one">%1$d مستند تجيب دينا منه</item>
+        <item quantity="two">%1$d مستندان تجيب دينا منهما</item>
+        <item quantity="few">%1$d مستندات تجيب دينا منها</item>
+        <item quantity="many">%1$d مستندًا تجيب دينا منها</item>
+        <item quantity="other">%1$d مستند تجيب دينا منها</item>
+    </plurals>
+    <plurals name="lane6_dina_knowledge_stale">
+        <item quantity="zero">%1$d مستندات قديمة</item>
+        <item quantity="one">%1$d مستند قديم</item>
+        <item quantity="two">%1$d مستندان قديمان</item>
+        <item quantity="few">%1$d مستندات قديمة</item>
+        <item quantity="many">%1$d مستندًا قديمًا</item>
+        <item quantity="other">%1$d مستند قديم</item>
+    </plurals>
     <string name="lane6_dina_knowledge_empty">لا يوجد ما تجيب منه دينا بعد.</string>
     <string name="lane6_dina_knowledge_document">مستند</string>
     <string name="lane6_dina_knowledge_owner">من %1$s</string>
@@ -79,7 +121,14 @@
     <string name="lane6_dina_knowledge_status_stale">قديم</string>
     <string name="lane6_dina_knowledge_status_processing">قيد القراءة</string>
     <string name="lane6_dina_files">ملفات دينا</string>
-    <string name="lane6_dina_files_detail">%1$d ملفًا أنشأته أو قرأته</string>
+    <plurals name="lane6_dina_files_detail">
+        <item quantity="zero">%1$d ملفات أنشأتها أو قرأتها</item>
+        <item quantity="one">%1$d ملف أنشأته أو قرأته</item>
+        <item quantity="two">%1$d ملفان أنشأتهما أو قرأتهما</item>
+        <item quantity="few">%1$d ملفات أنشأتها أو قرأتها</item>
+        <item quantity="many">%1$d ملفًا أنشأته أو قرأته</item>
+        <item quantity="other">%1$d ملف أنشأته أو قرأته</item>
+    </plurals>
     <string name="lane6_dina_files_empty">لم تُنشئ دينا ملفًا بعد.</string>
     <string name="lane6_dina_daybook">دفتر اليوم</string>
     <string name="lane6_dina_daybook_detail">ما فعلته دينا بالترتيب</string>
@@ -95,7 +144,14 @@
     <string name="lane6_dina_paused">متوقفة</string>
     <string name="lane6_dina_no_trigger">لا يوجد مُشغّل</string>
     <string name="lane6_dina_last_run">آخر تشغيل %1$s</string>
-    <string name="lane6_dina_runs">%1$d تشغيل</string>
+    <plurals name="lane6_dina_runs">
+        <item quantity="zero">%1$d تشغيل</item>
+        <item quantity="one">%1$d تشغيل</item>
+        <item quantity="two">%1$d تشغيلان</item>
+        <item quantity="few">%1$d تشغيلات</item>
+        <item quantity="many">%1$d تشغيلًا</item>
+        <item quantity="other">%1$d تشغيل</item>
+    </plurals>
     <string name="lane6_dina_refresh">تحديث</string>
     <string name="lane6_dina_pause">إيقاف هذه الأتمتة</string>
     <string name="lane6_dina_resume">تشغيل هذه الأتمتة</string>
@@ -148,7 +204,14 @@
     <string name="lane6_account_two_factor_remove">إيقافه</string>
     <string name="lane6_account_code">رمز من ستة أرقام</string>
     <string name="lane6_account_code_invalid">لم يعمل هذا الرمز. انتظر الرمز التالي وحاول مرة أخرى.</string>
-    <string name="lane6_account_recovery_left">بقيت %1$d رموز استرداد</string>
+    <plurals name="lane6_account_recovery_left">
+        <item quantity="zero">لم يبقَ رمز استرداد.</item>
+        <item quantity="one">بقي %1$d رمز استرداد</item>
+        <item quantity="two">بقي %1$d رمزان استرداد</item>
+        <item quantity="few">بقيت %1$d رموز استرداد</item>
+        <item quantity="many">بقي %1$d رمز استرداد</item>
+        <item quantity="other">بقي %1$d رمز استرداد</item>
+    </plurals>
     <string name="lane6_account_language">اللغة</string>
     <string name="lane6_account_english">الإنجليزية</string>
     <string name="lane6_account_arabic">العربية</string>
@@ -223,4 +286,5 @@
     <string name="lane6_chat_attach_no_body">تم تحميل الملف لكن الهاتف لم يستطع إرفاقه. حاول مرة أخرى.</string>
     <string name="lane6_chat_channel_invalid">لا يمكن استخدام هذا الاسم: إما أنه مستخدم أو لا يحقق الشرط.</string>
     <string name="lane6_chat_attach_from_phone">المرفقات من هذا الهاتف. لا توجد مكتبة مستندات هنا.</string>
+    <string name="lane6_chat_name_hint">حرفان على الأقل. يرى الاسم كل من في الغرفة.</string>
 </resources>

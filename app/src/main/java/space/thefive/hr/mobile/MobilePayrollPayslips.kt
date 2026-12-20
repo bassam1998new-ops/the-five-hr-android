@@ -164,7 +164,7 @@ internal fun MobilePayrollPayslips(gateway: PayrollGateway, workplace: String,
                                 style = FiveHrTheme.textStyles.itemTitle)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 data.runStatus?.let { PayrollStatusChip(it) }
-                                Text(stringResource(R.string.payroll_lane_payslips_count, data.rows.size),
+                                Text(fiveHrQuantityString(R.plurals.payroll_lane_payslips_count, data.rows.size, data.rows.size),
                                     style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
                             }
                             data.runId?.let { id ->
@@ -178,7 +178,7 @@ internal fun MobilePayrollPayslips(gateway: PayrollGateway, workplace: String,
                             FiveHrGroupedList {
                                 data.rows.forEach { row ->
                                     FiveHrGroupRow(row.name,
-                                        subtitle = payrollMoney(row.net, data.currency),
+                                        subtitle = payrollMoney(row.net, fiveHrCurrencyLabel(data.currency)),
                                         metadata = row.emailedAt?.let {
                                             stringResource(R.string.payroll_lane_paid_on, shortDate(it.take(10)))
                                         },

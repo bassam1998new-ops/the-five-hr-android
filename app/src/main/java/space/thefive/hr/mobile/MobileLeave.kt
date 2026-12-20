@@ -347,7 +347,8 @@ internal fun MobileLeave(session: MobileSession, workspace: String,
                         data.items.forEach { item ->
                             val type = item.typeName ?: stringResource(R.string.leave_type)
                             val name = if(data.mine) type else item.employeeName ?: stringResource(R.string.mobile_leave_unknown_employee)
-                            val meta = stringResource(R.string.mobile_leave_days_meta, daysLabel(item.days),
+                            val meta = fiveHrQuantityString(R.plurals.mobile_leave_days_meta,
+                                fiveHrDayQuantity(item.days), daysLabel(item.days),
                                 stringResource(item.statusLabel))
                             FiveHrGroupRow(if(data.mine) rangeLabel(item, dateLocale) + " · " + type else name,
                                 if(data.mine) meta else rangeLabel(item, dateLocale) + " · " + type + " · " + meta,

@@ -8,6 +8,6 @@
     <string name="mobile_notifications_empty">لا توجد إشعارات جديدة.</string>
     <string name="mobile_notifications_loading">جارٍ تحميل الإشعارات&#8230;</string>
     <string name="mobile_notifications_failed">تعذر تحميل الإشعارات.</string>
-    <string name="mobile_notifications_save_failed">لم يتم الحفظ. جرّب تاني.</string>
+    <string name="mobile_notifications_save_failed">لم يتم الحفظ. حاول مرة أخرى.</string>
     <string name="mobile_notifications_open">فتح</string>
 </resources>

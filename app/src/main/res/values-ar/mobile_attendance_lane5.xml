@@ -108,6 +108,17 @@
     <string name="att2_setup_days">أيام العمل</string>
     <string name="att2_setup_no_places">لا يوجد مكان معَد بعد.</string>
     <string name="att2_setup_no_shifts">لا توجد وردية معَدة بعد.</string>
+    <string name="att2_setup_no_checkpoints">هذا المكان بلا نقطة تحقق بعد.</string>
+    <string name="att2_setup_checkpoints">نقاط التحقق</string>
+    <plurals name="att2_setup_checkpoint_count">
+        <item quantity="zero">%1$s نقاط تحقق</item>
+        <item quantity="one">%1$s نقطة تحقق</item>
+        <item quantity="two">%1$s نقطتا تحقق</item>
+        <item quantity="few">%1$s نقاط تحقق</item>
+        <item quantity="many">%1$s نقطة تحقق</item>
+        <item quantity="other">%1$s نقطة تحقق</item>
+    </plurals>
+    <string name="att2_setup_radius">داخل %1$s متر</string>
     <string name="att2_setup_open_map">افتح على الخريطة</string>
     <string name="att2_setup_spot">تحقق الموقع</string>
     <string name="att2_setup_spot_ready">جاهز، من %1$s صور</string>
@@ -117,7 +128,14 @@
     <string name="att2_setup_printed_off">لا يوجد رمز مطبوع مفعّل</string>
     <string name="att2_setup_place_on">مفتوح</string>
     <string name="att2_setup_place_off">مغلق</string>
-    <string name="att2_setup_shift_assigned">%1$s أشخاص</string>
+    <plurals name="att2_setup_shift_assigned">
+        <item quantity="zero">%1$s أشخاص</item>
+        <item quantity="one">%1$s شخص</item>
+        <item quantity="two">%1$s شخصان</item>
+        <item quantity="few">%1$s أشخاص</item>
+        <item quantity="many">%1$s شخصًا</item>
+        <item quantity="other">%1$s شخص</item>
+    </plurals>
     <string name="att2_setup_week">الأسبوع</string>
     <string name="att2_setup_working">عمل</string>
     <string name="att2_setup_off">إجازة</string>
@@ -220,7 +238,7 @@
     <string name="wp2_room_place">عند %1$s، %2$s، %3$s في %4$s</string>
     <string name="wp2_room_place_field">موضعها</string>
     <string name="wp2_room_place_value">الموضع %1$s، %2$s، الحجم %3$s في %4$s</string>
-    <string name="wp2_room_purpose">الغرفة لماذا</string>
+    <string name="wp2_room_purpose">الغرض من الغرفة</string>
     <string name="wp2_room_required">الاسم وعدد المقاعد مطلوبان</string>
     <string name="wp2_room_right">يمين</string>
     <string name="wp2_room_shorter">أقصر</string>

@@ -250,12 +250,13 @@ internal fun MobilePayrollRun(gateway: PayrollGateway, workplace: String, runId:
 
                     FiveCard {
                         PayrollTotalRow(stringResource(R.string.payroll_lane_total_gross),
-                            payrollMoney(data.gross, data.currency))
+                            payrollMoney(data.gross, fiveHrCurrencyLabel(data.currency)))
                         PayrollTotalRow(stringResource(R.string.payroll_lane_total_net),
-                            payrollMoney(data.net, data.currency), emphasized = true)
+                            payrollMoney(data.net, fiveHrCurrencyLabel(data.currency)), emphasized = true)
                         PayrollTotalRow(stringResource(R.string.payroll_lane_total_employer),
-                            payrollMoney(data.employerCost, data.currency))
-                        Text(stringResource(R.string.payroll_lane_people_on_run, data.headcount ?: data.itemCount),
+                            payrollMoney(data.employerCost, fiveHrCurrencyLabel(data.currency)))
+                        Text(fiveHrQuantityString(R.plurals.payroll_lane_people_on_run,
+                            data.headcount ?: data.itemCount, data.headcount ?: data.itemCount),
                             style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
                         data.calculationNote?.let {
                             Text(it, style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
@@ -381,14 +382,15 @@ internal fun MobilePayrollRun(gateway: PayrollGateway, workplace: String, runId:
                         FiveHrGroupedList(stringResource(R.string.payroll_lane_items)) {
                             data.items.take(shownPeople).forEach { item ->
                                 FiveHrGroupRow(item.name,
-                                    subtitle = payrollMoney(item.net, data.currency),
+                                    subtitle = payrollMoney(item.net, fiveHrCurrencyLabel(data.currency)),
                                     end = { FiveHrStatusDot(stringResource(payrollDeliveryLabel(item.delivery)),
                                         payrollDeliveryColour(item.delivery)) },
                                     modifier = Modifier.testTag("payroll-item-" + item.id))
                             }
                         }
                         if (data.items.size > shownPeople) {
-                            Text(stringResource(R.string.payroll_lane_items_more, data.items.size - shownPeople),
+                            Text(fiveHrQuantityString(R.plurals.payroll_lane_items_more,
+                                data.items.size - shownPeople, data.items.size - shownPeople),
                                 style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
                             FiveSecondaryButton(
                                 stringResource(R.string.payroll_lane_items_show, data.items.size - shownPeople),
@@ -596,12 +598,14 @@ private fun PayrollReleaseSheet(
                         }
                     }
                     if (release.emailing.size > 6) {
-                        Text(stringResource(R.string.payroll_lane_items_more, release.emailing.size - 6),
+                        Text(fiveHrQuantityString(R.plurals.payroll_lane_items_more,
+                            release.emailing.size - 6, release.emailing.size - 6),
                             style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
                     }
                 }
                 if (release.missing.isNotEmpty()) {
-                    Text(stringResource(R.string.payroll_lane_release_missing, release.missing.size),
+                    Text(fiveHrQuantityString(R.plurals.payroll_lane_release_missing,
+                        release.missing.size, release.missing.size),
                         style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.attentionInk)
                 }
 

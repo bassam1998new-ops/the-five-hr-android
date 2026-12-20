@@ -19,7 +19,10 @@
     <string name="lane6_chat_untitled">Conversation</string>
     <string name="lane6_chat_no_messages">No messages yet.</string>
     <string name="lane6_chat_hint">Mentions and files reach the same people on the phone as on the web.</string>
-    <string name="lane6_chat_channel_hint">%1$d people in this room</string>
+    <plurals name="lane6_chat_channel_hint">
+        <item quantity="one">%1$d person in this room</item>
+        <item quantity="other">%1$d people in this room</item>
+    </plurals>
     <string name="lane6_chat_members">People in this conversation</string>
     <string name="lane6_chat_mention">Mention someone</string>
     <string name="lane6_chat_mentioned_you">Mentioned you</string>
@@ -44,8 +47,14 @@
     <string name="lane6_chat_channels">Channels</string>
     <string name="lane6_chat_people">People</string>
     <string name="lane6_chat_no_channels">No channels yet.</string>
-    <string name="lane6_chat_private">Private, %1$d people</string>
-    <string name="lane6_chat_open">Open, %1$d people</string>
+    <plurals name="lane6_chat_private">
+        <item quantity="one">Private, %1$d person</item>
+        <item quantity="other">Private, %1$d people</item>
+    </plurals>
+    <plurals name="lane6_chat_open">
+        <item quantity="one">Open, %1$d person</item>
+        <item quantity="other">Open, %1$d people</item>
+    </plurals>
     <string name="lane6_chat_new_channel">New channel</string>
     <string name="lane6_chat_channel_name">Channel name</string>
     <string name="lane6_chat_create">Create channel</string>
@@ -69,11 +78,20 @@
     <string name="lane6_dina_work">What Dina does</string>
     <string name="lane6_dina_automations">Automations</string>
     <string name="lane6_dina_automations_detail">What runs on its own, and when</string>
-    <string name="lane6_dina_automations_attention">%1$d need a look</string>
+    <plurals name="lane6_dina_automations_attention">
+        <item quantity="one">%1$d needs a look</item>
+        <item quantity="other">%1$d need a look</item>
+    </plurals>
     <string name="lane6_dina_automations_empty">No automations yet.</string>
     <string name="lane6_dina_knowledge">Company knowledge</string>
-    <string name="lane6_dina_knowledge_detail">%1$d documents Dina answers from</string>
-    <string name="lane6_dina_knowledge_stale">%1$d documents are out of date</string>
+    <plurals name="lane6_dina_knowledge_detail">
+        <item quantity="one">%1$d document Dina answers from</item>
+        <item quantity="other">%1$d documents Dina answers from</item>
+    </plurals>
+    <plurals name="lane6_dina_knowledge_stale">
+        <item quantity="one">%1$d document is out of date</item>
+        <item quantity="other">%1$d documents are out of date</item>
+    </plurals>
     <string name="lane6_dina_knowledge_empty">Nothing for Dina to answer from yet.</string>
     <string name="lane6_dina_knowledge_document">Document</string>
     <string name="lane6_dina_knowledge_owner">From %1$s</string>
@@ -81,7 +99,10 @@
     <string name="lane6_dina_knowledge_status_stale">Out of date</string>
     <string name="lane6_dina_knowledge_status_processing">Reading</string>
     <string name="lane6_dina_files">Dina files</string>
-    <string name="lane6_dina_files_detail">%1$d files she made or read</string>
+    <plurals name="lane6_dina_files_detail">
+        <item quantity="one">%1$d file she made or read</item>
+        <item quantity="other">%1$d files she made or read</item>
+    </plurals>
     <string name="lane6_dina_files_empty">Dina has not made a file yet.</string>
     <string name="lane6_dina_daybook">Daybook</string>
     <string name="lane6_dina_daybook_detail">What Dina did, in order</string>
@@ -97,7 +118,10 @@
     <string name="lane6_dina_paused">Paused</string>
     <string name="lane6_dina_no_trigger">No trigger set</string>
     <string name="lane6_dina_last_run">Last run %1$s</string>
-    <string name="lane6_dina_runs">%1$d runs</string>
+    <plurals name="lane6_dina_runs">
+        <item quantity="one">%1$d run</item>
+        <item quantity="other">%1$d runs</item>
+    </plurals>
     <string name="lane6_dina_refresh">Refresh</string>
     <string name="lane6_dina_pause">Pause this automation</string>
     <string name="lane6_dina_resume">Start this automation</string>
@@ -152,7 +176,10 @@
     <string name="lane6_account_two_factor_remove">Turn it off</string>
     <string name="lane6_account_code">Six-digit code</string>
     <string name="lane6_account_code_invalid">That code did not work. Wait for the next one and try again.</string>
-    <string name="lane6_account_recovery_left">%1$d recovery codes left</string>
+    <plurals name="lane6_account_recovery_left">
+        <item quantity="one">%1$d recovery code left</item>
+        <item quantity="other">%1$d recovery codes left</item>
+    </plurals>
     <string name="lane6_account_language">Language</string>
     <string name="lane6_account_english">English</string>
     <string name="lane6_account_arabic">Arabic</string>
@@ -228,4 +255,5 @@
     <string name="lane6_chat_attach_no_body">The file uploaded but the phone could not attach it. Try again.</string>
     <string name="lane6_chat_channel_invalid">That name cannot be used: it is either taken or it does not meet the rule.</string>
     <string name="lane6_chat_attach_from_phone">Attachments come from this phone. There is no document library here.</string>
+    <string name="lane6_chat_name_hint">At least 2 letters. Everyone in the room sees the name.</string>
 </resources>

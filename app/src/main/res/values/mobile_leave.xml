@@ -8,6 +8,9 @@
     <string name="mobile_leave_unknown">Status unavailable</string>
     <string name="mobile_leave_unknown_employee">Employee name unavailable</string>
     <string name="mobile_leave_used_total">Used / total, this year</string>
-    <string name="mobile_leave_days_meta">%1$s days · %2$s</string>
+    <plurals name="mobile_leave_days_meta">
+        <item quantity="one">%1$s day · %2$s</item>
+        <item quantity="other">%1$s days · %2$s</item>
+    </plurals>
     <string name="mobile_leave_history">Request history</string>
 </resources>

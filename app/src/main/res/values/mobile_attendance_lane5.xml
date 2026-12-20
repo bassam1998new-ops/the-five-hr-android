@@ -108,6 +108,13 @@
     <string name="att2_setup_days">Working days</string>
     <string name="att2_setup_no_places">No place is set up yet.</string>
     <string name="att2_setup_no_shifts">No shift is set up yet.</string>
+    <string name="att2_setup_no_checkpoints">This place has no checkpoint yet.</string>
+    <string name="att2_setup_checkpoints">Checkpoints</string>
+    <plurals name="att2_setup_checkpoint_count">
+        <item quantity="one">%1$s checkpoint</item>
+        <item quantity="other">%1$s checkpoints</item>
+    </plurals>
+    <string name="att2_setup_radius">Within %1$s m</string>
     <string name="att2_setup_open_map">Open on the map</string>
     <string name="att2_setup_spot">Spot check</string>
     <string name="att2_setup_spot_ready">Ready, from %1$s photos</string>
@@ -117,7 +124,10 @@
     <string name="att2_setup_printed_off">No printed code is active</string>
     <string name="att2_setup_place_on">Open</string>
     <string name="att2_setup_place_off">Closed</string>
-    <string name="att2_setup_shift_assigned">%1$s people</string>
+    <plurals name="att2_setup_shift_assigned">
+        <item quantity="one">%1$s person</item>
+        <item quantity="other">%1$s people</item>
+    </plurals>
     <string name="att2_setup_week">The week</string>
     <string name="att2_setup_working">Working</string>
     <string name="att2_setup_off">Off</string>

@@ -10,4 +10,7 @@
     <string name="nav_account">Account</string>
     <string name="mobile_requests_row">Requests</string>
     <string name="mobile_requests_row_section">Leave, attendance and payroll asks in one place</string>
+    <string name="nav_approvals_short">Approvals</string>
+    <string name="nav_documents_short">Docs</string>
+    <string name="nav_people_short">People</string>
 </resources>

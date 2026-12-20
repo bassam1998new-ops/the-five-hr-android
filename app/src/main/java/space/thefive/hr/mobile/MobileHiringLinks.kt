@@ -70,7 +70,7 @@ internal fun HiringLinksTab(gateway: HiringGateway, workplace: String, toast: Sn
                             subtitle = listOfNotNull(link.roleTitle.takeIf { it.isNotBlank() },
                                 link.channel.takeIf { it.isNotBlank() })
                                 .joinToString(" · "),
-                            metadata = stringResource(R.string.mobile_hiring_links_applicants, link.applications),
+                            metadata = fiveHrQuantityString(R.plurals.mobile_hiring_links_applicants, link.applications, link.applications),
                             end = { Text(stringResource(linkStateLabel(link.effective)),
                                 style = FiveHrTheme.textStyles.smallBold,
                                 color = if (link.live) FiveHrTheme.colors.done else FiveHrTheme.colors.textQuiet) },
@@ -148,7 +148,7 @@ private fun HiringLinkSheet(link: HiringLinkRow, gateway: HiringGateway, toast: 
             if (link.channel.isNotBlank()) {
                 FiveHrGroupRow(stringResource(R.string.mobile_hiring_links_channel), link.channel)
             }
-            FiveHrGroupRow(stringResource(R.string.mobile_hiring_links_applicants, link.applications))
+            FiveHrGroupRow(fiveHrQuantityString(R.plurals.mobile_hiring_links_applicants, link.applications, link.applications))
             FiveHrGroupRow(stringResource(R.string.mobile_hiring_links_state),
                 stringResource(linkStateLabel(link.effective)))
         }

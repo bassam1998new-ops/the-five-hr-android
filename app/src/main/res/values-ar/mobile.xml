@@ -20,4 +20,5 @@
     <string name="mobile_people_search">ابحث عن شخص</string>
     <string name="mobile_people_search_hint">اكتب اسماً أو إدارة أو فرعاً</string>
     <string name="mobile_people_search_none">لا أحد يطابق هذا البحث.</string>
+    <string name="mobile_currency_egp">ج.م</string>
 </resources>
