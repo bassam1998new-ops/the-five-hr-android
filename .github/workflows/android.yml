@@ -58,19 +58,21 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
           # The emulator action runs this script one LINE at a time through `sh -c`, so the
-          # whole walk has to be a single line. One Gradle call runs every screen in the
-          # class, so a failing assertion fails the job instead of being swallowed by a
-          # backgrounded run. Each screen writes its own PNG, and the runner pulls those
-          # with run-as; no timed screencap loop, which is what used to race the test.
+          # whole walk has to be a single line. `connectedDebugAndroidTest` uninstalls the app
+          # when it finishes, which is why run-as found no package and the shots were empty;
+          # installing both APKs and running `am instrument` keeps the app in place so its
+          # files can be pulled. A failing assertion fails the job instead of hiding behind
+          # a backgrounded run.
           script: >-
             set -e;
+            ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest -PfivehrLocalPreview=true;
+            adb -s emulator-5554 install -r -t app/build/outputs/apk/debug/app-debug.apk;
+            adb -s emulator-5554 install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk;
+            adb -s emulator-5554 shell am instrument -w -e class space.thefive.hr.ui.mobile.MobileWalkthroughTest -e uiLocale=${{ matrix.locale }} space.thefive.hr.test/androidx.test.runner.AndroidJUnitRunner > /tmp/instrument-${{ matrix.locale }}.txt 2>&1;
+            cat /tmp/instrument-${{ matrix.locale }}.txt;
+            ! grep -q "FAILURES" /tmp/instrument-${{ matrix.locale }}.txt;
             mkdir -p shots-${{ matrix.locale }};
-            ./gradlew --no-daemon connectedDebugAndroidTest -PfivehrLocalPreview=true
-            "-Pandroid.testInstrumentationRunnerArguments.uiLocale=${{ matrix.locale }}"
-            "-Pandroid.testInstrumentationRunnerArguments.class=space.thefive.hr.ui.mobile.MobileWalkthroughTest";
-            for f in $(adb -s emulator-5554 shell run-as space.thefive.hr ls files/screens | tr -d '\r'); do
-            adb -s emulator-5554 exec-out run-as space.thefive.hr cat "files/screens/$f" > "shots-${{ matrix.locale }}/${{ matrix.locale }}-$f";
-            done;
+            for f in $(adb -s emulator-5554 shell run-as space.thefive.hr ls files/screens | tr -d '\r'); do adb -s emulator-5554 exec-out run-as space.thefive.hr cat "files/screens/$f" > "shots-${{ matrix.locale }}/${{ matrix.locale }}-$f"; done;
             ls -l shots-${{ matrix.locale }}
       - name: Upload screenshots
         if: always()
