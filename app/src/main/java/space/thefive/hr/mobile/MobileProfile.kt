@@ -152,7 +152,7 @@ internal fun MobileProfile(session: MobileSession, workplace: String, userId: St
                 }
                 Text(stringResource(R.string.mobile_profile_ask_hr), style = FiveHrTheme.textStyles.small,
                     color = FiveHrTheme.colors.textQuiet)
-                FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ }, tinted = true)
+                RefreshAccessLink { attempt++ }
             }
         }
     }

@@ -218,7 +218,7 @@ private fun HiringPipelineTab(gateway: HiringGateway, workplace: String, toast: 
                     }
                 }
             }
-            FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
+            RefreshAccessLink { attempt++ }
         }
     }
 

@@ -67,7 +67,7 @@ internal fun MobileCheckinHelpScreen(api: AttendanceApi, workplace: String, onBa
             }
             if (unreadable) {
                 FiveHrMessage(stringResource(R.string.att2_help_requests_unreadable), MessageTone.Attention)
-                FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
+                RefreshAccessLink { attempt++ }
             } else {
                 val open = requests?.open ?: emptyList()
                 if (open.isNotEmpty()) {

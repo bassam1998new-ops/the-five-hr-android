@@ -234,7 +234,7 @@ internal fun MobileAttendance(session: MobileSession, workplace: String, userId:
                 FiveSecondaryButton(stringResource(R.string.att2_requests_title), onRequests)
                 if (canManage) FiveSecondaryButton(stringResource(R.string.att2_verify_title), onVerify)
                 FiveSecondaryButton(stringResource(R.string.att2_help_title), onHelp)
-                FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
+                RefreshAccessLink { attempt++ }
             }
         }
     }

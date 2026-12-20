@@ -102,7 +102,7 @@ internal fun AttendanceVerifyScreen(api: AttendanceApi, workplace: String, onBac
                     }, modifier = Modifier.fillMaxWidth(), enabled = rows.firstOrNull()?.date != null,
                         disabledReason = stringResource(R.string.att2_verify_open_day_hint))
                 }
-                FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
+                RefreshAccessLink { attempt++ }
             }
         }
     }

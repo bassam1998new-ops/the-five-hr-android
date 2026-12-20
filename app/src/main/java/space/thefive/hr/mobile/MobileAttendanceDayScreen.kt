@@ -154,7 +154,7 @@ internal fun AttendanceDayScreen(api: AttendanceApi, workplace: String, date: St
                     FivePrimaryButton(stringResource(R.string.att2_ask_correction), { onAskCorrection(day) },
                         modifier = Modifier.fillMaxWidth())
                 }
-                FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
+                RefreshAccessLink { attempt++ }
             }
         }
     }

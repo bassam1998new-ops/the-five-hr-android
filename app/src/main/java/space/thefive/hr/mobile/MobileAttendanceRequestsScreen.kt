@@ -103,7 +103,7 @@ internal fun AttendanceRequestsScreen(api: AttendanceApi, workplace: String, ope
                 }
                 FivePrimaryButton(stringResource(R.string.att2_ask_correction), { formFor = openOn ?: "" },
                     modifier = Modifier.fillMaxWidth())
-                FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
+                RefreshAccessLink { attempt++ }
             }
         }
     }

@@ -89,7 +89,7 @@ internal fun HiringRolesTab(gateway: HiringGateway, workplace: String, toast: Sn
                     FivePrimaryButton(stringResource(R.string.mobile_hiring_roles_new), onNew)
                 }
             }
-            FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { refresh++ })
+            RefreshAccessLink { refresh++ }
         }
     }
 

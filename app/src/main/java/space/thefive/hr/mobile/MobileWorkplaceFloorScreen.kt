@@ -98,7 +98,7 @@ internal fun MobileWorkplaceFloorScreen(api: WorkplaceApi, workplace: String, on
                     FiveHrMessage(stringResource(if (current.presenceLive) R.string.wp2_presence_live
                         else R.string.wp2_presence_offline))
                 }
-                FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
+                RefreshAccessLink { attempt++ }
             }
         }
     }

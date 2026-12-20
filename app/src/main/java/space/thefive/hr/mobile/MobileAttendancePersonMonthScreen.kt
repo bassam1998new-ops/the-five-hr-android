@@ -159,7 +159,7 @@ internal fun AttendancePersonMonthScreen(api: AttendanceApi, workplace: String, 
                             }
                         }
                     }
-                    FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
+                    RefreshAccessLink { attempt++ }
                 }
             }
         }

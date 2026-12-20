@@ -137,7 +137,7 @@ internal fun MobileWorkplaceSetupScreen(api: WorkplaceApi, workplace: String, on
                     Text(stringResource(R.string.wp2_layout_publish_hint), style = FiveHrTheme.textStyles.small,
                         color = FiveHrTheme.colors.textQuiet)
                 }
-                FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
+                RefreshAccessLink { attempt++ }
             }
         }
     }

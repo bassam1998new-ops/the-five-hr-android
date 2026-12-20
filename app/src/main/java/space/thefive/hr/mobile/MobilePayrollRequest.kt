@@ -225,7 +225,7 @@ internal fun MobilePayrollRequest(session: MobileSession, workspace: String, id:
                     Text(stringResource(R.string.mobile_pay_req_no_reply),
                         style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
                 }
-                FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
+                RefreshAccessLink { attempt++ }
             }
         }
     }

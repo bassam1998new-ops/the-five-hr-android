@@ -189,7 +189,7 @@ internal fun MobileRequestsQueue(session: MobileSession, workspace: String, user
                     Text(stringResource(R.string.mobile_req_more), style = FiveHrTheme.textStyles.small,
                         color = FiveHrTheme.colors.textQuiet)
                 }
-                FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
+                RefreshAccessLink { attempt++ }
             }
         }
     }

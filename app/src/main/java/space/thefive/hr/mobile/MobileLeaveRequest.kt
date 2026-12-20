@@ -309,7 +309,7 @@ internal fun MobileLeaveRequest(session: MobileSession, workspace: String, id: S
                         }
                     }
                 }
-                FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
+                RefreshAccessLink { attempt++ }
             }
         }
     }

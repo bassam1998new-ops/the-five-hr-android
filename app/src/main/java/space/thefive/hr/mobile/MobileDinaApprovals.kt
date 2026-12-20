@@ -124,7 +124,7 @@ internal fun MobileDinaApprovals(session: MobileSession, workspace: String, user
                 }
                 Text(stringResource(R.string.mobile_approval_limit), style = FiveHrTheme.textStyles.small,
                     color = FiveHrTheme.colors.textQuiet)
-                FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
+                RefreshAccessLink { attempt++ }
             }
         }
     }
@@ -294,7 +294,7 @@ internal fun MobileDinaApproval(session: MobileSession, workspace: String, userI
                         }
                     }
                 }
-                FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
+                RefreshAccessLink { attempt++ }
             }
         }
     }

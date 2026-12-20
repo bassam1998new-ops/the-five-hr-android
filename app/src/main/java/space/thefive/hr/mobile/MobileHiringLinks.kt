@@ -89,7 +89,7 @@ internal fun HiringLinksTab(gateway: HiringGateway, workplace: String, toast: Sn
         FiveHrGroupedList(stringResource(R.string.mobile_hiring_import_title)) {
             HiringImportSection(gateway, toast, onSessionRejected)
         }
-        FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
+        RefreshAccessLink { attempt++ }
     }
 
     val link = open
