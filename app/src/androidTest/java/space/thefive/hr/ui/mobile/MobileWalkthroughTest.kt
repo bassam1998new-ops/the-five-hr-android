@@ -56,7 +56,7 @@ class MobileWalkthroughTest {
     }
 
     /** Home's one read, so the walk shows the dashboard and not a failure card. */
-    private fun homeData() = JSONObject().put("orgId", org)
+    private fun homeData(): String = JSONObject().put("orgId", org)
         .put("today", JSONObject().put("status", "checked_in").put("checkedInAt", "09:02")
             .put("checkedOutAt", JSONObject.NULL))
         .put("leaveBalance", JSONObject().put("name", "Annual").put("remaining", 12).put("allowance", 21))
@@ -66,7 +66,7 @@ class MobileWalkthroughTest {
         .put("requests", JSONObject().put("pending", 2))
         .put("recent", JSONArray().put(JSONObject().put("id", "r1")
             .put("title", "Payslip ready").put("body", "November is paid").put("tone", "done")
-            .put("createdAt", "2026-11-30T09:00:00Z").put("read", false)))
+            .put("createdAt", "2026-11-30T09:00:00Z").put("read", false))).toString()
 
     private fun me() = JSONObject().put("orgId", org).put("workplace", org)
         .put("email", "fixture@example.invalid").put("company", "Fixture company")
