@@ -52,11 +52,10 @@ internal class Lane6Api(
     val transport: Lane6Transport,
     val workplace: String,
     val userId: String,
-    val role: String,
 ) {
-    /** Owners and admins run the company; HR runs people, chat and Dina; everyone reads chat. */
-    val isAdmin: Boolean get() = role == "owner" || role == "admin"
-    val isPeopleManager: Boolean get() = isAdmin || role == "hr"
+    // No role names here on purpose: the web decides from capabilities and grants, so these
+    // screens ask the server - each payload carries its own canManage or canWrite - instead of
+    // reading a role label and guessing what it is allowed to do.
 
     suspend fun read(path: String): MobileHttpResult = transport.read(path)
 
@@ -268,12 +267,12 @@ internal fun lane6Stamp(value: String?): String? {
  * Binds the lane's seam to the app's session. The session owns the token, the refresh and the
  * workplace header; these screens only name a path.
  */
-internal fun lane6Api(session: MobileSession, workplace: String, userId: String, role: String): Lane6Api =
+internal fun lane6Api(session: MobileSession, workplace: String, userId: String): Lane6Api =
     Lane6Api(object : Lane6Transport {
         override suspend fun read(path: String): MobileHttpResult = session.call(path)
         override suspend fun write(path: String, body: String, idempotencyKey: String?): MobileHttpResult =
             session.call(path, "POST", lane6RequestBody(body, idempotencyKey))
-    }, workplace, userId, role)
+    }, workplace, userId)
 
 /**
  * Every lane-6 write carries its key inside the body, the way the leave and Dina writes do: the
