@@ -13,9 +13,6 @@ internal data class FloorRoom(val id: String, val name: String, val description:
 internal data class FloorPerson(val employeeId: String, val name: String, val roomId: String?,
     val available: Boolean, val position: String?)
 
-internal data class OfficeRecording(val id: String, val title: String, val room: String?, val at: String?,
-    val url: String?)
-
 /**
  * The office, as far as a phone can honestly draw it.
  *
@@ -26,8 +23,7 @@ internal data class OfficeRecording(val id: String, val title: String, val room:
  */
 internal data class OfficeFloor(val visible: Boolean, val reason: String?, val canSetup: Boolean,
     val spaceName: String?, val floorWidth: Int, val floorHeight: Int, val hasLayout: Boolean,
-    val rooms: List<FloorRoom>, val directory: List<FloorPerson>, val presenceLive: Boolean,
-    val recordings: List<OfficeRecording>) {
+    val rooms: List<FloorRoom>, val directory: List<FloorPerson>, val presenceLive: Boolean) {
     val occupants: Map<String, List<String>>
         get() = rooms.associate { room -> room.id to room.occupants }
 
@@ -75,20 +71,11 @@ internal data class OfficeFloor(val visible: Boolean, val reason: String?, val c
             val directory = root.optJSONArray("directory")?.let { rows ->
                 (0 until rows.length()).mapNotNull { rows.optJSONObject(it)?.let { r -> person(r) } }
             } ?: emptyList()
-            val recordings = root.optJSONArray("recordings")?.let { rows ->
-                (0 until rows.length()).mapNotNull { rows.optJSONObject(it)?.let { r ->
-                    val id = r.optString("id")
-                    val title = r.optString("title").ifBlank { r.optString("name") }
-                    if (id.isBlank() || title.isBlank()) null
-                    else OfficeRecording(id, title, r.optString("room").ifBlank { null },
-                        r.optString("at").ifBlank { null }, r.optString("url").ifBlank { null })
-                } }
-            } ?: emptyList()
             val hasLayout = rooms.isNotEmpty() && rooms.all { it.width > 0 && it.height > 0 }
             return OfficeFloor(root.optBoolean("visible", false), root.optString("reason").ifBlank { null },
                 root.optBoolean("canSetup", false), space,
                 floor?.optInt("width", 0) ?: 0, floor?.optInt("height", 0) ?: 0, hasLayout,
-                rooms, directory.ifEmpty { people }, live, recordings)
+                rooms, directory.ifEmpty { people }, live)
         }
     }
 }

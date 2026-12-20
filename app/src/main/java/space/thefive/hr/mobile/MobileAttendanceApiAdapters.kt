@@ -87,7 +87,4 @@ internal class SessionWorkplaceApi(private val session: MobileSession) : Workpla
 
     override suspend fun publishLayout(body: String) =
         session.call("/api/mobile/v1/workplace/layout", "POST", body)
-
-    override suspend fun recordings(roomId: String?) =
-        session.call("/api/mobile/v1/workplace/recordings" + (roomId?.let { "?roomId=" + segment(it) } ?: ""))
 }
