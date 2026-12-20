@@ -18,7 +18,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.text.TextAutoSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -34,11 +33,19 @@ fun FiveHrNumberTiles(tiles: List<Pair<String,String>>) {
                 group.forEach { (label,value) ->
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                         Text(label,style=FiveHrTheme.textStyles.small,color=FiveHrTheme.colors.textQuiet)
-                        // A figure is never broken across lines: a two-column tile on a narrow
-                        // phone can be too tight for "17,000.00 EGP", so the number steps down in
-                        // size until it fits on one line instead of wrapping inside itself.
-                        Text(value,style=FiveHrTheme.textStyles.metricNumber,maxLines=1,softWrap=false,
-                            autoSize=TextAutoSize.StepBased(minFontSize=14.sp,maxFontSize=26.sp,stepSize=1.sp))
+                        // A figure is never broken across lines. A two-column tile on a narrow
+                        // phone is too tight for "17,000.00 EGP" at the full size, so the number
+                        // steps down until it fits on one line instead of wrapping inside itself.
+                        BoxWithConstraints(Modifier.fillMaxWidth()) {
+                            val room = maxWidth.value
+                            val size = remember(value, room) {
+                                var step = 26
+                                while (step > 12 && value.length * (step * 0.62f) > room) step -= 2
+                                step
+                            }
+                            Text(value,style=FiveHrTheme.textStyles.metricNumber.copy(
+                                fontSize=size.sp,lineHeight=(size+4).sp),maxLines=1,softWrap=false)
+                        }
                     }
                 }
             }
