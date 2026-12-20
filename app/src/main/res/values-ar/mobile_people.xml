@@ -22,4 +22,5 @@
     <string name="mobile_people_attendance_not_applicable">لا ينطبق</string>
     <string name="mobile_people_attendance_configuration_needed">يحتاج إعداد</string>
     <string name="mobile_people_attendance_future">قادم</string>
+    <string name="mobile_people_payment_elsewhere">بيانات الراتب تُعدَّل من مسير الرواتب، وليس من هنا.</string>
 </resources>
