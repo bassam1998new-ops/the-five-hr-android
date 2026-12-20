@@ -11,14 +11,19 @@ internal data class VerifiedHome(val userId: String, val email: String, val work
             val json = JSONObject(body)
             val user = json.getJSONObject("user")
             val id = json.getString("orgId")
+            // A person can belong to more than one workspace, and the route says which one this
+            // session is for. Take that one; fall back to the first only if the route did not name
+            // it. Refusing here used to end the session over a legitimate membership.
             val workspaces = json.getJSONArray("workspaces")
-            require(workspaces.length() == 1 && workspaces.getJSONObject(0).getString("id") == id)
+            require(workspaces.length() > 0)
+            val entries = (0 until workspaces.length()).mapNotNull { workspaces.optJSONObject(it) }
+            val current = entries.firstOrNull { it.optString("id") == id } ?: entries.first()
             val caps = json.getJSONObject("capabilities")
             val aal = json.getString("aal")
             require(aal == "aal1" || aal == "aal2")
             val role = json.getString("role")
             return VerifiedHome(user.getString("id"), user.optString("email", ""),
-                id, workspaces.getJSONObject(0).getString("name"), role, aal,
+                id, current.optString("name"), role, aal,
                 caps.keys().asSequence().associateWith { caps.opt(it) == true })
         }
     }

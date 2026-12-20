@@ -110,8 +110,10 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
             mfaNeeded = true
             message = 0
         } else {
-            // A valid Auth token is not enough to admit a user to the app.
-            active.signOut()
+            // Only a real authentication rejection ends the session. A 5xx, a 429 or a route that
+            // is not there yet says nothing about the token, and signing out for it costs the
+            // person their password on the next launch.
+            if (response.status == 401) active.signOut()
             home = null
             message = when(response.status) {
                 403 -> R.string.mobile_access_denied
@@ -128,7 +130,8 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                 if (withContext(Dispatchers.IO) { session.restore() }) load(session)
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {
-                withContext(Dispatchers.IO) { session.signOut() }
+                // Offline, or one timeout on the way in. The saved refresh token stays: losing the
+                // password to a bad signal is worse than showing the sign-in screen again.
                 message = R.string.mobile_unavailable
             } finally { busy = false }
         }
@@ -142,13 +145,16 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         showAccountSettings = false
         showNotifications = false
         showDina = false; showTeams = false; showWorkplace = false; showHiring = false; showPayrollHr = false
+        val previous = home
         home = null
         busy = true
         scope.launch {
             try { load(checkNotNull(session)) }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) {
-                withContext(Dispatchers.IO) { session?.signOut() }
+                // Put the person back where they were and say the refresh failed. A transient
+                // failure is not a reason to throw away a working session.
+                home = previous
                 message = R.string.mobile_unavailable
             } finally { busy = false }
         }
