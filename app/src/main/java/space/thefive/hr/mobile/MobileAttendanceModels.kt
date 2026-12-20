@@ -285,9 +285,20 @@ internal data class AttendanceShifts(val shifts: List<AttendanceShift>) {
 
 internal val attendanceWeekdays = setOf("sun", "mon", "tue", "wed", "thu", "fri", "sat")
 
-/** The company's working days: the week, and the days that are not what the week says. */
-internal data class AttendanceWorkingDays(val week: Map<String, Boolean>,
-    val exceptions: List<AttendanceWorkingDayException>) {
+/** The three answers a day of the week may carry, in the web's own words. A day that inherits the
+ * pattern is not a day off: mapping it to one would tell somebody a working day is a rest day. */
+internal val attendanceWeekStates = setOf("working", "off", "inherits")
+
+/** The states the web's computed seven-day view reports. */
+internal val attendancePreviewStates = setOf("working", "off", "on_leave", "not_started", "ended")
+
+/**
+ * The company's working days, in the web's own shape: three states per day of the week, and the
+ * seven-day view the web computes (each date with its own state and, where the server gives them,
+ * the counts). The web stores no list of exception days, so the phone does not carry one either.
+ */
+internal data class AttendanceWorkingDays(val week: Map<String, String>,
+    val preview: List<AttendanceWorkingDay>) {
     companion object {
         fun parse(body: String, workplace: String): AttendanceWorkingDays {
             val json = JSONObject(body)
@@ -297,18 +308,30 @@ internal data class AttendanceWorkingDays(val week: Map<String, Boolean>,
             val names = week.names()
             val keys = if (names == null) emptySet() else (0 until names.length()).map { names.getString(it) }.toSet()
             require(keys == attendanceWeekdays) { "week_incomplete" }
-            val days = attendanceWeekdays.associateWith { week.optBoolean(it, false) }
-            val rows = json.array("exceptions")
-            val exceptions = (0 until rows.length()).map { index ->
+            val days = attendanceWeekdays.associateWith { day ->
+                week.getString(day).also { require(it in attendanceWeekStates) { "week_state_invalid" } }
+            }
+            val rows = json.array("preview")
+            require(rows.length() <= 7) { "preview_too_long" }
+            val preview = (0 until rows.length()).map { index ->
                 val row = rows.getJSONObject(index)
                 val date = row.getString("date")
-                require(attendanceDayPattern.matches(date)) { "exception_date_invalid" }
-                AttendanceWorkingDayException(date, row.getBoolean("working"), row.textOrNull("note"))
+                require(attendanceDayPattern.matches(date)) { "preview_date_invalid" }
+                val state = row.getString("state")
+                require(state in attendancePreviewStates) { "preview_state_invalid" }
+                fun count(key: String): Int? =
+                    if (!row.has(key) || row.isNull(key)) null else row.getInt(key).also { require(it >= 0) }
+                AttendanceWorkingDay(date, state, count("working"), count("off"), count("onLeave"),
+                    count("notStarted"), count("ended"))
             }
-            return AttendanceWorkingDays(days, exceptions.sortedBy { it.date })
+            return AttendanceWorkingDays(days, preview)
         }
     }
 }
+
+/** One date of the seven-day view: its state, and the counts when the server sends them. */
+internal data class AttendanceWorkingDay(val date: String, val state: String, val working: Int?,
+    val off: Int?, val onLeave: Int?, val notStarted: Int?, val ended: Int?)
 
 internal data class AttendanceWorkingDayException(val date: String, val working: Boolean, val note: String?)
 

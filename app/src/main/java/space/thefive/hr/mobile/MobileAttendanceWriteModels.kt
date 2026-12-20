@@ -59,9 +59,10 @@ internal data class PrintedQr(val code: String, val active: Boolean, val imageUr
     }
 }
 
-/** The working week, as the editor sends it: seven answers and nothing else. */
-internal fun weekBody(week: Map<String, Boolean>): String {
+/** The working week, as the editor sends it: seven answers, each one of the three states. */
+internal fun weekBody(week: Map<String, String>): String {
     require(week.keys == attendanceWeekdays) { "week_incomplete" }
+    require(week.values.all { it in attendanceWeekStates }) { "week_state_invalid" }
     return JSONObject().apply {
         put("week", JSONObject().apply { attendanceWeekdays.forEach { put(it, week.getValue(it)) } })
     }.toString()
@@ -77,7 +78,7 @@ internal fun exceptionBody(date: String, working: Boolean, note: String): String
     }.toString()
 }
 
-internal data class WeekSaved(val week: Map<String, Boolean>) {
+internal data class WeekSaved(val week: Map<String, String>) {
     companion object {
         fun parse(body: String, workplace: String): WeekSaved {
             val json = JSONObject(body)
@@ -86,7 +87,9 @@ internal data class WeekSaved(val week: Map<String, Boolean>) {
             val names = week.names() ?: JSONArray()
             val keys = (0 until names.length()).map { names.getString(it) }.toSet()
             require(keys == attendanceWeekdays) { "week_incomplete" }
-            return WeekSaved(attendanceWeekdays.associateWith { week.optBoolean(it, false) })
+            return WeekSaved(attendanceWeekdays.associateWith { day ->
+                week.getString(day).also { require(it in attendanceWeekStates) { "week_state_invalid" } }
+            })
         }
     }
 }

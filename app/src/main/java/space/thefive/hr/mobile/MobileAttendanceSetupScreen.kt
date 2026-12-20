@@ -44,7 +44,8 @@ internal fun MobileAttendanceSetupScreen(api: AttendanceApi, workplace: String, 
     var qrFor by remember(workplace) { mutableStateOf<AttendancePlace?>(null) }
     var assignFor by remember(workplace) { mutableStateOf<AttendanceShift?>(null) }
     var exceptionForm by remember(workplace) { mutableStateOf(false) }
-    var weekDraft by remember(workplace) { mutableStateOf<Map<String, Boolean>?>(null) }
+    var weekDraft by remember(workplace) { mutableStateOf<Map<String, String>?>(null) }
+    var weekPickerDay by remember(workplace) { mutableStateOf<String?>(null) }
     var closingPlace by remember(workplace) { mutableStateOf<AttendancePlace?>(null) }
     val scroll = rememberScrollState()
 
@@ -117,36 +118,28 @@ internal fun MobileAttendanceSetupScreen(api: AttendanceApi, workplace: String, 
                     } else {
                         FiveHrGroupedList(stringResource(R.string.att2_setup_week)) {
                             attendanceWeekdays.sortedBy { weekdayOrder(it) }.forEach { day ->
-                                FiveHrToggleRow(weekdayLabel(day), draft[day] == true) { on ->
-                                    weekDraft = draft.toMutableMap().also { it[day] = on }
-                                }
+                                FiveHrGroupRow(weekdayLabel(day),
+                                    subtitle = stringResource(weekStateLabel(draft[day] ?: "inherits")),
+                                    onClick = { weekPickerDay = day },
+                                    modifier = Modifier.testTag("att2-week-" + day))
                             }
                         }
                         WeekSaveButton(api = api, workplace = workplace, draft = draft, saved = current.week,
                             onSaved = { saved -> workingDays = current.copy(week = saved); weekDraft = saved },
                             onSessionRejected = onSessionRejected)
-                        if (current.exceptions.isEmpty()) {
-                            FiveHrStatePanel(StatePanelState.Empty, stringResource(R.string.att2_setup_no_exceptions))
+                        // The web stores no list of exception days; what it shows is the next seven
+                        // dates with their own state and counts, so that is what this screen shows.
+                        if (current.preview.isEmpty()) {
+                            FiveHrStatePanel(StatePanelState.Empty, stringResource(R.string.att2_setup_no_preview))
                         } else {
-                            FiveHrGroupedList(stringResource(R.string.att2_setup_exceptions)) {
-                                current.exceptions.forEach { exception ->
-                                    FiveHrGroupRow(dayHeading(exception.date), exception.note,
-                                        end = {
-                                            FiveHrDangerAction(
-                                                label = stringResource(R.string.att2_exception_remove),
-                                                onClick = {
-                                                    // The row is removed by the server, then read back.
-                                                    onDeleteException(api, workplace, exception.date,
-                                                        onDone = { attempt++ }, onSessionRejected = onSessionRejected)
-                                                })
-                                        },
-                                        metadata = stringResource(if (exception.working)
-                                            R.string.att2_setup_working else R.string.att2_setup_off))
+                            FiveHrGroupedList(stringResource(R.string.att2_preview_title)) {
+                                current.preview.forEach { day ->
+                                    FiveHrGroupRow(dayHeading(day.date),
+                                        subtitle = stringResource(previewStateLabel(day.state)),
+                                        metadata = previewCounts(day))
                                 }
                             }
                         }
-                        FivePrimaryButton(stringResource(R.string.att2_exception_add),
-                            { exceptionForm = true }, modifier = Modifier.fillMaxWidth())
                     }
                 }
                 else -> {
@@ -235,6 +228,16 @@ internal fun MobileAttendanceSetupScreen(api: AttendanceApi, workplace: String, 
     assignFor?.let { shift ->
         ShiftAssignSheet(api = api, workplace = workplace, shift = shift, onDismiss = { assignFor = null },
             onSaved = { assignFor = null; attempt++ }, onSessionRejected = onSessionRejected)
+    }
+    val pickingDay = weekPickerDay
+    if (pickingDay != null) {
+        val draft = weekDraft
+        WeekDayPicker(pickingDay, draft?.get(pickingDay) ?: "inherits",
+            onPick = { state ->
+                weekDraft = draft?.toMutableMap()?.also { it[pickingDay] = state }
+                weekPickerDay = null
+            },
+            onDismiss = { weekPickerDay = null })
     }
     if (exceptionForm) {
         ExceptionSheet(api = api, workplace = workplace, onDismiss = { exceptionForm = false },
@@ -570,8 +573,8 @@ private fun ExceptionSheet(api: AttendanceApi, workplace: String, onDismiss: () 
 }
 
 @Composable
-private fun WeekSaveButton(api: AttendanceApi, workplace: String, draft: Map<String, Boolean>,
-    saved: Map<String, Boolean>, onSaved: (Map<String, Boolean>) -> Unit, onSessionRejected: () -> Unit) {
+private fun WeekSaveButton(api: AttendanceApi, workplace: String, draft: Map<String, String>,
+    saved: Map<String, String>, onSaved: (Map<String, String>) -> Unit, onSessionRejected: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var failure by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
@@ -646,6 +649,47 @@ private fun onSpotPhoto(api: AttendanceApi, workplace: String, place: Attendance
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
+        }
+    }
+}
+
+/** The three answers, in the app's plain voice. */
+@Composable
+private fun weekStateLabel(state: String): Int = when (state) {
+    "working" -> R.string.att2_week_state_working
+    "off" -> R.string.att2_week_state_off
+    else -> R.string.att2_week_state_inherits
+}
+
+@Composable
+private fun previewStateLabel(state: String): Int = when (state) {
+    "working" -> R.string.att2_week_state_working
+    "off" -> R.string.att2_week_state_off
+    "on_leave" -> R.string.mobile_attendance_on_leave
+    "not_started" -> R.string.att2_preview_not_started
+    else -> R.string.att2_preview_ended
+}
+
+/** "12 working · 3 off", skipping whatever the server did not send. */
+@Composable
+private fun previewCounts(day: AttendanceWorkingDay): String? {
+    val parts = listOfNotNull(
+        day.working?.let { it.toString() + " " + stringResource(R.string.att2_week_state_working) },
+        day.off?.let { it.toString() + " " + stringResource(R.string.att2_week_state_off) },
+        day.onLeave?.let { it.toString() + " " + stringResource(R.string.mobile_attendance_on_leave) },
+        day.notStarted?.let { it.toString() + " " + stringResource(R.string.att2_preview_not_started) },
+        day.ended?.let { it.toString() + " " + stringResource(R.string.att2_preview_ended) },
+    )
+    return parts.joinToString(" · ").ifBlank { null }
+}
+
+@Composable
+private fun WeekDayPicker(day: String, current: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    FiveHrBottomSheet(weekdayLabel(day), onDismiss) {
+        listOf("working", "off", "inherits").forEach { state ->
+            FiveHrGroupRow(stringResource(weekStateLabel(state)),
+                onClick = { onPick(state) },
+                end = if (state == current) ({ FiveGlyph("check", tint = FiveHrTheme.colors.brand) }) else null)
         }
     }
 }
