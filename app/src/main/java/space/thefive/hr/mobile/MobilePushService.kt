@@ -2,6 +2,7 @@ package space.thefive.hr.mobile
 
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import space.thefive.hr.R
 
 /**
  * Receives FCM messages. The server sends both a notification block and data: in the background the
