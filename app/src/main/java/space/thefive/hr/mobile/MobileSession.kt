@@ -107,6 +107,12 @@ internal interface MeTransport {
         error("dina_unavailable")
     suspend fun updateProfileContact(access: String, workplace: String, body: String): MobileHttpResult =
         error("profile_write_unavailable")
+    /** A mobile route that has no named method yet, so a new screen can ship without
+     * editing this shared transport. The path is checked in [MobileSession.call]. */
+    suspend fun call(access: String, workplace: String, path: String, method: String, body: String?): MobileHttpResult =
+        error("call_unavailable")
+    suspend fun callBytes(access: String, workplace: String, path: String): MobileBytesResult =
+        error("call_bytes_unavailable")
 }
 
 /** One mutex owns SDK refresh and persistent token rotation. A stale 401 can
@@ -305,6 +311,24 @@ internal class MobileSession(
 
 
 
+
+    /**
+     * One mobile API route, for a screen whose route has no named method. The path must
+     * stay under /api/mobile/v1/, so nothing here can reach another service or escape
+     * the versioned surface.
+     */
+    suspend fun call(path: String, method: String = "GET", body: String? = null): MobileHttpResult {
+        require(path.startsWith("/api/mobile/v1/") && !path.contains("..") && path.length <= 512) { "mobile_path" }
+        require(method in setOf("GET", "POST", "PATCH", "PUT", "DELETE")) { "mobile_method" }
+        require(method == "GET" || body != null) { "mobile_body" }
+        return read { token, org -> transport.call(token, checkNotNull(org), path, method, body) }
+    }
+
+    /** The bytes behind a mobile route, for a document or an export. */
+    suspend fun callBytes(path: String): MobileBytesResult {
+        require(path.startsWith("/api/mobile/v1/") && !path.contains("..") && path.length <= 512) { "mobile_path" }
+        return readBytes { token, org -> transport.callBytes(token, checkNotNull(org), path) }
+    }
 
     private suspend fun readBytes(fetch: suspend (String, String?) -> MobileBytesResult): MobileBytesResult {
         val start = lock.withLock { Triple(tokens ?: error("signed_out"), epoch, workplace) }

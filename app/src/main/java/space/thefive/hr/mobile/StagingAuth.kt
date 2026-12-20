@@ -174,6 +174,33 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
         request("/api/mobile/v1/profile/contact", access, workplace, method = "POST", body = body,
             idempotencyKey = null)
 
+    override suspend fun call(access: String, workplace: String, path: String, method: String,
+        body: String?): MobileHttpResult =
+        request(path, access, workplace, method = method, body = body ?: "{}", idempotencyKey = null)
+
+    /** Any file the mobile API serves for a document: a PDF or an image, so no PDF-only assumption. */
+    override suspend fun callBytes(access: String, workplace: String, path: String): MobileBytesResult =
+        withContext(Dispatchers.IO) {
+            val connection = URL(config.api + path).openConnection() as HttpURLConnection
+            try {
+                connection.instanceFollowRedirects = false
+                connection.connectTimeout = 12000
+                connection.readTimeout = 30000
+                connection.requestMethod = "GET"
+                connection.setRequestProperty("Authorization", "Bearer " + access)
+                connection.setRequestProperty("X-Workplace-Id", workplace)
+                connection.setRequestProperty("Accept", "*/*")
+                val status = connection.responseCode
+                if (status != 200) {
+                    connection.errorStream?.close()
+                    return@withContext MobileBytesResult(status, ByteArray(0))
+                }
+                val bytes = connection.inputStream.use { it.readBytes() }
+                require(bytes.size in 1..20_000_000)
+                MobileBytesResult(status, bytes)
+            } finally { connection.disconnect() }
+        }
+
     override suspend fun dinaStream(access: String, workplace: String, body: String,
         onEvent: (DinaEvent) -> Unit): Int = runInterruptible(Dispatchers.IO) {
         val connection = URL(config.api + "/api/ai/stream").openConnection() as HttpURLConnection
