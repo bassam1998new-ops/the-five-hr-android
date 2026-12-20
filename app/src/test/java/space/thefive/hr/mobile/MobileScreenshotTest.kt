@@ -83,6 +83,8 @@ class MobileScreenshotTest {
                 body: String?, idempotencyKey: String?): MobileHttpResult = when {
                 path == "/api/mobile/v1/account" -> MobileHttpResult(200, accountJson())
                 path == "/api/mobile/v1/teams" -> MobileHttpResult(200, lane6TeamsJson())
+                path == "/api/mobile/v1/workplace" -> MobileHttpResult(200, officeJson().toString())
+                path == "/api/mobile/v1/payroll/home" -> MobileHttpResult(200, payrollHomeJson())
                 path.startsWith("/api/mobile/v1/teams/") && path.endsWith("/messages") ->
                     MobileHttpResult(200, lane6ThreadJson(
                         path.removePrefix("/api/mobile/v1/teams/").removeSuffix("/messages")))
@@ -246,6 +248,15 @@ class MobileScreenshotTest {
             .put(JSONObject().put("id", "9b9b9b9b-1b1b-4c1c-8d1d-2e2e2e2e2e2e").put("author", "Fixture person")
                 .put("body", "Sending mine now").put("at", "2026-12-19T10:24:00Z").put("mine", true)))
         .toString()
+
+    /** The payroll home the hub reads: a period, the numbers, and the company's pay day. */
+    private fun payrollHomeJson() = JSONObject().put("orgId", org).put("period", "2026-12")
+        .put("currency", "EGP").put("canManage", true)
+        .put("company", JSONObject().put("name", "Fixture company").put("payDay", 28)
+            .put("nextPayDate", "2026-12-28"))
+        .put("kpis", JSONObject().put("employees", 18).put("netThisMonth", 18450)
+            .put("paidRunsThisMonth", 1))
+        .put("recentRuns", JSONArray()).toString()
 
     /** The account read lane 7 built: no plan, no seats, no language. */
     private fun accountJson() = JSONObject().put("orgId", org).put("role", "hr")
@@ -423,7 +434,7 @@ class MobileScreenshotTest {
 
     @Test fun payrollHrScreen() {
         val session = session()
-        shot("20-payroll-hr") { MobilePayrollHr(session, org, user, {}, {}) }
+        shot("20-payroll-hr") { MobilePayrollHub(SessionPayrollGateway(session), org, {}, {}) }
     }
 
     @Test fun hiringScreen() {
@@ -433,7 +444,9 @@ class MobileScreenshotTest {
 
     @Test fun officeScreen() {
         val session = session()
-        shot("18-office") { MobileWorkplace(session, org, user, {}, {}) }
+        shot("18-office") {
+            MobileWorkplaceFloorScreen(SessionWorkplaceApi(session), org, {}, {}, {}, {})
+        }
     }
 
     @Test fun teamsScreen() {

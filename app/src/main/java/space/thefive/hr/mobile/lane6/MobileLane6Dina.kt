@@ -123,15 +123,17 @@ internal fun Lane6Automations(api: Lane6Api, onBack: () -> Unit, onSessionReject
         })
 }
 
-/** One automation as the studio draws it: the steps in order, and the switch that stops it. */
+/**
+ * One automation as the web draws it: what it is, its trigger, its runs, and the two things a
+ * person does to it - stop it, or run it now. The web has no steps on an automation, so neither
+ * does this screen.
+ */
 @Composable
 internal fun Lane6AutomationScreen(api: Lane6Api, automation: Lane6Automation, onBack: () -> Unit,
     onSessionRejected: () -> Unit) {
     var reload by remember(automation.id) { mutableIntStateOf(0) }
     var busy by remember(automation.id) { mutableStateOf(false) }
     var actionError by remember(automation.id) { mutableIntStateOf(0) }
-    var catalog by remember(automation.id) { mutableStateOf<List<String>>(emptyList()) }
-    var addSheet by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     fun post(path: String, body: JSONObject) {
@@ -194,61 +196,6 @@ internal fun Lane6AutomationScreen(api: Lane6Api, automation: Lane6Automation, o
                     FiveSecondaryButton(stringResource(R.string.lane6_dina_run_now), {
                         post("/api/mobile/v1/dina/automations/" + automation.id + "/run", JSONObject())
                     }, enabled = !busy, tinted = true)
-                }
-            }
-            if (detail.steps.isEmpty()) {
-                FiveHrStatePanel(StatePanelState.Empty, stringResource(R.string.lane6_dina_steps_empty))
-            } else {
-                Lane6Section(stringResource(R.string.lane6_dina_steps)) {
-                    detail.steps.forEachIndexed { index, step ->
-                        FiveHrGroupRow(step.title,
-                            stringResource(R.string.lane6_dina_step, index + 1, step.kind),
-                            onClick = if (detail.canEdit) {
-                                {
-                                    post("/api/mobile/v1/dina/automations/" + automation.id + "/steps/" + step.id,
-                                        JSONObject().put("enabled", !step.enabled))
-                                }
-                            } else null,
-                            start = { Lane6GlyphTile("check", if (step.enabled) Lane6Tone.Brand else Lane6Tone.Quiet) },
-                            end = {
-                                FiveHrStatusDot(
-                                    stringResource(if (step.enabled) R.string.lane6_dina_step_on
-                                    else R.string.lane6_dina_step_off),
-                                    if (step.enabled) FiveHrTheme.colors.done else FiveHrTheme.colors.textQuiet)
-                            })
-                    }
-                }
-            }
-            if (detail.canEdit) {
-                FiveSecondaryButton(stringResource(R.string.lane6_dina_add_step), {
-                    addSheet = true
-                    scope.launch {
-                        try {
-                            val response = api.read("/api/mobile/v1/dina/automations/steps")
-                            if (response.status == 200) {
-                                catalog = Lane6StepCatalog.parse(response.body, api.workplace).steps
-                            }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            catalog = emptyList()
-                        }
-                    }
-                }, tinted = true)
-            }
-        }
-    }
-    if (addSheet) {
-        FiveHrBottomSheet(stringResource(R.string.lane6_dina_add_step), { addSheet = false }) {
-            if (catalog.isEmpty()) {
-                Lane6Caption(stringResource(R.string.lane6_dina_steps_empty))
-            } else {
-                catalog.forEach { kind ->
-                    FiveHrGroupRow(kind.replace('_', ' '), onClick = {
-                        addSheet = false
-                        post("/api/mobile/v1/dina/automations/" + automation.id + "/steps",
-                            JSONObject().put("kind", kind))
-                    }, start = { Lane6GlyphTile("check") })
                 }
             }
         }

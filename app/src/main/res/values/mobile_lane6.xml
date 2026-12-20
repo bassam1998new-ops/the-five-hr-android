@@ -126,12 +126,6 @@
     <string name="lane6_dina_pause">Pause this automation</string>
     <string name="lane6_dina_resume">Start this automation</string>
     <string name="lane6_dina_run_now">Run it now</string>
-    <string name="lane6_dina_steps">Steps</string>
-    <string name="lane6_dina_steps_empty">No steps yet.</string>
-    <string name="lane6_dina_step">Step %1$d, %2$s</string>
-    <string name="lane6_dina_step_on">On</string>
-    <string name="lane6_dina_step_off">Off</string>
-    <string name="lane6_dina_add_step">Add a step</string>
     <string name="lane6_dina_outcome_done">Done</string>
     <string name="lane6_dina_outcome_waiting">Waiting</string>
     <string name="lane6_dina_outcome_failed">Failed</string>

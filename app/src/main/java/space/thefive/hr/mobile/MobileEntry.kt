@@ -71,6 +71,8 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
     var showLeave by remember { mutableStateOf(false) }
     // A screen that caught its own failure raises it here so the host can draw the card.
     var screenFailure by remember { mutableStateOf<String?>(null) }
+    // Raised whenever the dashboard should read itself again, which is every return to Home.
+    var homeReload by remember { mutableIntStateOf(0) }
     // The requests lane keeps its own stack; a route here opens it, and back returns to Home.
     var requests by remember { mutableStateOf<RequestsRoute?>(null) }
     // A person's record and the document itself are their own screens now, not a read-only detail.
@@ -176,6 +178,8 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
     }
 
     fun refreshHome() {
+        // Home reads itself again after every return, so its counts are never stale.
+        homeReload += 1
         // Clear old capabilities before rechecking; do not expose stale grants.
         showProfile = false; showDocuments = false; showAttendance = false; showPeople = false
         showLeave = false
@@ -429,15 +433,25 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
                 showLeave = false; home = null; message = R.string.mobile_signin_error
             })
         } else {
-            MobileHome(verified, checkNotNull(session), arabic, onLanguage, onRefresh = { refreshHome() },
-                onAccountSettings = { showAccountSettings = true }, onLeave = { showLeave = true }, onApprovals = { requests = RequestsRoute.Approvals }, onPeople = { showPeople = true }, onDocuments = { showDocuments = true }, onAttendance = { showAttendance = true }, onPayroll = { showPayroll = true },
-                onProfile = { showProfile = true }, onNotifications = { showNotifications = true },
-                unread = unreadNotifications, onDina = { showDinaHub = true },
+            Lane6HomeDashboardScreen(
+                lane6Api(checkNotNull(session), verified.workplace, verified.userId),
+                homeReload,
                 onSessionRejected = { home = null; message = R.string.mobile_signin_error },
-                onCheckin = { checkinKind = it }, onTeams = { showTeams = true },
-                onOffice = { showWorkplace = true }, onHiring = { showHiring = true },
-                onPayrollHr = { showPayrollHr = true }, onRequests = { requests = RequestsRoute.Queue() },
-                onAdmin = { showAdminHub = true })
+                onSection = { target ->
+                    when (target) {
+                        "leaves" -> showLeave = true
+                        "approvals" -> requests = RequestsRoute.Approvals
+                        "documents" -> showDocuments = true
+                        "attendance" -> showAttendance = true
+                        "payroll" -> showPayroll = true
+                        "people" -> showPeople = true
+                        "teams" -> showTeams = true
+                        "dina" -> showDinaHub = true
+                        else -> Unit
+                    }
+                },
+                onCheckin = { checkinKind = it },
+            )
             }
         }
         }
