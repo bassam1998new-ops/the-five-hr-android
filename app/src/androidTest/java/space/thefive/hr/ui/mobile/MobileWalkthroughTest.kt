@@ -547,8 +547,6 @@ class MobileWalkthroughTest {
         override suspend fun uploadSpotPhoto(placeId: String, body: String) = MobileHttpResult(404, "")
         override suspend fun printedQr(placeId: String, body: String) = MobileHttpResult(404, "")
         override suspend fun saveWeek(body: String) = MobileHttpResult(404, "")
-        override suspend fun saveException(body: String) = MobileHttpResult(404, "")
-        override suspend fun deleteException(date: String) = MobileHttpResult(404, "")
         override suspend fun shiftPeople(shiftId: String) = MobileHttpResult(404, "")
         override suspend fun assignShift(shiftId: String, body: String) = MobileHttpResult(404, "")
     }
