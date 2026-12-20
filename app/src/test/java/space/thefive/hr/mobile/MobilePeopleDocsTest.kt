@@ -117,41 +117,6 @@ class MobilePeopleDocsTest {
         assertEquals("Mona Adel", json.getString("name"))
     }
 
-    @Test fun endingEmploymentNeedsADayAReasonAndWordsForOther() {
-        val end = EmploymentEnd(today, "resignation", "")
-        assertTrue(end.errors(LocalDate.parse("2025-03-01"), today).isEmpty)
-        assertEquals(R.string.mobile_people_end_error_reason,
-            end.copy(reason = "retired").errors(null, today).reason)
-        assertEquals(R.string.mobile_people_end_error_note_required,
-            end.copy(reason = "other", note = " ").errors(null, today).note)
-        assertEquals(R.string.mobile_people_end_error_before_start,
-            end.copy(lastWorkingDay = LocalDate.parse("2025-01-01")).errors(LocalDate.parse("2025-03-01"), today).lastWorkingDay)
-        assertEquals(R.string.mobile_people_end_error_future,
-            end.copy(lastWorkingDay = today.plusYears(3)).errors(null, today).lastWorkingDay)
-        val json = JSONObject(EmploymentEnd(today, "other", "  moved abroad ").toJson())
-        assertEquals("2026-12-20", json.getString("lastWorkingDay"))
-        assertEquals("other", json.getString("reason"))
-        assertEquals("moved abroad", json.getString("note"))
-        assertTrue(JSONObject(EmploymentEnd(today, "resignation", "").toJson()).isNull("note"))
-    }
-
-    @Test fun aRequestNeedsAPersonATypeAndADueDateNotInThePast() {
-        val draft = DocumentRequestDraft(personId, "passport", "", today.plusDays(7))
-        assertEquals(0, draft.error(today))
-        assertEquals(R.string.mobile_documents_request_error_person,
-            draft.copy(employeeId = "mona").error(today))
-        assertEquals(R.string.mobile_documents_request_error_type, draft.copy(docType = "photo").error(today))
-        assertEquals(R.string.mobile_documents_request_error_due,
-            draft.copy(dueAt = today.minusDays(1)).error(today))
-        assertEquals(R.string.mobile_documents_request_error_note_long,
-            draft.copy(note = "x".repeat(DOCUMENT_NOTE_MAX + 1)).error(today))
-        val json = JSONObject(draft.toJson())
-        assertEquals(personId, json.getString("employeeId"))
-        assertEquals("passport", json.getString("docType"))
-        assertEquals(today.plusDays(7).toString(), json.getString("dueAt"))
-        assertTrue(json.isNull("note"))
-    }
-
     @Test fun readsAPersonsDocuments() {
         val body = JSONObject().put("orgId", org).put("items", JSONArray().put(JSONObject()
             .put("id", personId).put("name", "Passport.pdf").put("docType", "passport")
@@ -194,22 +159,13 @@ class MobilePeopleDocsTest {
         }
     }
 
-    @Test fun readsLeaveAndTheRequestsBothSidesSee() {
+    @Test fun readsLeave() {
         val leave = PersonLeaveRow.parse(JSONObject().put("orgId", org)
             .put("items", JSONArray().put(JSONObject().put("id", personId).put("type", "Annual")
                 .put("startDate", "2026-12-24").put("endDate", "2026-12-28").put("days", 5)
                 .put("status", "approved"))).toString(), org)
         assertEquals(5, leave[0].days)
         assertEquals("approved", leave[0].status)
-
-        val requests = DocumentRequests.parse(JSONObject().put("orgId", org).put("canRequest", true)
-            .put("items", JSONArray().put(JSONObject().put("id", personId)
-                .put("employeeId", personId).put("employeeName", "Mona Adel").put("docType", "national_id")
-                .put("note", "Renewal").put("dueAt", "2027-01-15").put("status", "open")
-                .put("requestedAt", "2026-12-18T10:00:00Z"))).toString(), org)
-        assertTrue(requests.canRequest)
-        assertEquals(1, requests.items.size)
-        assertEquals(LocalDate.parse("2027-01-15"), requests.items[0].dueAt)
     }
 
     @Test fun theWorkspacesOwnWordsAreOfferedAsChoices() {

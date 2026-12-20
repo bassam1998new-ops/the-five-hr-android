@@ -48,7 +48,6 @@ internal fun MobilePersonRecord(
     var error by remember(workplace, personId, attempt) { mutableIntStateOf(0) }
     var tab by remember(workplace, personId) { mutableIntStateOf(0) }
     var editing by remember(workplace, personId) { mutableStateOf(false) }
-    var ending by remember(workplace, personId) { mutableStateOf(false) }
     var sheet by remember(workplace, personId) { mutableStateOf<PersonDocument?>(null) }
     var refresh by remember(workplace, personId) { mutableIntStateOf(0) }
     val toast = remember { SnackbarHostState() }
@@ -85,16 +84,6 @@ internal fun MobilePersonRecord(
         }
         editing = false
     }
-    if (ending) {
-        val person = record
-        if (person != null) {
-            MobileEndEmployment(api, person, onCancel = { ending = false },
-                onEnded = { ending = false; attempt++; refresh++ }, onSessionRejected = onSessionRejected)
-            return
-        }
-        ending = false
-    }
-
     BackHandler { if (sheet != null) sheet = null else onBack() }
     FiveHrScreenScaffold(
         topBar = { FiveHrTopBar(record?.name ?: stringResource(R.string.people_profile), onBack) },
@@ -116,8 +105,7 @@ internal fun MobilePersonRecord(
                         R.string.mobile_people_tab_leave)
                     FiveHrTabs(tabs.map { stringResource(it) }, tab) { tab = it }
                     when (tab) {
-                        0 -> OverviewTab(person, onEdit = if (person.canEdit) ({ editing = true }) else null,
-                            onEnd = if (person.canEndEmployment && person.status != "offboarded") ({ ending = true }) else null)
+                        0 -> OverviewTab(person, onEdit = if (person.canEdit) ({ editing = true }) else null)
                         1 -> PersonDocumentsTab(api, workplace, person, refresh, onSessionRejected,
                             onOpen = { sheet = it })
                         2 -> PersonPayrollTab(api, workplace, person.id, refresh, onSessionRejected)
@@ -178,7 +166,7 @@ private fun PersonStatus(status: String) {
 
 /** The web's "About" card, in the same order, with the same dash for an absent value. */
 @Composable
-private fun OverviewTab(person: PersonRecord, onEdit: (() -> Unit)?, onEnd: (() -> Unit)?) {
+private fun OverviewTab(person: PersonRecord, onEdit: (() -> Unit)?) {
     val unset = stringResource(R.string.review_not_set)
     FiveHrGroupedList(stringResource(R.string.mobile_people_about)) {
         FiveHrGroupRow(stringResource(R.string.mobile_people_email), person.email ?: unset)
@@ -197,19 +185,13 @@ private fun OverviewTab(person: PersonRecord, onEdit: (() -> Unit)?, onEnd: (() 
             FiveHrGroupRow(stringResource(R.string.mobile_people_account), person.account ?: unset)
         }
     }
-    if (onEdit != null || onEnd != null) {
+    if (onEdit != null) {
         FiveCard {
             Text(stringResource(R.string.mobile_people_employment), style = FiveHrTheme.textStyles.smallBold,
                 color = FiveHrTheme.colors.textQuiet)
             if (onEdit != null) {
                 FivePrimaryButton(stringResource(R.string.mobile_people_edit), onEdit,
                     modifier = Modifier.fillMaxWidth().testTag("mobile-person-edit"))
-            }
-            if (onEnd != null) {
-                FiveSecondaryButton(stringResource(R.string.mobile_people_end_employment), onEnd,
-                    modifier = Modifier.fillMaxWidth().testTag("mobile-person-end"))
-                Text(stringResource(R.string.mobile_people_end_hint), style = FiveHrTheme.textStyles.small,
-                    color = FiveHrTheme.colors.textQuiet)
             }
         }
     }

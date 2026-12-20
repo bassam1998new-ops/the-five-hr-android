@@ -32,20 +32,9 @@ internal class PeopleDocsApi(
     /** PATCH /api/mobile/v1/people/{id} */
     val updatePerson: suspend (String, String) -> MobileHttpResult =
         { _, _ -> error("person_write_unavailable") },
-    /** POST /api/mobile/v1/people/{id}/employment/end, with an Idempotency-Key. */
-    val endEmployment: suspend (String, String, String) -> MobileHttpResult =
-        { _, _, _ -> error("employment_end_unavailable") },
     /** POST /api/mobile/v1/documents/{id}/archive, with an Idempotency-Key. */
     val archiveDocument: suspend (String, String) -> MobileHttpResult =
         { _, _ -> error("document_archive_unavailable") },
-    /** GET /api/mobile/v1/document-requests */
-    val documentRequests: suspend () -> MobileHttpResult = { error("document_requests_unavailable") },
-    /** POST /api/mobile/v1/document-requests, with an Idempotency-Key. */
-    val requestDocument: suspend (String, String) -> MobileHttpResult =
-        { _, _ -> error("document_request_write_unavailable") },
-    /** POST /api/mobile/v1/document-requests/{id}/answer — the upload, bound to the request. */
-    val answerDocumentRequest: suspend (String, DocumentFile, String) -> MobileHttpResult =
-        { _, _, _ -> error("document_request_write_unavailable") },
     /** GET /api/mobile/v1/people/options — the departments and branches this workspace already uses. */
     val fieldOptions: suspend () -> MobileHttpResult = { error("person_options_unavailable") },
     /** GET /api/mobile/v1/people?page=N — the directory, for choosing who a request is for. */
@@ -73,20 +62,8 @@ internal fun peopleDocsApi(session: MobileSession): PeopleDocsApi = PeopleDocsAp
     personLeave = { id -> session.call("/api/mobile/v1/people/" + id + "/leave", "GET") },
     documentFile = { id -> session.call("/api/mobile/v1/documents/" + id + "/file", "GET") },
     updatePerson = { id, body -> session.call("/api/mobile/v1/people/" + id, "PATCH", body) },
-    endEmployment = { id, body, key ->
-        session.call("/api/mobile/v1/people/" + id + "/employment/end", "POST", withRequestKey(body, key))
-    },
     archiveDocument = { id, key ->
         session.call("/api/mobile/v1/documents/" + id + "/archive", "POST", withRequestKey("{}", key))
-    },
-    documentRequests = { session.call("/api/mobile/v1/document-requests", "GET") },
-    requestDocument = { body, key ->
-        session.call("/api/mobile/v1/document-requests", "POST", withRequestKey(body, key))
-    },
-    answerDocumentRequest = { id, file, key ->
-        // The answer is the file itself, so it travels multipart rather than as base64 inside JSON.
-        session.upload("/api/mobile/v1/document-requests/" + id + "/answer",
-            mapOf("requestKey" to key), file.name, file.mime, file.bytes)
     },
     fieldOptions = { session.call("/api/mobile/v1/people/options", "GET") },
     people = { page -> session.call("/api/mobile/v1/people?page=" + page, "GET") },
@@ -100,15 +77,11 @@ internal const val PERSON_NAME_MAX = 120
 internal const val PERSON_EMAIL_MAX = 160
 internal const val PERSON_CODE_MAX = 40
 internal const val PERSON_ACCOUNT_MAX = 34
-internal const val EMPLOYMENT_NOTE_MAX = 500
-internal const val DOCUMENT_NOTE_MAX = 300
 
 internal val personPaymentMethods = listOf("bank", "cash", "wallet", "visa")
 internal val personDocumentTypes = listOf("national_id", "passport", "visa", "certificate", "other")
-internal val employmentReasons = listOf("resignation", "termination", "contract_end", "other")
 internal val personAttendanceDayStates = setOf("present", "late", "absent", "leave", "holiday", "rest")
 internal val leaveRequestStates = setOf("pending", "approved", "declined", "cancelled")
-internal val documentRequestStates = setOf("open", "answered", "cancelled")
 
 private val personEmail = Regex("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")
 private val personPhoneChars = Regex("[+()\\-.\\s\\d]+")
@@ -308,56 +281,6 @@ internal class DocumentFile(val name: String, val mime: String, val bytes: ByteA
     fun isSendable(): Boolean = name.isNotBlank() && bytes.isNotEmpty() && bytes.size <= 20 * 1024 * 1024
 }
 
-/** HR asks a person for a document; the person answers it with a file. */
-internal data class DocumentRequests(val canRequest: Boolean, val items: List<DocumentRequest>) {
-    companion object {
-        fun parse(body: String, workplace: String): DocumentRequests {
-            val json = JSONObject(body)
-            require(json.keys().asSequence().toSet() == setOf("orgId", "canRequest", "items"))
-            require(json.get("orgId") == workplace)
-            return DocumentRequests(json.get("canRequest") as Boolean,
-                DocumentRequest.parseItems(json.getJSONArray("items")))
-        }
-    }
-}
-
-internal data class DocumentRequest(
-    val id: String,
-    val employeeId: String,
-    val employeeName: String,
-    val docType: String,
-    val note: String?,
-    val dueAt: LocalDate?,
-    val status: String,
-    val requestedAt: LocalDate?,
-) {
-    companion object {
-        private val keys = setOf("id", "employeeId", "employeeName", "docType", "note", "dueAt", "status",
-            "requestedAt")
-
-        fun parseItems(rows: org.json.JSONArray): List<DocumentRequest> {
-            require(rows.length() <= 100)
-            val items = (0 until rows.length()).map { index ->
-                val row = rows.getJSONObject(index)
-                require(row.keys().asSequence().toSet() == keys)
-                val id = row.get("id") as String
-                require(mobilePeopleId.matches(id))
-                val employeeId = row.get("employeeId") as String
-                require(mobilePeopleId.matches(employeeId))
-                val status = row.get("status") as String
-                require(status in documentRequestStates)
-                val docType = row.get("docType") as String
-                require(docType in personDocumentTypes)
-                DocumentRequest(id, employeeId, (row.get("employeeName") as String).trim(), docType,
-                    optionalText(row, "note"), optionalText(row, "dueAt")?.let { LocalDate.parse(it) }, status,
-                    optionalText(row, "requestedAt")?.take(10)?.let { LocalDate.parse(it) })
-            }
-            require(items.map { it.id }.distinct().size == items.size)
-            return items
-        }
-    }
-}
-
 /** The departments and branches the workspace already uses, offered as choices and never as limits. */
 internal data class PersonFieldOptions(val departments: List<String>, val branches: List<String>) {
     companion object {
@@ -482,56 +405,4 @@ internal data class PersonEditErrors(
 ) {
     val isEmpty: Boolean get() = name == 0 && email == 0 && phone == 0 && nationalId == 0 && code == 0 &&
         startDate == 0 && birthDate == 0 && paymentMethod == 0 && account == 0
-}
-
-/**
- * Ending somebody's employment. The web asks for the last working day, a reason and, for "other",
- * the reason in words; the settlement itself is a payroll document and is not decided here.
- */
-internal data class EmploymentEnd(val lastWorkingDay: LocalDate, val reason: String, val note: String) {
-    fun errors(startDate: LocalDate?, today: LocalDate): EmploymentEndErrors = EmploymentEndErrors(
-        lastWorkingDay = when {
-            lastWorkingDay.isAfter(today.plusYears(2)) -> R.string.mobile_people_end_error_future
-            startDate != null && lastWorkingDay.isBefore(startDate) -> R.string.mobile_people_end_error_before_start
-            else -> 0
-        },
-        reason = if (reason !in employmentReasons) R.string.mobile_people_end_error_reason else 0,
-        note = when {
-            note.trim().length > EMPLOYMENT_NOTE_MAX -> R.string.mobile_people_end_error_note_long
-            reason == "other" && note.trim().isEmpty() -> R.string.mobile_people_end_error_note_required
-            else -> 0
-        },
-    )
-
-    fun isValid(startDate: LocalDate?, today: LocalDate): Boolean = errors(startDate, today).isEmpty
-
-    fun toJson(): String = JSONObject().apply {
-        put("lastWorkingDay", lastWorkingDay.toString())
-        put("reason", reason)
-        put("note", note.trim().ifBlank { null })
-    }.toString()
-}
-
-internal data class EmploymentEndErrors(val lastWorkingDay: Int = 0, val reason: Int = 0, val note: Int = 0) {
-    val isEmpty: Boolean get() = lastWorkingDay == 0 && reason == 0 && note == 0
-}
-
-/** A request HR writes: who it is for, what it is, when it is due, and why. */
-internal data class DocumentRequestDraft(
-    val employeeId: String, val docType: String, val note: String, val dueAt: LocalDate?,
-) {
-    fun error(today: LocalDate): Int = when {
-        !mobilePeopleId.matches(employeeId) -> R.string.mobile_documents_request_error_person
-        docType !in personDocumentTypes -> R.string.mobile_documents_request_error_type
-        note.trim().length > DOCUMENT_NOTE_MAX -> R.string.mobile_documents_request_error_note_long
-        dueAt != null && dueAt.isBefore(today) -> R.string.mobile_documents_request_error_due
-        else -> 0
-    }
-
-    fun toJson(): String = JSONObject().apply {
-        put("employeeId", employeeId)
-        put("docType", docType)
-        put("note", note.trim().ifBlank { null })
-        put("dueAt", dueAt?.toString())
-    }.toString()
 }
