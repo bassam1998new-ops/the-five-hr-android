@@ -42,6 +42,20 @@ internal data class Lane6Automations(val items: List<Lane6Automation>, val canMa
 }
 
 /** A document Dina learns from. `status` says whether it still matches what the company runs. */
+/** One automation, as its own screen reads it. The web has no step list, so neither does this:
+ *  anything the server still sends as `steps` is ignored rather than drawn. */
+internal data class Lane6AutomationDetail(val automation: Lane6Automation, val canEdit: Boolean) {
+    companion object {
+        fun parse(body: String, workplace: String, expected: String): Lane6AutomationDetail {
+            val json = JSONObject(body)
+            require(json.getString("orgId") == workplace)
+            val automation = Lane6Automation.parse(json.getJSONObject("automation"))
+            require(automation.id == expected)
+            return Lane6AutomationDetail(automation, json.optBoolean("canEdit", false))
+        }
+    }
+}
+
 internal data class Lane6KnowledgeItem(val id: String, val title: String, val kind: String,
     val status: String, val updatedAt: String?, val owner: String?) {
     companion object {
