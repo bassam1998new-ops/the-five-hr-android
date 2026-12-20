@@ -5,6 +5,11 @@
     <string name="mobile_hiring_denied">You do not have access to hiring.</string>
     <string name="mobile_hiring_no_title">No title</string>
     <string name="mobile_hiring_days">%1$d days in stage</string>
+    <!-- One day is a day: the stage line reads "1 day in stage", not "1 days in stage". -->
+    <plurals name="mobile_hiring_days_plural">
+        <item quantity="one">%1$d day in stage</item>
+        <item quantity="other">%1$d days in stage</item>
+    </plurals>
     <string name="mobile_hiring_pool">Talent pool</string>
     <string name="mobile_hiring_section">Your pipeline</string>
 

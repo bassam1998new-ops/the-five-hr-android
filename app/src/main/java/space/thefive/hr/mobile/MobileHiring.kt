@@ -234,7 +234,7 @@ private fun HiringCandidateRow(candidate: HiringCandidate, onOpen: () -> Unit) {
     FiveHrGroupRow(
         title = candidate.name,
         subtitle = candidate.line.ifBlank { stringResource(R.string.mobile_hiring_no_title) },
-        metadata = candidate.daysInStage?.let { stringResource(R.string.mobile_hiring_days, it) },
+        metadata = candidate.daysInStage?.let { fiveHrQuantityString(R.plurals.mobile_hiring_days_plural, it, it) },
         start = { FiveHrAvatar(candidate.name) },
         onClick = onOpen,
         modifier = Modifier.testTag("mobile-candidate-" + candidate.id))
@@ -333,7 +333,7 @@ private fun HiringCandidateSheet(candidate: HiringCandidate, board: HiringBoard?
             candidate.source?.let { FiveHrGroupRow(stringResource(R.string.mobile_hiring_source), it) }
             candidate.daysInStage?.let {
                 FiveHrGroupRow(stringResource(R.string.mobile_hiring_in_stage),
-                    stringResource(R.string.mobile_hiring_days, it))
+                    fiveHrQuantityString(R.plurals.mobile_hiring_days_plural, it, it))
             }
             candidate.match?.let {
                 FiveHrGroupRow(stringResource(R.string.mobile_hiring_match), it.toString() + "%")

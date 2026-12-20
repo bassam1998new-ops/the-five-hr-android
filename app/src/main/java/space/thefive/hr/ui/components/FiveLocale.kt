@@ -20,6 +20,15 @@ fun fiveHrStringResource(id: Int, vararg args: Any): String {
     }
 }
 
+/** The plural of a string, read from the screen's own resources when the walk sets a locale and
+ *  from the device's otherwise. One day is a day, and Arabic has its own counts for it. */
+@Composable
+fun fiveHrQuantityString(id: Int, count: Int, vararg args: Any): String {
+    val resources = LocalFiveHrResources.current
+    return if (resources != null) resources.getQuantityString(id, count, *args)
+    else androidx.compose.ui.res.pluralStringResource(id, count, *args)
+}
+
 @Composable
 fun FiveHrModalContent(content: @Composable () -> Unit) {
     val direction = LocalFiveHrDirection.current ?: LocalLayoutDirection.current

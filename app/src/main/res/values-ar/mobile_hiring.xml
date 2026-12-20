@@ -5,6 +5,14 @@
     <string name="mobile_hiring_denied">لا يمكنك الوصول إلى التوظيف.</string>
     <string name="mobile_hiring_no_title">بدون مسمى</string>
     <string name="mobile_hiring_days">%1$d يومًا في هذه المرحلة</string>
+    <plurals name="mobile_hiring_days_plural">
+        <item quantity="zero">%1$d يوم في هذه المرحلة</item>
+        <item quantity="one">%1$d يوم في هذه المرحلة</item>
+        <item quantity="two">%1$d يومان في هذه المرحلة</item>
+        <item quantity="few">%1$d أيام في هذه المرحلة</item>
+        <item quantity="many">%1$d يومًا في هذه المرحلة</item>
+        <item quantity="other">%1$d يوم في هذه المرحلة</item>
+    </plurals>
     <string name="mobile_hiring_pool">مجموعة المواهب</string>
     <string name="mobile_hiring_section">خط التوظيف</string>
 
