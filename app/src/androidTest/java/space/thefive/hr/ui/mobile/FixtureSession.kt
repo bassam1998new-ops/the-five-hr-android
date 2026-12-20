@@ -1,6 +1,8 @@
 package space.thefive.hr.ui.mobile
 
 import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
 import space.thefive.hr.mobile.MeTransport
 import space.thefive.hr.mobile.MobileHttpResult
 import space.thefive.hr.mobile.MobileSession
@@ -24,6 +26,12 @@ internal fun fixtureSession(org: String = "11111111-2222-4333-8444-555555555555"
     }
     val transport = object : MeTransport {
         override suspend fun get(access: String, workplace: String?) = MobileHttpResult(200, "{}")
+
+        /** The account screen names its own route, so the fixture answers that one too. */
+        override suspend fun call(access: String, workplace: String, path: String, method: String,
+            body: String?, idempotencyKey: String?): MobileHttpResult =
+            if (path == "/api/mobile/v1/account") MobileHttpResult(200, account(org))
+            else MobileHttpResult(404, "")
     }
     return MobileSession(auth, store, transport).also {
         runBlocking {
@@ -32,3 +40,13 @@ internal fun fixtureSession(org: String = "11111111-2222-4333-8444-555555555555"
         }
     }
 }
+
+/** The account read lane 7 built, as the screen parses it. */
+private fun account(org: String): String = JSONObject().put("orgId", org).put("role", "employee")
+    .put("user", JSONObject().put("id", "fixture-user").put("name", "Fixture person")
+        .put("email", "fixture@example.invalid"))
+    .put("company", JSONObject().put("name", "Fixture company"))
+    .put("mfa", JSONObject().put("enrolled", false))
+    .put("sessions", JSONArray().put(JSONObject().put("id", "session-1").put("device", "Pixel 7")
+        .put("lastSeenAt", "2026-12-21T00:10:00Z").put("current", true)))
+    .toString()

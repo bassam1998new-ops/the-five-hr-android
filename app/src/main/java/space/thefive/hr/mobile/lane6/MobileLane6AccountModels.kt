@@ -24,7 +24,6 @@ internal data class Lane6Account(
     val plan: String?,
     val seats: Int,
     val usedSeats: Int,
-    val language: String,
     val mfaEnrolled: Boolean,
     val sessions: List<Lane6Session>,
     val canManageBilling: Boolean,
@@ -36,8 +35,6 @@ internal data class Lane6Account(
             val user = json.getJSONObject("user")
             val company = json.getJSONObject("company")
             val mfa = json.optJSONObject("mfa")
-            val language = json.optString("language", "en")
-            require(language == "en" || language == "ar")
             val rows = json.optJSONArray("sessions") ?: org.json.JSONArray()
             require(rows.length() <= 20)
             val sessions = (0 until rows.length()).map { Lane6Session.parse(rows.getJSONObject(it)) }
@@ -50,7 +47,6 @@ internal data class Lane6Account(
                 plan = if (company.isNull("plan")) null else company.getString("plan"),
                 seats = company.optInt("seats", 0).coerceAtLeast(0),
                 usedSeats = company.optInt("usedSeats", 0).coerceAtLeast(0),
-                language = language,
                 mfaEnrolled = mfa?.optBoolean("enrolled", false) ?: false,
                 sessions = sessions,
                 canManageBilling = json.optBoolean("canManageBilling", false),

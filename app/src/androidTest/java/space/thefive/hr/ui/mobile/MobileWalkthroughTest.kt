@@ -1,7 +1,6 @@
 package space.thefive.hr.ui.mobile
 
 import androidx.compose.ui.test.junit4.createComposeRule
-import space.thefive.hr.mobile.MobileAccountSettings
 import space.thefive.hr.mobile.MobileHome
 import space.thefive.hr.mobile.MobileHttpResult
 import space.thefive.hr.mobile.MobileNotifications
@@ -82,7 +81,8 @@ class MobileWalkthroughTest {
             override suspend fun home(access: String, workplace: String) = MobileHttpResult(200, homeData())
             override suspend fun call(access: String, workplace: String, path: String, method: String,
                 body: String?, idempotencyKey: String?): MobileHttpResult =
-                if (path.startsWith("/api/mobile/v1/requests")) MobileHttpResult(200, requestsQueue())
+                if (path == "/api/mobile/v1/account") MobileHttpResult(200, accountData(org))
+                else if (path.startsWith("/api/mobile/v1/requests")) MobileHttpResult(200, requestsQueue())
                 else if (path.contains("/record")) MobileHttpResult(200, personRecord())
                 else MobileHttpResult(404, "")
             override suspend fun payslips(access: String, workplace: String) = MobileHttpResult(200, payslips())
@@ -631,6 +631,21 @@ class MobileWalkthroughTest {
     }
 
     @Test fun settingsScreen() {
-        shot("06-settings") { MobileAccountSettings(home(), {}, {}) }
+        shot("06-settings") {
+            Lane6AccountScreen(lane6Api(session(), org, "fixture-user"), {}, {}, {}, {}, {}, {})
+        }
     }
 }
+
+/** The account read lane 7 built, as the live account screen parses it. */
+private fun accountData(org: String): String = JSONObject().put("orgId", org).put("role", "hr")
+    .put("user", JSONObject().put("id", "fixture-user").put("name", "Fixture person")
+        .put("email", "fixture@example.invalid"))
+    .put("company", JSONObject().put("name", "Fixture company"))
+    .put("mfa", JSONObject().put("enrolled", true))
+    .put("sessions", JSONArray()
+        .put(JSONObject().put("id", "session-1").put("device", "Pixel 7")
+            .put("lastSeenAt", "2026-12-21T00:10:00Z").put("current", true))
+        .put(JSONObject().put("id", "session-2").put("device", "Laptop")
+            .put("lastSeenAt", "2026-12-20T18:00:00Z").put("current", false)))
+    .toString()

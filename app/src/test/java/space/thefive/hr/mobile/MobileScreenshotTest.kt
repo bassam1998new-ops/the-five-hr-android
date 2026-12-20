@@ -77,6 +77,17 @@ class MobileScreenshotTest {
                 MobileHttpResult(200, people())
             override suspend fun docs(access: String, workplace: String, page: Int) =
                 MobileHttpResult(200, documents())
+
+            /** The screens that name a route themselves: account, team chat and one conversation. */
+            override suspend fun call(access: String, workplace: String, path: String, method: String,
+                body: String?, idempotencyKey: String?): MobileHttpResult = when {
+                path == "/api/mobile/v1/account" -> MobileHttpResult(200, accountJson())
+                path == "/api/mobile/v1/teams" -> MobileHttpResult(200, lane6TeamsJson())
+                path.startsWith("/api/mobile/v1/teams/") && path.endsWith("/messages") ->
+                    MobileHttpResult(200, lane6ThreadJson(
+                        path.removePrefix("/api/mobile/v1/teams/").removeSuffix("/messages")))
+                else -> MobileHttpResult(404, "")
+            }
         }
         return MobileSession(auth, store, transport).also {
             runBlocking { it.signIn("fixture@example.invalid", "fixture", false); it.selectWorkspace(org) }
@@ -210,6 +221,45 @@ class MobileScreenshotTest {
             .put(JSONObject().put("id", "r2").put("name", "Quiet room").put("description", "Deep work").put("kind", "focus"))
             .put(JSONObject().put("id", "r3").put("name", "The lounge").put("description", "Coffee and talk").put("kind", "lounge")))
 
+    /** The live team chat's read: conversations with their counts, as the screen parses them. */
+    private fun lane6TeamsJson() = JSONObject().put("orgId", org).put("unread", 3).put("mentions", 1)
+        .put("conversations", JSONArray()
+            .put(JSONObject().put("id", "4a4a4a4a-5b5b-4c4c-8d4d-6e6e6e6e6e6e").put("kind", "channel")
+                .put("title", "General").put("unread", 2).put("mentions", 1).put("members", 12)
+                .put("last", "Sara: timesheets close at 5 today").put("lastAt", "2026-12-19T10:20:00Z"))
+            .put(JSONObject().put("id", "5b5b5b5b-6c6c-4d4d-8e4e-7f7f7f7f7f7f").put("kind", "direct")
+                .put("title", "Omar Farouk").put("unread", 1).put("mentions", 0).put("members", 2)
+                .put("last", "Thanks, sending mine now").put("lastAt", "2026-12-19T10:24:00Z"))).toString()
+
+    private fun lane6ThreadJson(id: String) = JSONObject().put("orgId", org)
+        .put("conversationId", id).put("title", "General").put("canPost", true)
+        .put("members", JSONArray().put(JSONObject().put("id", "7c7c7c7c-1d1d-4e4e-8f8f-2a2a2a2a2a2a")
+            .put("name", "Sara Hassan").put("role", "hr")))
+        .put("messages", JSONArray()
+            .put(JSONObject().put("id", "9a9a9a9a-1b1b-4c1c-8d1d-2e2e2e2e2e2e").put("author", "Sara Hassan")
+                .put("body", "Timesheets close at 5 today, @Fixture person please send yours")
+                .put("at", "2026-12-19T10:20:00Z").put("mine", false).put("mentionsMe", true)
+                .put("mentions", JSONArray().put("Fixture person"))
+                .put("attachments", JSONArray().put(JSONObject()
+                    .put("id", "7c7c7c7c-1d1d-4e4e-8f8f-2a2a2a2a2a2a").put("name", "timesheet.pdf")
+                    .put("kind", "file").put("size", 20480))))
+            .put(JSONObject().put("id", "9b9b9b9b-1b1b-4c1c-8d1d-2e2e2e2e2e2e").put("author", "Fixture person")
+                .put("body", "Sending mine now").put("at", "2026-12-19T10:24:00Z").put("mine", true)))
+        .toString()
+
+    /** The account read lane 7 built: no plan, no seats, no language. */
+    private fun accountJson() = JSONObject().put("orgId", org).put("role", "hr")
+        .put("user", JSONObject().put("id", user).put("name", "Fixture person")
+            .put("email", "fixture@example.invalid"))
+        .put("company", JSONObject().put("name", "Fixture company"))
+        .put("mfa", JSONObject().put("enrolled", false))
+        .put("sessions", JSONArray()
+            .put(JSONObject().put("id", "session-1").put("device", "Pixel 7")
+                .put("lastSeenAt", "2026-12-21T00:10:00Z").put("current", true))
+            .put(JSONObject().put("id", "session-2").put("device", "Laptop")
+                .put("lastSeenAt", "2026-12-20T18:00:00Z").put("current", false)))
+        .toString()
+
     private fun teamsJson() = JSONObject().put("orgId", org).put("conversations", JSONArray()
         .put(JSONObject().put("id", "4a4a4a4a-5b5b-4c4c-8d4d-6e6e6e6e6e6e").put("kind", "channel")
             .put("title", "General").put("topic", "Company wide").put("unread", true)
@@ -318,7 +368,8 @@ class MobileScreenshotTest {
     }
 
     @Test fun accountScreen() {
-        shot("05-account") { MobileAccountSettings(home(), {}, {}) }
+        val session = session()
+        shot("05-account") { Lane6AccountScreen(lane6Api(session, org, user), {}, {}, {}, {}, {}, {}) }
     }
 
     @Test fun leaveScreen() {
@@ -387,14 +438,14 @@ class MobileScreenshotTest {
 
     @Test fun teamsScreen() {
         val session = session()
-        shot("15-teams") { MobileTeams(session, org, user, {}, {}) }
+        shot("15-teams") { Lane6Teams(lane6Api(session, org, user), {}, {}) }
     }
 
     @Test fun teamsConversationScreen() {
         val session = session()
-        compose.setContent { AppTheme { MobileTeams(session, org, user, {}, {}) } }
+        compose.setContent { AppTheme { Lane6Teams(lane6Api(session, org, user), {}, {}) } }
         compose.waitForIdle()
-        compose.onNodeWithTag("mobile-team-4a4a4a4a-5b5b-4c4c-8d4d-6e6e6e6e6e6e").performClick()
+        compose.onNodeWithTag("lane6-chat-4a4a4a4a-5b5b-4c4c-8d4d-6e6e6e6e6e6e").performClick()
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/16-team-conversation.png")
     }
