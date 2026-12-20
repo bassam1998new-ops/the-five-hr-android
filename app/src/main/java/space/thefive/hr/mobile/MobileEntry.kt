@@ -141,7 +141,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
     if (home != null && !busy) {
         val verified = checkNotNull(home)
         if (showPayrollHr && session != null) {
-            MobilePayrollHr(session, verified.workplace, verified.userId,
+            MobilePayrollHub(SessionPayrollGateway(session), verified.workplace,
                 onBack = { showPayrollHr = false },
                 onSessionRejected = { showPayrollHr = false; home = null; message = R.string.mobile_signin_error })
         } else if (showHiring && session != null) {

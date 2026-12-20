@@ -101,7 +101,7 @@ internal const val DOCUMENT_NOTE_MAX = 300
 internal val personPaymentMethods = listOf("bank", "cash", "wallet", "visa")
 internal val personDocumentTypes = listOf("national_id", "passport", "visa", "certificate", "other")
 internal val employmentReasons = listOf("resignation", "termination", "contract_end", "other")
-internal val attendanceDayStates = setOf("present", "late", "absent", "leave", "holiday", "rest")
+internal val personAttendanceDayStates = setOf("present", "late", "absent", "leave", "holiday", "rest")
 internal val leaveRequestStates = setOf("pending", "approved", "declined", "cancelled")
 internal val documentRequestStates = setOf("open", "answered", "cancelled")
 
@@ -265,7 +265,7 @@ internal data class PersonAttendance(
             val days = (0 until rows.length()).map { index ->
                 val row = rows.getJSONObject(index)
                 val state = row.get("state") as String
-                require(state in attendanceDayStates)
+                require(state in personAttendanceDayStates)
                 PersonAttendanceDay(LocalDate.parse(row.get("date") as String), state)
             }
             require(days.map { it.date }.distinct().size == days.size)

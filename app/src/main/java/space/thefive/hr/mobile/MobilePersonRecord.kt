@@ -401,7 +401,7 @@ private fun PersonAttendanceTab(api: PeopleDocsApi, workplace: String, personId:
                 stringResource(R.string.mobile_people_attendance_absent) to data!!.absent.toString()))
             FiveHrGroupedList {
                 data!!.days.forEach { day ->
-                    FiveHrGroupRow(personDayLabel(day.date), stringResource(attendanceStateLabel(day.state)),
+                    FiveHrGroupRow(personDayLabel(day.date), stringResource(personAttendanceStateLabel(day.state)),
                         end = { FiveHrStatusDot("", attendanceStateColor(day.state)) })
                 }
             }
@@ -472,7 +472,7 @@ internal fun paymentMethodLabel(method: String): Int = when (method) {
     else -> R.string.review_not_set
 }
 
-internal fun attendanceStateLabel(state: String): Int = when (state) {
+internal fun personAttendanceStateLabel(state: String): Int = when (state) {
     "present" -> R.string.mobile_people_attendance_present
     "late" -> R.string.mobile_people_attendance_late
     "absent" -> R.string.mobile_people_attendance_absent
