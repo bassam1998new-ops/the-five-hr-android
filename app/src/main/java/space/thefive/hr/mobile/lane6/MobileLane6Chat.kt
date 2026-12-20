@@ -62,61 +62,64 @@ private fun Lane6TeamsList(api: Lane6Api, reload: Int, onBack: () -> Unit, onSes
     onOpen: (Lane6Conversation) -> Unit, onAdmin: () -> Unit) {
     var filter by remember { mutableIntStateOf(0) }
     BackHandler { onBack() }
-    Lane6Page(stringResource(R.string.lane6_chat_title), onBack) {
-        Lane6Load(key = api.workplace, reload = reload, onSessionRejected = onSessionRejected,
-            fetch = { api.read("/api/mobile/v1/teams") },
-            parse = { Lane6TeamsOverview.parse(it, api.workplace) }) { overview ->
-            if (overview.unread > 0 || overview.mentions > 0) {
-                FiveHrNumberTiles(listOf(
-                    stringResource(R.string.lane6_chat_unread) to overview.unread.toString(),
-                    stringResource(R.string.lane6_chat_mentions) to overview.mentions.toString()))
-            }
-            FiveHrFilterStrip(listOf(
-                stringResource(R.string.lane6_chat_all),
-                stringResource(R.string.lane6_chat_mentions_tab),
-                stringResource(R.string.lane6_chat_unread_tab)), filter) { filter = it }
-
-            val rows = overview.conversations.filter { row ->
+    Lane6LazyRows(
+        title = stringResource(R.string.lane6_chat_title), onBack = onBack,
+        loadKey = api.workplace, reload = reload, onSessionRejected = onSessionRejected,
+        fetch = { api.read("/api/mobile/v1/teams") },
+        parse = { Lane6TeamsOverview.parse(it, api.workplace) },
+        rows = { overview ->
+            overview.conversations.filter { row ->
                 when (filter) {
                     1 -> row.mentions > 0
                     2 -> row.unread > 0
                     else -> true
                 }
             }
-            if (rows.isEmpty()) {
-                FiveHrStatePanel(StatePanelState.Empty, stringResource(
-                    if (filter == 1) R.string.lane6_chat_no_mentions
-                    else if (filter == 2) R.string.lane6_chat_all_read
-                    else R.string.lane6_chat_empty))
-            } else {
-                Lane6Section(stringResource(R.string.lane6_chat_conversations)) {
-                    rows.forEach { row ->
-                        FiveHrGroupRow(
-                            title = row.title.ifBlank { stringResource(R.string.lane6_chat_untitled) },
-                            subtitle = row.last?.take(90) ?: stringResource(R.string.lane6_chat_no_messages),
-                            onClick = { onOpen(row) },
-                            start = { Lane6GlyphTile(if (row.isChannel) "people" else "edit") },
-                            end = {
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically) {
-                                    Lane6Badge(row.mentions, mention = true)
-                                    Lane6Badge(row.unread)
-                                }
-                            },
-                            metadata = lane6Stamp(row.lastAt),
-                            modifier = Modifier.testTag("lane6-chat-" + row.id))
-                    }
+        },
+        rowKey = { it.id },
+        empty = if (filter == 1) R.string.lane6_chat_no_mentions
+            else if (filter == 2) R.string.lane6_chat_all_read
+            else R.string.lane6_chat_empty,
+        header = { overview ->
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (overview.unread > 0 || overview.mentions > 0) {
+                    FiveHrNumberTiles(listOf(
+                        stringResource(R.string.lane6_chat_unread) to overview.unread.toString(),
+                        stringResource(R.string.lane6_chat_mentions) to overview.mentions.toString()))
                 }
+                FiveHrFilterStrip(listOf(
+                    stringResource(R.string.lane6_chat_all),
+                    stringResource(R.string.lane6_chat_mentions_tab),
+                    stringResource(R.string.lane6_chat_unread_tab)), filter) { filter = it }
             }
-            if (api.isPeopleManager) {
+        },
+        footer = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // The team page is offered to everyone: it lists who is in the company, and the
+                // rows that change it are the server's answer, not this screen's.
                 Lane6Section(stringResource(R.string.lane6_chat_admin_group)) {
                     Lane6NavRow(stringResource(R.string.lane6_chat_admin_members),
                         stringResource(R.string.lane6_chat_admin_members_detail), "people", onAdmin)
                 }
+                Lane6Caption(stringResource(R.string.lane6_chat_hint))
             }
-            Lane6Caption(stringResource(R.string.lane6_chat_hint))
-        }
-    }
+        },
+        row = { row ->
+            FiveHrGroupRow(
+                title = row.title.ifBlank { stringResource(R.string.lane6_chat_untitled) },
+                subtitle = row.last?.take(90) ?: stringResource(R.string.lane6_chat_no_messages),
+                onClick = { onOpen(row) },
+                start = { Lane6GlyphTile(if (row.isChannel) "people" else "edit") },
+                end = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Lane6Badge(row.mentions, mention = true)
+                        Lane6Badge(row.unread)
+                    }
+                },
+                metadata = lane6Stamp(row.lastAt),
+                modifier = Modifier.testTag("lane6-chat-" + row.id))
+        })
 }
 
 /** The loaded thread, kept for the composer and the picker without making the list recompose. */
