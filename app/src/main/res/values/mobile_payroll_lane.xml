@@ -201,7 +201,7 @@
     <string name="payroll_lane_resend_no_address">No email address is on file for this payslip, so there is nothing to send to.</string>
     <string name="payroll_lane_resend_address_failed">The address could not be read, so nothing was sent.</string>
     <string name="payroll_lane_payslips_count">%1$d payslips</string>
-    <string name="payroll_lane_payslips_hint">Tap a payslip that failed or has no address to send it again.</string>
+    <string name="payroll_lane_payslips_hint">Tap a payslip that failed to send, to send it again.</string>
 
     <!-- payslip help -->
     <string name="payroll_lane_help_title">Payslip help</string>

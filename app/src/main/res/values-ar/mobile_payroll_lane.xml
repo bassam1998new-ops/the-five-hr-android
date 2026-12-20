@@ -201,7 +201,7 @@
     <string name="payroll_lane_resend_no_address">لا يوجد بريد إلكتروني محفوظ لهذه القسيمة، فلا شيء يُرسل إليه.</string>
     <string name="payroll_lane_resend_address_failed">تعذر قراءة العنوان، فلم يُرسل شيء.</string>
     <string name="payroll_lane_payslips_count">%1$d قسيمة</string>
-    <string name="payroll_lane_payslips_hint">اضغط على قسيمة فشل إرسالها أو بلا بريد لإعادة إرسالها.</string>
+    <string name="payroll_lane_payslips_hint">اضغط على قسيمة تعذّر إرسالها لإعادة إرسالها.</string>
 
     <!-- مساعدة القسائم -->
     <string name="payroll_lane_help_title">مساعدة القسائم</string>
