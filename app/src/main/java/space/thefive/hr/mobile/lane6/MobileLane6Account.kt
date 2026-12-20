@@ -86,9 +86,8 @@ internal fun Lane6AccountScreen(api: Lane6Api, onBack: () -> Unit, onSessionReje
                     Lane6DetailRow(stringResource(R.string.lane6_account_seats),
                         account.usedSeats.toString() + " / " + account.seats)
                 }
-                if (account.canManageBilling) {
-                    FiveSecondaryButton(stringResource(R.string.lane6_account_billing), onBilling, tinted = true)
-                }
+                // Billing is reached from the admin hub, not from here: who may manage it is the
+                // server's answer on that page, and this read does not carry it.
             }
             Lane6Section(stringResource(R.string.lane6_account_security)) {
                 Lane6NavRow(stringResource(R.string.lane6_account_password), null, "lock",
@@ -100,8 +99,13 @@ internal fun Lane6AccountScreen(api: Lane6Api, onBack: () -> Unit, onSessionReje
                     end = {
                         FiveHrStatusMark(account.mfaEnrolled)
                     })
+                // The app knows its own language. The account read does not carry one, and
+                // reading it from a payload that never has it is how an Arabic account ends up
+                // saying English.
+                val arabic = androidx.compose.ui.platform.LocalContext.current.resources
+                    .configuration.locales[0].language == "ar"
                 Lane6NavRow(stringResource(R.string.lane6_account_language),
-                    if (account.language == "ar") stringResource(R.string.lane6_account_arabic)
+                    if (arabic) stringResource(R.string.lane6_account_arabic)
                     else stringResource(R.string.lane6_account_english), "settings", onClick = onLanguage)
             }
             Lane6Section(stringResource(R.string.lane6_account_devices)) {
