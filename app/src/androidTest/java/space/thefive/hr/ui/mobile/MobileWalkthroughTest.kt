@@ -7,6 +7,7 @@ import space.thefive.hr.mobile.MobileHttpResult
 import space.thefive.hr.mobile.MobileNotifications
 import space.thefive.hr.mobile.MobilePayroll
 import space.thefive.hr.mobile.MobilePayrollHub
+import space.thefive.hr.mobile.MobilePayrollRun
 import space.thefive.hr.mobile.MobilePersonRecord
 import space.thefive.hr.mobile.PayrollBytes
 import space.thefive.hr.mobile.PayrollGateway
@@ -124,6 +125,35 @@ class MobileWalkthroughTest {
             .put("net", 12000).put("currency", "EGP").put("paidAt", "2026-11-30")))
         .toString()
 
+    /** The run being prepared, seen on its own screen: one step done, review current, and a
+     *  warning the person is asked to acknowledge before paying. */
+    private fun payrollRunBody(runId: String): String = JSONObject().put("orgId", org)
+        .put("currency", "EGP").put("current", "review").put("checked", true)
+        .put("canProceed", true).put("complete", false).put("canManage", true)
+        .put("calculationNote", "Calculated from December attendance.")
+        .put("run", JSONObject().put("id", runId).put("period", "2026-12")
+            .put("status", "reviewed").put("itemCount", 2).put("headcount", 2)
+            .put("gross", 20000).put("net", 17000).put("employerCost", 23000)
+            .put("currency", "EGP"))
+        .put("steps", JSONArray()
+            .put(JSONObject().put("key", "earnings").put("state", "done"))
+            .put(JSONObject().put("key", "review").put("state", "current"))
+            .put(JSONObject().put("key", "approve").put("state", "todo"))
+            .put(JSONObject().put("key", "pay").put("state", "todo")))
+        .put("blocks", JSONArray().put(JSONObject()
+            .put("id", "block-1").put("step", "pay").put("severity", "warning")
+            .put("title", "One employee has no bank account")
+            .put("description", "Add a bank account before paying this run.")
+            .put("fix", "employee").put("requiresAcknowledgement", true)))
+        .put("items", JSONArray()
+            .put(JSONObject().put("id", "item-1").put("employeeId", "person-1")
+                .put("name", "Mona Adel").put("net", 9000).put("delivery", "pending")
+                .put("payMethod", "bank").put("hasBankAccount", true))
+            .put(JSONObject().put("id", "item-2").put("employeeId", "person-2")
+                .put("name", "Karim Fouad").put("net", 8000).put("delivery", "pending")
+                .put("payMethod", "bank").put("hasBankAccount", false)))
+        .toString()
+
     private fun me() = JSONObject().put("orgId", org).put("workplace", org)
         .put("email", "fixture@example.invalid").put("company", "Fixture company")
         .put("role", "employee").put("aal", "aal1").put("userId", "fixture-user")
@@ -198,7 +228,7 @@ class MobileWalkthroughTest {
 
     private fun payrollGateway(): PayrollGateway = object : PayrollGateway {
         override suspend fun home() = PayrollHttp(200, payrollHome())
-        override suspend fun run(runId: String) = PayrollHttp(404, "")
+        override suspend fun run(runId: String) = PayrollHttp(200, payrollRunBody(runId))
         override suspend fun history(page: Int) = PayrollHttp(404, "")
         override suspend fun employees(page: Int) = PayrollHttp(404, "")
         override suspend fun employee(id: String) = PayrollHttp(404, "")
@@ -216,6 +246,13 @@ class MobileWalkthroughTest {
     @Test fun payrollHubScreen() {
         shot("09-payroll-hr") {
             MobilePayrollHub(payrollGateway(), org, onBack = {}, onSessionRejected = {})
+        }
+    }
+
+    @Test fun payrollRunScreen() {
+        shot("10-payroll-run") {
+            MobilePayrollRun(payrollGateway(), org, "44444444-2222-4333-8444-555555555555",
+                onChanged = {}, onOpenPayslips = {}, onBack = {}, onSessionRejected = {})
         }
     }
 
