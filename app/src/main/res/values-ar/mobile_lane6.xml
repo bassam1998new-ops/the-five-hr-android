@@ -156,12 +156,6 @@
     <string name="lane6_dina_pause">إيقاف هذه الأتمتة</string>
     <string name="lane6_dina_resume">تشغيل هذه الأتمتة</string>
     <string name="lane6_dina_run_now">شغّلها الآن</string>
-    <string name="lane6_dina_steps">الخطوات</string>
-    <string name="lane6_dina_steps_empty">لا توجد خطوات بعد.</string>
-    <string name="lane6_dina_step">الخطوة %1$d، %2$s</string>
-    <string name="lane6_dina_step_on">مفعّلة</string>
-    <string name="lane6_dina_step_off">متوقفة</string>
-    <string name="lane6_dina_add_step">إضافة خطوة</string>
     <string name="lane6_dina_outcome_done">تم</string>
     <string name="lane6_dina_outcome_waiting">بالانتظار</string>
     <string name="lane6_dina_outcome_failed">فشل</string>

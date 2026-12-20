@@ -41,38 +41,6 @@ internal data class Lane6Automations(val items: List<Lane6Automation>, val canMa
     }
 }
 
-/** One step of an automation, in the order the studio shows it. */
-internal data class Lane6AutomationStep(val id: String, val kind: String, val title: String, val enabled: Boolean) {
-    companion object {
-        fun parse(row: JSONObject): Lane6AutomationStep {
-            val id = row.getString("id")
-            require(mobilePunchKey.matches(id))
-            return Lane6AutomationStep(id, row.optString("kind", "action"), row.getString("title"),
-                row.optBoolean("enabled", true))
-        }
-    }
-}
-
-internal data class Lane6AutomationDetail(
-    val automation: Lane6Automation,
-    val steps: List<Lane6AutomationStep>,
-    val canEdit: Boolean,
-) {
-    companion object {
-        fun parse(body: String, workplace: String, expected: String): Lane6AutomationDetail {
-            val json = JSONObject(body)
-            require(json.getString("orgId") == workplace)
-            val automation = Lane6Automation.parse(json.getJSONObject("automation"))
-            require(automation.id == expected)
-            val rows = json.getJSONArray("steps")
-            require(rows.length() <= 40)
-            return Lane6AutomationDetail(automation,
-                (0 until rows.length()).map { Lane6AutomationStep.parse(rows.getJSONObject(it)) },
-                json.optBoolean("canEdit", false))
-        }
-    }
-}
-
 /** A document Dina learns from. `status` says whether it still matches what the company runs. */
 internal data class Lane6KnowledgeItem(val id: String, val title: String, val kind: String,
     val status: String, val updatedAt: String?, val owner: String?) {
@@ -183,19 +151,6 @@ internal data class Lane6DinaSummary(
                 daybookToday = daybook.optInt("today", 0).coerceAtLeast(0),
                 canManage = json.optBoolean("canManage", false),
             )
-        }
-    }
-}
-
-/** A step the studio can add, offered by the server so the phone never invents one. */
-internal data class Lane6StepCatalog(val steps: List<String>) {
-    companion object {
-        fun parse(body: String, workplace: String): Lane6StepCatalog {
-            val json = JSONObject(body)
-            require(json.getString("orgId") == workplace)
-            val rows: JSONArray = json.getJSONArray("steps")
-            require(rows.length() <= 40)
-            return Lane6StepCatalog((0 until rows.length()).map { rows.getString(it) }.filter { it.isNotBlank() })
         }
     }
 }
