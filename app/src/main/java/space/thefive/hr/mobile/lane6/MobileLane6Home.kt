@@ -29,28 +29,12 @@ internal data class Lane6Attention(val id: String, val title: String, val detail
     }
 }
 
-/** A request in flight, shown as the web's preview shows it. */
-internal data class Lane6RequestPreview(val id: String, val kind: String, val title: String,
-    val who: String?, val status: String, val at: String?) {
-    companion object {
-        fun parse(row: JSONObject): Lane6RequestPreview {
-            val id = row.getString("id")
-            require(id.isNotBlank() && id.length <= 64 && id.none { it.isWhitespace() })
-            return Lane6RequestPreview(id, row.optString("kind", "leave"), row.getString("title"),
-                if (row.isNull("who")) null else row.getString("who"),
-                row.optString("status", "pending"),
-                if (row.isNull("at")) null else row.getString("at"))
-        }
-    }
-}
-
 internal data class Lane6HomeToday(val status: String, val checkedInAt: String?, val checkedOutAt: String?)
 
 /** The whole Home page the web draws, read in one call. */
 internal data class Lane6HomeDashboard(
     val kpis: List<Pair<String, String>>,
     val attention: List<Lane6Attention>,
-    val requests: List<Lane6RequestPreview>,
     val today: Lane6HomeToday?,
 ) {
     companion object {
@@ -65,8 +49,6 @@ internal data class Lane6HomeDashboard(
             }
             val attentionRows = json.optJSONArray("attention") ?: org.json.JSONArray()
             require(attentionRows.length() <= 20)
-            val requestRows = json.optJSONArray("requests") ?: org.json.JSONArray()
-            require(requestRows.length() <= 10)
             val today = json.optJSONObject("today")?.let {
                 val status = it.optString("status", "not_started")
                 require(status in setOf("not_started", "checked_in", "checked_out", "pending"))
@@ -77,7 +59,6 @@ internal data class Lane6HomeDashboard(
             return Lane6HomeDashboard(
                 kpis = kpis,
                 attention = (0 until attentionRows.length()).map { Lane6Attention.parse(attentionRows.getJSONObject(it)) },
-                requests = (0 until requestRows.length()).map { Lane6RequestPreview.parse(requestRows.getJSONObject(it)) },
                 today = today,
             )
         }
@@ -86,8 +67,9 @@ internal data class Lane6HomeDashboard(
 
 /**
  * Home as the web draws it, in its order: what today is, the numbers, what needs attention,
- * and what is waiting. The four tiles the phone used to show were the middle of this page without
- * the rest of it, and nothing here is drawn that the web does not draw.
+ * the numbers and who is waiting on something. The four tiles the phone used to show were the middle
+ * of this page without the rest of it; the per-request rows are gone because the web's Home has no
+ * such list - it shows counts, and the approvals screen owns the rows.
  */
 @Composable
 internal fun Lane6HomeDashboardScreen(api: Lane6Api, reloadKey: Int, onSessionRejected: () -> Unit,
@@ -124,26 +106,7 @@ internal fun Lane6HomeDashboardScreen(api: Lane6Api, reloadKey: Int, onSessionRe
                 }
             }
         }
-        if (home.requests.isNotEmpty()) {
-            Lane6Section(stringResource(R.string.lane6_home_requests)) {
-                home.requests.forEach { request ->
-                    FiveHrGroupRow(request.title,
-                        listOfNotNull(request.who, lane6Stamp(request.at)).joinToString(" · ")
-                            .ifBlank { null },
-                        onClick = { onSection("leaves") },
-                        start = { Lane6GlyphTile("clock") },
-                        end = { Lane6Chip(stringResource(lane6RequestStatus(request.status))) })
-                }
-            }
-        }
     }
-}
-
-internal fun lane6RequestStatus(status: String): Int = when (status) {
-    "approved" -> R.string.lane6_home_status_approved
-    "declined", "rejected" -> R.string.lane6_home_status_declined
-    "cancelled" -> R.string.lane6_home_status_cancelled
-    else -> R.string.lane6_home_status_pending
 }
 
 internal fun lane6SectionGlyph(section: String): String = when (section) {

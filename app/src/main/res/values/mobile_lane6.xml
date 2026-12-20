@@ -121,11 +121,6 @@
     <string name="lane6_home_not_in">Not checked in</string>
     <string name="lane6_home_done_today">Done for today.</string>
     <string name="lane6_home_attention">Needs attention</string>
-    <string name="lane6_home_requests">Requests</string>
-    <string name="lane6_home_status_pending">Pending</string>
-    <string name="lane6_home_status_approved">Approved</string>
-    <string name="lane6_home_status_declined">Declined</string>
-    <string name="lane6_home_status_cancelled">Cancelled</string>
 
     <!-- Account and security -->
     <string name="lane6_close">Close</string>

@@ -118,11 +118,6 @@
     <string name="lane6_home_not_in">لم يُسجّل الحضور</string>
     <string name="lane6_home_done_today">انتهى يومك.</string>
     <string name="lane6_home_attention">يحتاج إلى مراجعة</string>
-    <string name="lane6_home_requests">الطلبات</string>
-    <string name="lane6_home_status_pending">قيد الانتظار</string>
-    <string name="lane6_home_status_approved">مقبول</string>
-    <string name="lane6_home_status_declined">مرفوض</string>
-    <string name="lane6_home_status_cancelled">ملغى</string>
 
     <string name="lane6_close">إغلاق</string>
     <string name="lane6_account_title">الحساب والأمان</string>
