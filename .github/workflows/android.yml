@@ -75,7 +75,7 @@ jobs:
             ! grep -q "FAILURES" /tmp/instrument-${{ matrix.locale }}.txt;
             grep -q "OK (" /tmp/instrument-${{ matrix.locale }}.txt;
             mkdir -p shots-${{ matrix.locale }};
-            for f in $(adb -s emulator-5554 shell run-as space.thefive.hr ls files/screens | tr -d '\r'); do adb -s emulator-5554 exec-out run-as space.thefive.hr cat "files/screens/$f" > "shots-${{ matrix.locale }}/${{ matrix.locale }}-$f"; done;
+            for f in $(adb -s emulator-5554 shell ls /sdcard/Download/fivehr | tr -d '\r'); do adb -s emulator-5554 pull "/sdcard/Download/fivehr/$f" "shots-${{ matrix.locale }}/$f"; done;
             ls -l shots-${{ matrix.locale }}
       - name: Upload screenshots
         if: always()
