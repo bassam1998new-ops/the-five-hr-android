@@ -61,6 +61,9 @@ internal fun MobilePayrollRun(gateway: PayrollGateway, workplace: String, runId:
     var confirming by remember(runId) { mutableStateOf<PayrollRunAction?>(null) }
     var actionError by remember(runId) { mutableIntStateOf(0) }
     var actionDone by remember(runId) { mutableIntStateOf(0) }
+    // A write can answer 200 and still have refused: a locked screen comes back that way, with the
+    // server's own sentence. Showing "done" for it would tell the person money moved when it did not.
+    var actionNote by remember(runId) { mutableStateOf<String?>(null) }
     var exporting by remember(runId) { mutableStateOf<String?>(null) }
     var release by remember(runId) { mutableStateOf<PayrollRelease?>(null) }
     var releaseLoading by remember(runId) { mutableStateOf(false) }
@@ -135,13 +138,18 @@ internal fun MobilePayrollRun(gateway: PayrollGateway, workplace: String, runId:
         pending = action
         actionError = 0
         actionDone = 0
+        actionNote = null
         val key = UUID.randomUUID().toString()
         val body = bodyOverride ?: action.body(acknowledged.toList())
         scope.launch {
             try {
                 val response = gateway.act(runId, action.wire, body, key)
                 when (response.status) {
-                    200 -> { actionDone = R.string.payroll_lane_action_done; onChanged(); attempt++ }
+                    200 -> {
+                        val refused = payrollWriteRefusal(response.body)
+                        if (refused != null) { actionNote = refused; attempt++ }
+                        else { actionDone = R.string.payroll_lane_action_done; onChanged(); attempt++ }
+                    }
                     401 -> onSessionRejected()
                     409 -> { actionError = R.string.payroll_lane_action_unknown; attempt++ }
                     422 -> { actionError = R.string.payroll_lane_action_failed; attempt++ }
@@ -292,6 +300,7 @@ internal fun MobilePayrollRun(gateway: PayrollGateway, workplace: String, runId:
                     }
 
                     if (actionError != 0) Text(stringResource(actionError), color = FiveHrTheme.colors.failed)
+                    actionNote?.let { Text(it, color = FiveHrTheme.colors.failed) }
                     if (actionDone != 0) Text(stringResource(actionDone), color = FiveHrTheme.colors.done)
                     if (exportNote != 0) Text(stringResource(exportNote),
                         color = if (exportNote == R.string.payroll_lane_export_failed) FiveHrTheme.colors.failed

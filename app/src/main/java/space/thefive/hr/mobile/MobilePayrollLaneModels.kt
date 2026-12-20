@@ -758,3 +758,13 @@ internal fun payWeekendRuleKey(rule: String?): String = when (rule) {
     "next" -> "next"
     else -> "previous"
 }
+
+/**
+ * A payroll write that answered 200 can still have refused, and the body says why. A locked or
+ * idle-ended screen is refused that way, with the server's own sentence - "Unlock your session and
+ * try again." - so the screen must show it rather than report the action as done.
+ */
+internal fun payrollWriteRefusal(body: String): String? = runCatching {
+    val json = org.json.JSONObject(body)
+    if (json.optBoolean("ok", true)) null else json.optString("error").takeIf { it.isNotBlank() }
+}.getOrNull()
