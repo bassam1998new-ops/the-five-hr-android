@@ -142,7 +142,8 @@ private fun durationLabel(minutes: Int): String = (minutes / 60).toString() + ":
 
 @Composable
 internal fun MobileAttendance(session: MobileSession, workplace: String, userId: String,
-    onBack: () -> Unit, onSessionRejected: () -> Unit, onCheckin: (PunchKind) -> Unit) {
+    onBack: () -> Unit, onSessionRejected: () -> Unit, onCheckin: (PunchKind) -> Unit,
+    onOpenDay: (String) -> Unit = {}) {
     val thisMonth = remember { LocalDate.now().toString().substring(0, 7) }
     var month by remember(workplace) { mutableStateOf(thisMonth) }
     var attempt by remember(workplace) { mutableIntStateOf(0) }
@@ -216,7 +217,8 @@ internal fun MobileAttendance(session: MobileSession, workplace: String, userId:
                                 day.minutes != null && day.minutes > 0 -> durationLabel(day.minutes)
                                 else -> null
                             },
-                            end = { FiveHrStatusDot(stringResource(day.statusLabel), statusColour(day.status)) })
+                            end = { FiveHrStatusDot(stringResource(day.statusLabel), statusColour(day.status)) },
+                            onClick = { onOpenDay(day.date.toString()) })
                     }
                 }
                 FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })

@@ -67,6 +67,9 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
     // A person's record and the document itself are their own screens now, not a read-only detail.
     var personId by remember { mutableStateOf<String?>(null) }
     var showDocumentRequests by remember { mutableStateOf(false) }
+    var showOfficeSearch by remember { mutableStateOf(false) }
+    var showOfficeSetup by remember { mutableStateOf(false) }
+    var attendanceDate by remember { mutableStateOf<String?>(null) }
     var showAccountSettings by remember { mutableStateOf(false) }
     var showRecovery by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
@@ -151,10 +154,26 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
             MobileHiring(session, verified.workplace, verified.userId,
                 onBack = { showHiring = false },
                 onSessionRejected = { showHiring = false; home = null; message = R.string.mobile_signin_error })
+        } else if (attendanceDate != null && session != null) {
+            AttendanceDayScreen(SessionAttendanceApi(session), verified.workplace,
+                checkNotNull(attendanceDate), employeeId = null,
+                canManage = verified.role in setOf("owner", "admin", "hr"),
+                onBack = { attendanceDate = null },
+                onSessionRejected = { attendanceDate = null; home = null; message = R.string.mobile_signin_error },
+                onAskCorrection = { attendanceDate = null; requests = RequestsRoute.Attendance() })
+        } else if (showOfficeSearch && session != null) {
+            MobileWorkplaceSearchScreen(SessionWorkplaceApi(session), verified.workplace,
+                onBack = { showOfficeSearch = false },
+                onSessionRejected = { showOfficeSearch = false; home = null; message = R.string.mobile_signin_error })
+        } else if (showOfficeSetup && session != null) {
+            MobileWorkplaceSetupScreen(SessionWorkplaceApi(session), verified.workplace,
+                onBack = { showOfficeSetup = false },
+                onSessionRejected = { showOfficeSetup = false; attendanceDate = null; home = null; message = R.string.mobile_signin_error })
         } else if (showWorkplace && session != null) {
-            MobileWorkplace(session, verified.workplace, verified.userId,
+            MobileWorkplaceFloorScreen(SessionWorkplaceApi(session), verified.workplace,
                 onBack = { showWorkplace = false },
-                onSessionRejected = { showWorkplace = false; home = null; message = R.string.mobile_signin_error })
+                onSessionRejected = { showWorkplace = false; home = null; message = R.string.mobile_signin_error },
+                onSearch = { showOfficeSearch = true }, onSetup = { showOfficeSetup = true })
         } else if (showTeams && session != null) {
             MobileTeams(session, verified.workplace, verified.userId,
                 onBack = { showTeams = false },
@@ -187,7 +206,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
         } else if (showDocumentRequests && session != null) {
             MobileDocumentRequests(peopleDocsApi(session), verified.workplace, verified.userId,
                 onBack = { showDocumentRequests = false },
-                onSessionRejected = { showDocumentRequests = false; home = null; message = R.string.mobile_signin_error })
+                onSessionRejected = { showDocumentRequests = false; showOfficeSearch = false; showOfficeSetup = false; home = null; message = R.string.mobile_signin_error })
         } else if (requests != null && session != null) {
             MobileRequestsHost(session, verified.workplace, verified.userId, checkNotNull(requests),
                 onBack = { requests = null; refreshHome() },
@@ -215,7 +234,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                     checkinKind = null; showAttendance = false; home = null; message = R.string.mobile_signin_error
                 })
         } else if (showAttendance && verified.homeAllowed && HomeSection.Attendance in verified.sections && session != null) {
-            MobileAttendance(session, verified.workplace, verified.userId, onBack = { refreshHome() }, onCheckin = { checkinKind = it }, onSessionRejected = {
+            MobileAttendance(session, verified.workplace, verified.userId, onBack = { refreshHome() }, onCheckin = { checkinKind = it }, onOpenDay = { attendanceDate = it }, onSessionRejected = {
                 showAttendance = false; showProfile = false; showDocuments = false; showPeople = false
                 showLeave = false; showApprovals = false; home = null; message = R.string.mobile_signin_error
             })
