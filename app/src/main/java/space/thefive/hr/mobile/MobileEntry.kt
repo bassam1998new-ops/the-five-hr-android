@@ -206,11 +206,11 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                 onSessionRejected = { showWorkplace = false; home = null; message = R.string.mobile_signin_error },
                 onSearch = { showOfficeSearch = true }, onSetup = { showOfficeSetup = true })
         } else if (showTeams && session != null) {
-            Lane6Teams(lane6Api(session, verified.workplace, verified.userId, verified.role),
+            Lane6Teams(lane6Api(session, verified.workplace, verified.userId),
                 onBack = { showTeams = false },
                 onSessionRejected = { showTeams = false; home = null; message = R.string.mobile_signin_error })
         } else if (showDinaHub && session != null) {
-            Lane6DinaHub(lane6Api(session, verified.workplace, verified.userId, verified.role),
+            Lane6DinaHub(lane6Api(session, verified.workplace, verified.userId),
                 onBack = { showDinaHub = false; refreshHome() },
                 onSessionRejected = { showDinaHub = false; home = null; message = R.string.mobile_signin_error },
                 onChat = { showDina = true },
@@ -219,31 +219,31 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                 onFiles = { showDinaFiles = true },
                 onDaybook = { showDinaDaybook = true })
         } else if (showDinaAutomations && session != null) {
-            Lane6Automations(lane6Api(session, verified.workplace, verified.userId, verified.role),
+            Lane6Automations(lane6Api(session, verified.workplace, verified.userId),
                 onBack = { showDinaAutomations = false },
                 onSessionRejected = { showDinaAutomations = false; home = null; message = R.string.mobile_signin_error },
                 onOpen = { openAutomation = it })
         } else if (openAutomation != null && session != null) {
-            Lane6AutomationScreen(lane6Api(session, verified.workplace, verified.userId, verified.role),
+            Lane6AutomationScreen(lane6Api(session, verified.workplace, verified.userId),
                 checkNotNull(openAutomation), onBack = { openAutomation = null },
                 onSessionRejected = { openAutomation = null; home = null; message = R.string.mobile_signin_error })
         } else if (showDinaKnowledge && session != null) {
-            Lane6KnowledgeScreen(lane6Api(session, verified.workplace, verified.userId, verified.role),
+            Lane6KnowledgeScreen(lane6Api(session, verified.workplace, verified.userId),
                 onBack = { showDinaKnowledge = false },
                 onSessionRejected = { showDinaKnowledge = false; home = null; message = R.string.mobile_signin_error })
         } else if (showDinaFiles && session != null) {
-            Lane6DinaFilesScreen(lane6Api(session, verified.workplace, verified.userId, verified.role),
+            Lane6DinaFilesScreen(lane6Api(session, verified.workplace, verified.userId),
                 onBack = { showDinaFiles = false },
                 onSessionRejected = { showDinaFiles = false; home = null; message = R.string.mobile_signin_error })
         } else if (showDinaDaybook && session != null) {
-            Lane6DaybookScreen(lane6Api(session, verified.workplace, verified.userId, verified.role),
+            Lane6DaybookScreen(lane6Api(session, verified.workplace, verified.userId),
                 onBack = { showDinaDaybook = false },
                 onSessionRejected = { showDinaDaybook = false; home = null; message = R.string.mobile_signin_error })
         } else if (showAdminHub && session != null) {
-            Lane6AdminHub(lane6Api(session, verified.workplace, verified.userId, verified.role),
+            Lane6AdminHub(lane6Api(session, verified.workplace, verified.userId),
                 onBack = { showAdminHub = false }, onOpen = { adminArea = it })
         } else if (adminArea != null && session != null) {
-            Lane6AdminAreaScreen(lane6Api(session, verified.workplace, verified.userId, verified.role),
+            Lane6AdminAreaScreen(lane6Api(session, verified.workplace, verified.userId),
                 checkNotNull(adminArea), onBack = { adminArea = null },
                 onSessionRejected = { adminArea = null; home = null; message = R.string.mobile_signin_error })
         } else if (showDina && session != null) {
@@ -276,7 +276,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                 onBack = { requests = null; refreshHome() },
                 onSessionRejected = { requests = null; home = null; message = R.string.mobile_signin_error })
         } else if (showAccountSettings && session != null) {
-            Lane6AccountScreen(lane6Api(session, verified.workplace, verified.userId, verified.role),
+            Lane6AccountScreen(lane6Api(session, verified.workplace, verified.userId),
                 onBack = { showAccountSettings = false },
                 onSessionRejected = { showAccountSettings = false; home = null; message = R.string.mobile_signin_error },
                 onLanguage = onLanguage,

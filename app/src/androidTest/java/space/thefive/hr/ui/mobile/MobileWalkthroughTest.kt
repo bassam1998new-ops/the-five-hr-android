@@ -335,7 +335,7 @@ class MobileWalkthroughTest {
         }
         override suspend fun write(path: String, body: String, idempotencyKey: String?) =
             MobileHttpResult(404, "")
-    }, org, "fixture-user", "owner")
+    }, org, "fixture-user")
 
     @Test fun teamsScreen() {
         shot("15-teams") { Lane6Teams(lane6ApiForTest(), {}, {}) }
