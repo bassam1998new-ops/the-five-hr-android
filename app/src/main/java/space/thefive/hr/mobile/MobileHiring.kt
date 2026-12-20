@@ -114,7 +114,23 @@ internal fun MobileHiring(session: MobileSession, workplace: String, userId: Str
 internal fun HiringFlow(gateway: HiringGateway, workplace: String,
     onBack: () -> Unit, onSessionRejected: () -> Unit) {
     var tab by remember(workplace) { mutableStateOf(HiringTab.Pipeline) }
+    var rolesAttempt by remember(workplace) { mutableIntStateOf(0) }
+    var creatingRole by remember(workplace) { mutableStateOf(false) }
+    var editingRole by remember(workplace) { mutableStateOf<HiringRole?>(null) }
     val toast = remember { SnackbarHostState() }
+
+    // The role form is a screen of its own: it takes the whole window, with one bar, so the tab bar
+    // and the Hiring bar are not stacked under a second back arrow.
+    if (creatingRole || editingRole != null) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            HiringRoleEditor(gateway, workplace, editingRole, toast,
+                onClose = { creatingRole = false; editingRole = null },
+                onSaved = { creatingRole = false; editingRole = null; rolesAttempt++ },
+                onSessionRejected = onSessionRejected)
+        }
+        return
+    }
+
     BackHandler(tab != HiringTab.Pipeline) { tab = HiringTab.Pipeline }
     FiveHrScreenScaffold(topBar = {
         FiveHrTopBar(stringResource(R.string.mobile_hiring_title), onBack)
@@ -125,7 +141,9 @@ internal fun HiringFlow(gateway: HiringGateway, workplace: String,
         Box(Modifier.fillMaxSize().padding(insets)) {
             when (tab) {
                 HiringTab.Pipeline -> HiringPipelineTab(gateway, workplace, toast, onSessionRejected)
-                HiringTab.Roles -> HiringRolesTab(gateway, workplace, toast, onSessionRejected)
+                HiringTab.Roles -> HiringRolesTab(gateway, workplace, toast, rolesAttempt,
+                    onNew = { creatingRole = true }, onEdit = { editingRole = it },
+                    onSessionRejected = onSessionRejected)
                 HiringTab.Interviews -> HiringInterviewsTab(gateway, workplace, toast, onSessionRejected)
                 HiringTab.Links -> HiringLinksTab(gateway, workplace, toast, onSessionRejected)
                 HiringTab.Archive -> HiringArchiveTab(gateway, workplace, toast, onSessionRejected)

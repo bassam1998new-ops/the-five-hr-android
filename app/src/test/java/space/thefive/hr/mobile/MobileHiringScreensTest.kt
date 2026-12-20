@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.LayoutDirection
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -261,7 +262,7 @@ class MobileHiringScreensTest {
         start { HiringFlow(gateway(), org, {}, {}) }
         compose.onNodeWithText("Roles").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("New role").performClick()
+        compose.onNodeWithText("New role").performScrollTo().performClick()
         compose.waitForIdle()
         capture("hiring-04-role-editor")
     }
@@ -330,12 +331,12 @@ class MobileHiringScreensTest {
         compose.waitForIdle()
         compose.onNodeWithText("Roles").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("New role").performClick()
+        compose.onNodeWithText("New role").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Job title").performTextReplacement("Designer")
         compose.onNodeWithContentDescription("Band min").performTextReplacement("50000")
         compose.onNodeWithContentDescription("Band max").performTextReplacement("30000")
-        compose.onNodeWithText("Create role").performClick()
+        compose.onNodeWithText("Create role").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText("The band min is above its max.").assertExists()
         assertTrue(fake.calls.none { it.method == "createRole" })

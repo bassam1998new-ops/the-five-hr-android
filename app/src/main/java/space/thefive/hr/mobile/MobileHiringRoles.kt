@@ -41,36 +41,25 @@ internal fun roleStateLabel(state: String): Int = when (state) {
 
 @Composable
 internal fun HiringRolesTab(gateway: HiringGateway, workplace: String, toast: SnackbarHostState,
-    onSessionRejected: () -> Unit) {
-    var attempt by remember(workplace) { mutableIntStateOf(0) }
-    val read = rememberHiringRead(workplace, "roles", attempt, { gateway.roles() },
+    attempt: Int, onNew: () -> Unit, onEdit: (HiringRole) -> Unit, onSessionRejected: () -> Unit) {
+    var refresh by remember(workplace) { mutableIntStateOf(0) }
+    val read = rememberHiringRead(workplace, "roles", attempt + refresh, { gateway.roles() },
         { HiringRoleList.parse(it) }, onSessionRejected)
     var open by remember(workplace) { mutableStateOf<HiringRole?>(null) }
-    var editing by remember(workplace) { mutableStateOf<HiringRole?>(null) }
-    var creating by remember(workplace) { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val list = read.value
-
-    val editingNow = editing
-    if (creating || editingNow != null) {
-        HiringRoleEditor(gateway, workplace, editingNow, toast,
-            onClose = { creating = false; editing = null },
-            onSaved = { attempt++; creating = false; editing = null },
-            onSessionRejected = onSessionRejected)
-        return
-    }
 
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (read !is HiringRead.Ready) {
-            HiringReadPanel(read) { attempt++ }
+            HiringReadPanel(read) { refresh++ }
         } else if (list == null || !list.allowed) {
             FiveHrStatePanel(StatePanelState.NoAccess, stringResource(R.string.mobile_hiring_denied))
         } else {
             if (list.roles.isEmpty()) {
                 FiveHrStatePanel(StatePanelState.Empty, stringResource(R.string.mobile_hiring_roles_empty))
                 if (list.canManage) {
-                    FivePrimaryButton(stringResource(R.string.mobile_hiring_roles_new), { creating = true })
+                    FivePrimaryButton(stringResource(R.string.mobile_hiring_roles_new), onNew)
                 }
             } else {
                 val kpis = roleKpis(list.roles)
@@ -97,10 +86,10 @@ internal fun HiringRolesTab(gateway: HiringGateway, workplace: String, toast: Sn
                     }
                 }
                 if (list.canManage) {
-                    FivePrimaryButton(stringResource(R.string.mobile_hiring_roles_new), { creating = true })
+                    FivePrimaryButton(stringResource(R.string.mobile_hiring_roles_new), onNew)
                 }
             }
-            FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { attempt++ })
+            FiveSecondaryButton(stringResource(R.string.mobile_refresh_access), { refresh++ })
         }
     }
 
@@ -108,8 +97,8 @@ internal fun HiringRolesTab(gateway: HiringGateway, workplace: String, toast: Sn
     if (role != null && list != null) {
         HiringRoleSheet(role, list.canManage, gateway, workplace, toast,
             onDismiss = { open = null },
-            onChanged = { attempt++; open = null },
-            onEdit = { editing = role; open = null },
+            onChanged = { refresh++; open = null },
+            onEdit = { open = null; onEdit(role) },
             onSessionRejected = onSessionRejected)
     }
 }
@@ -218,7 +207,7 @@ private fun HiringRoleSheet(role: HiringRole, canManage: Boolean, gateway: Hirin
 /** The role form: the web's Details fields, the five Egypt bands as starting points, and one Save
  * that carries the version it read so a colleague's edit is never overwritten. */
 @Composable
-private fun HiringRoleEditor(gateway: HiringGateway, workplace: String, role: HiringRole?,
+internal fun HiringRoleEditor(gateway: HiringGateway, workplace: String, role: HiringRole?,
     toast: SnackbarHostState, onClose: () -> Unit, onSaved: () -> Unit,
     onSessionRejected: () -> Unit) {
     val scope = rememberCoroutineScope()

@@ -579,20 +579,23 @@ internal fun cvTextProblem(cvText: String): Int = when {
 
 /** Every read and write the hiring screens make, one method per mobile route.
  *
- * Today staging serves `GET /api/mobile/v1/hiring` and nothing else in this list, so
- * [SessionHiringGateway] answers [HIRING_ROUTE_MISSING] for the rest and each screen says the part
- * is not on the phone yet. The routes each method needs are on the interface, so wiring them is
- * mechanical: the shared client gains one method per line below, and the adapter calls it. */
+ * The paths are the phone's own API (`/api/mobile/v1/...`), reached through `session.call`, so a
+ * screen never builds a request of its own and a new route needs no shared transport change. A
+ * route that has not landed yet answers 404, and the screens say the part is not on the phone
+ * rather than showing an empty list.
+ *
+ * The two writes that can be replayed — a move and a booking — carry their idempotency key in the
+ * body, because the call hook sends no headers of its own. */
 internal interface HiringGateway {
     /** GET /api/mobile/v1/hiring */
     suspend fun board(): MobileHttpResult
 
     /** POST /api/mobile/v1/hiring/applications/{applicationId}/stage
-     *  body {toStage, expectedFromStage, expectedVersion}, Idempotency-Key header. */
+     *  body {toStage, expectedFromStage, expectedVersion, idempotencyKey} */
     suspend fun moveCandidate(applicationId: String, toStage: String, fromStage: String?,
         version: String?, key: String): MobileHttpResult
 
-    /** POST /api/mobile/v1/hiring/candidates/{candidateId}/archive body {restore:Boolean} */
+    /** POST /api/mobile/v1/hiring/candidates/{candidateId}/archive body {restore} */
     suspend fun archiveCandidate(candidateId: String, restore: Boolean): MobileHttpResult
 
     /** GET /api/mobile/v1/hiring/roles */
@@ -601,7 +604,7 @@ internal interface HiringGateway {
     /** POST /api/mobile/v1/hiring/roles */
     suspend fun createRole(body: String): MobileHttpResult
 
-    /** PATCH /api/mobile/v1/hiring/roles/{roleId} body {…fields, expectedVersion} */
+    /** PATCH /api/mobile/v1/hiring/roles/{roleId} */
     suspend fun saveRole(roleId: String, body: String): MobileHttpResult
 
     /** POST /api/mobile/v1/hiring/roles/{roleId}/state body {action, expectedVersion} */
@@ -619,7 +622,7 @@ internal interface HiringGateway {
     /** GET /api/mobile/v1/hiring/interviews */
     suspend fun interviews(): MobileHttpResult
 
-    /** POST /api/mobile/v1/hiring/interviews, Idempotency-Key header. */
+    /** POST /api/mobile/v1/hiring/interviews (the body carries its idempotencyKey) */
     suspend fun scheduleInterview(body: String, key: String): MobileHttpResult
 
     /** POST /api/mobile/v1/hiring/interviews/{id}/cancel */
@@ -635,29 +638,75 @@ internal interface HiringGateway {
     suspend fun importCv(filename: String, mime: String, bytes: ByteArray): MobileHttpResult
 }
 
-/** The board read is the one route staging serves today; the rest answer as not-on-the-phone so the
- * screens say so plainly instead of failing as if the network had dropped. */
+/** The gateway the app uses: one `session.call` per route, and no request built anywhere else.
+ *
+ * Every id that lands in a path is a UUID the board or the roles read handed us, and it is checked
+ * against that shape before it is put in a URL. */
 internal class SessionHiringGateway(private val session: MobileSession) : HiringGateway {
-    override suspend fun board(): MobileHttpResult = session.hiring()
-    override suspend fun moveCandidate(applicationId: String, toStage: String, fromStage: String?,
-        version: String?, key: String): MobileHttpResult = notOnThePhone()
-    override suspend fun archiveCandidate(candidateId: String, restore: Boolean): MobileHttpResult = notOnThePhone()
-    override suspend fun roles(): MobileHttpResult = notOnThePhone()
-    override suspend fun createRole(body: String): MobileHttpResult = notOnThePhone()
-    override suspend fun saveRole(roleId: String, body: String): MobileHttpResult = notOnThePhone()
-    override suspend fun roleState(roleId: String, action: String, version: String?): MobileHttpResult = notOnThePhone()
-    override suspend fun links(): MobileHttpResult = notOnThePhone()
-    override suspend fun createLink(body: String): MobileHttpResult = notOnThePhone()
-    override suspend fun setLinkStatus(linkId: String, status: String): MobileHttpResult = notOnThePhone()
-    override suspend fun interviews(): MobileHttpResult = notOnThePhone()
-    override suspend fun scheduleInterview(body: String, key: String): MobileHttpResult = notOnThePhone()
-    override suspend fun cancelInterview(id: String): MobileHttpResult = notOnThePhone()
-    override suspend fun dina(): MobileHttpResult = notOnThePhone()
-    override suspend fun archive(): MobileHttpResult = notOnThePhone()
-    override suspend fun importCv(filename: String, mime: String, bytes: ByteArray): MobileHttpResult =
-        notOnThePhone()
+    private fun id(value: String): String {
+        require(mobilePunchKey.matches(value)) { "hiring_id" }
+        return value
+    }
 
-    private fun notOnThePhone() = MobileHttpResult(HIRING_ROUTE_MISSING, "route_not_ready")
+    override suspend fun board(): MobileHttpResult = session.call("/api/mobile/v1/hiring")
+
+    override suspend fun moveCandidate(applicationId: String, toStage: String, fromStage: String?,
+        version: String?, key: String): MobileHttpResult {
+        require(toStage.isNotBlank() && toStage.length <= 64) { "hiring_stage" }
+        return session.call("/api/mobile/v1/hiring/applications/" + id(applicationId) + "/stage", "POST",
+            hiringJson("toStage" to toStage, "expectedFromStage" to fromStage,
+                "expectedVersion" to version, "idempotencyKey" to key))
+    }
+
+    override suspend fun archiveCandidate(candidateId: String, restore: Boolean): MobileHttpResult =
+        session.call("/api/mobile/v1/hiring/candidates/" + id(candidateId) + "/archive", "POST",
+            hiringJson("restore" to restore))
+
+    override suspend fun roles(): MobileHttpResult = session.call("/api/mobile/v1/hiring/roles")
+
+    override suspend fun createRole(body: String): MobileHttpResult =
+        session.call("/api/mobile/v1/hiring/roles", "POST", body)
+
+    override suspend fun saveRole(roleId: String, body: String): MobileHttpResult =
+        session.call("/api/mobile/v1/hiring/roles/" + id(roleId), "PATCH", body)
+
+    override suspend fun roleState(roleId: String, action: String, version: String?): MobileHttpResult {
+        require(action in setOf("publish", "unpublish", "close", "reopen", "archive", "restore")) { "hiring_role_action" }
+        return session.call("/api/mobile/v1/hiring/roles/" + id(roleId) + "/state", "POST",
+            hiringJson("action" to action, "expectedVersion" to version))
+    }
+
+    override suspend fun links(): MobileHttpResult = session.call("/api/mobile/v1/hiring/links")
+
+    override suspend fun createLink(body: String): MobileHttpResult =
+        session.call("/api/mobile/v1/hiring/links", "POST", body)
+
+    override suspend fun setLinkStatus(linkId: String, status: String): MobileHttpResult {
+        require(status == "active" || status == "paused") { "hiring_link_status" }
+        return session.call("/api/mobile/v1/hiring/links/" + id(linkId) + "/status", "POST",
+            hiringJson("status" to status))
+    }
+
+    override suspend fun interviews(): MobileHttpResult = session.call("/api/mobile/v1/hiring/interviews")
+
+    override suspend fun scheduleInterview(body: String, key: String): MobileHttpResult {
+        val withKey = JSONObject(body).put("idempotencyKey", key).toString()
+        return session.call("/api/mobile/v1/hiring/interviews", "POST", withKey)
+    }
+
+    override suspend fun cancelInterview(id: String): MobileHttpResult =
+        session.call("/api/mobile/v1/hiring/interviews/" + id(id) + "/cancel", "POST", "{}")
+
+    override suspend fun dina(): MobileHttpResult = session.call("/api/mobile/v1/hiring/dina")
+
+    override suspend fun archive(): MobileHttpResult = session.call("/api/mobile/v1/hiring/archive")
+
+    override suspend fun importCv(filename: String, mime: String, bytes: ByteArray): MobileHttpResult {
+        require(bytes.isNotEmpty() && bytes.size <= 2_000_000) { "hiring_import_size" }
+        val body = hiringJson("filename" to filename, "mime" to mime,
+            "base64" to java.util.Base64.getEncoder().encodeToString(bytes))
+        return session.call("/api/mobile/v1/hiring/import", "POST", body)
+    }
 }
 
 // ---------------------------------------------------------------- idempotency

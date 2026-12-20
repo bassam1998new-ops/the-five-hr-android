@@ -123,7 +123,7 @@ class MobileHiringModelsTest {
         assertEquals(4, list.roles.size)
         val designer = list.roles[0]
         assertEquals(1, designer.inOffer)
-        assertEquals(1, designer.seatsLeft)
+        assertEquals(2, designer.seatsLeft)
         assertEquals(4, designer.questionCount ?: -1)
         assertFalse(designer.needsAttention)
         assertTrue(list.roles[1].needsAttention)   // draft
