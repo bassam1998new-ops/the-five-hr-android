@@ -106,6 +106,8 @@ internal data class PersonRecord(
     val managerId: String?,
     val managerName: String?,
     val startDate: LocalDate?,
+    /** Absent when the record read does not carry it; the edit form then leaves the field alone. */
+    val birthDate: LocalDate?,
     val endDate: LocalDate?,
     val paymentMethod: String?,
     val account: String?,
@@ -130,13 +132,17 @@ internal data class PersonRecord(
             require(status in setOf("active", "on_leave"))
             return PersonRecord(id, name, optionalText(row, "position"), optionalText(row, "department"),
                 optionalText(row, "branch"), status, null, null, null, null, null, null,
-                optionalText(row, "startDate")?.let { LocalDate.parse(it) }, null, null, null,
+                optionalText(row, "startDate")?.let { LocalDate.parse(it) }, null, null, null, null,
                 canEdit = false, canEndEmployment = false)
         }
 
         private val keys = setOf("id", "name", "position", "department", "branch", "status", "email", "phone",
             "nationalId", "code", "managerId", "managerName", "startDate", "endDate", "paymentMethod",
             "account", "canEdit", "canEndEmployment")
+
+        /** The birth date is the one field a record may add or leave out: the deployed read does not
+         * carry it yet, and a record that does must not break the screen. */
+        private val optionalKeys = setOf("birthDate")
 
         fun parse(body: String, workplace: String, expectedId: String): PersonRecord {
             val json = JSONObject(body)
@@ -145,7 +151,8 @@ internal data class PersonRecord(
             val row = json.getJSONObject("item")
             // Only the fields this screen knows: an unexpected key means the server and the app
             // disagree, and drawing it could put a field we never meant to show on the screen.
-            require(row.keys().asSequence().toSet() == keys)
+            val present = row.keys().asSequence().toSet()
+            require(present == keys || present == keys + optionalKeys)
             val id = row.get("id") as String
             require(mobilePeopleId.matches(id) && id == expectedId)
             val name = (row.get("name") as String).trim()
@@ -159,6 +166,7 @@ internal data class PersonRecord(
                 optionalText(row, "nationalId"), optionalText(row, "code"), optionalText(row, "managerId"),
                 optionalText(row, "managerName"),
                 optionalText(row, "startDate")?.let { LocalDate.parse(it) },
+                optionalText(row, "birthDate")?.let { LocalDate.parse(it) },
                 optionalText(row, "endDate")?.let { LocalDate.parse(it) },
                 method, optionalText(row, "account"),
                 row.get("canEdit") as Boolean, row.get("canEndEmployment") as Boolean)
@@ -361,26 +369,44 @@ internal data class PersonEdit(
      * edit. `managerId` is an id, so it is validated before it is sent.
      */
     fun toJson(): String = JSONObject().apply {
-        put("name", name.trim())
-        put("position", position.trim().ifBlank { null })
-        put("department", department.trim().ifBlank { null })
-        put("branch", branch.trim().ifBlank { null })
-        put("managerId", managerId?.takeIf { mobilePeopleId.matches(it) })
-        put("email", email.trim().ifBlank { null })
-        put("phone", phone.trim().ifBlank { null })
-        put("nationalId", nationalId.trim().ifBlank { null })
-        put("code", code.trim().ifBlank { null })
-        put("startDate", startDate?.toString())
-        put("birthDate", birthDate?.toString())
-        put("paymentMethod", paymentMethod.trim().ifBlank { null })
-        put("account", account.trim().ifBlank { null })
+        for ((key, value) in normalised()) put(key, value ?: JSONObject.NULL)
     }.toString()
+
+    /**
+     * Only the fields this edit actually changed, the way the web's own form sends them
+     * (`changedEmployeeFields`). A save that touched a phone number must not carry a birth date the
+     * form never read, or every ordinary edit would write `null` over a stored one.
+     */
+    fun changes(original: PersonEdit): String {
+        val before = original.normalised()
+        val after = normalised()
+        return JSONObject().apply {
+            for ((key, value) in after) if (before[key] != value) put(key, value ?: JSONObject.NULL)
+        }.toString()
+    }
+
+    /** The wire value of every field, so "unchanged" and "cleared" are one comparison. */
+    private fun normalised(): Map<String, Any?> = linkedMapOf(
+        "name" to name.trim(),
+        "position" to position.trim().ifBlank { null },
+        "department" to department.trim().ifBlank { null },
+        "branch" to branch.trim().ifBlank { null },
+        "managerId" to managerId?.takeIf { mobilePeopleId.matches(it) },
+        "email" to email.trim().ifBlank { null },
+        "phone" to phone.trim().ifBlank { null },
+        "nationalId" to nationalId.trim().ifBlank { null },
+        "code" to code.trim().ifBlank { null },
+        "startDate" to startDate?.toString(),
+        "birthDate" to birthDate?.toString(),
+        "paymentMethod" to paymentMethod.trim().ifBlank { null },
+        "account" to account.trim().ifBlank { null },
+    )
 
     companion object {
         fun of(record: PersonRecord, paymentMethod: String? = record.paymentMethod, account: String? = record.account) =
             PersonEdit(record.name, record.position ?: "", record.department ?: "", record.branch ?: "",
                 record.managerId, record.email ?: "", record.phone ?: "", record.nationalId ?: "",
-                record.code ?: "", record.startDate, null, paymentMethod ?: "", account ?: "")
+                record.code ?: "", record.startDate, record.birthDate, paymentMethod ?: "", account ?: "")
 
         /** The same phone rule the web applies, including Egypt's mobile shape and nothing more. */
         fun phoneProblem(raw: String): Int {

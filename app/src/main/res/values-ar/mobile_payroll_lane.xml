@@ -237,4 +237,5 @@
     <string name="payroll_lane_release_failed">تعذرت قراءة خطة الإرسال.</string>
     <string name="payroll_lane_release_due_missing">اختر اليوم الذي تُرسل فيه القسائم.</string>
     <string name="payroll_lane_release_not_reviewed">يجب تحديد المسير كمراجَع قبل إرسال القسائم.</string>
+    <string name="payroll_lane_items_show">اعرض أشخاصاً أكثر (%1$d متبقٍ)</string>
 </resources>

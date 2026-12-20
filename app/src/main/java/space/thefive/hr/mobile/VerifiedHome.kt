@@ -44,13 +44,13 @@ internal data class VerifiedHome(val userId: String, val email: String, val work
         (it == HomeSection.Leave && capabilities["leave-mine"] == true) }
 }
 internal enum class HomeSection(val key: String, val label: Int, val glyph: String) {
-    Documents("documents", R.string.mobile_documents_title, "file"),
+    Documents("documents", R.string.mobile_documents_title, "document"),
     People("people", R.string.people_title, "people"),
     Attendance("fingerprint", R.string.attendance_title, "clock"),
-    Leave("leaves", R.string.review_leave, "clock"),
+    Leave("leaves", R.string.review_leave, "calendar"),
     Payroll("payroll", R.string.review_payroll, "payroll"),
     Approvals("approvals", R.string.approval_title, "check"),
     Dina("ai", R.string.review_dina, "more"),
-    Teams("teams", R.string.mobile_teams_title, "people"),
-    Settings("settings", R.string.review_settings, "more"),
+    Teams("teams", R.string.mobile_teams_title, "office"),
+    Settings("settings", R.string.review_settings, "settings"),
 }

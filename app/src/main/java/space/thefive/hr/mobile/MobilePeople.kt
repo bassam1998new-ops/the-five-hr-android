@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -76,6 +77,24 @@ private fun PeopleStatus(status: String?) {
         if(status == "active") FiveHrTheme.colors.done else FiveHrTheme.colors.attention)
 }
 
+/** A directory row, drawn the same whether it came from a page or from a search. */
+@Composable
+private fun PersonRow(row: MobilePerson, canOpenDetail: Boolean, onOpenPerson: (String) -> Unit) {
+    FiveHrGroupRow(row.name, listOfNotNull(row.position, row.department, row.branch)
+            .filter { it.isNotBlank() }.joinToString(" / ").ifBlank { null },
+        onClick = if(canOpenDetail) {{ onOpenPerson(row.id) }} else null,
+        start = { FiveHrAvatar(row.name) }, end = { PeopleStatus(row.status) },
+        modifier = Modifier.testTag("mobile-person-" + row.id))
+}
+
+/** A name, a role, a department or a branch. Case-insensitive; Arabic has no case to fold. */
+internal fun personMatchesSearch(person: MobilePerson, query: String): Boolean {
+    val needle = query.trim().lowercase()
+    if(needle.isEmpty()) return true
+    return listOfNotNull(person.name, person.position, person.department, person.branch)
+        .any { it.lowercase().contains(needle) }
+}
+
 @Composable
 internal fun MobilePeople(session: MobileSession, workplace: String, userId: String,
     onBack: () -> Unit, onSessionRejected: () -> Unit, onOpenPerson: (String) -> Unit = {}) {
@@ -86,6 +105,13 @@ internal fun MobilePeople(session: MobileSession, workplace: String, userId: Str
     var person by remember(workplace,userId,page,selected,attempt) { mutableStateOf<MobilePerson?>(null) }
     var loading by remember(workplace,userId,page,selected,attempt) { mutableStateOf(true) }
     var error by remember(workplace,userId,page,selected,attempt) { mutableIntStateOf(0) }
+    // The list route takes a page and nothing else, so the search reads the pages once and filters
+    // them here. Without it, finding one of 199 people meant tapping Next eight times.
+    var query by remember(workplace,userId) { mutableStateOf("") }
+    var searchAttempt by remember(workplace,userId) { mutableIntStateOf(0) }
+    var searching by remember(workplace,userId) { mutableStateOf(false) }
+    var searchRows by remember(workplace,userId) { mutableStateOf<List<MobilePerson>?>(null) }
+    var searchError by remember(workplace,userId) { mutableIntStateOf(0) }
     val toast = remember { SnackbarHostState() }
     val scroll = rememberScrollState()
     LaunchedEffect(workplace,userId,page,selected,attempt) {
@@ -108,25 +134,62 @@ internal fun MobilePeople(session: MobileSession, workplace: String, userId: Str
     }
     val back: () -> Unit = { if(selected != null) selected = null else onBack() }
     BackHandler { back() }
+    LaunchedEffect(query, searchAttempt, workplace, userId) {
+        val needle = query.trim()
+        if(needle.length < 2) { searchRows = null; searchError = 0; searching = false; return@LaunchedEffect }
+        searching = true
+        searchError = 0
+        delay(300)
+        try {
+            val found = mutableListOf<MobilePerson>()
+            var next = 1
+            var more = true
+            while(more && next <= 40) {
+                val response = session.people(next)
+                if(response.status == 401) { onSessionRejected(); return@LaunchedEffect }
+                if(response.status != 200) { searchError = R.string.mobile_unavailable; break }
+                val parsed = MobilePeoplePage.parse(response.body, workplace, next)
+                found += parsed.items
+                more = parsed.hasMore
+                next++
+            }
+            searchRows = found.filter { personMatchesSearch(it, needle) }
+        } catch(e: CancellationException) { throw e }
+        catch(_: Exception) { searchError = R.string.mobile_unavailable }
+        finally { searching = false }
+    }
     FiveHrScreenScaffold(topBar = { FiveHrTopBar(stringResource(if(selected == null) R.string.people_title else R.string.people_profile), back) },
         bottomBar = {}, toastHostState = toast) { insets ->
         Column(Modifier.fillMaxSize().padding(insets).verticalScroll(scroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(stringResource(R.string.mobile_people_read_only), style = FiveHrTheme.textStyles.small)
+            if(selected == null) FiveField(stringResource(R.string.mobile_people_search), query, { query = it },
+                hint = stringResource(R.string.mobile_people_search_hint),
+                modifier = Modifier.testTag("mobile-people-search"))
             if(loading) FiveHrStatePanel(StatePanelState.Loading, stringResource(R.string.mobile_connecting))
             else if(error != 0) FiveHrStatePanel(
                 if(error == R.string.mobile_access_denied) StatePanelState.NoAccess else StatePanelState.Error,
                 stringResource(error), onRetry = if(error == R.string.mobile_access_denied || error == R.string.mobile_people_not_found) null else {{ attempt++ }})
-            else if(selected == null) list?.let { data ->
+            else if(selected == null && query.trim().length >= 2) {
+                when {
+                    searching -> FiveHrStatePanel(StatePanelState.Loading, stringResource(R.string.mobile_connecting))
+                    searchError != 0 -> FiveHrStatePanel(StatePanelState.Error, stringResource(searchError),
+                        onRetry = { searchAttempt++ })
+                    searchRows.isNullOrEmpty() -> FiveHrStatePanel(StatePanelState.Empty,
+                        stringResource(R.string.mobile_people_search_none))
+                    else -> FiveHrGroupedList {
+                        searchRows!!.forEach { row ->
+                            PersonRow(row, list?.canOpenDetail != false, onOpenPerson)
+                        }
+                    }
+                }
+            } else if(selected == null) list?.let { data ->
                 if(!data.canOpenDetail) FiveHrMessage(stringResource(R.string.mobile_people_directory_only))
                 else if(data.scope == "team") Text(stringResource(R.string.mobile_people_team),style=FiveHrTheme.textStyles.small)
                 if(data.items.isEmpty()) FiveHrStatePanel(StatePanelState.Empty,stringResource(R.string.people_empty))
                 else FiveHrGroupedList {
                     data.items.forEach { row ->
-                        FiveHrGroupRow(row.name, listOfNotNull(row.position,row.department,row.branch).filter { it.isNotBlank() }.joinToString(" / ").ifBlank { null },
-                            onClick = if(data.canOpenDetail) {{ onOpenPerson(row.id) }} else null,
-                            start = { FiveHrAvatar(row.name) }, end = { PeopleStatus(row.status) },
-                            modifier = Modifier.testTag("mobile-person-" + row.id))
+                        PersonRow(row, data.canOpenDetail, onOpenPerson)
                     }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.SpaceBetween) {

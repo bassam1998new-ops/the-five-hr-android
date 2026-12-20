@@ -73,6 +73,9 @@ internal fun MobilePayrollRun(gateway: PayrollGateway, workplace: String, runId:
     var pickDay by remember(runId) { mutableStateOf(false) }
     var releaseAttempt by remember(runId) { mutableIntStateOf(0) }
     var exportNote by remember(runId) { mutableIntStateOf(0) }
+    // The approver has to be able to see who they are paying: the list starts at a screenful and
+    // grows, instead of stopping at twelve with a sentence where a control should be.
+    var shownPeople by remember(runId) { mutableIntStateOf(12) }
     val scroll = rememberScrollState()
 
     LaunchedEffect(runId, attempt) {
@@ -276,7 +279,11 @@ internal fun MobilePayrollRun(gateway: PayrollGateway, workplace: String, runId:
                                 { confirming = PayrollRunAction.Recalculate },
                                 Modifier.fillMaxWidth().testTag("payroll-recalculate"),
                                 enabled = pending == null && data.canManage,
-                                disabledReason = if (!data.canManage) stringResource(R.string.payroll_lane_fixer_payroll) else null,
+                                disabledReason = when {
+                                    !data.canManage -> stringResource(R.string.payroll_lane_fixer_payroll)
+                                    pending != null -> stringResource(R.string.foundation_button_busy)
+                                    else -> null
+                                },
                                 status = if (pending == PayrollRunAction.Recalculate) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
                         }
                         PayrollEscapeKind.Reopen -> FiveCard {
@@ -288,7 +295,11 @@ internal fun MobilePayrollRun(gateway: PayrollGateway, workplace: String, runId:
                                 { confirming = PayrollRunAction.Reopen },
                                 Modifier.fillMaxWidth().testTag("payroll-reopen-from-banner"),
                                 enabled = pending == null && data.canManage,
-                                disabledReason = if (!data.canManage) stringResource(R.string.payroll_lane_fixer_payroll) else null,
+                                disabledReason = when {
+                                    !data.canManage -> stringResource(R.string.payroll_lane_fixer_payroll)
+                                    pending != null -> stringResource(R.string.foundation_button_busy)
+                                    else -> null
+                                },
                                 status = if (pending == PayrollRunAction.Reopen) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
                         }
                         PayrollEscapeKind.AskManager -> FiveHrMessage(
@@ -356,7 +367,11 @@ internal fun MobilePayrollRun(gateway: PayrollGateway, workplace: String, runId:
                                     { confirming = PayrollRunAction.Recalculate },
                                     Modifier.fillMaxWidth(),
                                     enabled = pending == null && data.canManage,
-                                    disabledReason = if (!data.canManage) stringResource(R.string.payroll_lane_fixer_payroll) else null)
+                                    disabledReason = when {
+                                        !data.canManage -> stringResource(R.string.payroll_lane_fixer_payroll)
+                                        pending != null -> stringResource(R.string.foundation_button_busy)
+                                        else -> null
+                                    })
                             }
                         }
                     }
@@ -364,7 +379,7 @@ internal fun MobilePayrollRun(gateway: PayrollGateway, workplace: String, runId:
                     // ── the people ──────────────────────────────────────────────────────────
                     if (data.items.isNotEmpty()) {
                         FiveHrGroupedList(stringResource(R.string.payroll_lane_items)) {
-                            data.items.take(12).forEach { item ->
+                            data.items.take(shownPeople).forEach { item ->
                                 FiveHrGroupRow(item.name,
                                     subtitle = payrollMoney(item.net, data.currency),
                                     end = { FiveHrStatusDot(stringResource(payrollDeliveryLabel(item.delivery)),
@@ -372,9 +387,13 @@ internal fun MobilePayrollRun(gateway: PayrollGateway, workplace: String, runId:
                                     modifier = Modifier.testTag("payroll-item-" + item.id))
                             }
                         }
-                        if (data.items.size > 12) {
-                            Text(stringResource(R.string.payroll_lane_items_more, data.items.size - 12),
+                        if (data.items.size > shownPeople) {
+                            Text(stringResource(R.string.payroll_lane_items_more, data.items.size - shownPeople),
                                 style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
+                            FiveSecondaryButton(
+                                stringResource(R.string.payroll_lane_items_show, data.items.size - shownPeople),
+                                { shownPeople = minOf(data.items.size, shownPeople + 50) },
+                                modifier = Modifier.testTag("payroll-items-more"))
                         }
                         FiveSecondaryButton(stringResource(R.string.payroll_lane_payslips_link), onOpenPayslips,
                             Modifier.fillMaxWidth())
@@ -614,8 +633,12 @@ private fun PayrollReleaseSheet(
                     onApprove,
                     Modifier.fillMaxWidth().testTag("payroll-release-approve"),
                     enabled = !approving && (choice != PayrollReleaseChoice.Scheduled || dueDay != null),
-                    disabledReason = if (choice == PayrollReleaseChoice.Scheduled && dueDay == null)
-                        stringResource(R.string.payroll_lane_release_due_missing) else null,
+                    disabledReason = when {
+                        approving -> stringResource(R.string.foundation_button_busy)
+                        choice == PayrollReleaseChoice.Scheduled && dueDay == null ->
+                            stringResource(R.string.payroll_lane_release_due_missing)
+                        else -> null
+                    },
                     status = if (approving) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
                 FiveSecondaryButton(stringResource(R.string.payroll_lane_keep), onDismiss, Modifier.fillMaxWidth())
             }

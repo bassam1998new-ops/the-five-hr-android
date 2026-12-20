@@ -14,4 +14,10 @@
     <string name="mobile_revocation_unknown">Signed out on this device. Remote session revocation could not be confirmed.</string>
     <string name="mobile_email_invalid">Enter a valid email address.</string>
     <string name="mobile_password_required">Enter your password.</string>
+    <string name="mobile_admin_row">Company admin</string>
+    <string name="mobile_admin_row_section">Settings, billing, reports, audit and imports</string>
+    <string name="mobile_settings_section">Your account, language and security</string>
+    <string name="mobile_people_search">Search people</string>
+    <string name="mobile_people_search_hint">Type a name, a department or a branch</string>
+    <string name="mobile_people_search_none">Nobody matches that search.</string>
 </resources>

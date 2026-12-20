@@ -53,7 +53,7 @@ internal fun MobileHome(verified: VerifiedHome, session: MobileSession, arabic: 
     onPayroll: () -> Unit, onNotifications: () -> Unit, unread: Int, onDina: () -> Unit,
     onSessionRejected: () -> Unit, onCheckin: (PunchKind) -> Unit, onTeams: () -> Unit,
     onOffice: () -> Unit = {}, onHiring: () -> Unit = {}, onPayrollHr: () -> Unit = {},
-    onRequests: () -> Unit = {}) {
+    onRequests: () -> Unit = {}, onAdmin: () -> Unit = {}) {
     val toast = remember { SnackbarHostState() }
     val connected = verified.sections.filter {
         verified.homeAllowed &&
@@ -73,13 +73,24 @@ internal fun MobileHome(verified: VerifiedHome, session: MobileSession, arabic: 
     var attempt by remember(verified.workplace) { mutableIntStateOf(0) }
     var loading by remember(verified.workplace) { mutableStateOf(true) }
     var failed by remember(verified.workplace) { mutableStateOf(false) }
+    // The greeting uses the person's own first name, as the web does. `/me` carries only an email,
+    // so the name is read from the profile once and the greeting stays plain when it is not there.
+    var firstName by remember(verified.workplace) { mutableStateOf<String?>(null) }
     LaunchedEffect(verified.workplace, attempt) {
         loading = true
         failed = false
         try {
             val response = session.home()
             when (response.status) {
-                200 -> data = MobileHomeData.parse(response.body, verified.workplace)
+                200 -> {
+                    data = MobileHomeData.parse(response.body, verified.workplace)
+                    if (firstName == null && verified.profileAllowed) {
+                        firstName = runCatching {
+                            MobileProfileItem.parse(session.profile().body, verified.workplace).name
+                                .trim().substringBefore(' ').take(40).ifBlank { null }
+                        }.getOrNull()
+                    }
+                }
                 401 -> onSessionRejected()
                 else -> failed = true
             }
@@ -120,8 +131,8 @@ internal fun MobileHome(verified: VerifiedHome, session: MobileSession, arabic: 
     ) { insets ->
         Column(Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(stringResource(greetingLabel(LocalTime.now().hour)) + ", " +
-                verified.email.substringBefore("@").ifBlank { verified.email },
+            Text(firstName?.let { stringResource(greetingLabel(LocalTime.now().hour)) + ", " + it }
+                ?: stringResource(greetingLabel(LocalTime.now().hour)),
                 style = FiveHrTheme.textStyles.sectionTitle)
             Text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM", fiveHrDateLocale())),
                 style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
@@ -153,6 +164,7 @@ internal fun MobileHome(verified: VerifiedHome, session: MobileSession, arabic: 
                             HomeSection.Approvals -> onApprovals
                             HomeSection.Dina -> onDina
                             HomeSection.Teams -> onTeams
+                            HomeSection.Settings -> onAccountSettings
                             else -> null
                         }
                         val description = when (section) {
@@ -164,6 +176,7 @@ internal fun MobileHome(verified: VerifiedHome, session: MobileSession, arabic: 
                             HomeSection.Approvals -> R.string.mobile_approvals_read_only
                             HomeSection.Dina -> R.string.mobile_dina_section
                             HomeSection.Teams -> R.string.mobile_teams_section
+                            HomeSection.Settings -> R.string.mobile_settings_section
                             else -> R.string.mobile_later_slice
                         }
                         FiveHrGroupRow(stringResource(section.label), stringResource(description),
@@ -194,6 +207,15 @@ internal fun MobileHome(verified: VerifiedHome, session: MobileSession, arabic: 
                 FiveHrGroupRow(stringResource(R.string.mobile_payroll_hr_title),
                     stringResource(R.string.mobile_payroll_hr_section), onClick = onPayrollHr,
                     start = { FiveGlyph("payroll") })
+            }
+            // The company's own pages: settings, billing, reports, audit, imports. The hub used to
+            // be reachable only from Billing, so an owner never found it. Gated on the settings
+            // capability the session carries, never on a role name: a grant can exist without the
+            // name, and a name does not prove the grant.
+            if (HomeSection.Settings in verified.sections) {
+                FiveHrGroupRow(stringResource(R.string.mobile_admin_row),
+                    stringResource(R.string.mobile_admin_row_section), onClick = onAdmin,
+                    start = { FiveGlyph("settings") })
             }
             if (verified.profileAllowed) {
                 FiveSecondaryButton(stringResource(R.string.mobile_profile_title), onProfile, tinted = true)

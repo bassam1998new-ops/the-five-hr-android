@@ -6,6 +6,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
@@ -20,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -379,7 +382,9 @@ private fun Lane6Composer(draft: String, onDraft: (String) -> Unit, sending: Boo
     onAttach: () -> Unit, onClearAttachment: () -> Unit, onMention: () -> Unit, onSend: () -> Unit,
     suggestions: List<Lane6Member>, onPickMention: (Lane6Member) -> Unit) {
     val c = FiveHrTheme.colors
-    Column(Modifier.fillMaxWidth().background(c.surface).padding(horizontal = 16.dp, vertical = 10.dp),
+    // It rides the keyboard: the composer is part of the content now, so the IME inset is its own.
+    Column(Modifier.fillMaxWidth().background(c.surface).imePadding()
+        .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (sendError != 0) {
             Text(stringResource(sendError), style = FiveHrTheme.textStyles.small, color = c.failed)
@@ -411,6 +416,8 @@ private fun Lane6Composer(draft: String, onDraft: (String) -> Unit, sending: Boo
             OutlinedTextField(value = draft, onValueChange = onDraft,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 enabled = !sending, maxLines = 4,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { onSend() }),
                 placeholder = { Text(stringResource(R.string.lane6_chat_hint_field)) },
                 shape = FiveHrTheme.shapes.control, textStyle = FiveHrTheme.textStyles.body,
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.brand,

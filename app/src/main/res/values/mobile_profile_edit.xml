@@ -10,4 +10,6 @@
     <string name="mobile_profile_invalid">Check the number and try again.</string>
     <string name="mobile_profile_nothing_changed">Nothing to save yet.</string>
     <string name="mobile_profile_unavailable">Your details were not saved. Try again.</string>
+    <string name="mobile_profile_phone_invalid">A phone number needs at least 6 digits.</string>
+    <string name="mobile_profile_emergency_incomplete">Fill in both the emergency name and its phone, or clear both.</string>
 </resources>

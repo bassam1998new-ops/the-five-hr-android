@@ -3,6 +3,7 @@ package space.thefive.hr.mobile
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -333,9 +334,13 @@ internal fun <T : Any, R> Lane6LazyRows(
             if (count > 0) state.scrollToItem(count)
         }
     }
-    FiveHrScreenScaffold(topBar = { FiveHrTopBar(title, onBack) }, bottomBar = bottomBar,
+    // The bottom slot of the scaffold is dropped while the keyboard is up, which took a chat's
+    // composer away the moment it was tapped. The bar lives in the content instead, lifted by the
+    // keyboard's own inset, so typing never hides the thing being typed into.
+    FiveHrScreenScaffold(topBar = { FiveHrTopBar(title, onBack) }, bottomBar = {},
         toastHostState = remember { SnackbarHostState() }) { insets ->
-        LazyColumn(Modifier.fillMaxSize().padding(insets), state = state,
+        Column(Modifier.fillMaxSize().padding(insets)) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = state,
             contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
             if (loaded == null) {
                 item(key = "state") {
@@ -365,6 +370,10 @@ internal fun <T : Any, R> Lane6LazyRows(
                         verticalArrangement = Arrangement.spacedBy(12.dp)) { footer(loaded) }
                 }
             }
+        }
+        // The bar sits under the list and above the keyboard, in the content where it cannot be
+        // dropped: a chat's composer has to stay reachable while it is being typed into.
+        Column(Modifier.fillMaxWidth().imePadding()) { bottomBar() }
         }
     }
 }
