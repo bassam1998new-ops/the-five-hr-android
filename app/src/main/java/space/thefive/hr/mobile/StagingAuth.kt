@@ -395,7 +395,7 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
     private suspend fun request(path: String, access: String, workplace: String?, method: String = "GET",
         body: String = "{}", idempotencyKey: String? = null): MobileHttpResult = withContext(Dispatchers.IO) {
         val connection = URL(config.api + path).openConnection() as HttpURLConnection
-        try {
+        run {
             connection.instanceFollowRedirects = false
             connection.connectTimeout = 12000
             connection.readTimeout = 15000
@@ -427,6 +427,7 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
         }
         // No disconnect(): closing the streams above returns the connection to the JVM's pool, and
         // every request on the phone was paying for a fresh TCP and TLS handshake without it.
+        // Redirects are not followed, so a 307 reaches the caller as a 307 instead of a mystery.
     }
 }
 
