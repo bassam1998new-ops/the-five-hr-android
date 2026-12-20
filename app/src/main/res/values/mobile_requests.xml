@@ -139,8 +139,6 @@
     <string name="mobile_appr_after">After</string>
     <string name="mobile_appr_approve">Approve</string>
     <string name="mobile_appr_decline">Decline</string>
-    <string name="mobile_appr_ask">Ask for more</string>
-    <string name="mobile_appr_ask_label">What do you want to know first? (required)</string>
     <string name="mobile_appr_confirm_approve">Approve this change?</string>
     <string name="mobile_appr_saved">Done.</string>
     <string name="mobile_appr_failed">Could not save that decision.</string>
