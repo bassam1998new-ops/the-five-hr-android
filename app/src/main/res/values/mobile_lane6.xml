@@ -32,7 +32,6 @@
     <string name="lane6_chat_send_failed">Message not sent. Try again.</string>
     <string name="lane6_chat_send_denied">You cannot post in this conversation.</string>
     <string name="lane6_chat_hint_field">Write a message</string>
-    <string name="lane6_chat_notify_all">Notify everyone in this room</string>
     <string name="lane6_chat_attach">Attach a file</string>
     <string name="lane6_chat_attach_title">Attach</string>
     <string name="lane6_chat_attach_upload">Upload from this phone</string>

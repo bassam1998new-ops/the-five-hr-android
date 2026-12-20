@@ -127,7 +127,6 @@ private fun Lane6TeamsList(api: Lane6Api, reload: Int, onBack: () -> Unit, onSes
 private fun Lane6ThreadScreen(api: Lane6Api, conversation: Lane6Conversation, onBack: () -> Unit,
     onSessionRejected: () -> Unit) {
     var draft by remember(conversation.id) { mutableStateOf("") }
-    var notifyAll by remember(conversation.id) { mutableStateOf(false) }
     var sending by remember(conversation.id) { mutableStateOf(false) }
     var sendError by remember(conversation.id) { mutableIntStateOf(0) }
     var reload by remember(conversation.id) { mutableIntStateOf(0) }
@@ -200,7 +199,6 @@ private fun Lane6ThreadScreen(api: Lane6Api, conversation: Lane6Conversation, on
                         .put("body", text)
                         .put("mentions", JSONArray(mentionedNames(text, members.map { it.name })
                             .map { name -> members.first { it.name == name }.id }))
-                        .put("notifyAll", notifyAll)
                     if (pending != null) {
                         body.put("attachments", JSONArray().put(JSONObject()
                             .put("id", pending.id).put("name", pending.name).put("kind", pending.kind)))
@@ -211,7 +209,6 @@ private fun Lane6ThreadScreen(api: Lane6Api, conversation: Lane6Conversation, on
                         200, 201 -> {
                             draft = ""
                             uploaded = null
-                            notifyAll = false
                             reload++
                         }
                         401 -> onSessionRejected()
@@ -264,7 +261,6 @@ private fun Lane6ThreadScreen(api: Lane6Api, conversation: Lane6Conversation, on
             }
             if (thread?.canPost != false) {
                 Lane6Composer(draft, { draft = it }, sending, sendError, uploading, pending,
-                    notifyAll, { notifyAll = it },
                     onAttach = { attachSheet = true },
                     onClearAttachment = { uploaded = null },
                     onMention = { mentionSheet = true },
@@ -373,7 +369,7 @@ private fun Lane6MessageRow(line: Lane6Message, channel: Boolean) {
 /** The composer: one field, the attach and mention actions, and a Send that says what it is doing. */
 @Composable
 private fun Lane6Composer(draft: String, onDraft: (String) -> Unit, sending: Boolean, sendError: Int,
-    uploading: Boolean, pending: Lane6Attachment?, notifyAll: Boolean, onNotifyAll: (Boolean) -> Unit,
+    uploading: Boolean, pending: Lane6Attachment?,
     onAttach: () -> Unit, onClearAttachment: () -> Unit, onMention: () -> Unit, onSend: () -> Unit,
     suggestions: List<Lane6Member>, onPickMention: (Lane6Member) -> Unit) {
     val c = FiveHrTheme.colors
@@ -424,7 +420,6 @@ private fun Lane6Composer(draft: String, onDraft: (String) -> Unit, sending: Boo
                 status = if (sending) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle,
                 modifier = Modifier.width(104.dp).testTag("lane6-chat-send"))
         }
-        FiveHrToggleRow(stringResource(R.string.lane6_chat_notify_all), notifyAll, onNotifyAll)
     }
 }
 
