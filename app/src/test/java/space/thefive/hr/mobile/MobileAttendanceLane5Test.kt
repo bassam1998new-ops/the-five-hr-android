@@ -325,13 +325,14 @@ class MobileAttendanceWriteTest {
         val hash = "a".repeat(64)
         val body = """{"orgId":"$org","week":{"sun":"inherits","mon":"working","tue":"working",
             "wed":"working","thu":"working","fri":"off","sat":"off"},
-            "summary":{"affectedCount":34,"lockedPayrollCount":2,"leaveOverlapCount":1},
+            "summary":{"targetCount":40,"affectedCount":34,"customCount":0,"protectedCount":2},
             "canApply":true,"reason":null,"token":"1712345678.$hash","requestHash":"$hash",
-            "expiresAt":"2026-12-20T21:00:00.000Z","people":[{"name":"Nour"},{"name":"Hala"}]}"""
+            "expiresAt":"2026-12-20T21:00:00.000Z","people":[{"employeeId":"e-1","name":"Nour"},
+            {"employeeId":"e-2","name":"Hala"}]}"""
         val preview = WeekPreview.parse(body, org)
         assertEquals(34, preview.affectedCount)
-        assertEquals(2, preview.lockedPayrollCount)
-        assertEquals(listOf("Nour", "Hala"), preview.people)
+        assertEquals(2, preview.protectedCount)
+        assertEquals(listOf("Nour", "Hala"), preview.people.map { it.name })
         assertTrue(preview.canApply)
         assertNull(preview.reason)
 
@@ -415,7 +416,7 @@ class MobileAttendanceWriteTest {
         assertThrows(IllegalArgumentException::class.java) {
             shiftAssignBody(listOf("e-1"), " ", "t", hash)
         }
-        assertThrows(IllegalArgumentException::class.java) { shiftAssignBody(listOf(" ")) }
+        assertThrows(IllegalArgumentException::class.java) { shiftAssignBody(listOf(" "), "op-1", "t", hash) }
         val people = ShiftPeople.parse("""{"orgId":"$org","shiftId":"s-1","people":[
             {"employeeId":"e-1","name":"Bassam","assigned":true},
             {"employeeId":"e-2","name":"Nour","assigned":false}]}""", org, "s-1")
