@@ -133,11 +133,13 @@ internal fun MobilePersonEdit(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next))
                 FiveField(stringResource(R.string.mobile_people_phone), phone, { phone = it },
                     error = shown(showErrors, errors.phone),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next))
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
+                    textDirection = androidx.compose.ui.text.style.TextDirection.Ltr)
                 FiveField(stringResource(R.string.mobile_people_national_id), nationalId, { nationalId = it },
                     error = shown(showErrors, errors.nationalId),
                     hint = stringResource(R.string.mobile_people_edit_national_id_hint),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next))
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                    textDirection = androidx.compose.ui.text.style.TextDirection.Ltr)
                 FiveField(stringResource(R.string.mobile_people_code), code, { code = it },
                     error = shown(showErrors, errors.code),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
