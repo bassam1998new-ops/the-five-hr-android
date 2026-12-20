@@ -31,7 +31,6 @@
     <string name="lane6_chat_send_failed">لم تُرسل الرسالة. حاول مرة أخرى.</string>
     <string name="lane6_chat_send_denied">لا يمكنك الكتابة في هذه المحادثة.</string>
     <string name="lane6_chat_hint_field">اكتب رسالة</string>
-    <string name="lane6_chat_notify_all">إشعار كل من في هذه الغرفة</string>
     <string name="lane6_chat_attach">إرفاق ملف</string>
     <string name="lane6_chat_attach_title">إرفاق</string>
     <string name="lane6_chat_attach_upload">تحميل من هذا الهاتف</string>
