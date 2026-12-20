@@ -265,27 +265,21 @@ internal fun lane6Stamp(value: String?): String? {
 }
 
 /**
- * Binds the lane's seam to the app's session. The session owns the token, the refresh and the
- * workplace header; these screens only name a path.
+ * Binds the lane's seam to the app's session. The session owns the token, the refresh, the
+ * workplace header, the idempotency header and the multipart writer; these screens only name a
+ * path and the file.
  */
 internal fun lane6Api(session: MobileSession, workplace: String, userId: String): Lane6Api =
     Lane6Api(object : Lane6Transport {
         override suspend fun read(path: String): MobileHttpResult = session.call(path)
         override suspend fun write(path: String, body: String, idempotencyKey: String?): MobileHttpResult =
-            session.call(path, "POST", lane6RequestBody(body, idempotencyKey))
-    }, workplace, userId)
+            session.call(path, "POST", body, idempotencyKey)
 
-/**
- * Every lane-6 write carries its key inside the body, the way the leave and Dina writes do: the
- * session's call() has no header slot, and a key that is generated but never sent protects nothing.
- * The server dedupes on requestKey, so a retry after a dropped connection is the same write.
- */
-internal fun lane6RequestBody(body: String, idempotencyKey: String?): String {
-    if (idempotencyKey == null) return body
-    return runCatching {
-        JSONObject(body.ifBlank { "{}" }).put("requestKey", idempotencyKey).toString()
-    }.getOrDefault(body)
-}
+        /** The file part travels as "file", the field name every mobile upload route reads. */
+        override suspend fun upload(path: String, filename: String, mime: String,
+            bytes: ByteArray): MobileHttpResult =
+            session.upload(path, emptyMap(), filename, mime, bytes)
+    }, workplace, userId)
 
 /**
  * A page whose rows are lazy. The rows a phone must not compose in full - a fifty-message thread,
