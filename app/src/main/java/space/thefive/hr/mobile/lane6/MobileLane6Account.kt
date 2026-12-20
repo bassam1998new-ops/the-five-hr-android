@@ -28,8 +28,9 @@ import space.thefive.hr.ui.theme.FiveHrTheme
  */
 @Composable
 internal fun Lane6AccountScreen(api: Lane6Api, onBack: () -> Unit, onSessionRejected: () -> Unit,
-    onLanguage: () -> Unit, onSignOutAll: () -> Unit, onBilling: () -> Unit) {
+    onLanguage: () -> Unit, onSignOutAll: () -> Unit, onBilling: () -> Unit, onDeleted: () -> Unit) {
     var reload by remember { mutableIntStateOf(0) }
+    var deleteAccount by remember { mutableStateOf(false) }
     var passwordSheet by remember { mutableStateOf(false) }
     var mfaSheet by remember { mutableStateOf(false) }
     var confirmSignOutAll by remember { mutableStateOf(false) }
@@ -59,6 +60,14 @@ internal fun Lane6AccountScreen(api: Lane6Api, onBack: () -> Unit, onSessionReje
                 busy = false
             }
         }
+    }
+
+    // Deleting the account is its own screen, drawn before this one so the account read cannot
+    // stand between a person and the only exit Play requires them to have.
+    if (deleteAccount) {
+        Lane6DeleteAccountScreen(api, onBack = { deleteAccount = false }, onDeleted = onDeleted,
+            onSessionRejected = onSessionRejected)
+        return
     }
 
     BackHandler { onBack() }
@@ -121,6 +130,16 @@ internal fun Lane6AccountScreen(api: Lane6Api, onBack: () -> Unit, onSessionReje
                 onClick = { confirmSignOutAll = true },
                 description = stringResource(R.string.lane6_account_sign_out_all_detail))
             Lane6Caption(stringResource(R.string.lane6_account_hint))
+        }
+        // Outside the account read on purpose: this row must exist even when /account cannot be
+        // read, because it is the route Play requires and the person may be leaving precisely
+        // because something here is broken.
+        Lane6Section(stringResource(R.string.mobile_delete_account_section)) {
+            FiveHrGroupRow(
+                title = stringResource(R.string.mobile_delete_account_title),
+                subtitle = stringResource(R.string.mobile_delete_account_row),
+                onClick = { deleteAccount = true },
+                start = { Lane6GlyphTile("alert", Lane6Tone.Danger) })
         }
     }
 

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_delete_account_section">حسابك</string>
+    <string name="mobile_delete_account_title">حذف الحساب</string>
+    <string name="mobile_delete_account_row">إغلاق تسجيل دخولك نهائيًا</string>
+    <string name="mobile_delete_account_lead">سيؤدي هذا إلى حذف تسجيل دخولك وإزالة بياناتك الشخصية من %1$s. لا يمكن التراجع عن ذلك.</string>
+
+    <string name="mobile_delete_account_removes_title">ما سيُحذف</string>
+    <string name="mobile_delete_account_keeps_title">ما سيبقى مع الشركة</string>
+    <string name="mobile_delete_account_remove_sign_in">تسجيل الدخول. يتم تسجيل خروجك من كل الأجهزة ولا تستطيع الدخول مرة أخرى.</string>
+    <string name="mobile_delete_account_remove_profile">عضويتك في مساحة العمل هذه.</string>
+    <string name="mobile_delete_account_remove_personal">اسمك وبريد العمل والهاتف والرقم القومي وتاريخ الميلاد وجهة الاتصال في الطوارئ.</string>
+    <string name="mobile_delete_account_remove_dina">محادثاتك وذكرياتك مع دينا.</string>
+    <string name="mobile_delete_account_keep_payroll">سجلات الرواتب التي تُظهر ما تقاضيته.</string>
+    <string name="mobile_delete_account_keep_payslips">قسائم الرواتب الخاصة بك.</string>
+    <string name="mobile_delete_account_keep_attendance">سجلات الحضور والانصراف.</string>
+    <string name="mobile_delete_account_keep_leave">طلبات الإجازة والقرارات المتخذة بشأنها.</string>
+    <string name="mobile_delete_account_keep_documents">المستندات التي يلزم على الشركة الاحتفاظ بها في ملفك.</string>
+    <string name="mobile_delete_account_keep_audit">سجل التغييرات في مساحة العمل.</string>
+
+    <string name="mobile_delete_account_confirm_label">اكتب DELETE للتأكيد</string>
+    <string name="mobile_delete_account_confirm_hint">اكتب DELETE بحروف إنجليزية كبيرة. يبقى الزر معطلاً حتى تتطابق.</string>
+    <string name="mobile_delete_account_submit">احذف حسابي</string>
+    <string name="mobile_delete_account_busy">جارٍ الحذف…</string>
+    <string name="mobile_delete_account_keep">إبقاء حسابي</string>
+    <string name="mobile_delete_account_error_confirmation">النص لا يطابق DELETE.</string>
+    <string name="mobile_delete_account_unavailable">تعذّر إتمام الحذف الآن. لم يتغيّر شيء. أعد المحاولة.</string>
+
+    <string name="mobile_delete_account_done_title">تم حذف حسابك</string>
+    <string name="mobile_delete_account_done_body">تم إغلاق تسجيل دخولك وإزالة بياناتك الشخصية. وتم تسجيل خروجك من هذا الجهاز.</string>
+    <string name="mobile_delete_account_done_button">تم</string>
+
+    <string name="mobile_delete_account_blocked_founder">هذا حساب مؤسس مساحة العمل ولا يمكن حذفه، لأن الشركة ستبقى بلا مالك. اطلب من مالك آخر إزالة وصولك من الفريق والصلاحيات.</string>
+    <string name="mobile_delete_account_blocked_last_admin">أنت المالك الوحيد لـ %1$s. أضف مالكًا آخر من الإعدادات ثم احذف حسابك. لم يتم تغيير أي شيء.</string>
+    <string name="mobile_delete_account_blocked_last_member">أنت العضو الأخير في %1$s. حذف حسابك سيترك مساحة العمل بلا أعضاء. لم يتم تغيير أي شيء.</string>
+</resources>

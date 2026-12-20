@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Deleting your own account. Play requires this route; the server owns the rules. -->
+    <string name="mobile_delete_account_section">Your account</string>
+    <string name="mobile_delete_account_title">Delete account</string>
+    <string name="mobile_delete_account_row">Permanently close your sign-in</string>
+    <string name="mobile_delete_account_lead">This deletes your sign-in and removes your personal details from %1$s. It cannot be undone.</string>
+
+    <string name="mobile_delete_account_removes_title">What is deleted</string>
+    <string name="mobile_delete_account_keeps_title">What stays with the company</string>
+    <string name="mobile_delete_account_remove_sign_in">Your sign-in. You are signed out everywhere and cannot sign in again.</string>
+    <string name="mobile_delete_account_remove_profile">Your membership of this workspace.</string>
+    <string name="mobile_delete_account_remove_personal">Your name, work email, phone, national ID, birth date and emergency contact.</string>
+    <string name="mobile_delete_account_remove_dina">Your Dina conversations and memories.</string>
+    <string name="mobile_delete_account_keep_payroll">Payroll records that show what you were paid.</string>
+    <string name="mobile_delete_account_keep_payslips">Your payslips.</string>
+    <string name="mobile_delete_account_keep_attendance">Attendance and check-in records.</string>
+    <string name="mobile_delete_account_keep_leave">Leave requests and the decisions made on them.</string>
+    <string name="mobile_delete_account_keep_documents">Documents your company must keep in your employee file.</string>
+    <string name="mobile_delete_account_keep_audit">The workspace audit history.</string>
+
+    <string name="mobile_delete_account_confirm_label">Type DELETE to confirm</string>
+    <string name="mobile_delete_account_confirm_hint">Type DELETE in capital letters. The button stays disabled until it matches.</string>
+    <string name="mobile_delete_account_submit">Delete my account</string>
+    <string name="mobile_delete_account_busy">Deleting…</string>
+    <string name="mobile_delete_account_keep">Keep my account</string>
+    <string name="mobile_delete_account_error_confirmation">The text does not match DELETE.</string>
+    <string name="mobile_delete_account_unavailable">This could not be completed just now. Nothing has changed. Try again.</string>
+
+    <string name="mobile_delete_account_done_title">Your account is deleted</string>
+    <string name="mobile_delete_account_done_body">Your sign-in is closed and your personal details are removed. This device has been signed out.</string>
+    <string name="mobile_delete_account_done_button">Done</string>
+
+    <string name="mobile_delete_account_blocked_founder">This is the workspace founder account and it cannot be deleted, because the company would be left without an owner. Ask another owner to remove your access in Team and access.</string>
+    <string name="mobile_delete_account_blocked_last_admin">You are the only owner of %1$s. Add another owner in Settings, then delete your account. Nothing has been changed.</string>
+    <string name="mobile_delete_account_blocked_last_member">You are the last member of %1$s. Deleting your account would leave the workspace with nobody in it. Nothing has been changed.</string>
+</resources>
