@@ -214,4 +214,22 @@
     <string name="payroll_lane_help_link_body">الرابط في بريد القسيمة يعمل لمدة محدودة ويتوقف عند إرسال قسيمة أحدث. النسخة هنا على الهاتف لا تنتهي.</string>
     <string name="payroll_lane_help_pdf_title">حفظ القسيمة</string>
     <string name="payroll_lane_help_pdf_body">افتح القسيمة واختر ملف PDF. يُحفظ الملف على هذا الهاتف، فتحتفظ به أو ترسله بنفسك.</string>
+    <!-- خطوة الإفراج قبل الاعتماد -->
+    <string name="payroll_lane_release_title">اعتماد وإرسال القسائم</string>
+    <string name="payroll_lane_release_intro">اختر متى تُرسل القسائم.</string>
+    <string name="payroll_lane_release_who">من سيصله البريد</string>
+    <string name="payroll_lane_release_none">لا يوجد بريد مسجل لأي شخص في هذا المسير.</string>
+    <string name="payroll_lane_release_missing">%1$d أشخاص بلا بريد ولن تُرسل لهم قسائمهم.</string>
+    <string name="payroll_lane_release_now">أرسلها الآن</string>
+    <string name="payroll_lane_release_scheduled">في تاريخ محدد</string>
+    <string name="payroll_lane_release_remind">ذكّرني لاحقًا</string>
+    <string name="payroll_lane_release_pick">اختر اليوم</string>
+    <string name="payroll_lane_release_date">تُرسل القسائم في %1$s</string>
+    <string name="payroll_lane_release_approve_now">اعتمد وأرسل الآن</string>
+    <string name="payroll_lane_release_approve_scheduled">اعتمد وجدول الإرسال</string>
+    <string name="payroll_lane_release_approve_remind">اعتمد وأرسل لاحقًا</string>
+    <string name="payroll_lane_release_no_schedule">الجدولة متوقفة في مساحة العمل هذه. أرسل الآن أو اطلب تذكيرًا لاحقًا.</string>
+    <string name="payroll_lane_release_failed">تعذرت قراءة خطة الإرسال.</string>
+    <string name="payroll_lane_release_due_missing">اختر اليوم الذي تُرسل فيه القسائم.</string>
+    <string name="payroll_lane_release_not_reviewed">يجب تحديد المسير كمراجَع قبل إرسال القسائم.</string>
 </resources>

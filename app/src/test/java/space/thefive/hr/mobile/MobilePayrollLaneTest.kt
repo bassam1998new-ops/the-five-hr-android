@@ -292,6 +292,74 @@ class MobilePayrollLaneTest {
         assertNull(page.rows[1].emailedAt)
     }
 
+
+    // ── the release step ─────────────────────────────────────────────────────────────────────
+    @Test fun aReleasePlanSaysWhoGetsTheEmailAndWhichChoicesAreOffered() {
+        val body = """{"orgId":"$org","runId":"$runId","status":"reviewed",""" +
+            """"choices":["now","scheduled","remind"],"scheduleAccess":true,""" +
+            """"plan":{"choice":"scheduled","state":"pending","dueAt":"2026-12-28","releasedAt":null},""" +
+            """"recipients":[""" +
+            """{"itemId":"item-1","employeeId":"e1","name":"Mona","email":"mona@acme.test",""" +
+            """"emailStatus":"pending","hasAddress":true},""" +
+            """{"itemId":"item-2","employeeId":"e2","name":"Ali","email":null,""" +
+            """"emailStatus":"skipped","hasAddress":false}]}"""
+        val release = PayrollLaneJson.release(body, org, runId)
+        assertEquals(PayrollRunStatus.Reviewed, release.status)
+        assertTrue(release.scheduleAccess)
+        assertEquals(listOf(PayrollReleaseChoice.Now, PayrollReleaseChoice.Scheduled, PayrollReleaseChoice.Remind),
+            release.choices)
+        assertEquals(PayrollReleaseChoice.Scheduled, release.choice)
+        assertEquals("pending", release.planState)
+        assertEquals("2026-12-28", release.dueAt)
+        assertEquals(2, release.recipients.size)
+        assertEquals(1, release.emailing.size)
+        assertEquals("mona@acme.test", release.emailing[0].email)
+        assertEquals(1, release.missing.size)
+        assertEquals(PayrollDelivery.Skipped, release.missing[0].delivery)
+    }
+
+    @Test fun onlyTheChoicesTheServerOfferedAreDrawn() {
+        val body = """{"orgId":"$org","runId":"$runId","status":"reviewed","choices":["now","remind"],""" +
+            """"scheduleAccess":false,"plan":null,"recipients":[]}"""
+        val release = PayrollLaneJson.release(body, org, runId)
+        assertEquals(listOf(PayrollReleaseChoice.Now, PayrollReleaseChoice.Remind), release.choices)
+        assertFalse(release.scheduleAccess)
+        assertNull(release.choice)
+        assertNull(release.planState)
+        assertTrue(release.emailing.isEmpty())
+    }
+
+    @Test fun aReleasePlanForAnotherRunIsRefused() {
+        val body = """{"orgId":"$org","runId":"99999999-2222-4333-8444-555555555555","status":"reviewed",""" +
+            """"choices":["now"],"recipients":[]}"""
+        assertThrows(IllegalArgumentException::class.java) { PayrollLaneJson.release(body, org, runId) }
+    }
+
+    @Test fun anApprovalCarriesTheChoiceAndExactlyWhoWasShown() {
+        val people = listOf(
+            PayrollReleaseRecipient("item-1", "e1", "Mona", "mona@acme.test", PayrollDelivery.Pending, true),
+            PayrollReleaseRecipient("item-2", "e2", "Ali", null, PayrollDelivery.Skipped, false),
+        )
+        val json = JSONObject(approveBody(listOf("missing_bank_account_pay"), PayrollReleaseChoice.Now, null, people))
+        assertEquals("now", json.getString("choice"))
+        assertFalse(json.has("dueAt"))
+        assertEquals(1, json.getJSONArray("recipients").length())
+        val only = json.getJSONArray("recipients").getJSONObject(0)
+        assertEquals("item-1", only.getString("itemId"))
+        assertEquals("mona@acme.test", only.getString("email"))
+        assertEquals(1, json.getJSONArray("acknowledged").length())
+    }
+
+    @Test fun aScheduledApprovalCarriesTheDay() {
+        val json = JSONObject(approveBody(emptyList(), PayrollReleaseChoice.Scheduled, "2026-12-28", emptyList()))
+        assertEquals("scheduled", json.getString("choice"))
+        assertEquals("2026-12-28", json.getString("dueAt"))
+        assertEquals(0, json.getJSONArray("recipients").length())
+        val remind = JSONObject(approveBody(emptyList(), PayrollReleaseChoice.Remind, null, emptyList()))
+        assertEquals("remind", remind.getString("choice"))
+        assertFalse(remind.has("dueAt"))
+    }
+
     // ── the run's own transitions ─────────────────────────────────────────────────────────────
     @Test fun anActionBodyCarriesOnlyTheChecksThatWereAcknowledged() {
         assertEquals("{}", PayrollRunAction.Approve.body(emptyList()))

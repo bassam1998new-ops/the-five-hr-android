@@ -6,8 +6,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -16,6 +20,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -55,12 +62,20 @@ internal fun MobilePayrollRun(gateway: PayrollGateway, workplace: String, runId:
     var actionError by remember(runId) { mutableIntStateOf(0) }
     var actionDone by remember(runId) { mutableIntStateOf(0) }
     var exporting by remember(runId) { mutableStateOf<String?>(null) }
+    var release by remember(runId) { mutableStateOf<PayrollRelease?>(null) }
+    var releaseLoading by remember(runId) { mutableStateOf(false) }
+    var releaseError by remember(runId) { mutableIntStateOf(0) }
+    var choice by remember(runId) { mutableStateOf(PayrollReleaseChoice.Now) }
+    var dueDay by remember(runId) { mutableStateOf<LocalDate?>(null) }
+    var pickDay by remember(runId) { mutableStateOf(false) }
+    var releaseAttempt by remember(runId) { mutableIntStateOf(0) }
     var exportNote by remember(runId) { mutableIntStateOf(0) }
     val scroll = rememberScrollState()
 
     LaunchedEffect(runId, attempt) {
         loading = true
         error = 0
+        release = null
         try {
             val response = gateway.run(runId)
             when (response.status) {
@@ -86,13 +101,42 @@ internal fun MobilePayrollRun(gateway: PayrollGateway, workplace: String, runId:
         }
     }
 
-    fun act(action: PayrollRunAction) {
+    LaunchedEffect(runId, confirming, releaseAttempt) {
+        if (confirming != PayrollRunAction.Approve || release != null) return@LaunchedEffect
+        releaseLoading = true
+        releaseError = 0
+        try {
+            val response = gateway.release(runId)
+            when (response.status) {
+                200 -> {
+                    val parsed = PayrollLaneJson.release(response.body, workplace, runId)
+                    release = parsed
+                    choice = parsed.choice ?: PayrollReleaseChoice.Now
+                    dueDay = parsed.dueAt?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }
+                }
+                401 -> onSessionRejected()
+                403 -> releaseError = R.string.payroll_lane_denied
+                404 -> releaseError = R.string.payroll_lane_missing
+                409 -> releaseError = R.string.payroll_lane_release_not_reviewed
+                429 -> releaseError = R.string.payroll_lane_rate_limited
+                else -> releaseError = R.string.payroll_lane_release_failed
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            releaseError = R.string.payroll_lane_release_failed
+        } finally {
+            releaseLoading = false
+        }
+    }
+
+    fun act(action: PayrollRunAction, bodyOverride: String? = null) {
         if (pending != null) return
         pending = action
         actionError = 0
         actionDone = 0
         val key = UUID.randomUUID().toString()
-        val body = action.body(acknowledged.toList())
+        val body = bodyOverride ?: action.body(acknowledged.toList())
         scope.launch {
             try {
                 val response = gateway.act(runId, action.wire, body, key)
@@ -424,7 +468,29 @@ internal fun MobilePayrollRun(gateway: PayrollGateway, workplace: String, runId:
     // after. The words are the run's own: what it is about to become.
     val data = current
     val asked = confirming
-    if (data != null && asked != null) {
+    if (data != null && asked == PayrollRunAction.Approve) {
+        // Approving is also the release. The sheet asks when the payslips go out and who receives
+        // them, and sends that answer with the approval.
+        PayrollReleaseSheet(
+            release = release,
+            loading = releaseLoading,
+            errorCode = releaseError,
+            choice = choice,
+            dueDay = dueDay,
+            approving = pending == PayrollRunAction.Approve,
+            onChoice = { choice = it },
+            onDay = { dueDay = it },
+            onRetry = { release = null; releaseAttempt++ },
+            onDismiss = { confirming = null },
+            onApprove = {
+                val plan = release
+                if (plan != null) {
+                    confirming = null
+                    act(PayrollRunAction.Approve,
+                        approveBody(acknowledged.toList(), choice, dueDay?.toString(), plan.emailing))
+                }
+            })
+    } else if (data != null && asked != null) {
         val question = when (asked) {
             PayrollRunAction.Review -> stringResource(R.string.payroll_lane_review_question)
             PayrollRunAction.Approve -> stringResource(R.string.payroll_lane_approve_question)
@@ -453,6 +519,126 @@ internal fun MobilePayrollRun(gateway: PayrollGateway, workplace: String, runId:
             })
     }
 }
+
+
+/* THE RELEASE STEP.
+ *
+ * Who gets emailed, and when. "Now" and "on a date" and "remind me later" are the web's three
+ * answers, and the phone asks the same three in the same order. A workspace that does not allow
+ * scheduling is offered the two it does allow, rather than a date field that would be refused.
+ */
+@Composable
+private fun PayrollReleaseSheet(
+    release: PayrollRelease?,
+    loading: Boolean,
+    errorCode: Int,
+    choice: PayrollReleaseChoice,
+    dueDay: LocalDate?,
+    approving: Boolean,
+    onChoice: (PayrollReleaseChoice) -> Unit,
+    onDay: (LocalDate) -> Unit,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit,
+    onApprove: () -> Unit,
+) {
+    var pickDay by remember { mutableStateOf(false) }
+    FiveHrBottomSheet(stringResource(R.string.payroll_lane_release_title), onDismiss) {
+        Text(stringResource(R.string.payroll_lane_release_intro), style = FiveHrTheme.textStyles.small,
+            color = FiveHrTheme.colors.textQuiet)
+        when {
+            loading -> FiveHrStatePanel(StatePanelState.Loading, stringResource(R.string.payroll_lane_loading))
+            errorCode != 0 -> {
+                Text(stringResource(errorCode), color = FiveHrTheme.colors.failed,
+                    style = FiveHrTheme.textStyles.small)
+                FiveSecondaryButton(stringResource(R.string.payroll_lane_retry), onRetry)
+            }
+            release == null -> Text(stringResource(R.string.payroll_lane_release_failed),
+                color = FiveHrTheme.colors.failed, style = FiveHrTheme.textStyles.small)
+            else -> {
+                Text(stringResource(R.string.payroll_lane_release_who), style = FiveHrTheme.textStyles.smallBold)
+                if (release.emailing.isEmpty()) {
+                    Text(stringResource(R.string.payroll_lane_release_none),
+                        style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
+                } else {
+                    FiveHrGroupedList {
+                        release.emailing.take(6).forEach { person ->
+                            FiveHrGroupRow(person.name, subtitle = person.email,
+                                end = { FiveHrStatusDot(stringResource(payrollDeliveryLabel(person.delivery)),
+                                    payrollDeliveryColour(person.delivery)) })
+                        }
+                    }
+                    if (release.emailing.size > 6) {
+                        Text(stringResource(R.string.payroll_lane_items_more, release.emailing.size - 6),
+                            style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
+                    }
+                }
+                if (release.missing.isNotEmpty()) {
+                    Text(stringResource(R.string.payroll_lane_release_missing, release.missing.size),
+                        style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.attentionInk)
+                }
+
+                val options = release.choices
+                FiveHrSegmentedControl(
+                    options = options.map { releaseChoiceLabel(it) },
+                    selected = options.indexOf(choice).coerceAtLeast(0),
+                    onSelect = { index -> options.getOrNull(index)?.let(onChoice) })
+                if (!release.scheduleAccess) {
+                    Text(stringResource(R.string.payroll_lane_release_no_schedule),
+                        style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
+                }
+                if (choice == PayrollReleaseChoice.Scheduled) {
+                    FiveHrGroupRow(
+                        stringResource(R.string.payroll_lane_release_pick),
+                        subtitle = dueDay?.let {
+                            stringResource(R.string.payroll_lane_release_date,
+                                formatPickerDate(it.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+                                    fiveHrDateLocale(), true))
+                        },
+                        onClick = { pickDay = true })
+                }
+                FivePrimaryButton(
+                    stringResource(when (choice) {
+                        PayrollReleaseChoice.Now -> R.string.payroll_lane_release_approve_now
+                        PayrollReleaseChoice.Scheduled -> R.string.payroll_lane_release_approve_scheduled
+                        PayrollReleaseChoice.Remind -> R.string.payroll_lane_release_approve_remind
+                    }),
+                    onApprove,
+                    Modifier.fillMaxWidth().testTag("payroll-release-approve"),
+                    enabled = !approving && (choice != PayrollReleaseChoice.Scheduled || dueDay != null),
+                    disabledReason = if (choice == PayrollReleaseChoice.Scheduled && dueDay == null)
+                        stringResource(R.string.payroll_lane_release_due_missing) else null,
+                    status = if (approving) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
+                FiveSecondaryButton(stringResource(R.string.payroll_lane_keep), onDismiss, Modifier.fillMaxWidth())
+            }
+        }
+    }
+    if (pickDay) {
+        val initial = (dueDay ?: LocalDate.now()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val state = rememberDatePickerState(initialSelectedDateMillis = initial,
+            initialDisplayedMonthMillis = initial)
+        DatePickerDialog(onDismissRequest = { pickDay = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let {
+                        onDay(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate())
+                    }
+                    pickDay = false
+                }, enabled = state.selectedDateMillis != null) {
+                    Text(stringResource(R.string.a11y_use_date))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pickDay = false }) { Text(stringResource(R.string.payroll_lane_cancel)) }
+            }) { FiveHrModalContent { DatePicker(state = state) } }
+    }
+}
+
+@Composable
+private fun releaseChoiceLabel(choice: PayrollReleaseChoice): String = stringResource(when (choice) {
+    PayrollReleaseChoice.Now -> R.string.payroll_lane_release_now
+    PayrollReleaseChoice.Scheduled -> R.string.payroll_lane_release_scheduled
+    PayrollReleaseChoice.Remind -> R.string.payroll_lane_release_remind
+})
 
 @Composable
 private fun PayrollTotalRow(label: String, value: String, emphasized: Boolean = false) {
