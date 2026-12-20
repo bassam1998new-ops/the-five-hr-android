@@ -67,10 +67,20 @@ internal fun MobilePersonEdit(
     var conflict by remember(person.id) { mutableStateOf(false) }
     var discard by remember(person.id) { mutableStateOf(false) }
     var saveKey by remember(person.id) { mutableStateOf<String?>(null) }
+    // The workspace's own department and branch lists, the ones the web offers, so a typo cannot
+    // invent a third "Sales". Free text stays as the escape hatch.
+    var fieldOptions by remember(person.id) { mutableStateOf<PersonFieldOptions?>(null) }
+    var pickerField by remember(person.id) { mutableStateOf<String?>(null) }
     val toast = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     val original = remember(person.id) { PersonEdit.of(person) }
+    LaunchedEffect(person.id) {
+        fieldOptions = runCatching {
+            val response = api.fieldOptions()
+            if (response.status == 200) PersonFieldOptions.parse(response.body) else null
+        }.getOrNull()
+    }
     val draft = PersonEdit(name, position, department, branch, managerId, email, phone, nationalId, code,
         startDate, birthDate, method, account)
     val errors = draft.errors(today)
@@ -100,9 +110,15 @@ internal fun MobilePersonEdit(
                 FiveField(stringResource(R.string.people_department), department, { department = it },
                     hint = stringResource(R.string.mobile_people_edit_free_text),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
+                if(fieldOptions?.departments?.isNotEmpty() == true)
+                    FiveSecondaryButton(stringResource(R.string.mobile_people_edit_pick),
+                        { pickerField = "department" }, modifier = Modifier.testTag("mobile-person-department-pick"))
                 FiveField(stringResource(R.string.mobile_people_branch), branch, { branch = it },
                     hint = stringResource(R.string.mobile_people_edit_free_text),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
+                if(fieldOptions?.branches?.isNotEmpty() == true)
+                    FiveSecondaryButton(stringResource(R.string.mobile_people_edit_pick),
+                        { pickerField = "branch" }, modifier = Modifier.testTag("mobile-person-branch-pick"))
                 Text(stringResource(R.string.mobile_people_manager), style = FiveHrTheme.textStyles.smallBold)
                 FiveSecondaryButton(managerName ?: stringResource(R.string.mobile_people_edit_choose_manager),
                     { pickerManager = true })
@@ -117,11 +133,13 @@ internal fun MobilePersonEdit(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next))
                 FiveField(stringResource(R.string.mobile_people_phone), phone, { phone = it },
                     error = shown(showErrors, errors.phone),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next))
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
+                    textDirection = androidx.compose.ui.text.style.TextDirection.Ltr)
                 FiveField(stringResource(R.string.mobile_people_national_id), nationalId, { nationalId = it },
                     error = shown(showErrors, errors.nationalId),
                     hint = stringResource(R.string.mobile_people_edit_national_id_hint),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next))
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                    textDirection = androidx.compose.ui.text.style.TextDirection.Ltr)
                 FiveField(stringResource(R.string.mobile_people_code), code, { code = it },
                     error = shown(showErrors, errors.code),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
@@ -172,7 +190,7 @@ internal fun MobilePersonEdit(
                     val key = saveKey ?: java.util.UUID.randomUUID().toString().also { saveKey = it }
                     scope.launch {
                         try {
-                            val response = api.updatePerson(person.id, draft.toJson())
+                            val response = api.updatePerson(person.id, draft.changes(original))
                             when (response.status) {
                                 200 -> { saveKey = null; onSaved() }
                                 400 -> failure = R.string.mobile_people_edit_refused
@@ -231,6 +249,23 @@ internal fun MobilePersonEdit(
                 FiveHrGroupRow(stringResource(paymentMethodLabel(option)),
                     onClick = { method = option; pickerMethod = false },
                     end = if (option == method) ({ FiveGlyph("check", tint = FiveHrTheme.colors.brand) }) else null)
+            }
+        }
+    }
+    val picking = pickerField
+    if (picking != null) {
+        val values = if (picking == "department") fieldOptions?.departments ?: emptyList()
+            else fieldOptions?.branches ?: emptyList()
+        FiveHrBottomSheet(stringResource(if (picking == "department") R.string.people_department
+            else R.string.mobile_people_branch), { pickerField = null }) {
+            FiveHrGroupedList {
+                values.forEach { value ->
+                    FiveHrGroupRow(value, onClick = {
+                        if (picking == "department") department = value else branch = value
+                        pickerField = null
+                    }, end = if ((if (picking == "department") department else branch) == value)
+                        ({ FiveGlyph("check", tint = FiveHrTheme.colors.brand) }) else null)
+                }
             }
         }
     }

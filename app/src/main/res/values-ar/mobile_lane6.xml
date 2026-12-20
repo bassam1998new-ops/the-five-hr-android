@@ -232,4 +232,5 @@
     <string name="lane6_admin_support_message">ما حدث</string>
     <string name="lane6_admin_support_send">إرسال</string>
     <string name="lane6_admin_support_hint">عنوان وسطور قليلة عمّا حدث تكفي.</string>
+    <string name="lane6_chat_attach_no_body">تم تحميل الملف لكن الهاتف لم يستطع إرفاقه. حاول مرة أخرى.</string>
 </resources>

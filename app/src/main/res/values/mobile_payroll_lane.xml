@@ -237,4 +237,5 @@
     <string name="payroll_lane_release_failed">The release plan could not be read.</string>
     <string name="payroll_lane_release_due_missing">Pick the day the payslips go out.</string>
     <string name="payroll_lane_release_not_reviewed">The run has to be marked reviewed before the payslips can be released.</string>
+    <string name="payroll_lane_items_show">Show more people (%1$d left)</string>
 </resources>

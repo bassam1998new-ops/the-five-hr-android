@@ -14,6 +14,9 @@ import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
 
+/** Four million characters is far past any page this app asks for, and still a ceiling. */
+internal const val MAX_RESPONSE_CHARS = 4 * 1024 * 1024
+
 internal class StagingAuth(private val config: MobileConfig) : NativeAuth {
     private val client = createSupabaseClient(config.auth, config.publicKey) {
         install(Auth) {
@@ -404,7 +407,7 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
     private suspend fun request(path: String, access: String, workplace: String?, method: String = "GET",
         body: String = "{}", idempotencyKey: String? = null): MobileHttpResult = withContext(Dispatchers.IO) {
         val connection = URL(config.api + path).openConnection() as HttpURLConnection
-        try {
+        run {
             connection.instanceFollowRedirects = false
             // Every request names the build that made it, so errors group by build.
             connection.setRequestProperty("X-App-Version", AppVersion.header)
@@ -423,19 +426,34 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
             connection.setRequestProperty("Accept", "application/json")
             if (method != "GET") connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             val status = connection.responseCode
-            // Never render arbitrary HTTP body or log it, particularly on errors.
+            // Never render arbitrary HTTP body or log it, particularly on errors. Read the whole
+            // body into a growable buffer: a page of chat or a hiring board is far past the old
+            // fixed 16 KB, and cutting it off there failed a perfectly good response.
             val body = if (status == 200) connection.inputStream.bufferedReader().use { reader ->
-                val buffer = CharArray(16385)
-                var count = 0
-                while (count < buffer.size) {
-                    val n = reader.read(buffer, count, buffer.size - count)
-                    if (n < 0) break
-                    count += n
-                }
-                require(count < buffer.size)
-                String(buffer, 0, count)
-            } else ""
+                readResponseBody(reader)
+            } else {
+                // Drain the error body so the socket can go back to the pool instead of being
+                // dropped on the floor.
+                runCatching { connection.errorStream?.use { it.readBytes() } }
+                ""
+            }
             MobileHttpResult(status, body)
-        } finally { connection.disconnect() }
+        }
+        // No disconnect(): closing the streams above returns the connection to the JVM's pool, and
+        // every request on the phone was paying for a fresh TCP and TLS handshake without it.
+        // Redirects are not followed, so a 307 reaches the caller as a 307 instead of a mystery.
     }
+}
+
+/** Reads a whole response body, however long, up to a ceiling that no real page reaches. */
+internal fun readResponseBody(reader: java.io.Reader): String {
+    val text = StringBuilder()
+    val chunk = CharArray(8192)
+    while (true) {
+        val n = reader.read(chunk)
+        if (n < 0) break
+        text.append(chunk, 0, n)
+        require(text.length <= MAX_RESPONSE_CHARS) { "response_too_large" }
+    }
+    return text.toString()
 }

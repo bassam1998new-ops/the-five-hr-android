@@ -72,16 +72,12 @@ internal fun Lane6Automations(api: Lane6Api, onBack: () -> Unit, onSessionReject
     var filter by remember { mutableIntStateOf(0) }
     var reload by remember { mutableIntStateOf(0) }
     BackHandler { onBack() }
-    Lane6Page(stringResource(R.string.lane6_dina_automations), onBack) {
-        Lane6Load(key = "automations", reload = reload, onSessionRejected = onSessionRejected,
-            fetch = { api.read("/api/mobile/v1/dina/automations") },
-            parse = { Lane6Automations.parse(it, api.workplace) }) { list ->
-            FiveHrFilterStrip(listOf(
-                stringResource(R.string.lane6_dina_filter_all),
-                stringResource(R.string.lane6_dina_filter_active),
-                stringResource(R.string.lane6_dina_filter_paused),
-                stringResource(R.string.lane6_dina_filter_attention)), filter) { filter = it }
-            val rows = list.items.filter { item ->
+    Lane6LazyRows(title = stringResource(R.string.lane6_dina_automations), onBack = onBack,
+        loadKey = "automations", reload = reload, onSessionRejected = onSessionRejected,
+        fetch = { api.read("/api/mobile/v1/dina/automations") },
+        parse = { Lane6Automations.parse(it, api.workplace) },
+        rows = { list ->
+            list.items.filter { item ->
                 when (filter) {
                     1 -> item.isActive
                     2 -> !item.isActive
@@ -89,31 +85,38 @@ internal fun Lane6Automations(api: Lane6Api, onBack: () -> Unit, onSessionReject
                     else -> true
                 }
             }
-            if (rows.isEmpty()) {
-                FiveHrStatePanel(StatePanelState.Empty, stringResource(R.string.lane6_dina_automations_empty))
-            } else {
-                Lane6Section(stringResource(R.string.lane6_dina_automations)) {
-                    rows.forEach { item ->
-                        FiveHrGroupRow(item.name,
-                            item.trigger.ifBlank { stringResource(R.string.lane6_dina_no_trigger) },
-                            onClick = { onOpen(item) },
-                            start = { Lane6GlyphTile("settings", if (item.needsAttention) Lane6Tone.Attention else Lane6Tone.Brand) },
-                            end = {
-                                FiveHrStatusDot(
-                                    stringResource(if (item.isActive) R.string.lane6_dina_active
-                                    else R.string.lane6_dina_paused),
-                                    if (item.isActive) FiveHrTheme.colors.done else FiveHrTheme.colors.textQuiet)
-                            },
-                            metadata = lane6Stamp(item.lastRunAt)?.let {
-                                stringResource(R.string.lane6_dina_last_run, it)
-                            },
-                            modifier = Modifier.testTag("lane6-automation-" + item.id))
-                    }
-                }
+        },
+        rowKey = { it.id },
+        empty = R.string.lane6_dina_automations_empty,
+        header = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                FiveHrFilterStrip(listOf(
+                    stringResource(R.string.lane6_dina_filter_all),
+                    stringResource(R.string.lane6_dina_filter_active),
+                    stringResource(R.string.lane6_dina_filter_paused),
+                    stringResource(R.string.lane6_dina_filter_attention)), filter) { filter = it }
+                Lane6TextAction(stringResource(R.string.lane6_dina_refresh), { reload++ })
             }
-            Lane6TextAction(stringResource(R.string.lane6_dina_refresh), { reload++ })
-        }
-    }
+        },
+        row = { item ->
+            FiveHrGroupRow(item.name,
+                item.trigger.ifBlank { stringResource(R.string.lane6_dina_no_trigger) },
+                onClick = { onOpen(item) },
+                start = {
+                    Lane6GlyphTile("settings",
+                        if (item.needsAttention) Lane6Tone.Attention else Lane6Tone.Brand)
+                },
+                end = {
+                    FiveHrStatusDot(
+                        stringResource(if (item.isActive) R.string.lane6_dina_active
+                        else R.string.lane6_dina_paused),
+                        if (item.isActive) FiveHrTheme.colors.done else FiveHrTheme.colors.textQuiet)
+                },
+                metadata = lane6Stamp(item.lastRunAt)?.let {
+                    stringResource(R.string.lane6_dina_last_run, it)
+                },
+                modifier = Modifier.testTag("lane6-automation-" + item.id))
+        })
 }
 
 /** One automation as the studio draws it: the steps in order, and the switch that stops it. */
@@ -252,38 +255,34 @@ internal fun Lane6AutomationScreen(api: Lane6Api, automation: Lane6Automation, o
 internal fun Lane6KnowledgeScreen(api: Lane6Api, onBack: () -> Unit, onSessionRejected: () -> Unit) {
     var reload by remember { mutableIntStateOf(0) }
     BackHandler { onBack() }
-    Lane6Page(stringResource(R.string.lane6_dina_knowledge), onBack) {
-        Lane6Load(key = "knowledge", reload = reload, onSessionRejected = onSessionRejected,
-            fetch = { api.read("/api/mobile/v1/dina/knowledge") },
-            parse = { Lane6Knowledge.parse(it, api.workplace) }) { knowledge ->
-            if (knowledge.items.isEmpty()) {
-                FiveHrStatePanel(StatePanelState.Empty, stringResource(R.string.lane6_dina_knowledge_empty))
-            } else {
-                Lane6Section(stringResource(R.string.lane6_dina_knowledge)) {
-                    knowledge.items.forEach { item ->
-                        FiveHrGroupRow(item.title,
-                            item.owner?.let { stringResource(R.string.lane6_dina_knowledge_owner, it) }
-                                ?: stringResource(R.string.lane6_dina_knowledge_document),
-                            start = { Lane6GlyphTile("document",
-                                if (item.status == "stale") Lane6Tone.Attention else Lane6Tone.Brand) },
-                            end = {
-                                FiveHrStatusDot(
-                                    stringResource(when (item.status) {
-                                        "stale" -> R.string.lane6_dina_knowledge_status_stale
-                                        "processing" -> R.string.lane6_dina_knowledge_status_processing
-                                        else -> R.string.lane6_dina_knowledge_status_fresh
-                                    }),
-                                    if (item.status == "stale") FiveHrTheme.colors.attention
-                                    else if (item.status == "processing") FiveHrTheme.colors.textQuiet
-                                    else FiveHrTheme.colors.done)
-                            },
-                            metadata = lane6Stamp(item.updatedAt))
-                    }
-                }
-            }
-            Lane6TextAction(stringResource(R.string.lane6_dina_refresh), { reload++ })
-        }
-    }
+    Lane6LazyRows(title = stringResource(R.string.lane6_dina_knowledge), onBack = onBack,
+        loadKey = "knowledge", reload = reload, onSessionRejected = onSessionRejected,
+        fetch = { api.read("/api/mobile/v1/dina/knowledge") },
+        parse = { Lane6Knowledge.parse(it, api.workplace) },
+        rows = { it.items }, rowKey = { it.id },
+        empty = R.string.lane6_dina_knowledge_empty,
+        header = { Lane6TextAction(stringResource(R.string.lane6_dina_refresh), { reload++ }) },
+        row = { item ->
+            FiveHrGroupRow(item.title,
+                item.owner?.let { stringResource(R.string.lane6_dina_knowledge_owner, it) }
+                    ?: stringResource(R.string.lane6_dina_knowledge_document),
+                start = {
+                    Lane6GlyphTile("document",
+                        if (item.status == "stale") Lane6Tone.Attention else Lane6Tone.Brand)
+                },
+                end = {
+                    FiveHrStatusDot(
+                        stringResource(when (item.status) {
+                            "stale" -> R.string.lane6_dina_knowledge_status_stale
+                            "processing" -> R.string.lane6_dina_knowledge_status_processing
+                            else -> R.string.lane6_dina_knowledge_status_fresh
+                        }),
+                        if (item.status == "stale") FiveHrTheme.colors.attention
+                        else if (item.status == "processing") FiveHrTheme.colors.textQuiet
+                        else FiveHrTheme.colors.done)
+                },
+                metadata = lane6Stamp(item.updatedAt))
+        })
 }
 
 /** The files Dina made or read, newest first. */
@@ -291,25 +290,19 @@ internal fun Lane6KnowledgeScreen(api: Lane6Api, onBack: () -> Unit, onSessionRe
 internal fun Lane6DinaFilesScreen(api: Lane6Api, onBack: () -> Unit, onSessionRejected: () -> Unit) {
     var reload by remember { mutableIntStateOf(0) }
     BackHandler { onBack() }
-    Lane6Page(stringResource(R.string.lane6_dina_files), onBack) {
-        Lane6Load(key = "dina-files", reload = reload, onSessionRejected = onSessionRejected,
-            fetch = { api.read("/api/mobile/v1/dina/files") },
-            parse = { Lane6DinaFiles.parse(it, api.workplace) }) { files ->
-            if (files.items.isEmpty()) {
-                FiveHrStatePanel(StatePanelState.Empty, stringResource(R.string.lane6_dina_files_empty))
-            } else {
-                Lane6Section(stringResource(R.string.lane6_dina_files)) {
-                    files.items.forEach { file ->
-                        FiveHrGroupRow(file.name,
-                            listOfNotNull(file.source, lane6Size(file.size), lane6Stamp(file.createdAt))
-                                .joinToString(" · ").ifBlank { null },
-                            start = { Lane6GlyphTile("document") })
-                    }
-                }
-            }
-            Lane6TextAction(stringResource(R.string.lane6_dina_refresh), { reload++ })
-        }
-    }
+    Lane6LazyRows(title = stringResource(R.string.lane6_dina_files), onBack = onBack,
+        loadKey = "dina-files", reload = reload, onSessionRejected = onSessionRejected,
+        fetch = { api.read("/api/mobile/v1/dina/files") },
+        parse = { Lane6DinaFiles.parse(it, api.workplace) },
+        rows = { it.items }, rowKey = { it.id },
+        empty = R.string.lane6_dina_files_empty,
+        header = { Lane6TextAction(stringResource(R.string.lane6_dina_refresh), { reload++ }) },
+        row = { file ->
+            FiveHrGroupRow(file.name,
+                listOfNotNull(file.source, lane6Size(file.size), lane6Stamp(file.createdAt))
+                    .joinToString(" · ").ifBlank { null },
+                start = { Lane6GlyphTile("document") })
+        })
 }
 
 /** What Dina did, in the order it happened. */
@@ -317,25 +310,18 @@ internal fun Lane6DinaFilesScreen(api: Lane6Api, onBack: () -> Unit, onSessionRe
 internal fun Lane6DaybookScreen(api: Lane6Api, onBack: () -> Unit, onSessionRejected: () -> Unit) {
     var reload by remember { mutableIntStateOf(0) }
     BackHandler { onBack() }
-    Lane6Page(stringResource(R.string.lane6_dina_daybook), onBack) {
-        Lane6Load(key = "daybook", reload = reload, onSessionRejected = onSessionRejected,
-            fetch = { api.read("/api/mobile/v1/dina/daybook") },
-            parse = { Lane6Daybook.parse(it, api.workplace) }) { daybook ->
-            if (daybook.items.isEmpty()) {
-                FiveHrStatePanel(StatePanelState.Empty, stringResource(R.string.lane6_dina_daybook_empty))
-            } else {
-                Column(Modifier.fillMaxWidth().clip(FiveHrTheme.shapes.card)
-                    .background(FiveHrTheme.colors.surface)) {
-                    daybook.items.forEach { entry ->
-                        Lane6Record(entry.title, lane6Stamp(entry.at), entry.body,
-                            end = {
-                                Lane6Chip(stringResource(lane6OutcomeLabel(entry.outcome)),
-                                    brand = entry.outcome == "done")
-                            })
-                    }
-                }
-            }
-            Lane6TextAction(stringResource(R.string.lane6_dina_refresh), { reload++ })
-        }
-    }
+    Lane6LazyRows(title = stringResource(R.string.lane6_dina_daybook), onBack = onBack,
+        loadKey = "daybook", reload = reload, onSessionRejected = onSessionRejected,
+        fetch = { api.read("/api/mobile/v1/dina/daybook") },
+        parse = { Lane6Daybook.parse(it, api.workplace) },
+        rows = { it.items }, rowKey = { it.id },
+        empty = R.string.lane6_dina_daybook_empty,
+        header = { Lane6TextAction(stringResource(R.string.lane6_dina_refresh), { reload++ }) },
+        row = { entry ->
+            Lane6Record(entry.title, lane6Stamp(entry.at), entry.body,
+                end = {
+                    Lane6Chip(stringResource(lane6OutcomeLabel(entry.outcome)),
+                        brand = entry.outcome == "done")
+                })
+        })
 }

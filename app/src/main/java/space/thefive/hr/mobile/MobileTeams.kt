@@ -160,14 +160,20 @@ internal fun MobileTeams(session: MobileSession, workplace: String, userId: Stri
     }
     val back: () -> Unit = { if (open != null) open = null else onBack() }
     BackHandler { back() }
+    // An open conversation shows its newest line, and a sent message lands in view.
+    LaunchedEffect(open?.id, messages?.messages?.size) {
+        repeat(2) { withFrameNanos { } }
+        scroll.animateScrollTo(scroll.maxValue)
+    }
     FiveHrScreenScaffold(topBar = {
         FiveHrTopBar(open?.let { it.title.ifBlank { stringResource(R.string.mobile_teams_title) } }
             ?: stringResource(R.string.mobile_teams_title), back)
-    }, bottomBar = {
-        if (open != null) TeamComposer(draft, { draft = it }, sending, sendError, send)
-    }, toastHostState = remember { SnackbarHostState() }) { insets ->
-        Column(Modifier.fillMaxSize().padding(insets).verticalScroll(scroll).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    }, bottomBar = {}, toastHostState = remember { SnackbarHostState() }) { insets ->
+        // The conversation scrolls and the composer sits under it, riding the keyboard. In the
+        // scaffold's bottom slot the composer was dropped as soon as the keyboard opened.
+        Column(Modifier.fillMaxSize().padding(insets)) {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (loading && list == null && messages == null) {
                 FiveHrStatePanel(StatePanelState.Loading, stringResource(R.string.mobile_connecting))
             } else if (error != 0) {
@@ -218,6 +224,8 @@ internal fun MobileTeams(session: MobileSession, workplace: String, userId: Stri
                     }
                 }
             }
+            }
+            if (open != null) TeamComposer(draft, { draft = it }, sending, sendError, send)
         }
     }
 }
@@ -231,7 +239,7 @@ private fun TeamComposer(draft: String, onDraft: (String) -> Unit, sending: Bool
     sendError: Int, onSend: (String) -> Unit) {
     val c = FiveHrTheme.colors
     val hint = stringResource(R.string.mobile_teams_send_hint)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+    Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (sendError != 0) {
             Text(stringResource(sendError), style = FiveHrTheme.textStyles.small, color = c.failed)
@@ -241,7 +249,7 @@ private fun TeamComposer(draft: String, onDraft: (String) -> Unit, sending: Bool
             OutlinedTextField(value = draft, onValueChange = onDraft,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     .semantics { contentDescription = hint },
-                enabled = !sending, singleLine = true, placeholder = { Text(hint) },
+                enabled = !sending, maxLines = 4, placeholder = { Text(hint) },
                 shape = FiveHrTheme.shapes.control, textStyle = FiveHrTheme.textStyles.body,
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.brand,
                     unfocusedBorderColor = c.lineStrong, focusedContainerColor = c.surface,

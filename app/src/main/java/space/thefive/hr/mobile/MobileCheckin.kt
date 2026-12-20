@@ -139,17 +139,23 @@ internal fun MobileCheckin(session: MobileSession, workplace: String, userId: St
     var outcome by remember(workplace, userId) { mutableStateOf<AttemptResult?>(null) }
     var error by remember(workplace, userId) { mutableIntStateOf(0) }
     var working by remember(workplace, userId) { mutableStateOf(false) }
-    val retryId = remember(workplace, userId) { UUID.randomUUID().toString() }
+    // A liveness failure ends the detector, so the screen needs its own state for it: without one
+    // the person was left looking at a blank camera with no message and no way forward.
+    var faceFailed by remember(workplace, userId) { mutableStateOf(false) }
+    var retryId by remember(workplace, userId) { mutableStateOf(UUID.randomUUID().toString()) }
 
     val locationPermission = remember {
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
     }
     var permissionGranted by remember { mutableStateOf(locationPermission) }
+    // The permission dialog answers asynchronously; the phase is already Location, so nothing would
+    // re-run the read. This counter is what resumes the check-in the moment the grant arrives.
+    var resumeAfterPermission by remember(workplace, userId) { mutableIntStateOf(0) }
     // Android 12+ asks for coarse and fine together, and the person may grant only coarse.
     // A coarse fix is not precise enough for the office check, so it counts as refused here.
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         permissionGranted = granted[Manifest.permission.ACCESS_FINE_LOCATION] == true
-        if(!permissionGranted) error = R.string.mobile_checkin_location_denied
+        if(!permissionGranted) error = R.string.mobile_checkin_location_denied else resumeAfterPermission++
     }
     val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if(granted) phase = CheckinPhase.Qr else error = R.string.mobile_checkin_camera_denied
@@ -159,6 +165,7 @@ internal fun MobileCheckin(session: MobileSession, workplace: String, userId: St
         if(working) return
         working = true
         error = 0
+        faceFailed = false
         scope.launch {
             try {
                 val request = AttemptStart(kind, fix, redemption, retryId, Instant.now())
@@ -265,6 +272,19 @@ internal fun MobileCheckin(session: MobileSession, workplace: String, userId: St
 
     // The landing screen explains the steps first; the location read starts when they tap Start.
     LaunchedEffect(workplace, userId, phase) { if(phase == CheckinPhase.Location) checkLocation() }
+    LaunchedEffect(resumeAfterPermission) { if(resumeAfterPermission > 0) checkLocation() }
+
+    // A failed liveness ends that attempt: the AWS session is single use, so the way back is a new
+    // attempt with a new client retry id, starting from the location check again.
+    fun retryAfterFailure() {
+        if(working) return
+        retryId = UUID.randomUUID().toString()
+        attempt = null
+        outcome = null
+        faceFailed = false
+        error = 0
+        phase = CheckinPhase.Location
+    }
     BackHandler { onCancel() }
 
     FiveHrScreenScaffold(topBar = { FiveHrTopBar(stringResource(R.string.mobile_checkin_title), onCancel) },
@@ -289,17 +309,34 @@ internal fun MobileCheckin(session: MobileSession, workplace: String, userId: St
                     FiveSecondaryButton(stringResource(R.string.mobile_checkin_back_home), onCancel)
                 }
                 CheckinPhase.Qr -> QrScanner({ code -> validateCode(code) }, { phase = CheckinPhase.Recovering })
-                CheckinPhase.Face -> attempt?.liveness?.let { liveness ->
-                    Column(Modifier.fillMaxSize().background(FiveHrTheme.colors.surface)) {
+                CheckinPhase.Face -> {
+                    val liveness = attempt?.liveness
+                    if (liveness == null) Column(Modifier.fillMaxSize()) {
+                        FiveHrStatePanel(StatePanelState.Error, stringResource(R.string.mobile_unavailable))
+                    } else if (faceFailed) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                        .padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Text(stringResource(if(kind == PunchKind.In) R.string.mobile_checkin_verifying_in
+                            else R.string.mobile_checkin_verifying_out),
+                            style = FiveHrTheme.textStyles.screenTitle)
+                        FiveHrStatePanel(StatePanelState.Error, stringResource(R.string.mobile_checkin_face_failed))
+                        FivePrimaryButton(stringResource(R.string.mobile_checkin_face_retry),
+                            { retryAfterFailure() }, modifier = Modifier.fillMaxWidth())
+                        FiveSecondaryButton(stringResource(R.string.mobile_checkin_scan_office), {
+                            askCamera.launch(Manifest.permission.CAMERA)
+                        }, modifier = Modifier.fillMaxWidth())
+                        FiveSecondaryButton(stringResource(R.string.mobile_leave_cancel), onCancel,
+                            modifier = Modifier.fillMaxWidth())
+                    } else Column(Modifier.fillMaxSize().background(FiveHrTheme.colors.surface)) {
                         FaceLivenessDetector(
                             sessionId = liveness.sessionId,
                             region = liveness.region,
                             credentialsProvider = ServerCredentials(liveness),
                             onComplete = { attempt?.let { finishAttempt(it) } },
-                            onError = { _: FaceLivenessDetectionException -> error = R.string.mobile_checkin_face_failed })
+                            onError = { _: FaceLivenessDetectionException ->
+                                faceFailed = true
+                                error = R.string.mobile_checkin_face_failed
+                            })
                     }
-                } ?: Column(Modifier.fillMaxSize()) {
-                    FiveHrStatePanel(StatePanelState.Error, stringResource(R.string.mobile_unavailable))
                 }
                 else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)) {

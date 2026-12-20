@@ -17,4 +17,10 @@
     <string name="mobile_update_title">التحديث مطلوب</string>
     <string name="mobile_update_detail">هذا الإصدار من The Five HR لم يعد مدعومًا. حدّث التطبيق لمتابعة استخدامه.</string>
     <string name="mobile_update_action">حدّث الآن</string>
+    <string name="mobile_admin_row">إدارة الشركة</string>
+    <string name="mobile_admin_row_section">الإعدادات والفوترة والتقارير والمراجعة والاستيراد</string>
+    <string name="mobile_settings_section">حسابك واللغة والأمان</string>
+    <string name="mobile_people_search">ابحث عن شخص</string>
+    <string name="mobile_people_search_hint">اكتب اسماً أو إدارة أو فرعاً</string>
+    <string name="mobile_people_search_none">لا أحد يطابق هذا البحث.</string>
 </resources>

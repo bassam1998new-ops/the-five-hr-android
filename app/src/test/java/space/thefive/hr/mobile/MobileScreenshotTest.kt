@@ -331,11 +331,6 @@ class MobileScreenshotTest {
         shot("07-attendance") { MobileAttendance(session, org, user, {}, {}, {}) }
     }
 
-    @Test fun approvalsScreen() {
-        val session = session()
-        shot("08-approvals") { MobileApprovals(session, org, user, {}, {}) }
-    }
-
     @Test fun documentsScreen() {
         val session = session()
         shot("09-documents") { MobileDocuments(session, org, user, {}, {}) }

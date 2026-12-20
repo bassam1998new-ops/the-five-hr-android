@@ -14,6 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.time.temporal.ChronoUnit
@@ -24,7 +25,8 @@ import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrTheme
 
 internal data class LeaveItem(val id: String, val employeeName: String?, val typeName: String?,
-    val startDate: String, val endDate: String, val days: Double, val status: String) {
+    val startDate: String, val endDate: String, val days: Double, val status: String,
+    val note: String? = null) {
     val statusLabel: Int get() = when(status) {
         "pending" -> R.string.leave_waiting
         "more_info" -> R.string.mobile_leave_more_info
@@ -58,7 +60,8 @@ internal data class LeaveList(val mine: Boolean, val items: List<LeaveItem>, val
                 require(days.isFinite() && days >= 0)
                 val id = row.getString("id")
                 require(id.isNotBlank())
-                LeaveItem(id, optional("employeeName"), optional("typeName"), start, end, days, row.getString("status"))
+                LeaveItem(id, optional("employeeName"), optional("typeName"), start, end, days, row.getString("status"),
+                    optional("note"))
             }
             require(items.map { it.id }.distinct().size == items.size)
             val balances = json.optJSONArray("balances")?.let { rows: org.json.JSONArray ->
@@ -159,6 +162,7 @@ internal data class LeaveRequest(val leaveTypeId: String, val start: LocalDate, 
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MobileLeave(session: MobileSession, workspace: String,
     onBack: () -> Unit, onSessionRejected: () -> Unit, onHistory: () -> Unit = {}) {
@@ -172,8 +176,11 @@ internal fun MobileLeave(session: MobileSession, workspace: String,
     val today = remember { LocalDate.now() }
     var showForm by remember { mutableStateOf(false) }
     var typeIndex by remember { mutableIntStateOf(0) }
-    var startText by remember { mutableStateOf(today.toString()) }
-    var endText by remember { mutableStateOf(today.toString()) }
+    // Dates come from the picker the person form already uses: typing YYYY-MM-DD on a phone keyboard
+    // was the slowest possible way to answer, and a typo was only caught after sending.
+    var startDate by remember { mutableStateOf(today) }
+    var endDate by remember { mutableStateOf(today) }
+    var dateTarget by remember { mutableStateOf<String?>(null) }
     var reason by remember { mutableStateOf("") }
     var formError by remember { mutableIntStateOf(0) }
     var sending by remember { mutableStateOf(false) }
@@ -183,6 +190,9 @@ internal fun MobileLeave(session: MobileSession, workspace: String,
     var deciding by remember { mutableStateOf(false) }
     var decisionError by remember { mutableIntStateOf(0) }
     var decisionKey by remember { mutableStateOf<String?>(null) }
+    // One standard with the leave detail screen: approve asks first, decline carries a reason.
+    var confirmApprove by remember { mutableStateOf(false) }
+    var declineNote by remember { mutableStateOf("") }
     var types by remember(workspace) { mutableStateOf<List<LeaveType>?>(null) }
     var pendingConfirm by remember { mutableStateOf<LeaveRequest?>(null) }
     var confirmDays by remember { mutableIntStateOf(0) }
@@ -190,9 +200,8 @@ internal fun MobileLeave(session: MobileSession, workspace: String,
     fun send(request: LeaveRequest? = null) {
         if(sending) return
         val prepared = request ?: run {
-            val start = LeaveRequest.parseDate(startText)
-            val end = LeaveRequest.parseDate(endText)
-            if(start == null || end == null) { formError = R.string.mobile_leave_date_format; return }
+            val start = startDate
+            val end = endDate
             val type = types?.getOrNull(typeIndex)
             if(type == null) { formError = R.string.mobile_leave_type_required; return }
             val built = LeaveRequest.of(type.id, start, end, reason, today)
@@ -229,15 +238,28 @@ internal fun MobileLeave(session: MobileSession, workspace: String,
         }
     }
 
-    fun decide(item: LeaveItem, decision: LeaveDecision) {
+    fun decide(item: LeaveItem, decision: LeaveDecision, note: String) {
         if(deciding) return
+        val reason = note.trim()
+        // The server refuses a decline with no words, and the detail screen already asks for them.
+        if(decision == LeaveDecision.Decline && reason.isEmpty()) {
+            decisionError = R.string.mobile_req_note_required
+            return
+        }
         deciding = true
         decisionError = 0
         val key = decisionKey ?: UUID.randomUUID().toString().also { decisionKey = it }
+        val body = JSONObject().apply {
+            put("decision", decision.code)
+            if(reason.isNotEmpty()) put("note", reason)
+        }.toString()
         scope.launch {
             try {
-                when(session.decideLeave(item.id, decision, key).status) {
-                    200 -> { decisionKey = null; decisionTarget = null; attempt++ }
+                when(session.call("/api/mobile/v1/leave/" + item.id + "/decision", "POST", body, key).status) {
+                    200 -> {
+                        decisionKey = null; decisionTarget = null; attempt++
+                        confirmApprove = false; declineNote = ""
+                    }
                     401 -> onSessionRejected()
                     403 -> decisionError = R.string.mobile_access_denied
                     409 -> { decisionKey = null; decisionTarget = null; attempt++ }
@@ -291,10 +313,10 @@ internal fun MobileLeave(session: MobileSession, workspace: String,
                         else FiveHrSelectField(stringResource(R.string.leave_type),
                             available.map { it.name }, typeIndex.coerceIn(0, (available.size - 1).coerceAtLeast(0)),
                             { typeIndex = it })
-                        FiveField(stringResource(R.string.mobile_leave_start), startText, { startText = it },
-                            hint = "YYYY-MM-DD")
-                        FiveField(stringResource(R.string.mobile_leave_end), endText, { endText = it },
-                            hint = "YYYY-MM-DD")
+                        FiveDateRow(stringResource(R.string.mobile_leave_start), startDate,
+                            tag = "mobile-leave-start") { dateTarget = "start" }
+                        FiveDateRow(stringResource(R.string.mobile_leave_end), endDate,
+                            tag = "mobile-leave-end") { dateTarget = "end" }
                         FiveField(stringResource(R.string.mobile_leave_reason), reason, { reason = it },
                             hint = stringResource(R.string.mobile_leave_reason_hint))
                         if(formError != 0) Text(stringResource(formError), color = FiveHrTheme.colors.failed)
@@ -335,7 +357,7 @@ internal fun MobileLeave(session: MobileSession, workspace: String,
                                     "pending", "more_info" -> FiveHrTheme.colors.attention
                                     else -> FiveHrTheme.colors.textQuiet
                                 }) },
-                                onClick = if(!data.mine && item.status == "pending") {{ decisionTarget = item; decisionError = 0 }} else null,
+                                onClick = if(!data.mine && item.status == "pending") {{ decisionTarget = item; decisionError = 0; confirmApprove = false; declineNote = "" }} else null,
                                 modifier = Modifier.semantics(mergeDescendants = true) {})
                         }
                     }
@@ -347,19 +369,80 @@ internal fun MobileLeave(session: MobileSession, workspace: String,
                 }
             }
         }
-        decisionTarget?.let { item ->
+        if (dateTarget != null) {
+        val initial = (if (dateTarget == "start") startDate else endDate)
+            .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val state = rememberDatePickerState(initialSelectedDateMillis = initial,
+            initialDisplayedMonthMillis = initial)
+        DatePickerDialog(onDismissRequest = { dateTarget = null },
+            confirmButton = {
+                TextButton(onClick = {
+                    val picked = state.selectedDateMillis?.let {
+                        java.time.Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+                    }
+                    if (picked != null) { if (dateTarget == "start") startDate = picked else endDate = picked }
+                    dateTarget = null
+                }, enabled = state.selectedDateMillis != null,
+                    modifier = Modifier.testTag("mobile-leave-date-confirm")) {
+                    Text(stringResource(R.string.a11y_use_date))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { dateTarget = null }) { Text(stringResource(R.string.mobile_leave_cancel)) }
+            }) {
+            FiveHrModalContent { DatePicker(state = state) }
+        }
+    }
+    decisionTarget?.let { item ->
             FiveHrBottomSheet(item.employeeName ?: stringResource(R.string.mobile_leave_unknown_employee),
                 { decisionTarget = null }, canDismiss = { !deciding }) {
                 Text(item.typeName ?: stringResource(R.string.leave_type))
                 Text(item.startDate + " - " + item.endDate, style = FiveHrTheme.textStyles.small)
+                // The approver decides on the request, not on its dates alone.
+                item.note?.let { note ->
+                    Text(stringResource(R.string.mobile_leave_detail_employee_note),
+                        style = FiveHrTheme.textStyles.smallBold)
+                    Text(note, style = FiveHrTheme.textStyles.body)
+                }
                 if(decisionError != 0) Text(stringResource(decisionError), color = FiveHrTheme.colors.failed)
-                FivePrimaryButton(stringResource(R.string.leave_approved), { decide(item, LeaveDecision.Approve) },
-                    modifier = Modifier.fillMaxWidth().testTag("mobile-leave-approve"), enabled = !deciding,
-                    disabledReason = if(deciding) stringResource(R.string.mobile_leave_sending) else null)
-                FiveSecondaryButton(stringResource(R.string.leave_declined), { decide(item, LeaveDecision.Decline) },
-                    modifier = Modifier.fillMaxWidth(), enabled = !deciding,
-                    disabledReason = if(deciding) stringResource(R.string.mobile_leave_sending) else null)
+                if(confirmApprove) {
+                    FiveHrInlineConfirm(
+                        stringResource(R.string.mobile_leave_detail_confirm_approve),
+                        stringResource(R.string.leave_approved),
+                        stringResource(R.string.mobile_leave_detail_keep),
+                        onKeep = { confirmApprove = false },
+                        onConfirm = { decide(item, LeaveDecision.Approve, "") },
+                        enabled = !deciding,
+                        disabledReason = if(deciding) stringResource(R.string.mobile_leave_sending) else null)
+                } else {
+                    FivePrimaryButton(stringResource(R.string.leave_approved),
+                        { confirmApprove = true; decisionError = 0 },
+                        modifier = Modifier.fillMaxWidth().testTag("mobile-leave-approve"), enabled = !deciding,
+                        disabledReason = if(deciding) stringResource(R.string.mobile_leave_sending) else null)
+                }
+                FiveHrTextareaField(stringResource(R.string.mobile_leave_detail_note_label), declineNote,
+                    { entered -> declineNote = entered.take(MOBILE_LEAVE_REASON_MAX) })
+                FiveSecondaryButton(stringResource(R.string.leave_declined),
+                    { decide(item, LeaveDecision.Decline, declineNote) },
+                    modifier = Modifier.fillMaxWidth().testTag("mobile-leave-decline"),
+                    enabled = !deciding && declineNote.isNotBlank(),
+                    disabledReason = when {
+                        deciding -> stringResource(R.string.mobile_leave_sending)
+                        else -> stringResource(R.string.mobile_req_note_required)
+                    })
             }
+        }
+    }
+}
+
+/** A date the person picks, with the day they chose written under the label. */
+@Composable
+private fun FiveDateRow(label: String, value: LocalDate, tag: String, onClick: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = FiveHrTheme.textStyles.smallBold)
+        FiveHrGroupedList {
+            FiveHrGroupRow(personDayLabel(value), onClick = onClick, start = { FiveGlyph("calendar") },
+                modifier = Modifier.testTag(tag))
         }
     }
 }

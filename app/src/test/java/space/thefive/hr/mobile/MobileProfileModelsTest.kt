@@ -1,5 +1,6 @@
 package space.thefive.hr.mobile
 
+import space.thefive.hr.R
 import java.time.LocalDate
 import org.junit.Assert.*
 import org.junit.Test
@@ -29,20 +30,23 @@ class MobileProfileModelsTest {
     }
 
     @Test fun buildsOneChangeAtATime() {
-        assertNull(profileContactBody("", "", ""))
-        assertNull(profileContactBody("   ", "  ", " "))
-        val phone = profileContactBody("+201012345678", "", "")
+        assertEquals(R.string.mobile_profile_nothing_changed, profileContactDraft("", "", "").error)
+        assertEquals(R.string.mobile_profile_nothing_changed, profileContactDraft("   ", "  ", " ").error)
+        val phone = profileContactDraft("+201012345678", "", "").body
         assertNotNull(phone)
         assertTrue(phone!!.contains("\"phone\":\"+201012345678\""))
-        val emergency = profileContactBody("", "Mona", "+201099999999")
+        val emergency = profileContactDraft("", "Mona", "+201099999999").body
         assertNotNull(emergency)
         assertTrue(emergency!!.contains("\"emergency\""))
         assertTrue(emergency.contains("\"name\":\"Mona\""))
     }
 
-    @Test fun refusesHalfAnEmergencyContactOrAShortNumber() {
-        assertThrows(IllegalArgumentException::class.java) { profileContactBody("", "Mona", "") }
-        assertThrows(IllegalArgumentException::class.java) { profileContactBody("", "", "+2010") }
-        assertThrows(IllegalArgumentException::class.java) { profileContactBody("123", "", "") }
+    /* A typo used to throw out of the Save button's click handler and close the app. */
+    @Test fun halfAnEmergencyContactOrAShortNumberIsAFieldErrorNotACrash() {
+        assertEquals(R.string.mobile_profile_emergency_incomplete, profileContactDraft("", "Mona", "").error)
+        assertEquals(R.string.mobile_profile_phone_invalid, profileContactDraft("", "", "+2010").error)
+        assertEquals(R.string.mobile_profile_phone_invalid, profileContactDraft("123", "", "").error)
+        assertNull(profileContactDraft("", "Mona", "").body)
+        assertNull(profileContactDraft("123", "", "").body)
     }
 }

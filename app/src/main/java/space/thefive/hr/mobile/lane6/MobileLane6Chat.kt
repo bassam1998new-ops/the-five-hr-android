@@ -6,6 +6,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
@@ -20,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -62,62 +65,71 @@ private fun Lane6TeamsList(api: Lane6Api, reload: Int, onBack: () -> Unit, onSes
     onOpen: (Lane6Conversation) -> Unit, onAdmin: () -> Unit) {
     var filter by remember { mutableIntStateOf(0) }
     BackHandler { onBack() }
-    Lane6Page(stringResource(R.string.lane6_chat_title), onBack) {
-        Lane6Load(key = api.workplace, reload = reload, onSessionRejected = onSessionRejected,
-            fetch = { api.read("/api/mobile/v1/teams") },
-            parse = { Lane6TeamsOverview.parse(it, api.workplace) }) { overview ->
-            if (overview.unread > 0 || overview.mentions > 0) {
-                FiveHrNumberTiles(listOf(
-                    stringResource(R.string.lane6_chat_unread) to overview.unread.toString(),
-                    stringResource(R.string.lane6_chat_mentions) to overview.mentions.toString()))
-            }
-            FiveHrFilterStrip(listOf(
-                stringResource(R.string.lane6_chat_all),
-                stringResource(R.string.lane6_chat_mentions_tab),
-                stringResource(R.string.lane6_chat_unread_tab)), filter) { filter = it }
-
-            val rows = overview.conversations.filter { row ->
+    Lane6LazyRows(
+        title = stringResource(R.string.lane6_chat_title), onBack = onBack,
+        loadKey = api.workplace, reload = reload, onSessionRejected = onSessionRejected,
+        fetch = { api.read("/api/mobile/v1/teams") },
+        parse = { Lane6TeamsOverview.parse(it, api.workplace) },
+        rows = { overview ->
+            overview.conversations.filter { row ->
                 when (filter) {
                     1 -> row.mentions > 0
                     2 -> row.unread > 0
                     else -> true
                 }
             }
-            if (rows.isEmpty()) {
-                FiveHrStatePanel(StatePanelState.Empty, stringResource(
-                    if (filter == 1) R.string.lane6_chat_no_mentions
-                    else if (filter == 2) R.string.lane6_chat_all_read
-                    else R.string.lane6_chat_empty))
-            } else {
-                Lane6Section(stringResource(R.string.lane6_chat_conversations)) {
-                    rows.forEach { row ->
-                        FiveHrGroupRow(
-                            title = row.title.ifBlank { stringResource(R.string.lane6_chat_untitled) },
-                            subtitle = row.last?.take(90) ?: stringResource(R.string.lane6_chat_no_messages),
-                            onClick = { onOpen(row) },
-                            start = { Lane6GlyphTile(if (row.isChannel) "people" else "edit") },
-                            end = {
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically) {
-                                    Lane6Badge(row.mentions, mention = true)
-                                    Lane6Badge(row.unread)
-                                }
-                            },
-                            metadata = lane6Stamp(row.lastAt),
-                            modifier = Modifier.testTag("lane6-chat-" + row.id))
-                    }
+        },
+        rowKey = { it.id },
+        empty = if (filter == 1) R.string.lane6_chat_no_mentions
+            else if (filter == 2) R.string.lane6_chat_all_read
+            else R.string.lane6_chat_empty,
+        header = { overview ->
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (overview.unread > 0 || overview.mentions > 0) {
+                    FiveHrNumberTiles(listOf(
+                        stringResource(R.string.lane6_chat_unread) to overview.unread.toString(),
+                        stringResource(R.string.lane6_chat_mentions) to overview.mentions.toString()))
                 }
+                FiveHrFilterStrip(listOf(
+                    stringResource(R.string.lane6_chat_all),
+                    stringResource(R.string.lane6_chat_mentions_tab),
+                    stringResource(R.string.lane6_chat_unread_tab)), filter) { filter = it }
             }
-            if (api.isPeopleManager) {
+        },
+        footer = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // The team page is offered to everyone: it lists who is in the company, and the
+                // rows that change it are the server's answer, not this screen's.
                 Lane6Section(stringResource(R.string.lane6_chat_admin_group)) {
                     Lane6NavRow(stringResource(R.string.lane6_chat_admin_members),
                         stringResource(R.string.lane6_chat_admin_members_detail), "people", onAdmin)
                 }
+                Lane6Caption(stringResource(R.string.lane6_chat_hint))
             }
-            Lane6Caption(stringResource(R.string.lane6_chat_hint))
-        }
-    }
+        },
+        row = { row ->
+            FiveHrGroupRow(
+                title = row.title.ifBlank { stringResource(R.string.lane6_chat_untitled) },
+                subtitle = row.last?.take(90) ?: stringResource(R.string.lane6_chat_no_messages),
+                onClick = { onOpen(row) },
+                start = { Lane6GlyphTile(if (row.isChannel) "people" else "edit") },
+                end = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Lane6Badge(row.mentions, mention = true)
+                        Lane6Badge(row.unread)
+                    }
+                },
+                metadata = lane6Stamp(row.lastAt),
+                modifier = Modifier.testTag("lane6-chat-" + row.id))
+        })
 }
+
+/** The loaded thread, kept for the composer and the picker without making the list recompose. */
+private class Lane6ThreadHolder { @Volatile var thread: Lane6Thread? = null }
+
+/** A chat attachment above this size is refused before it is read into memory. */
+private const val LANE6_MAX_ATTACHMENT_BYTES = 10L * 1024 * 1024
 
 /** One conversation: what was said, who was called out, and what came with it. */
 @Composable
@@ -131,12 +143,11 @@ private fun Lane6ThreadScreen(api: Lane6Api, conversation: Lane6Conversation, on
     var attach by remember(conversation.id) { mutableStateOf<List<Lane6Attachable>>(emptyList()) }
     var attachSheet by remember { mutableStateOf(false) }
     var mentionSheet by remember { mutableStateOf(false) }
-    var thread by remember(conversation.id) { mutableStateOf<Lane6Thread?>(null) }
+    val threadHolder = remember(conversation.id) { Lane6ThreadHolder() }
     var uploading by remember { mutableStateOf(false) }
     var uploaded by remember(conversation.id) { mutableStateOf<Lane6Attachment?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current.applicationContext
-    val scroll = rememberScrollState()
     val fallbackName = stringResource(R.string.lane6_chat_attachment)
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -145,23 +156,42 @@ private fun Lane6ThreadScreen(api: Lane6Api, conversation: Lane6Conversation, on
         sendError = 0
         scope.launch {
             try {
-                val bytes: ByteArray? = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                // The size comes from the provider's own descriptor, so a large file is refused
+                // before a byte of it is held in memory.
+                val size = withContext(Dispatchers.IO) {
+                    runCatching { context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } }
+                        .getOrNull() ?: -1L
                 }
                 val name = uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
                     ?: fallbackName
                 val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
-                if (bytes == null || bytes.isEmpty()) {
-                    sendError = R.string.lane6_chat_attach_failed
+                if (size > LANE6_MAX_ATTACHMENT_BYTES) {
+                    sendError = R.string.lane6_chat_attach_too_large
                 } else {
-                    val response = api.upload("/api/mobile/v1/teams/" + conversation.id + "/attachments",
-                        name, mime, bytes)
-                    when (response.status) {
-                        200, 201 -> uploaded = Lane6Attachment.parse(JSONObject(response.body))
-                        401 -> onSessionRejected()
-                        413 -> sendError = R.string.lane6_chat_attach_too_large
-                        403 -> sendError = R.string.lane6_chat_attach_denied
-                        else -> sendError = R.string.lane6_chat_attach_failed
+                    val bytes: ByteArray? = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    }
+                    if (bytes == null || bytes.isEmpty()) {
+                        sendError = R.string.lane6_chat_attach_failed
+                    } else if (bytes.size > LANE6_MAX_ATTACHMENT_BYTES) {
+                        sendError = R.string.lane6_chat_attach_too_large
+                    } else {
+                        val response = api.upload("/api/mobile/v1/teams/" + conversation.id + "/attachments",
+                            name, mime, bytes)
+                        when (response.status) {
+                            200 -> uploaded = Lane6Attachment.parse(JSONObject(response.body))
+                            // A created attachment has to answer with its body: the message needs
+                            // its id. An empty 201 cannot be attached, so say so plainly.
+                            201 -> if (response.body.isBlank()) {
+                                sendError = R.string.lane6_chat_attach_no_body
+                            } else {
+                                uploaded = Lane6Attachment.parse(JSONObject(response.body))
+                            }
+                            401 -> onSessionRejected()
+                            413 -> sendError = R.string.lane6_chat_attach_too_large
+                            403 -> sendError = R.string.lane6_chat_attach_denied
+                            else -> sendError = R.string.lane6_chat_attach_failed
+                        }
                     }
                 }
             } catch (e: CancellationException) {
@@ -176,7 +206,7 @@ private fun Lane6ThreadScreen(api: Lane6Api, conversation: Lane6Conversation, on
 
     BackHandler { onBack() }
     val title = conversation.title.ifBlank { stringResource(R.string.lane6_chat_untitled) }
-    val members = thread?.members ?: emptyList()
+    val members = threadHolder.thread?.members ?: emptyList()
     val pending = uploaded
 
     val send: () -> Unit = {
@@ -220,49 +250,37 @@ private fun Lane6ThreadScreen(api: Lane6Api, conversation: Lane6Conversation, on
         }
     }
 
-    FiveHrScreenScaffold(topBar = {
-        FiveHrTopBar(title, onBack, actions = {
-            FiveHrIconButton("people", stringResource(R.string.lane6_chat_members)) { mentionSheet = true }
-        })
-    }, bottomBar = {
-        if (thread?.canPost != false) {
-            Lane6Composer(draft, { draft = it }, sending, sendError, uploading, pending,
-                notifyAll, { notifyAll = it },
-                onAttach = { attachSheet = true },
-                onClearAttachment = { uploaded = null },
-                onMention = { mentionSheet = true },
-                onSend = send,
-                suggestions = mentionQuery(draft)?.let { query ->
-                    members.filter { it.name.contains(query, ignoreCase = true) }.take(4)
-                } ?: emptyList(),
-                onPickMention = { member -> draft = insertMention(draft, member.name) })
-        }
-    }, toastHostState = remember { SnackbarHostState() }) { insets ->
-        Column(Modifier.fillMaxSize().padding(insets).verticalScroll(scroll).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Lane6Load(key = conversation.id, reload = reload, onSessionRejected = onSessionRejected,
-                fetch = { api.read("/api/mobile/v1/teams/" + conversation.id + "/messages") },
-                parse = {
-                    val parsed = Lane6Thread.parse(it, api.workplace, conversation.id)
-                    thread = parsed
-                    parsed
-                }) { loaded ->
-                if (loaded.messages.isEmpty()) {
-                    FiveHrStatePanel(StatePanelState.Empty, stringResource(R.string.lane6_chat_no_messages))
-                } else {
-                    Column(Modifier.fillMaxWidth().clip(FiveHrTheme.shapes.card)
-                        .background(FiveHrTheme.colors.surface)) {
-                        loaded.messages.sortedBy { it.at ?: "" }.forEach { line ->
-                            Lane6MessageRow(line, conversation.isChannel)
-                        }
-                    }
-                }
+    Lane6LazyRows(
+        title = title, onBack = onBack, loadKey = conversation.id, reload = reload,
+        onSessionRejected = onSessionRejected,
+        fetch = { api.read("/api/mobile/v1/teams/" + conversation.id + "/messages") },
+        parse = { body -> Lane6Thread.parse(body, api.workplace, conversation.id)
+            .also { threadHolder.thread = it } },
+        rows = { loaded -> loaded.messages.sortedBy { line -> line.at ?: "" } },
+        rowKey = { line -> line.id },
+        empty = R.string.lane6_chat_no_messages,
+        scrollToEnd = true,
+        bottomBar = {
+            if (threadHolder.thread?.canPost != false) {
+                Lane6Composer(draft, { draft = it }, sending, sendError, uploading, pending,
+                    notifyAll, { notifyAll = it },
+                    onAttach = { attachSheet = true },
+                    onClearAttachment = { uploaded = null },
+                    onMention = { mentionSheet = true },
+                    onSend = send,
+                    suggestions = mentionQuery(draft)?.let { query ->
+                        (threadHolder.thread?.members ?: emptyList())
+                            .filter { it.name.contains(query, ignoreCase = true) }.take(4)
+                    } ?: emptyList(),
+                    onPickMention = { member -> draft = insertMention(draft, member.name) })
             }
+        },
+        header = {
             if (conversation.isChannel) {
                 Lane6Caption(stringResource(R.string.lane6_chat_channel_hint, conversation.members))
             }
-        }
-    }
+        },
+        row = { line -> Lane6MessageRow(line, conversation.isChannel) })
 
     if (mentionSheet) {
         FiveHrBottomSheet(stringResource(R.string.lane6_chat_members), { mentionSheet = false }) {
@@ -364,7 +382,9 @@ private fun Lane6Composer(draft: String, onDraft: (String) -> Unit, sending: Boo
     onAttach: () -> Unit, onClearAttachment: () -> Unit, onMention: () -> Unit, onSend: () -> Unit,
     suggestions: List<Lane6Member>, onPickMention: (Lane6Member) -> Unit) {
     val c = FiveHrTheme.colors
-    Column(Modifier.fillMaxWidth().background(c.surface).padding(horizontal = 16.dp, vertical = 10.dp),
+    // It rides the keyboard: the composer is part of the content now, so the IME inset is its own.
+    Column(Modifier.fillMaxWidth().background(c.surface).imePadding()
+        .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (sendError != 0) {
             Text(stringResource(sendError), style = FiveHrTheme.textStyles.small, color = c.failed)
@@ -396,6 +416,8 @@ private fun Lane6Composer(draft: String, onDraft: (String) -> Unit, sending: Boo
             OutlinedTextField(value = draft, onValueChange = onDraft,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 enabled = !sending, maxLines = 4,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { onSend() }),
                 placeholder = { Text(stringResource(R.string.lane6_chat_hint_field)) },
                 shape = FiveHrTheme.shapes.control, textStyle = FiveHrTheme.textStyles.body,
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.brand,

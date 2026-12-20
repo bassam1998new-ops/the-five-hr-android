@@ -155,7 +155,7 @@ internal fun MobileDocuments(session: MobileSession, workplace: String, userId: 
                         val date = row.expiresAt?.let {
                             formatPickerDate(it.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),fiveHrDateLocale(),true)
                         }
-                        val meta = row.docType + " · " + when {
+                        val meta = docTypeLabel(row.docType) + " · " + when {
                             row.status == "expired" && date != null -> stringResource(R.string.mobile_documents_expired_on, date)
                             date != null -> stringResource(R.string.mobile_documents_expires, date)
                             else -> stringResource(R.string.mobile_documents_no_expiry).lowercase()

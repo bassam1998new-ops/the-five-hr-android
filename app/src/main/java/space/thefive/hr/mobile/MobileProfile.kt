@@ -160,18 +160,24 @@ internal fun MobileProfile(session: MobileSession, workplace: String, userId: St
         FiveHrBottomSheet(stringResource(R.string.mobile_profile_edit), onDismiss = { if(!saving) editing = false }) {
             Text(stringResource(R.string.mobile_profile_edit_detail), style = FiveHrTheme.textStyles.small)
             FiveField(stringResource(R.string.mobile_profile_phone), phone, { phone = it.take(40) },
+                error = if (saveError == R.string.mobile_profile_phone_invalid) stringResource(saveError) else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
             Text(stringResource(R.string.mobile_profile_emergency), style = FiveHrTheme.textStyles.smallBold)
-            FiveField(stringResource(R.string.mobile_profile_emergency_name), emergencyName, { emergencyName = it.take(120) })
+            FiveField(stringResource(R.string.mobile_profile_emergency_name), emergencyName, { emergencyName = it.take(120) },
+                error = if (saveError == R.string.mobile_profile_emergency_incomplete) stringResource(saveError) else null)
             FiveField(stringResource(R.string.mobile_profile_emergency_phone), emergencyPhone, { emergencyPhone = it.take(40) },
+                error = if (saveError == R.string.mobile_profile_emergency_incomplete) stringResource(saveError) else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
             if(saveError != 0) Text(stringResource(saveError), color = FiveHrTheme.colors.failed,
                 style = FiveHrTheme.textStyles.small)
             if(saved) Text(stringResource(R.string.mobile_profile_saved), color = FiveHrTheme.colors.done,
                 style = FiveHrTheme.textStyles.small)
             FivePrimaryButton(stringResource(R.string.mobile_profile_save), {
-                val body = profileContactBody(phone, emergencyName, emergencyPhone) ?: run {
-                    saveError = R.string.mobile_profile_nothing_changed; return@FivePrimaryButton
+                val draft = profileContactDraft(phone, emergencyName, emergencyPhone)
+                val body = draft.body
+                if (body == null) {
+                    saveError = draft.error
+                    return@FivePrimaryButton
                 }
                 saving = true; saveError = 0; saved = false
                 scope.launch {
@@ -194,17 +200,27 @@ internal fun MobileProfile(session: MobileSession, workplace: String, userId: St
     }
 }
 
-/** Exactly one self-service change per call, or null when nothing was typed. */
-internal fun profileContactBody(phone: String, emergencyName: String, emergencyPhone: String): String? {
+/** One self-service change, or the field error that stops it. Never throws out of a click handler. */
+internal data class ProfileContactDraft(val body: String?, val error: Int)
+
+internal fun profileContactDraft(phone: String, emergencyName: String, emergencyPhone: String): ProfileContactDraft {
     val cleanPhone = phone.trim()
     val cleanName = emergencyName.trim()
     val cleanEmergencyPhone = emergencyPhone.trim()
-    if(cleanPhone.isEmpty() && cleanName.isEmpty() && cleanEmergencyPhone.isEmpty()) return null
-    require(cleanPhone.isEmpty() || (cleanPhone.length in 6..40)) { "profile_phone_invalid" }
-    require(cleanName.isEmpty() == cleanEmergencyPhone.isEmpty()) { "profile_emergency_incomplete" }
+    if (cleanPhone.isEmpty() && cleanName.isEmpty() && cleanEmergencyPhone.isEmpty())
+        return ProfileContactDraft(null, R.string.mobile_profile_nothing_changed)
+    if (cleanPhone.isNotEmpty() && cleanPhone.length !in 6..40)
+        return ProfileContactDraft(null, R.string.mobile_profile_phone_invalid)
+    // A number too short to be a number is a phone error whichever field it is in, and it is said
+    // before the pair is called half-filled - the person has to fix the digits either way.
+    if (cleanEmergencyPhone.isNotEmpty() && cleanEmergencyPhone.length !in 6..40)
+        return ProfileContactDraft(null, R.string.mobile_profile_phone_invalid)
+    if (cleanName.isEmpty() != cleanEmergencyPhone.isEmpty())
+        return ProfileContactDraft(null, R.string.mobile_profile_emergency_incomplete)
     val body = JSONObject()
-    return if(cleanPhone.isNotEmpty() && cleanName.isEmpty()) body.put("phone", cleanPhone).toString()
+    val json = if (cleanPhone.isNotEmpty() && cleanName.isEmpty()) body.put("phone", cleanPhone).toString()
     else body.put("emergency", JSONObject().put("name", cleanName).put("phone", cleanEmergencyPhone)).toString()
+    return ProfileContactDraft(json, 0)
 }
 
 /** The stored method, in the words the web uses. */

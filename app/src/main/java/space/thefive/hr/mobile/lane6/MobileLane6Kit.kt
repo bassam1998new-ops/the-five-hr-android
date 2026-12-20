@@ -3,6 +3,7 @@ package space.thefive.hr.mobile
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -17,7 +18,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import org.json.JSONObject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import space.thefive.hr.R
 import space.thefive.hr.ui.components.*
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
@@ -46,11 +53,10 @@ internal class Lane6Api(
     val transport: Lane6Transport,
     val workplace: String,
     val userId: String,
-    val role: String,
 ) {
-    /** Owners and admins run the company; HR runs people, chat and Dina; everyone reads chat. */
-    val isAdmin: Boolean get() = role == "owner" || role == "admin"
-    val isPeopleManager: Boolean get() = isAdmin || role == "hr"
+    // No role names here on purpose: the web decides from capabilities and grants, so these
+    // screens ask the server - each payload carries its own canManage or canWrite - instead of
+    // reading a role label and guessing what it is allowed to do.
 
     suspend fun read(path: String): MobileHttpResult = transport.read(path)
 
@@ -100,7 +106,7 @@ internal fun <T : Any> Lane6Load(key: Any?, reload: Int, onSessionRejected: () -
         try {
             val response = fetch()
             when (response.status) {
-                200 -> data = parse(response.body)
+                200 -> data = withContext(Dispatchers.Default) { parse(response.body) }
                 401 -> onSessionRejected()
                 else -> error = lane6Error(response.status)
             }
@@ -262,9 +268,112 @@ internal fun lane6Stamp(value: String?): String? {
  * Binds the lane's seam to the app's session. The session owns the token, the refresh and the
  * workplace header; these screens only name a path.
  */
-internal fun lane6Api(session: MobileSession, workplace: String, userId: String, role: String): Lane6Api =
+internal fun lane6Api(session: MobileSession, workplace: String, userId: String): Lane6Api =
     Lane6Api(object : Lane6Transport {
         override suspend fun read(path: String): MobileHttpResult = session.call(path)
         override suspend fun write(path: String, body: String, idempotencyKey: String?): MobileHttpResult =
-            session.call(path, "POST", body)
-    }, workplace, userId, role)
+            session.call(path, "POST", lane6RequestBody(body, idempotencyKey))
+    }, workplace, userId)
+
+/**
+ * Every lane-6 write carries its key inside the body, the way the leave and Dina writes do: the
+ * session's call() has no header slot, and a key that is generated but never sent protects nothing.
+ * The server dedupes on requestKey, so a retry after a dropped connection is the same write.
+ */
+internal fun lane6RequestBody(body: String, idempotencyKey: String?): String {
+    if (idempotencyKey == null) return body
+    return runCatching {
+        JSONObject(body.ifBlank { "{}" }).put("requestKey", idempotencyKey).toString()
+    }.getOrDefault(body)
+}
+
+/**
+ * A page whose rows are lazy. The rows a phone must not compose in full - a fifty-message thread,
+ * a hundred audit lines - are items of a LazyColumn with their own keys, so scrolling stays smooth
+ * and a refresh does not rebuild the list.
+ */
+@Composable
+internal fun <T : Any, R> Lane6LazyRows(
+    title: String, onBack: () -> Unit, loadKey: Any?, reload: Int,
+    onSessionRejected: () -> Unit,
+    fetch: suspend () -> MobileHttpResult, parse: (String) -> T,
+    rows: (T) -> List<R>, rowKey: (R) -> Any, empty: Int,
+    bottomBar: @Composable () -> Unit = {},
+    scrollToEnd: Boolean = false,
+    header: @Composable (T) -> Unit = {},
+    footer: @Composable (T) -> Unit = {},
+    row: @Composable (R) -> Unit,
+) {
+    var data by remember(loadKey) { mutableStateOf<T?>(null) }
+    var attempt by remember(loadKey) { mutableIntStateOf(0) }
+    var error by remember(loadKey) { mutableIntStateOf(0) }
+    var loading by remember(loadKey) { mutableStateOf(true) }
+    val state = rememberLazyListState()
+    LaunchedEffect(loadKey, reload, attempt) {
+        loading = true
+        error = 0
+        try {
+            val response = fetch()
+            when (response.status) {
+                200 -> data = withContext(Dispatchers.Default) { parse(response.body) }
+                401 -> onSessionRejected()
+                else -> error = lane6Error(response.status)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            error = R.string.lane6_unavailable
+        } finally {
+            loading = false
+        }
+    }
+    val loaded = data
+    LaunchedEffect(loaded, scrollToEnd) {
+        if (loaded != null && scrollToEnd) {
+            val count = rows(loaded).size
+            if (count > 0) state.scrollToItem(count)
+        }
+    }
+    // The bottom slot of the scaffold is dropped while the keyboard is up, which took a chat's
+    // composer away the moment it was tapped. The bar lives in the content instead, lifted by the
+    // keyboard's own inset, so typing never hides the thing being typed into.
+    FiveHrScreenScaffold(topBar = { FiveHrTopBar(title, onBack) }, bottomBar = {},
+        toastHostState = remember { SnackbarHostState() }) { insets ->
+        Column(Modifier.fillMaxSize().padding(insets)) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = state,
+            contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+            if (loaded == null) {
+                item(key = "state") {
+                    if (loading) FiveHrStatePanel(StatePanelState.Loading, stringResource(R.string.mobile_connecting))
+                    else FiveHrStatePanel(
+                        if (error == R.string.lane6_denied) StatePanelState.NoAccess else StatePanelState.Error,
+                        stringResource(if (error != 0) error else R.string.lane6_unavailable),
+                        onRetry = { attempt++ })
+                }
+            } else {
+                item(key = "header") {
+                    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)) { header(loaded) }
+                }
+                val list = rows(loaded)
+                if (list.isEmpty()) {
+                    item(key = "empty") {
+                        FiveHrStatePanel(StatePanelState.Empty, stringResource(empty))
+                    }
+                } else {
+                    items(list, key = { rowKey(it) }) { one ->
+                        Box(Modifier.fillMaxWidth().background(FiveHrTheme.colors.surface)) { row(one) }
+                    }
+                }
+                item(key = "footer") {
+                    Column(Modifier.fillMaxWidth().padding(top = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)) { footer(loaded) }
+                }
+            }
+        }
+        // The bar sits under the list and above the keyboard, in the content where it cannot be
+        // dropped: a chat's composer has to stay reachable while it is being typed into.
+        Column(Modifier.fillMaxWidth().imePadding()) { bottomBar() }
+        }
+    }
+}
