@@ -6,7 +6,11 @@ import space.thefive.hr.mobile.MobileHome
 import space.thefive.hr.mobile.MobileHttpResult
 import space.thefive.hr.mobile.MobileNotifications
 import space.thefive.hr.mobile.MobilePayroll
+import space.thefive.hr.mobile.MobilePayrollHub
 import space.thefive.hr.mobile.MobilePersonRecord
+import space.thefive.hr.mobile.PayrollBytes
+import space.thefive.hr.mobile.PayrollGateway
+import space.thefive.hr.mobile.PayrollHttp
 import space.thefive.hr.mobile.MobileRequestsHost
 import space.thefive.hr.mobile.peopleDocsApi
 import space.thefive.hr.mobile.RequestsRoute
@@ -103,6 +107,23 @@ class MobileWalkthroughTest {
             .put("canEdit", true).put("canEndEmployment", true))
         .toString()
 
+    /** Payroll's home: the run being prepared, what was paid, and the company's own pay day. */
+    private fun payrollHome(): String = JSONObject().put("orgId", org)
+        .put("period", "2026-12").put("currency", "EGP").put("canManage", true)
+        .put("company", JSONObject().put("name", "Fixture company").put("payDay", 30)
+            .put("nextPayDate", "2026-12-30"))
+        .put("kpis", JSONObject().put("employees", 2).put("netThisMonth", 17000)
+            .put("paidRunsThisMonth", 1))
+        .put("nextRun", JSONObject().put("id", "44444444-2222-4333-8444-555555555555")
+            .put("period", "2026-12").put("status", "draft").put("headcount", 2)
+            .put("itemCount", 2).put("gross", 20000).put("net", 17000).put("employerCost", 23000)
+            .put("currency", "EGP").put("blocks", JSONArray()))
+        .put("recentRuns", JSONArray().put(JSONObject()
+            .put("id", "55555555-2222-4333-8444-555555555555").put("period", "2026-11")
+            .put("status", "paid").put("headcount", 2).put("itemCount", 2)
+            .put("net", 12000).put("currency", "EGP").put("paidAt", "2026-11-30")))
+        .toString()
+
     private fun me() = JSONObject().put("orgId", org).put("workplace", org)
         .put("email", "fixture@example.invalid").put("company", "Fixture company")
         .put("role", "employee").put("aal", "aal1").put("userId", "fixture-user")
@@ -172,6 +193,29 @@ class MobileWalkthroughTest {
         shot("07-requests") {
             MobileRequestsHost(session, org, "fixture-user", RequestsRoute.Queue(), onBack = {},
                 onSessionRejected = {})
+        }
+    }
+
+    private fun payrollGateway(): PayrollGateway = object : PayrollGateway {
+        override suspend fun home() = PayrollHttp(200, payrollHome())
+        override suspend fun run(runId: String) = PayrollHttp(404, "")
+        override suspend fun history(page: Int) = PayrollHttp(404, "")
+        override suspend fun employees(page: Int) = PayrollHttp(404, "")
+        override suspend fun employee(id: String) = PayrollHttp(404, "")
+        override suspend fun release(runId: String) = PayrollHttp(404, "")
+        override suspend fun settings() = PayrollHttp(404, "")
+        override suspend fun saveSettings(body: String, idempotencyKey: String) = PayrollHttp(404, "")
+        override suspend fun payslips(runId: String?) = PayrollHttp(404, "")
+        override suspend fun resendPayslip(itemId: String, email: String, idempotencyKey: String) =
+            PayrollHttp(404, "")
+        override suspend fun act(runId: String, action: String, body: String, idempotencyKey: String) =
+            PayrollHttp(404, "")
+        override suspend fun export(kind: String, runId: String) = PayrollBytes(404, ByteArray(0))
+    }
+
+    @Test fun payrollHubScreen() {
+        shot("09-payroll-hr") {
+            MobilePayrollHub(payrollGateway(), org, onBack = {}, onSessionRejected = {})
         }
     }
 
