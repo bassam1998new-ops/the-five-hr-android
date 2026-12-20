@@ -71,12 +71,6 @@ internal class SessionAttendanceApi(private val session: MobileSession) : Attend
     override suspend fun saveWeek(body: String) =
         session.call("/api/mobile/v1/attendance/working-days", "POST", body)
 
-    override suspend fun saveException(body: String) =
-        session.call("/api/mobile/v1/attendance/working-days/exceptions", "POST", body)
-
-    override suspend fun deleteException(date: String) =
-        session.call("/api/mobile/v1/attendance/working-days/exceptions/" + segment(date, 10), "DELETE", "{}")
-
     override suspend fun shiftPeople(shiftId: String) =
         session.call("/api/mobile/v1/attendance/shifts/" + segment(shiftId) + "/people")
 

@@ -68,16 +68,6 @@ internal fun weekBody(week: Map<String, String>): String {
     }.toString()
 }
 
-/** One day that is not what the week says. */
-internal fun exceptionBody(date: String, working: Boolean, note: String): String {
-    require(attendanceDayPattern.matches(date)) { "exception_date_invalid" }
-    require(note.length <= 120) { "exception_note_invalid" }
-    return JSONObject().apply {
-        put("date", date); put("working", working)
-        if (note.isNotBlank()) put("note", note.trim())
-    }.toString()
-}
-
 internal data class WeekSaved(val week: Map<String, String>) {
     companion object {
         fun parse(body: String, workplace: String): WeekSaved {
@@ -90,24 +80,6 @@ internal data class WeekSaved(val week: Map<String, String>) {
             return WeekSaved(attendanceWeekdays.associateWith { day ->
                 week.getString(day).also { require(it in attendanceWeekStates) { "week_state_invalid" } }
             })
-        }
-    }
-}
-
-internal data class ExceptionsSaved(val exceptions: List<AttendanceWorkingDayException>) {
-    companion object {
-        fun parse(body: String, workplace: String): ExceptionsSaved {
-            val json = JSONObject(body)
-            require(json.getString("orgId") == workplace) { "wrong_workspace" }
-            val rows = json.optJSONArray("exceptions") ?: JSONArray()
-            val exceptions = (0 until rows.length()).map { index ->
-                val row = rows.getJSONObject(index)
-                val date = row.getString("date")
-                require(attendanceDayPattern.matches(date)) { "exception_date_invalid" }
-                AttendanceWorkingDayException(date, row.getBoolean("working"),
-                    row.optString("note").ifBlank { null })
-            }
-            return ExceptionsSaved(exceptions.sortedBy { it.date })
         }
     }
 }

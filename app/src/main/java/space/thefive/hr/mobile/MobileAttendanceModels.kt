@@ -333,8 +333,6 @@ internal data class AttendanceWorkingDays(val week: Map<String, String>,
 internal data class AttendanceWorkingDay(val date: String, val state: String, val working: Int?,
     val off: Int?, val onLeave: Int?, val notStarted: Int?, val ended: Int?)
 
-internal data class AttendanceWorkingDayException(val date: String, val working: Boolean, val note: String?)
-
 /** One person in the directory, as far as picking whose month to open needs. */
 internal data class AttendancePerson(val employeeId: String, val name: String, val position: String?)
 

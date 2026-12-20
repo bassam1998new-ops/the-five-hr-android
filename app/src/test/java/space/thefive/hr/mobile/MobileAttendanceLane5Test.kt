@@ -117,14 +117,21 @@ class MobileAttendanceLane5Test {
         assertThrows(IllegalArgumentException::class.java) {
             AttendanceShifts.parse(shifts.replace("\"sun\"", "\"funday\""), org)
         }
-        val week = """{"orgId":"$org","week":{"sun":false,"mon":true,"tue":true,"wed":true,"thu":true,
-            "fri":false,"sat":false},"exceptions":[{"date":"2026-12-24","working":false,"note":"Holiday"}]}"""
+        val week = """{"orgId":"$org","week":{"sun":"working","mon":"working","tue":"working","wed":"working",
+            "thu":"working","fri":"off","sat":"inherits"},"preview":[
+            {"date":"2026-12-24","state":"on_leave","working":4,"onLeave":1},
+            {"date":"2026-12-25","state":"off"}]}"""
         val days = AttendanceWorkingDays.parse(week, org)
-        assertFalse(days.week.getValue("fri"))
-        assertTrue(days.week.getValue("mon"))
-        assertEquals("Holiday", days.exceptions.first().note)
+        assertEquals("off", days.week.getValue("fri"))
+        assertEquals("inherits", days.week.getValue("sat"))
+        assertEquals("on_leave", days.preview.first().state)
+        assertEquals(1, days.preview.first().onLeave)
+        assertNull(days.preview[1].working)
         assertThrows(IllegalArgumentException::class.java) {
-            AttendanceWorkingDays.parse(week.replace("\"sat\":false", "\"saturn\":false"), org)
+            AttendanceWorkingDays.parse(week.replace("\"sat\":\"inherits\"", "\"saturn\":\"off\""), org)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            AttendanceWorkingDays.parse(week.replace("\"state\":\"off\"", "\"state\":\"resting\""), org)
         }
     }
 
@@ -243,27 +250,18 @@ class MobileAttendanceWriteTest {
         }
     }
 
-    @Test fun theWeekNeedsSevenAnswers() {
-        val week = attendanceWeekdays.associateWith { it != "fri" && it != "sat" }
-        assertTrue(weekBody(week).contains("\"fri\":false"))
-        assertThrows(IllegalArgumentException::class.java) { weekBody(mapOf("sun" to true)) }
-        val saved = WeekSaved.parse("""{"orgId":"$org","week":{"sun":false,"mon":true,"tue":true,
-            "wed":true,"thu":true,"fri":false,"sat":false}}""", org)
-        assertTrue(saved.week.getValue("mon"))
-        assertFalse(saved.week.getValue("sun"))
+    @Test fun theWeekNeedsSevenAnswersAndThreeStates() {
+        val week = attendanceWeekdays.associateWith { if (it == "fri" || it == "sat") "off" else "working" }
+        assertTrue(weekBody(week).contains("\"fri\":\"off\""))
+        assertThrows(IllegalArgumentException::class.java) { weekBody(mapOf("sun" to "working")) }
+        assertThrows(IllegalArgumentException::class.java) { weekBody(week + ("sun" to "maybe")) }
+        val saved = WeekSaved.parse("""{"orgId":"$org","week":{"sun":"inherits","mon":"working","tue":"working",
+            "wed":"working","thu":"working","fri":"off","sat":"off"}}""", org)
+        assertEquals("working", saved.week.getValue("mon"))
+        assertEquals("inherits", saved.week.getValue("sun"))
         assertThrows(IllegalArgumentException::class.java) {
-            WeekSaved.parse("""{"orgId":"$org","week":{"mon":true}}""", org)
+            WeekSaved.parse("""{"orgId":"$org","week":{"mon":"working"}}""", org)
         }
-    }
-
-    @Test fun anExceptionIsOneDayWithAReason() {
-        assertTrue(exceptionBody("2026-12-24", false, " Holiday ").contains("\"working\":false"))
-        assertThrows(IllegalArgumentException::class.java) { exceptionBody("24-12-2026", false, "") }
-        assertThrows(IllegalArgumentException::class.java) { exceptionBody("2026-12-24", false, "x".repeat(121)) }
-        val saved = ExceptionsSaved.parse("""{"orgId":"$org","exceptions":[
-            {"date":"2026-12-25","working":false},{"date":"2026-12-24","working":true,"note":"Half day"}]}""", org)
-        assertEquals("2026-12-24", saved.exceptions.first().date)
-        assertEquals("Half day", saved.exceptions.first().note)
     }
 
     @Test fun aShiftAssignmentCarriesEachPersonOnce() {
