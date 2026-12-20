@@ -88,16 +88,9 @@
         <item quantity="one">%1$d document Dina answers from</item>
         <item quantity="other">%1$d documents Dina answers from</item>
     </plurals>
-    <plurals name="lane6_dina_knowledge_stale">
-        <item quantity="one">%1$d document is out of date</item>
-        <item quantity="other">%1$d documents are out of date</item>
-    </plurals>
     <string name="lane6_dina_knowledge_empty">Nothing for Dina to answer from yet.</string>
     <string name="lane6_dina_knowledge_document">Document</string>
     <string name="lane6_dina_knowledge_owner">From %1$s</string>
-    <string name="lane6_dina_knowledge_status_fresh">Current</string>
-    <string name="lane6_dina_knowledge_status_stale">Out of date</string>
-    <string name="lane6_dina_knowledge_status_processing">Reading</string>
     <string name="lane6_dina_files">Dina files</string>
     <plurals name="lane6_dina_files_detail">
         <item quantity="one">%1$d file she made or read</item>

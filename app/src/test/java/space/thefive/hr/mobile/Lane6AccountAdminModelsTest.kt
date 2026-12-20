@@ -11,7 +11,7 @@ class Lane6AccountAdminModelsTest {
     private val org = "org-1"
     private val person = "22222222-2222-2222-2222-222222222222"
 
-    private fun account(body: String = """{"orgId":"$org","role":"hr","language":"ar",""" +
+    private fun account(body: String = """{"orgId":"$org","role":"hr",""" +
         """"user":{"id":"$person","name":"Bassam","email":"bassam@example.com"},""" +
         """"company":{"name":"Villa","plan":"growth","seats":25,"usedSeats":18},""" +
         """"mfa":{"enrolled":true},"canManageBilling":false,""" +
@@ -22,7 +22,6 @@ class Lane6AccountAdminModelsTest {
         val parsed = Lane6Account.parse(account(), org)
         assertEquals("Bassam", parsed.name)
         assertEquals("hr", parsed.role)
-        assertEquals("ar", parsed.language)
         assertEquals("growth", parsed.plan)
         assertEquals(18, parsed.usedSeats)
         assertTrue(parsed.mfaEnrolled)
@@ -33,12 +32,9 @@ class Lane6AccountAdminModelsTest {
         assertNull(parsed.sessions[1].lastSeenAt)
     }
 
-    @Test fun rejectsAnotherWorkspaceAndAnUnknownLanguage() {
+    @Test fun rejectsAnotherWorkspaceAndABadSessionId() {
         assertThrows(IllegalArgumentException::class.java) {
             Lane6Account.parse(account().replace("\"orgId\":\"$org\"", "\"orgId\":\"org-2\""), org)
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            Lane6Account.parse(account().replace("\"language\":\"ar\"", "\"language\":\"fr\""), org)
         }
         assertThrows(IllegalArgumentException::class.java) {
             Lane6Account.parse(account().replace("\"id\":\"s1\"", "\"id\":\"has space\""), org)
