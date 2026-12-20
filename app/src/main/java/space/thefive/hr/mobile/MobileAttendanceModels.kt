@@ -289,8 +289,9 @@ internal val attendanceWeekdays = setOf("sun", "mon", "tue", "wed", "thu", "fri"
  * pattern is not a day off: mapping it to one would tell somebody a working day is a rest day. */
 internal val attendanceWeekStates = setOf("working", "off", "inherits")
 
-/** The states the web's computed seven-day view reports. */
-internal val attendancePreviewStates = setOf("working", "off", "on_leave", "not_started", "ended")
+/** The states the web's computed seven-day view reports, and only those four: on leave, not
+ * started and ended are counts that travel beside the day, never the day's own state. */
+internal val attendancePreviewStates = setOf("working", "off", "unknown", "not_applicable")
 
 /**
  * The company's working days, in the web's own shape: three states per day of the week, and the

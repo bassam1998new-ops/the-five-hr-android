@@ -37,4 +37,5 @@
     <string name="att2_preview_not_started">Not checked in yet</string>
     <string name="att2_preview_ended">Ended</string>
     <string name="att2_setup_no_preview">The next seven days are not available yet.</string>
+    <string name="att2_preview_unknown">Unknown</string>
 </resources>

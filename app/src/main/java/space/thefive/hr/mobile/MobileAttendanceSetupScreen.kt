@@ -596,9 +596,8 @@ private fun weekStateLabel(state: String): Int = when (state) {
 private fun previewStateLabel(state: String): Int = when (state) {
     "working" -> R.string.att2_week_state_working
     "off" -> R.string.att2_week_state_off
-    "on_leave" -> R.string.mobile_attendance_on_leave
-    "not_started" -> R.string.att2_preview_not_started
-    else -> R.string.att2_preview_ended
+    "not_applicable" -> R.string.mobile_attendance_not_applicable
+    else -> R.string.att2_preview_unknown
 }
 
 /** "12 working · 3 off", skipping whatever the server did not send. */

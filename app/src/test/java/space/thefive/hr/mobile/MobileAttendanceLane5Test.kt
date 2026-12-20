@@ -119,12 +119,12 @@ class MobileAttendanceLane5Test {
         }
         val week = """{"orgId":"$org","week":{"sun":"working","mon":"working","tue":"working","wed":"working",
             "thu":"working","fri":"off","sat":"inherits"},"preview":[
-            {"date":"2026-12-24","state":"on_leave","working":4,"onLeave":1},
+            {"date":"2026-12-24","state":"unknown","working":4,"onLeave":1},
             {"date":"2026-12-25","state":"off"}]}"""
         val days = AttendanceWorkingDays.parse(week, org)
         assertEquals("off", days.week.getValue("fri"))
         assertEquals("inherits", days.week.getValue("sat"))
-        assertEquals("on_leave", days.preview.first().state)
+        assertEquals("unknown", days.preview.first().state)
         assertEquals(1, days.preview.first().onLeave)
         assertNull(days.preview[1].working)
         assertThrows(IllegalArgumentException::class.java) {
