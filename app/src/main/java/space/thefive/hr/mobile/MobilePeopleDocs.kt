@@ -83,6 +83,11 @@ internal fun peopleDocsApi(session: MobileSession): PeopleDocsApi = PeopleDocsAp
     requestDocument = { body, key ->
         session.call("/api/mobile/v1/document-requests", "POST", withRequestKey(body, key))
     },
+    answerDocumentRequest = { id, file, key ->
+        // The answer is the file itself, so it travels multipart rather than as base64 inside JSON.
+        session.upload("/api/mobile/v1/document-requests/" + id + "/answer",
+            mapOf("requestKey" to key), file.name, file.mime, file.bytes)
+    },
     fieldOptions = { session.call("/api/mobile/v1/people/options", "GET") },
     people = { page -> session.call("/api/mobile/v1/people?page=" + page, "GET") },
 )

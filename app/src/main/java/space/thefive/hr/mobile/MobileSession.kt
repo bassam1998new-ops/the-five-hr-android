@@ -113,6 +113,9 @@ internal interface MeTransport {
         idempotencyKey: String?): MobileHttpResult = error("call_unavailable")
     suspend fun callBytes(access: String, workplace: String, path: String): MobileBytesResult =
         error("call_bytes_unavailable")
+    /** A multipart POST to one mobile route: the route's own fields, then one file. */
+    suspend fun upload(access: String, workplace: String, path: String, fields: Map<String, String>,
+        filename: String, mime: String, bytes: ByteArray): MobileHttpResult = error("upload_unavailable")
 }
 
 /** One mutex owns SDK refresh and persistent token rotation. A stale 401 can
@@ -325,6 +328,22 @@ internal class MobileSession(
         require(idempotencyKey == null || method != "GET") { "mobile_idempotency" }
         return read { token, org ->
             transport.call(token, checkNotNull(org), path, method, body, idempotencyKey)
+        }
+    }
+
+    /**
+     * One file into a mobile route, with the route's fields beside it. The answer to a document
+     * request and the photo of a check-in spot both travel this way: multipart, not base64 in JSON.
+     */
+    suspend fun upload(path: String, fields: Map<String, String>, filename: String, mime: String,
+        bytes: ByteArray): MobileHttpResult {
+        require(path.startsWith("/api/mobile/v1/") && !path.contains("..") && path.length <= 512) { "mobile_path" }
+        require(filename.isNotBlank() && filename.length <= 200) { "mobile_filename" }
+        require(bytes.isNotEmpty() && bytes.size <= 20_000_000) { "mobile_upload" }
+        require(fields.keys.all { it.matches(Regex("[A-Za-z][A-Za-z0-9_]{0,40}")) }) { "mobile_fields" }
+        require(fields.values.all { it.length <= 2000 }) { "mobile_fields" }
+        return read { token, org ->
+            transport.upload(token, checkNotNull(org), path, fields, filename, mime, bytes)
         }
     }
 
