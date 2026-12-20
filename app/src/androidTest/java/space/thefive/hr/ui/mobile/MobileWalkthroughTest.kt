@@ -8,10 +8,12 @@ import space.thefive.hr.mobile.MobileNotifications
 import space.thefive.hr.mobile.MobilePayroll
 import space.thefive.hr.mobile.AttendanceApi
 import space.thefive.hr.mobile.AttendanceDayScreen
+import space.thefive.hr.mobile.AttendanceRequestsScreen
 import space.thefive.hr.mobile.HiringFlow
 import space.thefive.hr.mobile.HiringGateway
 import space.thefive.hr.mobile.MobilePayrollEmployees
 import space.thefive.hr.mobile.MobilePayrollHistory
+import space.thefive.hr.mobile.MobilePayrollPayslips
 import space.thefive.hr.mobile.MobilePayrollHub
 import space.thefive.hr.mobile.MobilePayrollRun
 import space.thefive.hr.mobile.MobileWorkplaceFloorScreen
@@ -384,6 +386,32 @@ class MobileWalkthroughTest {
                 .put("jobTitle", "Engineer").put("branch", "Cairo")
                 .put("net", 8000).put("currency", "EGP"))).toString()
 
+    /** Who a paid run's payslips went to, and how each one landed. */
+    private fun payrollPayslips(): String = JSONObject().put("orgId", org)
+        .put("currency", "EGP").put("canManage", true)
+        .put("runs", JSONArray()
+            .put(JSONObject().put("id", "55555555-2222-4333-8444-555555555555").put("period", "2026-11"))
+            .put(JSONObject().put("id", "66666666-3333-4333-8444-555555555555").put("period", "2026-10")))
+        .put("run", JSONObject().put("id", "55555555-2222-4333-8444-555555555555").put("status", "paid"))
+        .put("rows", JSONArray()
+            .put(JSONObject().put("id", "item-1").put("name", "Mona Adel").put("net", 9000)
+                .put("delivery", "sent").put("emailedAt", "2026-11-30T09:05:00Z"))
+            .put(JSONObject().put("id", "item-2").put("name", "Karim Fouad").put("net", 8000)
+                .put("delivery", "failed").put("emailedAt", JSONObject.NULL)))
+        .toString()
+
+    /** The corrections this person has asked for, one waiting and one already decided. */
+    private fun attendanceRequests(): String = JSONObject().put("orgId", org)
+        .put("requests", JSONArray()
+            .put(JSONObject().put("correctionId", "corr-1").put("kind", "out")
+                .put("time", "18:05").put("date", "2026-12-19").put("status", "pending")
+                .put("reason", "Forgot to check out"))
+            .put(JSONObject().put("correctionId", "corr-2").put("kind", "in")
+                .put("time", "08:40").put("date", "2026-12-10").put("status", "approved")
+                .put("reason", "Traffic").put("decisionNote", "Approved by Hassan")
+                .put("decidedAt", "2026-12-11T09:00:00Z")))
+        .toString()
+
     private fun me() = JSONObject().put("orgId", org).put("workplace", org)
         .put("email", "fixture@example.invalid").put("company", "Fixture company")
         .put("role", "employee").put("aal", "aal1").put("userId", "fixture-user")
@@ -465,7 +493,7 @@ class MobileWalkthroughTest {
         override suspend fun release(runId: String) = PayrollHttp(404, "")
         override suspend fun settings() = PayrollHttp(404, "")
         override suspend fun saveSettings(body: String, idempotencyKey: String) = PayrollHttp(404, "")
-        override suspend fun payslips(runId: String?) = PayrollHttp(404, "")
+        override suspend fun payslips(runId: String?) = PayrollHttp(200, payrollPayslips())
         override suspend fun resendPayslip(itemId: String, email: String, idempotencyKey: String) =
             PayrollHttp(404, "")
         override suspend fun act(runId: String, action: String, body: String, idempotencyKey: String) =
@@ -502,7 +530,7 @@ class MobileWalkthroughTest {
         override suspend fun month(month: String, employeeId: String?) = MobileHttpResult(404, "")
         override suspend fun day(date: String, employeeId: String?) =
             MobileHttpResult(200, attendanceDay().replace("\"2026-12-20\"", "\"" + date + "\""))
-        override suspend fun myRequests() = MobileHttpResult(404, "")
+        override suspend fun myRequests() = MobileHttpResult(200, attendanceRequests())
         override suspend fun askCorrection(body: String, idempotencyKey: String) = MobileHttpResult(404, "")
         override suspend fun verifyQueue() = MobileHttpResult(404, "")
         override suspend fun decideCorrection(correctionId: String, body: String,
@@ -564,6 +592,14 @@ class MobileWalkthroughTest {
 
     @Test fun payrollEmployeesScreen() {
         shot("22-payroll-people") { MobilePayrollEmployees(payrollGateway(), org, {}, {}, {}) }
+    }
+
+    @Test fun payrollPayslipsScreen() {
+        shot("23-payroll-payslips") { MobilePayrollPayslips(payrollGateway(), org, {}, {}, {}, {}) }
+    }
+
+    @Test fun attendanceRequestsScreen() {
+        shot("24-attendance-requests") { AttendanceRequestsScreen(attendanceApi(), org, null, {}, {}) }
     }
 
     @Test fun payrollHubScreen() {
