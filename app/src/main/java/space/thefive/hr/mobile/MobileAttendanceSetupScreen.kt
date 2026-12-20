@@ -22,9 +22,9 @@ import space.thefive.hr.ui.theme.FiveHrTheme
 
 /**
  * Check-in setup on the phone, with the writing the web does: a place added and renamed, a
- * checkpoint pin dragged on a pad and given a radius, the spot photographed from the phone's own
- * camera, the printed code turned on and handed to the printer, the working week changed, a day
- * excepted, and a shift given to people.
+ * pin placed on a pad with a radius and an accuracy, the spot photographed from the phone's own
+ * camera, the printed code turned on and handed to the printer, the working week reviewed and
+ * applied, and a shift given to people.
  */
 @Composable
 internal fun MobileAttendanceSetupScreen(api: AttendanceApi, workplace: String, onBack: () -> Unit,
@@ -39,7 +39,7 @@ internal fun MobileAttendanceSetupScreen(api: AttendanceApi, workplace: String, 
     var placeSheet by remember(workplace) { mutableStateOf<AttendancePlace?>(null) }
     var renamePlace by remember(workplace) { mutableStateOf<AttendancePlace?>(null) }
     var newPlace by remember(workplace) { mutableStateOf(false) }
-    var pinEditor by remember(workplace) { mutableStateOf<Pair<AttendancePlace, AttendanceCheckpoint?>?>(null) }
+    var pinEditor by remember(workplace) { mutableStateOf<AttendancePlace?>(null) }
     var spotFor by remember(workplace) { mutableStateOf<AttendancePlace?>(null) }
     var qrFor by remember(workplace) { mutableStateOf<AttendancePlace?>(null) }
     var assignFor by remember(workplace) { mutableStateOf<AttendanceShift?>(null) }
@@ -123,7 +123,8 @@ internal fun MobileAttendanceSetupScreen(api: AttendanceApi, workplace: String, 
                                     modifier = Modifier.testTag("att2-week-" + day))
                             }
                         }
-                        WeekSaveButton(api = api, workplace = workplace, draft = draft, saved = current.week,
+                        WeekReviewAndApply(api = api, workplace = workplace, draft = draft,
+                            saved = current.week,
                             onSaved = { saved -> workingDays = current.copy(week = saved); weekDraft = saved },
                             onSessionRejected = onSessionRejected)
                         // The web stores no list of exception days; what it shows is the next seven
@@ -148,7 +149,8 @@ internal fun MobileAttendanceSetupScreen(api: AttendanceApi, workplace: String, 
                     } else FiveHrGroupedList(stringResource(R.string.att2_setup_places)) {
                         rows.forEach { place ->
                             FiveHrGroupRow(place.name,
-                                stringResource(R.string.att2_setup_checkpoint_count, place.checkpoints.size.toString()),
+                                place.pin?.let { stringResource(R.string.att2_setup_pin_set, it.radiusM.toString()) }
+                                    ?: stringResource(R.string.att2_setup_pin_none),
                                 onClick = { placeSheet = place },
                                 end = {
                                     FiveHrStatusDot(
@@ -174,20 +176,19 @@ internal fun MobileAttendanceSetupScreen(api: AttendanceApi, workplace: String, 
             onSessionRejected = onSessionRejected)
     }
     placeSheet?.let { place ->
-        // The place sheet is also where its checkpoints, spot and printed code live.
+        // The place sheet is also where its pin, spot and printed code live.
         FiveHrBottomSheet(place.name, { placeSheet = null }) {
-            if (place.checkpoints.isEmpty()) {
-                Text(stringResource(R.string.att2_setup_no_checkpoints), style = FiveHrTheme.textStyles.small,
-                    color = FiveHrTheme.colors.textQuiet)
-            } else {
-                Text(stringResource(R.string.att2_setup_checkpoints), style = FiveHrTheme.textStyles.smallBold)
-                place.checkpoints.forEach { point ->
-                    FiveHrGroupRow(point.name, stringResource(R.string.att2_setup_radius, point.radiusM.toString()),
-                        onClick = { pinEditor = place to point })
-                }
-            }
-            FiveSecondaryButton(stringResource(R.string.att2_checkpoint_add),
-                { pinEditor = place to null }, modifier = Modifier.fillMaxWidth())
+            /* The web keeps one pin per place: there is no second point to add and none to remove. */
+            FiveHrGroupRow(
+                place.pin?.let { stringResource(R.string.att2_pin_value, it.lat.toString().take(8),
+                    it.lng.toString().take(8)) } ?: stringResource(R.string.att2_setup_pin_none),
+                subtitle = place.pin?.let {
+                    stringResource(R.string.att2_setup_pin_detail, it.radiusM.toString(),
+                        it.maxAccuracyM.toString())
+                },
+                onClick = { pinEditor = place })
+            FiveSecondaryButton(stringResource(if (place.pin == null) R.string.att2_pin_set
+            else R.string.att2_pin_move), { pinEditor = place }, modifier = Modifier.fillMaxWidth())
             FiveSecondaryButton(stringResource(R.string.att2_spot_photograph),
                 { spotFor = place }, modifier = Modifier.fillMaxWidth())
             Text(stringResource(if (place.spotReady) R.string.att2_setup_spot_ready
@@ -205,11 +206,10 @@ internal fun MobileAttendanceSetupScreen(api: AttendanceApi, workplace: String, 
                 modifier = Modifier.fillMaxWidth())
         }
     }
-    pinEditor?.let { (place, point) ->
-        CheckpointEditorSheet(api = api, workplace = workplace, place = place, point = point,
+    pinEditor?.let { place ->
+        PinEditorSheet(api = api, workplace = workplace, place = place,
             onDismiss = { pinEditor = null },
             onSaved = { pinEditor = null; attempt++ },
-            onDeleted = { pinEditor = null; attempt++ },
             onSessionRejected = onSessionRejected)
     }
     spotFor?.let { place ->
@@ -295,27 +295,32 @@ private fun PlaceEditorSheet(api: AttendanceApi, workplace: String, place: Atten
 }
 
 @Composable
-private fun CheckpointEditorSheet(api: AttendanceApi, workplace: String, place: AttendancePlace,
-    point: AttendanceCheckpoint?, onDismiss: () -> Unit, onSaved: () -> Unit, onDeleted: () -> Unit,
-    onSessionRejected: () -> Unit) {
-    var name by remember(point?.id) { mutableStateOf(point?.name ?: "") }
-    var lat by remember(point?.id) { mutableDoubleStateOf(point?.lat ?: 0.0) }
-    var lng by remember(point?.id) { mutableDoubleStateOf(point?.lng ?: 0.0) }
-    var radius by remember(point?.id) { mutableStateOf((point?.radiusM ?: 120).toString()) }
+private fun PinEditorSheet(api: AttendanceApi, workplace: String, place: AttendancePlace,
+    onDismiss: () -> Unit, onSaved: () -> Unit, onSessionRejected: () -> Unit) {
+    val pin = place.pin
+    var lat by remember(place.id) { mutableDoubleStateOf(pin?.lat ?: 0.0) }
+    var lng by remember(place.id) { mutableDoubleStateOf(pin?.lng ?: 0.0) }
+    var radius by remember(place.id) { mutableStateOf((pin?.radiusM ?: 120).toString()) }
+    var accuracy by remember(place.id) { mutableStateOf((pin?.maxAccuracyM ?: 150).toString()) }
     var busy by remember { mutableStateOf(false) }
     var failure by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val radiusValue = radius.toIntOrNull()
+    val accuracyValue = accuracy.toIntOrNull()
+    val radiusOk = radiusValue != null && radiusValue in 20..1000
+    val accuracyOk = accuracyValue != null && accuracyValue in 5..1000
 
-    FiveHrBottomSheet(stringResource(if (point == null) R.string.att2_checkpoint_add
-    else R.string.att2_checkpoint_move), onDismiss) {
-        FiveField(stringResource(R.string.att2_checkpoint_name), name, { name = it.take(80) })
+    FiveHrBottomSheet(stringResource(if (pin == null) R.string.att2_pin_set
+    else R.string.att2_pin_move), onDismiss) {
         AttendancePinPicker(lat, lng, { newLat, newLng -> lat = newLat; lng = newLng })
-        FiveField(stringResource(R.string.att2_checkpoint_radius), radius,
+        FiveField(stringResource(R.string.att2_pin_radius), radius,
             { radius = it.filter { c -> c.isDigit() }.take(4) },
-            hint = stringResource(R.string.att2_checkpoint_radius_hint),
-            error = if (radiusValue != null && radiusValue in 20..2000) null
-            else stringResource(R.string.att2_checkpoint_radius_invalid))
+            hint = stringResource(R.string.att2_pin_radius_hint),
+            error = if (radiusOk) null else stringResource(R.string.att2_pin_radius_invalid))
+        FiveField(stringResource(R.string.att2_pin_accuracy), accuracy,
+            { accuracy = it.filter { c -> c.isDigit() }.take(4) },
+            hint = stringResource(R.string.att2_pin_accuracy_hint),
+            error = if (accuracyOk) null else stringResource(R.string.att2_pin_accuracy_invalid))
         Text(stringResource(R.string.att2_pin_value, lat.toString().take(8), lng.toString().take(8)),
             style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
         if (failure != 0) Text(stringResource(failure), color = FiveHrTheme.colors.failed,
@@ -326,8 +331,8 @@ private fun CheckpointEditorSheet(api: AttendanceApi, workplace: String, place: 
                 failure = 0
                 scope.launch {
                     try {
-                        val response = api.saveCheckpoint(place.id,
-                            checkpointBody(point?.id, name, lat, lng, radiusValue ?: 0))
+                        val response = api.setPin(place.id,
+                            pinBody(lat, lng, radiusValue ?: 0, accuracyValue ?: 0))
                         when (response.status) {
                             200, 201, 204 -> onSaved()
                             401 -> onSessionRejected()
@@ -343,31 +348,9 @@ private fun CheckpointEditorSheet(api: AttendanceApi, workplace: String, place: 
                     }
                 }
             }
-        }, modifier = Modifier.fillMaxWidth(),
-            enabled = name.isNotBlank() && radiusValue != null && radiusValue in 20..2000,
-            disabledReason = stringResource(R.string.att2_checkpoint_required),
+        }, modifier = Modifier.fillMaxWidth(), enabled = radiusOk && accuracyOk,
+            disabledReason = stringResource(R.string.att2_pin_required),
             status = if (busy) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
-        if (point != null) {
-            FiveHrDangerAction(label = stringResource(R.string.att2_checkpoint_delete), onClick = {
-                if (!busy) {
-                    busy = true
-                    scope.launch {
-                        try {
-                            val response = api.deleteCheckpoint(place.id, point.id)
-                            if (response.status == 401) onSessionRejected()
-                            else if (response.status in 200..204) onDeleted()
-                            else failure = R.string.att2_save_failed
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            failure = R.string.att2_save_failed
-                        } finally {
-                            busy = false
-                        }
-                    }
-                }
-            })
-        }
         FiveSecondaryButton(stringResource(R.string.att_cancel), onDismiss, modifier = Modifier.fillMaxWidth())
     }
 }
@@ -517,42 +500,6 @@ private fun ShiftAssignSheet(api: AttendanceApi, workplace: String, shift: Atten
             status = if (busy) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
         FiveSecondaryButton(stringResource(R.string.att_cancel), onDismiss, modifier = Modifier.fillMaxWidth())
     }
-}
-
-@Composable
-private fun WeekSaveButton(api: AttendanceApi, workplace: String, draft: Map<String, String>,
-    saved: Map<String, String>, onSaved: (Map<String, String>) -> Unit, onSessionRejected: () -> Unit) {
-    var busy by remember { mutableStateOf(false) }
-    var failure by remember { mutableIntStateOf(0) }
-    val scope = rememberCoroutineScope()
-    val changed = draft != saved
-    if (failure != 0) Text(stringResource(failure), color = FiveHrTheme.colors.failed,
-        style = FiveHrTheme.textStyles.small)
-    FivePrimaryButton(stringResource(R.string.att2_save), {
-        if (!busy) {
-            busy = true
-            failure = 0
-            scope.launch {
-                try {
-                    val response = api.saveWeek(weekBody(draft))
-                    when (response.status) {
-                        200, 201 -> onSaved(WeekSaved.parse(response.body, workplace).week)
-                        401 -> onSessionRejected()
-                        403 -> failure = R.string.mobile_access_denied
-                        else -> failure = R.string.att2_save_failed
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    failure = R.string.att2_save_failed
-                } finally {
-                    busy = false
-                }
-            }
-        }
-    }, modifier = Modifier.fillMaxWidth(), enabled = changed,
-        disabledReason = stringResource(R.string.att2_week_unchanged),
-        status = if (busy) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
 }
 
 private fun onArchivePlace(api: AttendanceApi, workplace: String, place: AttendancePlace, onDone: () -> Unit,

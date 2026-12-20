@@ -198,15 +198,18 @@ internal data class AttendanceVerifyQueue(val requests: List<AttendanceCorrectio
     }
 }
 
-/** One checkpoint inside a place: a point with a radius, as HR set it up. */
-internal data class AttendanceCheckpoint(val id: String, val name: String, val lat: Double, val lng: Double,
-    val radiusM: Int) {
+/**
+ * A place's pin: the one point a check-in has to be near, how far from it still counts, and how good
+ * the fix has to be. The web keeps exactly one per place — there is no second point, no name and no
+ * list — so neither does the phone.
+ */
+internal data class AttendancePin(val lat: Double, val lng: Double, val radiusM: Int, val maxAccuracyM: Int) {
     val mapUri: String get() = "geo:$lat,$lng?q=$lat,$lng"
 }
 
 /** A place the company checks in at, with what proves a person was there. */
 internal data class AttendancePlace(val id: String, val name: String, val active: Boolean,
-    val checkpoints: List<AttendanceCheckpoint>, val spotPhotos: Int, val spotReady: Boolean,
+    val pin: AttendancePin?, val spotPhotos: Int, val spotReady: Boolean,
     val printedCode: String?, val printedActive: Boolean)
 
 internal data class AttendanceSetup(val places: List<AttendancePlace>) {
@@ -217,20 +220,22 @@ internal data class AttendanceSetup(val places: List<AttendancePlace>) {
             val rows = json.array("places")
             val places = (0 until rows.length()).map { index ->
                 val row = rows.getJSONObject(index)
-                val checkpoints = row.array("checkpoints").let { points ->
-                    (0 until points.length()).map { pointIndex ->
-                        val point = points.getJSONObject(pointIndex)
-                        val lat = point.getDouble("lat")
-                        val lng = point.getDouble("lng")
-                        require(lat in -90.0..90.0 && lng in -180.0..180.0) { "checkpoint_out_of_range" }
-                        AttendanceCheckpoint(point.getString("id"), point.getString("name"), lat, lng,
-                            point.optInt("radiusM", 100).also { require(it in 10..5000) { "radius_out_of_range" } })
-                    }
+                /* The pin arrives as `pin`, or as the single entry of `checkpoints`; a place with a
+                 * second point is not a shape the web has, so the phone takes the first and no more. */
+                val pin = (row.optJSONObject("pin") ?: row.optJSONArray("checkpoints")?.optJSONObject(0))?.let { point ->
+                    val lat = point.getDouble("lat")
+                    val lng = point.getDouble("lng")
+                    require(lat in -90.0..90.0 && lng in -180.0..180.0) { "pin_out_of_range" }
+                    AttendancePin(lat, lng,
+                        point.optInt("radiusM", 100).also { require(it in 20..1000) { "pin_radius_out_of_range" } },
+                        point.optInt("maxAccuracyM", 150).also {
+                            require(it in 5..1000) { "pin_accuracy_out_of_range" }
+                        })
                 }
                 val spot = row.optJSONObject("spot")
                 val printed = row.optJSONObject("printedQr")
                 AttendancePlace(row.getString("id"), row.getString("name"), row.optBoolean("active", true),
-                    checkpoints, spot?.optInt("photos", 0) ?: 0, spot?.optBoolean("ready", false) ?: false,
+                    pin, spot?.optInt("photos", 0) ?: 0, spot?.optBoolean("ready", false) ?: false,
                     printed?.textOrNull("code"), printed?.optBoolean("active", false) ?: false)
             }
             return AttendanceSetup(places)

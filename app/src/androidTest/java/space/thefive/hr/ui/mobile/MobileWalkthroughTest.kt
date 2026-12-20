@@ -513,14 +513,11 @@ class MobileWalkthroughTest {
         override suspend fun directory() = MobileHttpResult(404, "")
         override suspend fun savePlace(body: String) = MobileHttpResult(404, "")
         override suspend fun archivePlace(placeId: String) = MobileHttpResult(404, "")
-        override suspend fun saveCheckpoint(placeId: String, body: String) = MobileHttpResult(404, "")
-        override suspend fun deleteCheckpoint(placeId: String, checkpointId: String) =
-            MobileHttpResult(404, "")
+        override suspend fun setPin(placeId: String, body: String) = MobileHttpResult(404, "")
         override suspend fun uploadSpotPhoto(placeId: String, body: String) = MobileHttpResult(404, "")
         override suspend fun printedQr(placeId: String, body: String) = MobileHttpResult(404, "")
+        override suspend fun previewWeek(body: String) = MobileHttpResult(404, "")
         override suspend fun saveWeek(body: String) = MobileHttpResult(404, "")
-        override suspend fun saveException(body: String) = MobileHttpResult(404, "")
-        override suspend fun deleteException(date: String) = MobileHttpResult(404, "")
         override suspend fun shiftPeople(shiftId: String) = MobileHttpResult(404, "")
         override suspend fun assignShift(shiftId: String, body: String) = MobileHttpResult(404, "")
     }
@@ -529,7 +526,6 @@ class MobileWalkthroughTest {
         override suspend fun office() = MobileHttpResult(200, officeFloor())
         override suspend fun saveRoom(body: String) = MobileHttpResult(404, "")
         override suspend fun publishLayout(body: String) = MobileHttpResult(404, "")
-        override suspend fun recordings(roomId: String?) = MobileHttpResult(404, "")
     }
 
     @Test fun attendanceDayScreen() {
