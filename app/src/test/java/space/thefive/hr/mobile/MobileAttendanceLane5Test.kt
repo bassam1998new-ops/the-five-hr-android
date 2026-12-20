@@ -325,13 +325,14 @@ class MobileAttendanceWriteTest {
         val hash = "a".repeat(64)
         val body = """{"orgId":"$org","week":{"sun":"inherits","mon":"working","tue":"working",
             "wed":"working","thu":"working","fri":"off","sat":"off"},
-            "summary":{"affectedCount":34,"lockedPayrollCount":2,"leaveOverlapCount":1},
+            "summary":{"targetCount":34,"affectedCount":34,"lockedPayrollCount":2,"leaveOverlapCount":1},
             "canApply":true,"reason":null,"token":"1712345678.$hash","requestHash":"$hash",
-            "expiresAt":"2026-12-20T21:00:00.000Z","people":[{"name":"Nour"},{"name":"Hala"}]}"""
+            "expiresAt":"2026-12-20T21:00:00.000Z",
+            "people":[{"employeeId":"e-1","name":"Nour"},{"employeeId":"e-2","name":"Hala"}]}"""
         val preview = WeekPreview.parse(body, org)
         assertEquals(34, preview.affectedCount)
         assertEquals(2, preview.lockedPayrollCount)
-        assertEquals(listOf("Nour", "Hala"), preview.people)
+        assertEquals(listOf("Nour", "Hala"), preview.people.map { it.name })
         assertTrue(preview.canApply)
         assertNull(preview.reason)
 
@@ -375,9 +376,9 @@ class MobileAttendanceWriteTest {
         assertThrows(IllegalArgumentException::class.java) {
             ShiftAssignPreview.parse(body, org, "sh-2")
         }
+        /* Applied-or-not and a reason are one pair: false with no reason is refused. */
         assertThrows(IllegalArgumentException::class.java) {
-            ShiftAssignPreview.parse(body.replace("\"canApply\":true,\"reason\":null",
-                "\"canApply\":false,\"reason\":\"no_changes\"").replace("\"reason\":null", "\"reason\":\"x\""), org, "sh-1")
+            ShiftAssignPreview.parse(body.replace("\"canApply\":true", "\"canApply\":false"), org, "sh-1")
         }
     }
 
@@ -399,7 +400,9 @@ class MobileAttendanceWriteTest {
     @Test fun aWeekRefusalIsReadFromItsReason() {
         assertEquals("preview_stale", refusalReason("""{"outcome":"unavailable","reason":"preview_stale"}"""))
         assertEquals("no_changes", refusalReason("""{"outcome":"unavailable","reason":"no_changes"}"""))
-        assertNull(refusalReason("""{"outcome":"unavailable","reason":"something_else"}"""))
+        /* An unknown word is passed through here and falls to the generic message in the closed
+         * `when` at every call site, so it is never shown to HR as if it were a known reason. */
+        assertEquals("something_else", refusalReason("""{"outcome":"unavailable","reason":"something_else"}"""))
         assertNull(refusalReason("""{"ok":false}"""))
         assertNull(refusalReason(""))
     }
@@ -415,7 +418,9 @@ class MobileAttendanceWriteTest {
         assertThrows(IllegalArgumentException::class.java) {
             shiftAssignBody(listOf("e-1"), " ", "t", hash)
         }
-        assertThrows(IllegalArgumentException::class.java) { shiftAssignBody(listOf(" ")) }
+        assertThrows(IllegalArgumentException::class.java) {
+            shiftAssignBody(listOf(" "), "op-1", "t", hash)
+        }
         val people = ShiftPeople.parse("""{"orgId":"$org","shiftId":"s-1","people":[
             {"employeeId":"e-1","name":"Bassam","assigned":true},
             {"employeeId":"e-2","name":"Nour","assigned":false}]}""", org, "s-1")

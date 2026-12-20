@@ -177,12 +177,14 @@ internal data class WeekPerson(val employeeId: String, val name: String, val cha
 
 /**
  * What applying the week would do, as the server answered it: how many people it covers and moves,
- * how many keep their own week, how many would lose a custom week, the day-by-day counts, whether it
+ * how many of those have payroll locked for the period and how many are on leave, how many keep their
+ * own week, how many would lose a custom week, the day-by-day counts, whether it
  * may be applied at all and why not, the token and hash an apply must carry back, when the preview
  * expires, and the first few people it names. Nothing here is computed on the phone.
  */
 internal data class WeekPreview(val week: Map<String, String>, val targetCount: Int,
-    val affectedCount: Int, val customCount: Int, val protectedCount: Int, val defaultMissingHours: Boolean,
+    val affectedCount: Int, val lockedPayrollCount: Int, val leaveOverlapCount: Int, val customCount: Int,
+    val protectedCount: Int, val defaultMissingHours: Boolean,
     val days: List<WeekDayChange>, val canApply: Boolean, val reason: String?, val token: String,
     val requestHash: String, val expiresAt: String, val people: List<WeekPerson>) {
     companion object {
@@ -237,8 +239,9 @@ internal data class WeekPreview(val week: Map<String, String>, val targetCount: 
                 require(name.isNotBlank()) { "preview_name_blank" }
                 WeekPerson(row.getString("employeeId"), name, row.optBoolean("changed", false))
             }
-            return WeekPreview(days, targetCount, affectedCount, count("customCount"),
-                count("protectedCount"), summary.optBoolean("defaultMissingHours", false), dayChanges,
+            return WeekPreview(days, targetCount, affectedCount, count("lockedPayrollCount"),
+                count("leaveOverlapCount"), count("customCount"), count("protectedCount"),
+                summary.optBoolean("defaultMissingHours", false), dayChanges,
                 canApply, reason, token.trim(), hash, expiresAt, people)
         }
     }
