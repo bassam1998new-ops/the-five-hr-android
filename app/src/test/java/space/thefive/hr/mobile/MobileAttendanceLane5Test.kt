@@ -34,17 +34,13 @@ class MobileAttendanceLane5Test {
         val person = requireNotNull(day.person)
         assertEquals("Bassam", person.name)
         assertEquals(506, person.minutes)
-        assertEquals(1, person.punches.size)
-        val punch = person.punches.first()
-        assertEquals("in", punch.kind)
-        assertEquals("09:04", punch.at)
-        assertTrue(requireNotNull(punch.evidence).hasPhoto)
-        assertEquals("geo:30.1,31.2?q=30.1,31.2", punch.evidence!!.mapUri)
+        // The day carries what the web shows: the first in, the last out, and the corrections with
+        // their evidence. The punch list and the change history are not part of it.
+        assertEquals("09:04", person.firstIn)
+        assertEquals("17:30", person.lastOut)
         assertEquals(1, person.corrections.size)
         assertEquals("pending", person.corrections.first().status)
         assertEquals("2026-12-18", person.corrections.first().date)
-        assertEquals(1, person.changes.size)
-        assertEquals("HR", person.changes.first().by)
     }
 
     @Test fun refusesAnotherWorkspaceOrDay() {
