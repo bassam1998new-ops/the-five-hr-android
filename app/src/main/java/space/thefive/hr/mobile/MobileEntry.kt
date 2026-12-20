@@ -348,7 +348,20 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit) {
                 onSessionRejected = { showAccountSettings = false; home = null; message = R.string.mobile_signin_error },
                 onLanguage = onLanguage,
                 onSignOutAll = { confirmSignOut = true },
-                onBilling = { showAccountSettings = false; showAdminHub = false; adminArea = Lane6AdminAreaKey.Billing })
+                onBilling = { showAccountSettings = false; showAdminHub = false; adminArea = Lane6AdminAreaKey.Billing },
+                onDeleted = {
+                    // The account is gone on the server. Drop this device's session and go back to
+                    // the sign-in screen; the server has already refused the next sign-in.
+                    showAccountSettings = false; showProfile = false; showDocuments = false
+                    showAttendance = false; showPeople = false; showLeave = false
+                    requests = null; personId = null; showAdminHub = false; adminArea = null
+                    home = null; email = ""; password = ""; emailTouched = false; passwordTouched = false
+                    scope.launch {
+                        try { withContext(Dispatchers.IO) { session.signOut() } }
+                        catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { }
+                    }
+                })
         } else if (showProfile && verified.profileAllowed && session != null) {
             MobileProfile(session, verified.workplace, verified.userId, onBack = { refreshHome() }, onSessionRejected = {
                 showProfile = false; showDocuments = false; showPeople = false; showLeave = false
