@@ -70,7 +70,7 @@ jobs:
             adb -s emulator-5554 install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk;
             COMPONENT=$(adb -s emulator-5554 shell pm list instrumentation | tr -d '\r' | awk '/space.thefive.hr/ {sub(/^instrumentation:/,"",$1); print $1}' | head -1);
             echo "runner: $COMPONENT";
-            adb -s emulator-5554 shell am instrument -w -e class space.thefive.hr.ui.mobile.MobileWalkthroughTest -e uiLocale ${{ matrix.locale }} "$COMPONENT" > /tmp/instrument-${{ matrix.locale }}.txt 2>&1 || true;
+            adb -s emulator-5554 shell am instrument -w -e class space.thefive.hr.ui.mobile.MobileWalkthroughTest,space.thefive.hr.ui.mobile.MobilePayrollRefusalTest -e uiLocale ${{ matrix.locale }} "$COMPONENT" > /tmp/instrument-${{ matrix.locale }}.txt 2>&1 || true;
             cat /tmp/instrument-${{ matrix.locale }}.txt;
             ! grep -q "FAILURES" /tmp/instrument-${{ matrix.locale }}.txt;
             grep -q "OK (" /tmp/instrument-${{ matrix.locale }}.txt;
