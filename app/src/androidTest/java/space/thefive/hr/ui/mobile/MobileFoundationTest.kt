@@ -1,6 +1,7 @@
 package space.thefive.hr.mobile
 
 import androidx.compose.runtime.mutableStateOf
+import space.thefive.hr.ui.mobile.fixtureSession
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import space.thefive.hr.ui.setReadyContent
@@ -17,12 +18,13 @@ class MobileFoundationTest {
     @Test fun homeUsesVerifiedSectionsAndAccountSignOut() {
         val account = mutableStateOf(false)
         val signOut = mutableStateOf(0)
+        val session = fixtureSession()
         val fixture = VerifiedHome("fixture", "fixture@example.invalid", "org", "Fixture",
             "employee", "aal1", mapOf("home" to true, "leave-mine" to true))
         compose.setReadyContent {
             TestLocaleTheme {
                 if (account.value) MobileAccountSettings(fixture, { account.value = false }, { signOut.value++ })
-                else MobileHome(fixture, false, {}, {}, { account.value = true }, {}, {}, {}, {}, {}, onAttendance = {}, onPayroll = {}, onNotifications = {}, unread = 0, onDina = {})
+                else MobileHome(fixture, session, arabic = false, onLanguage = {}, onRefresh = {}, onAccountSettings = { account.value = true }, onLeave = {}, onApprovals = {}, onPeople = {}, onDocuments = {}, onProfile = {}, onAttendance = {}, onPayroll = {}, onNotifications = {}, unread = 0, onDina = {}, onSessionRejected = {}, onCheckin = {}, onTeams = {})
             }
         }
         compose.onNodeWithText(testText(R.string.settings_signout)).assertDoesNotExist()

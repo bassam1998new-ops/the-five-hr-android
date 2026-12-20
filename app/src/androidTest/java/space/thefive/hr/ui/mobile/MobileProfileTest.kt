@@ -1,6 +1,7 @@
 package space.thefive.hr.mobile
 
 import androidx.compose.runtime.mutableStateOf
+import space.thefive.hr.ui.mobile.fixtureSession
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import kotlinx.coroutines.runBlocking
@@ -112,11 +113,12 @@ class MobileProfileTest {
     @Test fun homeOpensProfileOnlyWithVerifiedCapability() {
         val allowed = mutableStateOf(false)
         val opened = AtomicBoolean(false)
+        val session = fixtureSession(org)
         compose.setReadyContent {
             TestLocaleTheme {
                 val fixture = VerifiedHome("user", "fixture@example.invalid", org, "Fixture",
                     "employee", "aal1", mapOf("home" to true, "profile" to allowed.value))
-                MobileHome(fixture, false, {}, {}, {}, {}, {}, {}, {}, { opened.set(true) }, onAttendance = {}, onPayroll = {}, onNotifications = {}, unread = 0, onDina = {})
+                MobileHome(fixture, session, arabic = false, onLanguage = {}, onRefresh = {}, onAccountSettings = {}, onLeave = {}, onApprovals = {}, onPeople = {}, onDocuments = {}, onProfile = { opened.set(true) }, onAttendance = {}, onPayroll = {}, onNotifications = {}, unread = 0, onDina = {}, onSessionRejected = {}, onCheckin = {}, onTeams = {})
             }
         }
         val title = testText(R.string.mobile_profile_title)

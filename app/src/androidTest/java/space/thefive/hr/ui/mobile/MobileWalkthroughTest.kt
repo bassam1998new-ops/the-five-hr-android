@@ -93,8 +93,11 @@ class MobileWalkthroughTest {
     }
 
     @Test fun homeScreen() {
-        shot("01-home") { MobileHome(home(), testLocale().language == "ar", {}, {}, {}, {}, {}, {}, {}, {},
-            onAttendance = {}, onPayroll = {}, onNotifications = {}, unread = 2, onDina = {}) }
+        val session = session()
+        shot("01-home") { MobileHome(home(), session, arabic = testLocale().language == "ar", onLanguage = {},
+            onRefresh = {}, onAccountSettings = {}, onLeave = {}, onApprovals = {}, onPeople = {},
+            onDocuments = {}, onProfile = {}, onAttendance = {}, onPayroll = {}, onNotifications = {},
+            unread = 2, onDina = {}, onSessionRejected = {}, onCheckin = {}, onTeams = {}) }
     }
 
     @Test fun notificationsScreen() {
