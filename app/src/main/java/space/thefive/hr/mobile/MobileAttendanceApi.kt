@@ -57,8 +57,17 @@ internal interface AttendanceApi {
     /** Set the place's one pin: the point, its radius and the accuracy a fix needs. */
     suspend fun setPin(placeId: String, body: String): MobileHttpResult
 
-    /** The spot photo that lets the spot check work. One JPEG, base64 in the body. */
-    suspend fun uploadSpotPhoto(placeId: String, body: String): MobileHttpResult
+    /** Start a spot setup: a draft, and the reference photos it already holds. */
+    suspend fun spotStart(placeId: String): MobileHttpResult
+
+    /** Add one of the three reference photos to the draft. */
+    suspend fun spotPhoto(placeId: String, body: String): MobileHttpResult
+
+    /** Remove one reference photo from the draft, or start the three slots again. */
+    suspend fun spotPhotos(placeId: String, body: String): MobileHttpResult
+
+    /** Turn the spot on: the draft, its label, and the words HR confirmed on screen. */
+    suspend fun spotActivate(placeId: String, body: String): MobileHttpResult
 
     /** Turn the printed code on or off, and read the sheet to print. */
     suspend fun printedQr(placeId: String, body: String): MobileHttpResult

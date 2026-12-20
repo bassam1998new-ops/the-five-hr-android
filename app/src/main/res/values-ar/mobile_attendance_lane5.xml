@@ -240,4 +240,21 @@
     <string name="att2_pin_accuracy_invalid">بين 5 و1000 متر</string>
     <string name="att2_pin_required">حدد نصف القطر والدقة أولاً</string>
     <string name="att2_qr_print_web">Printing the code is done from the web.</string>
+    <string name="att2_spot_photo_n">الصورة المرجعية %1$s</string>
+    <string name="att2_spot_saved">محفوظة</string>
+    <string name="att2_spot_empty">لم تُلتقط بعد</string>
+    <string name="att2_spot_remove">إزالة</string>
+    <string name="att2_spot_label">ما هو هذا الموقع</string>
+    <string name="att2_spot_words_title">كلمات للتأكيد</string>
+    <string name="att2_spot_words_hint">هذه كلمات الاسم الذي كتبته. أكّدها فقط إن كانت تسمّي الموقع.</string>
+    <string name="att2_spot_confirm_words">أؤكد هذه الكلمات</string>
+    <string name="att2_spot_activate">شغّل الموقع</string>
+    <string name="att2_spot_need_photos">ثلاث صور مرجعية مطلوبة</string>
+    <string name="att2_spot_need_label">أعطِ الموقع اسمًا</string>
+    <string name="att2_spot_need_words">أكّد الكلمات أولاً</string>
+    <string name="att2_spot_start_failed">تعذّر بدء الإعداد. حاول مرة أخرى.</string>
+    <string name="att2_spot_photo_failed">لم تصل الصورة إلى الخادم. حاول مرة أخرى.</string>
+    <string name="att2_spot_rejected">لم تُقبل هذه الصورة. التقطها مرة أخرى.</string>
+    <string name="att2_spot_words_needed">يجب تأكيد الكلمات قبل تشغيل الموقع.</string>
+    <string name="att2_spot_failed">لم يُشغَّل الموقع.</string>
 </resources>

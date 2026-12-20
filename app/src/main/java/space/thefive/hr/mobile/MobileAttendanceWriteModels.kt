@@ -24,22 +24,79 @@ internal fun pinBody(lat: Double, lng: Double, radiusM: Int, maxAccuracyM: Int):
     }.toString()
 }
 
-/** A spot photo, as the one JSON body the shared call hook can carry: base64 JPEG. */
-internal fun spotPhotoBody(jpeg: ByteArray, capturedAt: String): String {
+/** One reference photo of a spot setup, as the one JSON body the shared call hook can carry: which
+ *  of the three slots it fills, and the JPEG itself. */
+internal fun spotPhotoBody(setupId: String, index: Int, jpeg: ByteArray, attempt: Int? = null): String {
+    require(setupId.isNotBlank() && setupId.length <= 64 && setupId.none { it.isWhitespace() }) {
+        "spot_setup_invalid"
+    }
+    require(index in 1..3) { "spot_index_invalid" }
     require(jpeg.isNotEmpty() && jpeg.size <= 1_600_000) { "spot_photo_too_large" }
+    require(attempt == null || attempt in 1..99) { "spot_attempt_invalid" }
     return JSONObject().apply {
-        put("photoBase64", java.util.Base64.getEncoder().encodeToString(jpeg))
-        put("capturedAt", capturedAt)
-        put("mime", "image/jpeg")
+        put("setupId", setupId.trim()); put("index", index)
+        put("photo", java.util.Base64.getEncoder().encodeToString(jpeg))
+        if (attempt != null) put("attempt", attempt)
     }.toString()
 }
 
-internal data class SpotResult(val photos: Int, val ready: Boolean) {
+/** Removing one reference photo from the draft, or starting the three slots again. */
+internal fun spotPhotosBody(setupId: String, action: String, index: Int? = null): String {
+    require(setupId.isNotBlank() && setupId.length <= 64 && setupId.none { it.isWhitespace() }) {
+        "spot_setup_invalid"
+    }
+    require(action == "delete_photo" || action == "reset_draft") { "spot_action_invalid" }
+    if (action == "delete_photo") require(index != null && index in 1..3) { "spot_index_invalid" }
+    return JSONObject().apply {
+        put("setupId", setupId.trim()); put("action", action)
+        if (action == "delete_photo" && index != null) put("index", index)
+    }.toString()
+}
+
+/** The words a label is made of, as the route keeps them: at most ten, forty characters each. HR sees
+ *  these and confirms them before the spot is turned on. */
+internal fun spotWords(label: String): List<String> = label.trim().split(Regex("\\s+"))
+    .filter { it.isNotBlank() }.map { it.take(40) }.take(10)
+
+/** Turning the spot on: the draft, what it is called, and the words HR confirmed. */
+internal fun spotActivateBody(setupId: String, label: String, words: List<String>): String {
+    require(setupId.isNotBlank() && setupId.length <= 64 && setupId.none { it.isWhitespace() }) {
+        "spot_setup_invalid"
+    }
+    val clean = label.trim()
+    require(clean.isNotEmpty() && clean.length <= 80) { "spot_label_invalid" }
+    require(words.isNotEmpty()) { "spot_words_required" }
+    return JSONObject().apply {
+        put("setupId", setupId.trim()); put("label", clean)
+        put("confirmedWords", org.json.JSONArray().also { array -> words.forEach { array.put(it) } })
+    }.toString()
+}
+
+/** The draft a spot setup starts: its id, and the photos already in it — a null slot is an empty one. */
+internal data class SpotDraft(val setupId: String, val photos: List<String?>) {
     companion object {
-        fun parse(body: String, workplace: String): SpotResult {
+        fun parse(body: String, workplace: String): SpotDraft {
             val json = JSONObject(body)
             require(json.getString("orgId") == workplace) { "wrong_workspace" }
-            return SpotResult(json.optInt("photos", 0), json.optBoolean("ready", false))
+            val setupId = json.getString("setupId")
+            require(setupId.isNotBlank() && setupId.length <= 64) { "spot_setup_invalid" }
+            val rows = json.optJSONArray("savedPhotoUrls") ?: JSONArray()
+            require(rows.length() <= 3) { "spot_photos_too_many" }
+            val photos = (0 until 3).map { index ->
+                if (index < rows.length() && !rows.isNull(index)) rows.optString(index).ifBlank { null } else null
+            }
+            return SpotDraft(setupId, photos)
+        }
+    }
+}
+
+/** A spot that was turned on. */
+internal data class SpotActivated(val spotId: String) {
+    companion object {
+        fun parse(body: String, workplace: String): SpotActivated {
+            val json = JSONObject(body)
+            require(json.getString("orgId") == workplace) { "wrong_workspace" }
+            return SpotActivated(json.getString("spotId"))
         }
     }
 }

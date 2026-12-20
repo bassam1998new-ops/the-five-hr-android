@@ -278,19 +278,40 @@ class MobileAttendanceWriteTest {
         assertThrows(IllegalArgumentException::class.java) { pinBody(30.1, 31.2, 120, 1001) }
     }
 
-    @Test fun aSpotPhotoTravelsAsBase64AndHasACeiling() {
-        val body = spotPhotoBody(byteArrayOf(1, 2, 3), "2026-12-20T09:00:00Z")
-        assertTrue(body.contains("\"photoBase64\":\"AQID\""))
-        assertThrows(IllegalArgumentException::class.java) { spotPhotoBody(ByteArray(0), "x") }
+    /* A SPOT SETUP IS A DRAFT OF THREE PHOTOS, then a label, then the words HR confirmed. */
+    @Test fun aSpotPhotoNamesItsSlotAndHasACeiling() {
+        val body = spotPhotoBody("setup-1", 2, byteArrayOf(1, 2, 3))
+        assertTrue(body.contains("\"photo\":\"AQID\""))
+        assertTrue(body.contains("\"index\":2"))
+        assertTrue(body.contains("\"setupId\":\"setup-1\""))
+        assertThrows(IllegalArgumentException::class.java) { spotPhotoBody("setup-1", 4, byteArrayOf(1)) }
+        assertThrows(IllegalArgumentException::class.java) { spotPhotoBody("setup-1", 1, ByteArray(0)) }
         assertThrows(IllegalArgumentException::class.java) {
-            spotPhotoBody(ByteArray(1_600_001), "x")
+            spotPhotoBody("setup-1", 1, ByteArray(1_600_001))
         }
-        val spot = SpotResult.parse("""{"orgId":"$org","photos":3,"ready":true}""", org)
-        assertEquals(3, spot.photos)
-        assertTrue(spot.ready)
+        val draft = SpotDraft.parse("""{"orgId":"$org","setupId":"s-1",
+            "savedPhotoUrls":["https://files.example/1.jpg",null]}""", org)
+        assertEquals("s-1", draft.setupId)
+        assertEquals(3, draft.photos.size)
+        assertTrue(draft.photos[0] != null)
+        assertNull(draft.photos[1])
         assertThrows(IllegalArgumentException::class.java) {
-            SpotResult.parse("""{"orgId":"org-2","photos":3,"ready":true}""", org)
+            SpotDraft.parse("""{"orgId":"other","setupId":"s-1"}""", org)
         }
+    }
+
+    /* The words are the label's own, and the activation refuses to go without them. */
+    @Test fun theSpotWordsComeFromTheLabelAndAreRequired() {
+        assertEquals(listOf("Reception", "desk"), spotWords("  Reception   desk "))
+        assertEquals(10, spotWords((1..12).joinToString(" ")).size)
+        val body = spotActivateBody("s-1", "Reception desk", spotWords("Reception desk"))
+        assertTrue(body.contains("\"label\":\"Reception desk\""))
+        assertTrue(body.contains("\"confirmedWords\":["))
+        assertThrows(IllegalArgumentException::class.java) {
+            spotActivateBody("s-1", "Reception desk", emptyList())
+        }
+        assertThrows(IllegalArgumentException::class.java) { spotActivateBody("s-1", "   ", listOf("a")) }
+        assertEquals("spot-9", SpotActivated.parse("""{"orgId":"$org","spotId":"spot-9"}""", org).spotId)
     }
 
     /* The code and whether it is on. The printed sheet is the web's, so the phone carries no image

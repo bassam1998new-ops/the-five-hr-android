@@ -210,12 +210,9 @@ internal fun MobileAttendanceSetupScreen(api: AttendanceApi, workplace: String, 
             onSessionRejected = onSessionRejected)
     }
     spotFor?.let { place ->
-        FiveHrBottomSheet(stringResource(R.string.att2_spot_title), { spotFor = null }) {
-            SpotCamera(onCaptured = { bytes ->
-                onSpotPhoto(api, workplace, place, bytes, onDone = { spotFor = null; attempt++ },
-                    onSessionRejected = onSessionRejected)
-            }, onCancel = { spotFor = null })
-        }
+        SpotSetupSheet(api = api, workplace = workplace, place = place,
+            onDismiss = { spotFor = null }, onChanged = { spotFor = null; attempt++ },
+            onSessionRejected = onSessionRejected)
     }
     qrFor?.let { place ->
         PrintedQrSheet(api = api, workplace = workplace, place = place, onDismiss = { qrFor = null },
@@ -347,6 +344,173 @@ private fun PinEditorSheet(api: AttendanceApi, workplace: String, place: Attenda
             }
         }, modifier = Modifier.fillMaxWidth(), enabled = radiusOk && accuracyOk,
             disabledReason = stringResource(R.string.att2_pin_required),
+            status = if (busy) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
+        FiveSecondaryButton(stringResource(R.string.att_cancel), onDismiss, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+/**
+ * The spot: three reference photos, then what it is called, then the words HR confirms before it is
+ * turned on. Nothing here counts attendance; the photos are what a later punch is checked against,
+ * and the screen says so.
+ */
+@Composable
+private fun SpotSetupSheet(api: AttendanceApi, workplace: String, place: AttendancePlace,
+    onDismiss: () -> Unit, onChanged: () -> Unit, onSessionRejected: () -> Unit) {
+    var draft by remember(place.id) { mutableStateOf<SpotDraft?>(null) }
+    var saved by remember(place.id) { mutableStateOf(listOf(false, false, false)) }
+    var capturing by remember(place.id) { mutableIntStateOf(0) }
+    var label by remember(place.id) { mutableStateOf("") }
+    var confirmed by remember(place.id) { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var failure by remember { mutableIntStateOf(0) }
+    var note by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+    val words = spotWords(label)
+    val allSaved = saved.all { it }
+
+    fun upload(index: Int, jpeg: ByteArray) {
+        val current = draft ?: return
+        if (busy) return
+        busy = true
+        failure = 0
+        note = 0
+        scope.launch {
+            try {
+                val response = api.spotPhoto(place.id, spotPhotoBody(current.setupId, index, jpeg))
+                when (response.status) {
+                    200, 201 -> {
+                        saved = saved.toMutableList().also { it[index - 1] = true }
+                        capturing = 0
+                    }
+                    401 -> onSessionRejected()
+                    403 -> failure = R.string.mobile_access_denied
+                    422 -> failure = R.string.att2_spot_rejected
+                    429 -> failure = R.string.mobile_rate_limited
+                    else -> failure = R.string.att2_spot_photo_failed
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                failure = R.string.att2_spot_photo_failed
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun remove(index: Int) {
+        val current = draft ?: return
+        if (busy) return
+        busy = true
+        failure = 0
+        scope.launch {
+            try {
+                val response = api.spotPhotos(place.id, spotPhotosBody(current.setupId, "delete_photo", index))
+                when (response.status) {
+                    200, 201, 204 -> saved = saved.toMutableList().also { it[index - 1] = false }
+                    401 -> onSessionRejected()
+                    403 -> failure = R.string.mobile_access_denied
+                    else -> failure = R.string.att2_spot_photo_failed
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                failure = R.string.att2_spot_photo_failed
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun activate() {
+        val current = draft ?: return
+        if (busy) return
+        busy = true
+        failure = 0
+        scope.launch {
+            try {
+                val response = api.spotActivate(place.id,
+                    spotActivateBody(current.setupId, label, words))
+                when (response.status) {
+                    200, 201, 204 -> onChanged()
+                    401 -> onSessionRejected()
+                    403 -> failure = R.string.mobile_access_denied
+                    400 -> failure = R.string.att2_spot_words_needed
+                    422 -> failure = R.string.att2_spot_rejected
+                    else -> failure = R.string.att2_spot_failed
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                failure = R.string.att2_spot_failed
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    LaunchedEffect(place.id) {
+        try {
+            val response = api.spotStart(place.id)
+            when (response.status) {
+                200, 201 -> {
+                    val read = SpotDraft.parse(response.body, workplace)
+                    draft = read
+                    saved = read.photos.map { it != null }.let { flags ->
+                        (0 until 3).map { flags.getOrElse(it) { false } }
+                    }
+                }
+                401 -> onSessionRejected()
+                403 -> failure = R.string.mobile_access_denied
+                429 -> failure = R.string.mobile_rate_limited
+                else -> failure = R.string.att2_spot_start_failed
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            failure = R.string.att2_spot_start_failed
+        }
+    }
+
+    if (capturing != 0) {
+        SpotCamera(onCaptured = { bytes -> upload(capturing, bytes) }, onCancel = { capturing = 0 })
+        return
+    }
+
+    FiveHrBottomSheet(stringResource(R.string.att2_spot_title), onDismiss) {
+        Text(stringResource(R.string.att2_spot_body), style = FiveHrTheme.textStyles.small,
+            color = FiveHrTheme.colors.textQuiet)
+        (1..3).forEach { index ->
+            val has = saved[index - 1]
+            FiveHrGroupRow(stringResource(R.string.att2_spot_photo_n, index.toString()),
+                subtitle = stringResource(if (has) R.string.att2_spot_saved else R.string.att2_spot_empty),
+                onClick = if (has || busy) null else ({ capturing = index }),
+                end = if (has) ({
+                    FiveSecondaryButton(stringResource(R.string.att2_spot_remove), { remove(index) },
+                        enabled = !busy)
+                }) else null)
+        }
+        FiveField(stringResource(R.string.att2_spot_label), label, { label = it.take(80); confirmed = false })
+        if (words.isNotEmpty()) {
+            Text(stringResource(R.string.att2_spot_words_title), style = FiveHrTheme.textStyles.smallBold)
+            Text(words.joinToString(" · "), style = FiveHrTheme.textStyles.body)
+            Text(stringResource(R.string.att2_spot_words_hint), style = FiveHrTheme.textStyles.small,
+                color = FiveHrTheme.colors.textQuiet)
+            FiveHrToggleRow(stringResource(R.string.att2_spot_confirm_words), confirmed, { confirmed = it })
+        }
+        if (failure != 0) Text(stringResource(failure), color = FiveHrTheme.colors.failed,
+            style = FiveHrTheme.textStyles.small)
+        if (note != 0) Text(stringResource(note), style = FiveHrTheme.textStyles.small,
+            color = FiveHrTheme.colors.textQuiet)
+        FivePrimaryButton(stringResource(R.string.att2_spot_activate), { activate() },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = draft != null && allSaved && words.isNotEmpty() && confirmed && !busy,
+            disabledReason = stringResource(when {
+                !allSaved -> R.string.att2_spot_need_photos
+                words.isEmpty() -> R.string.att2_spot_need_label
+                else -> R.string.att2_spot_need_words
+            }),
             status = if (busy) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
         FiveSecondaryButton(stringResource(R.string.att_cancel), onDismiss, modifier = Modifier.fillMaxWidth())
     }
@@ -501,21 +665,6 @@ private fun onArchivePlace(api: AttendanceApi, workplace: String, place: Attenda
             val response = api.archivePlace(place.id)
             if (response.status == 401) onSessionRejected()
             else if (response.status in 200..204) onDone()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-        }
-    }
-}
-
-private fun onSpotPhoto(api: AttendanceApi, workplace: String, place: AttendancePlace, jpeg: ByteArray,
-    onDone: () -> Unit, onSessionRejected: () -> Unit) {
-    kotlinx.coroutines.MainScope().launch {
-        try {
-            val response = api.uploadSpotPhoto(place.id,
-                spotPhotoBody(jpeg, java.time.Instant.now().toString()))
-            if (response.status == 401) onSessionRejected()
-            else if (response.status in 200..299) onDone()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

@@ -58,8 +58,17 @@ internal class SessionAttendanceApi(private val session: MobileSession) : Attend
     override suspend fun setPin(placeId: String, body: String) =
         session.call("/api/mobile/v1/attendance/places/" + segment(placeId) + "/pin", "POST", body)
 
-    override suspend fun uploadSpotPhoto(placeId: String, body: String) =
-        session.call("/api/mobile/v1/attendance/places/" + segment(placeId) + "/spot-photo", "POST", body)
+    override suspend fun spotStart(placeId: String) =
+        session.call("/api/mobile/v1/attendance/places/" + segment(placeId) + "/spot/start", "POST", "{}")
+
+    override suspend fun spotPhoto(placeId: String, body: String) =
+        session.call("/api/mobile/v1/attendance/places/" + segment(placeId) + "/spot/photo", "POST", body)
+
+    override suspend fun spotPhotos(placeId: String, body: String) =
+        session.call("/api/mobile/v1/attendance/places/" + segment(placeId) + "/spot/photos", "POST", body)
+
+    override suspend fun spotActivate(placeId: String, body: String) =
+        session.call("/api/mobile/v1/attendance/places/" + segment(placeId) + "/spot/activate", "POST", body)
 
     override suspend fun printedQr(placeId: String, body: String) =
         session.call("/api/mobile/v1/attendance/places/" + segment(placeId) + "/printed-qr", "POST", body)
