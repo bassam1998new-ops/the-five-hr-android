@@ -45,7 +45,7 @@ internal object Screenshot {
     fun capture(rule: ComposeContentTestRule, name: String) {
         rule.waitForIdle()
         // A frame can be blank if screencap lands between composition and the first draw.
-        Thread.sleep(400)
+        Thread.sleep(1200)
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         shell("mkdir -p $EXTERNAL")
         shell("screencap -p $EXTERNAL/$name.png")
