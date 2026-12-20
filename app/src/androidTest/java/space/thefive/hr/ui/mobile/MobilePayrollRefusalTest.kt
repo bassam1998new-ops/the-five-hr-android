@@ -52,7 +52,7 @@ class MobilePayrollRefusalTest {
         override suspend fun settings() = PayrollHttp(503, "")
         override suspend fun saveSettings(body: String, idempotencyKey: String) = PayrollHttp(503, "")
         override suspend fun payslips(runId: String?) = PayrollHttp(503, "")
-        override suspend fun resendPayslip(itemId: String, idempotencyKey: String) = PayrollHttp(503, "")
+        override suspend fun resendPayslip(itemId: String, email: String, idempotencyKey: String) = PayrollHttp(503, "")
         override suspend fun act(runId: String, action: String, body: String, idempotencyKey: String) =
             PayrollHttp(200, """{"ok":false,"error":"$unlock"}""")
         override suspend fun export(kind: String, runId: String) = PayrollBytes(503, ByteArray(0))
