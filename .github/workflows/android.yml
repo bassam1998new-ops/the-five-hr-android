@@ -61,16 +61,19 @@ jobs:
           # whole walk has to be a single line. `connectedDebugAndroidTest` uninstalls the app
           # when it finishes, which is why run-as found no package and the shots were empty;
           # installing both APKs and running `am instrument` keeps the app in place so its
-          # files can be pulled. A failing assertion fails the job instead of hiding behind
-          # a backgrounded run.
+          # files can be pulled. The runner is read from the device instead of assumed, and a
+          # failing assertion fails the job instead of hiding behind a backgrounded run.
           script: >-
             set -e;
             ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest -PfivehrLocalPreview=true;
             adb -s emulator-5554 install -r -t app/build/outputs/apk/debug/app-debug.apk;
             adb -s emulator-5554 install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk;
-            adb -s emulator-5554 shell am instrument -w -e class space.thefive.hr.ui.mobile.MobileWalkthroughTest -e uiLocale=${{ matrix.locale }} space.thefive.hr.test/androidx.test.runner.AndroidJUnitRunner > /tmp/instrument-${{ matrix.locale }}.txt 2>&1;
+            COMPONENT=$(adb -s emulator-5554 shell pm list instrumentation | tr -d '\r' | awk '/space.thefive.hr/ {print $2}' | head -1);
+            echo "runner: $COMPONENT";
+            adb -s emulator-5554 shell am instrument -w -e class space.thefive.hr.ui.mobile.MobileWalkthroughTest -e uiLocale=${{ matrix.locale }} "$COMPONENT" > /tmp/instrument-${{ matrix.locale }}.txt 2>&1 || true;
             cat /tmp/instrument-${{ matrix.locale }}.txt;
             ! grep -q "FAILURES" /tmp/instrument-${{ matrix.locale }}.txt;
+            grep -q "OK (" /tmp/instrument-${{ matrix.locale }}.txt;
             mkdir -p shots-${{ matrix.locale }};
             for f in $(adb -s emulator-5554 shell run-as space.thefive.hr ls files/screens | tr -d '\r'); do adb -s emulator-5554 exec-out run-as space.thefive.hr cat "files/screens/$f" > "shots-${{ matrix.locale }}/${{ matrix.locale }}-$f"; done;
             ls -l shots-${{ matrix.locale }}
