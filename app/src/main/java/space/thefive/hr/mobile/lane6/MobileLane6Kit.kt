@@ -1,0 +1,270 @@
+package space.thefive.hr.mobile
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import space.thefive.hr.R
+import space.thefive.hr.ui.components.*
+import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
+import space.thefive.hr.ui.theme.FiveHrSpacing
+import space.thefive.hr.ui.theme.FiveHrTheme
+
+/**
+ * The one seam these screens use to reach the server.
+ *
+ * A screen never holds a token: the app's API client keeps the session, refreshes it and attaches
+ * the workplace header. This interface is bound to that client once, at the integrator's route,
+ * and a fake stands in for it in the unit tests.
+ */
+internal interface Lane6Transport {
+    suspend fun read(path: String): MobileHttpResult
+    suspend fun write(path: String, body: String, idempotencyKey: String? = null): MobileHttpResult
+
+    /** Multipart. Only chat attachments need it, so a transport that does not offer uploads
+     * fails that one action instead of every screen. */
+    suspend fun upload(path: String, filename: String, mime: String, bytes: ByteArray): MobileHttpResult =
+        error("lane6_upload_unavailable")
+}
+
+/** The signed-in person these screens speak for, plus the paths they read and write. */
+internal class Lane6Api(
+    val transport: Lane6Transport,
+    val workplace: String,
+    val userId: String,
+    val role: String,
+) {
+    /** Owners and admins run the company; HR runs people, chat and Dina; everyone reads chat. */
+    val isAdmin: Boolean get() = role == "owner" || role == "admin"
+    val isPeopleManager: Boolean get() = isAdmin || role == "hr"
+
+    suspend fun read(path: String): MobileHttpResult = transport.read(path)
+
+    suspend fun write(path: String, body: String, idempotencyKey: String? = null): MobileHttpResult =
+        transport.write(path, body, idempotencyKey)
+
+    suspend fun upload(path: String, filename: String, mime: String, bytes: ByteArray): MobileHttpResult =
+        transport.upload(path, filename, mime, bytes)
+
+    companion object {
+        fun query(value: String): String = java.net.URLEncoder.encode(value, "UTF-8")
+    }
+}
+
+/** Every status a lane screen can meet, said in words a person can act on. */
+internal fun lane6Error(status: Int): Int = when (status) {
+    403 -> R.string.lane6_denied
+    404 -> R.string.lane6_missing
+    429 -> R.string.lane6_rate_limited
+    else -> R.string.lane6_unavailable
+}
+
+/** A pushed work page: top bar with back, one scrolling column, no bottom bar. */
+@Composable
+internal fun Lane6Page(title: String, onBack: () -> Unit,
+    actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit) {
+    FiveHrScreenScaffold(topBar = { FiveHrTopBar(title, onBack, actions) }, bottomBar = {},
+        toastHostState = remember { SnackbarHostState() }) { insets ->
+        Column(Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState())
+            .padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
+    }
+}
+
+/** Read once, then show the page. [key] decides which read this is; bump [reload] to read again. */
+@Composable
+internal fun <T : Any> Lane6Load(key: Any?, reload: Int, onSessionRejected: () -> Unit,
+    fetch: suspend () -> MobileHttpResult, parse: (String) -> T,
+    content: @Composable (T) -> Unit) {
+    var data by remember(key) { mutableStateOf<T?>(null) }
+    var attempt by remember(key) { mutableIntStateOf(0) }
+    var error by remember(key) { mutableIntStateOf(0) }
+    var loading by remember(key) { mutableStateOf(true) }
+    LaunchedEffect(key, reload, attempt) {
+        loading = true
+        error = 0
+        try {
+            val response = fetch()
+            when (response.status) {
+                200 -> data = parse(response.body)
+                401 -> onSessionRejected()
+                else -> error = lane6Error(response.status)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            error = R.string.lane6_unavailable
+        } finally {
+            loading = false
+        }
+    }
+    val loaded = data
+    if (loaded != null) content(loaded)
+    else if (loading) FiveHrStatePanel(StatePanelState.Loading, stringResource(R.string.mobile_connecting))
+    else FiveHrStatePanel(
+        if (error == R.string.lane6_denied) StatePanelState.NoAccess else StatePanelState.Error,
+        stringResource(if (error != 0) error else R.string.lane6_unavailable),
+        onRetry = { attempt++ })
+}
+
+/** A section title over a grouped list, the shape every Settings page uses. */
+@Composable
+internal fun Lane6Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = FiveHrTheme.textStyles.smallBold, color = FiveHrTheme.colors.textQuiet,
+            modifier = Modifier.padding(start = 4.dp))
+        FiveHrGroupedList(title = null, content = content)
+    }
+}
+
+/** A quiet number or word at the end of a row. */
+@Composable
+internal fun Lane6Value(text: String, attention: Boolean = false) {
+    Text(text, style = FiveHrTheme.textStyles.smallBold,
+        color = if (attention) FiveHrTheme.colors.attentionInk else FiveHrTheme.colors.textQuiet,
+        maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+/** The count pill the web puts on a conversation or a queue. */
+@Composable
+internal fun Lane6Badge(count: Int, mention: Boolean = false) {
+    if (count <= 0) return
+    Box(Modifier.clip(FiveHrTheme.shapes.pill)
+        .background(if (mention) FiveHrTheme.colors.attentionTint else FiveHrTheme.colors.brandTint)
+        .padding(horizontal = 8.dp, vertical = 2.dp)) {
+        Text(if (mention) "@" + count else count.toString(), style = FiveHrTheme.textStyles.smallBold,
+            color = if (mention) FiveHrTheme.colors.attentionInk else FiveHrTheme.colors.brand)
+    }
+}
+
+/** One line of text that belongs to a record rather than to a control. */
+@Composable
+internal fun Lane6Caption(text: String) {
+    Text(text, style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
+}
+
+/** A small tinted chip, used for mentions, file kinds and audit actions. */
+@Composable
+internal fun Lane6Chip(text: String, brand: Boolean = true) {
+    Box(Modifier.clip(FiveHrTheme.shapes.pill)
+        .background(if (brand) FiveHrTheme.colors.brandTint else FiveHrTheme.colors.groupSurface)
+        .padding(horizontal = 10.dp, vertical = 4.dp)) {
+        Text(text, style = FiveHrTheme.textStyles.smallBold,
+            color = if (brand) FiveHrTheme.colors.brand else FiveHrTheme.colors.textQuiet)
+    }
+}
+
+/** A labelled value pair, for detail blocks that are read rather than edited. */
+@Composable
+internal fun Lane6DetailRow(label: String, value: String?) {
+    if (value.isNullOrBlank()) return
+    Row(Modifier.fillMaxWidth().heightIn(min = FiveHrSpacing.RowMinHeight)
+        .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, Modifier.weight(1f), style = FiveHrTheme.textStyles.small,
+            color = FiveHrTheme.colors.textQuiet)
+        Text(value, style = FiveHrTheme.textStyles.smallBold, color = FiveHrTheme.colors.ink,
+            maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+    HorizontalDivider(color = FiveHrTheme.colors.lineRow)
+}
+
+/** A row that opens something, with a leading glyph tile like Settings V85. */
+@Composable
+internal fun Lane6NavRow(title: String, subtitle: String?, glyph: String, onClick: () -> Unit,
+    end: (@Composable () -> Unit)? = null) {
+    FiveHrGroupRow(title, subtitle, onClick = onClick,
+        start = { Lane6GlyphTile(glyph) }, end = end)
+}
+
+/** The 30dp solid colour tile the web puts at the start of a settings row. */
+@Composable
+internal fun Lane6GlyphTile(glyph: String, tone: Lane6Tone = Lane6Tone.Brand) {
+    val c = FiveHrTheme.colors
+    val fill = when (tone) {
+        Lane6Tone.Brand -> c.brandTint
+        Lane6Tone.Attention -> c.attentionTint
+        Lane6Tone.Danger -> c.failedTint
+        Lane6Tone.Quiet -> c.groupSurface
+    }
+    val ink = when (tone) {
+        Lane6Tone.Brand -> c.brand
+        Lane6Tone.Attention -> c.attentionInk
+        Lane6Tone.Danger -> c.failed
+        Lane6Tone.Quiet -> c.textQuiet
+    }
+    Box(Modifier.size(30.dp).clip(FiveHrTheme.shapes.control).background(fill),
+        contentAlignment = Alignment.Center) {
+        FiveGlyph(glyph, Modifier.size(18.dp), ink)
+    }
+}
+
+internal enum class Lane6Tone { Brand, Attention, Danger, Quiet }
+
+/** A quiet text button that sits under a list instead of competing with its rows. */
+@Composable
+internal fun Lane6TextAction(label: String, onClick: () -> Unit, enabled: Boolean = true) {
+    TextButton(onClick, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)) {
+        Text(label, style = FiveHrTheme.textStyles.smallBold,
+            color = if (enabled) FiveHrTheme.colors.brand else FiveHrTheme.colors.disabledText)
+    }
+}
+
+/** A block of text that reads as one record, used for daybook entries and audit lines. */
+@Composable
+internal fun Lane6Record(title: String, meta: String?, body: String?, onClick: (() -> Unit)? = null,
+    end: (@Composable () -> Unit)? = null) {
+    Column(Modifier.fillMaxWidth()
+        .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+        .padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, Modifier.weight(1f), style = FiveHrTheme.textStyles.itemTitle.copy(
+                fontWeight = FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            end?.invoke()
+        }
+        if (meta != null) Lane6Caption(meta)
+        if (body != null) Text(body, style = FiveHrTheme.textStyles.body,
+            color = FiveHrTheme.colors.text, maxLines = 4, overflow = TextOverflow.Ellipsis)
+    }
+    HorizontalDivider(color = FiveHrTheme.colors.lineRow)
+}
+
+/** "2026-12-18T09:04:00Z" reads as "18 Dec, 09:04" on the phone, in the app's language. */
+@Composable
+internal fun lane6Stamp(value: String?): String? {
+    if (value.isNullOrBlank()) return null
+    val locale = fiveHrDateLocale()
+    return runCatching {
+        java.time.OffsetDateTime.parse(value).atZoneSameInstant(java.time.ZoneId.systemDefault())
+            .format(java.time.format.DateTimeFormatter.ofPattern("d MMM, HH:mm", locale))
+    }.recoverCatching {
+        java.time.LocalDateTime.parse(value)
+            .format(java.time.format.DateTimeFormatter.ofPattern("d MMM, HH:mm", locale))
+    }.getOrNull() ?: value
+}
+
+/**
+ * Binds the lane's seam to the app's session. The session owns the token, the refresh and the
+ * workplace header; these screens only name a path.
+ */
+internal fun lane6Api(session: MobileSession, workplace: String, userId: String, role: String): Lane6Api =
+    Lane6Api(object : Lane6Transport {
+        override suspend fun read(path: String): MobileHttpResult = session.call(path)
+        override suspend fun write(path: String, body: String, idempotencyKey: String?): MobileHttpResult =
+            session.call(path, "POST", body)
+    }, workplace, userId, role)
