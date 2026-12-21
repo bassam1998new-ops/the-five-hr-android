@@ -61,6 +61,8 @@ internal sealed interface Lane6SignupOutcome {
         val status: Int,
     ) : Lane6SignupOutcome
     object Failed : Lane6SignupOutcome
+    /** The route itself did not answer: down, a 5xx, a redirect to a page, a timeout. */
+    object Unreachable : Lane6SignupOutcome
 }
 
 /** The attempt's two values, kept in app-private storage so a step survives a reload. */
@@ -104,11 +106,15 @@ private suspend fun lane6SignupStep(
         when (step) {
             Lane6SignupStep.Email -> {
                 val challengeResponse = gateway.get("/api/mobile/v1/signup/challenge")
-                if (challengeResponse.status != 200) {
-                    return lane6Refused(challengeResponse)
-                }
-                val challenge = withContext(Dispatchers.Default) {
-                    Lane6SignupChallenge.parse(challengeResponse.body)
+                // The first call of the flow: if the service is down, say so plainly rather than
+                // reading a redirect or an HTML error page as a refusal about the address.
+                if (challengeResponse.status != 200) return Lane6SignupOutcome.Unreachable
+                val challenge = try {
+                    withContext(Dispatchers.Default) {
+                        Lane6SignupChallenge.parse(challengeResponse.body)
+                    }
+                } catch (_: Exception) {
+                    return Lane6SignupOutcome.Unreachable
                 }
                 val solution = withContext(Dispatchers.Default) {
                     solver.solve(challenge.nonce, challenge.difficulty)
@@ -176,7 +182,7 @@ private suspend fun lane6SignupStep(
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        return Lane6SignupOutcome.Failed
+        return Lane6SignupOutcome.Unreachable
     }
 }
 
@@ -234,6 +240,7 @@ internal fun Lane6SignupScreen(
     val failedText = stringResource(R.string.lane6_signup_failed)
     val powText = stringResource(R.string.lane6_signup_pow)
     val noSessionText = stringResource(R.string.lane6_signup_no_session)
+    val unreachableText = stringResource(R.string.lane6_signup_unreachable)
     val fallbackFor = mapOf(
         R.string.lane6_denied to stringResource(R.string.lane6_denied),
         R.string.lane6_missing to stringResource(R.string.lane6_missing),
@@ -269,6 +276,7 @@ internal fun Lane6SignupScreen(
                     else fallbackFor[lane6Error(outcome.status)] ?: failedText
                 attemptsRemaining = outcome.attemptsRemaining
             }
+            Lane6SignupOutcome.Unreachable -> error = unreachableText
             Lane6SignupOutcome.Failed -> error = failedText
         }
     }

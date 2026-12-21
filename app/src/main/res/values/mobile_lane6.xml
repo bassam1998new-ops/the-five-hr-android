@@ -375,4 +375,5 @@
     <string name="lane6_signin_new_here">New to The Five?</string>
     <string name="lane6_signin_create">Create a workspace</string>
     <string name="lane6_signin_error_generic">We couldn&apos;t sign you in right now. Please try again in a moment.</string>
+    <string name="lane6_signup_unreachable">We couldn&apos;t reach sign-up just now. Check your connection and try again.</string>
 </resources>
