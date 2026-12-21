@@ -15,9 +15,10 @@ concurrency:
   cancel-in-progress: false
 jobs:
   bundle:
-    # The Hetzner runner keeps a warm Gradle cache. A cold GitHub runner could not
-    # finish compile plus R8 inside 45 minutes and cancelled itself.
-    runs-on: [self-hosted, Linux, X64, hetzner-staging]
+    # ubuntu-latest with 90 minutes: a cold runner was cancelled at 45 before it
+    # finished compile plus R8. The Hetzner runner is attached to The-Five-Hr, not
+    # this repo, so it cannot serve this job until a runner is added here.
+    runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
