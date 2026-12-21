@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import space.thefive.hr.BuildConfig
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -300,6 +301,9 @@ internal fun <T : Any, R> Lane6LazyRows(
     // open the page but not read pay) must not also draw "nothing to show" under it, because the
     // two read as one message: that there is nothing there.
     emptyExplainedBy: (T) -> Boolean = { false },
+    // The parsed page itself, for a screen that needs more than the rows to draw them - an edit
+    // sheet needs every field the page holds, not only the one that was tapped.
+    onData: (T?) -> Unit = {},
     row: @Composable (R) -> Unit,
 ) {
     var data by remember(loadKey) { mutableStateOf<T?>(null) }
@@ -326,6 +330,7 @@ internal fun <T : Any, R> Lane6LazyRows(
         }
     }
     val loaded = data
+    LaunchedEffect(loaded) { onData(loaded) }
     LaunchedEffect(loaded, scrollToEnd) {
         if (loaded != null && scrollToEnd) {
             val count = rows(loaded).size
@@ -377,3 +382,31 @@ internal fun <T : Any, R> Lane6LazyRows(
         }
     }
 }
+
+/**
+ * Opens one of the web app's own pages in the browser - signup and password reset are the web's
+ * flows with the web's protections, so the phone hands the person to them rather than
+ * reimplementing them in Kotlin.
+ *
+ * The host is the environment this build is pointed at, not a constant: a staging build opens
+ * staging and a production build opens production. A hardcoded host would send someone to the
+ * wrong workspace, and their account would look as if it had vanished.
+ */
+internal fun lane6OpenWeb(context: android.content.Context, path: String) {
+    val url = BuildConfig.FIVEHR_API_BASE_URL.trimEnd('/') + path
+    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }
+}
+
+/**
+ * The sentence the server sent with a refusal. The web's write actions each carry their own
+ * wording for a refused write, and the phone shows it rather than inventing a second opinion;
+ * null when the body carries none, and the caller falls back to its own line.
+ */
+internal fun lane6ServerMessage(body: String): String? = try {
+    val json = JSONObject(body)
+    listOf("message", "error", "detail").firstNotNullOfOrNull { key ->
+        if (json.isNull(key)) null else json.optString(key).trim().ifBlank { null }
+    }?.take(300)
+} catch (_: Exception) { null }

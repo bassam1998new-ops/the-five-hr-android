@@ -2,6 +2,7 @@ package space.thefive.hr.mobile
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -105,5 +106,41 @@ class Lane6AccountAdminModelsTest {
         assertNull(area.rows[1].fieldKey)
         assertEquals("tax_id",
             Lane6AdminRow.parse(JSONObject("""{"id":"c3","title":"Tax ID","fieldKey":"tax_id"}""")).fieldKey)
+    }
+
+    @Test fun thePageDeclaresTheOpsAndTheSheetDrawsThem() {
+        val area = Lane6AdminArea.parse("""{"orgId":"$org","title":"Company","canWrite":true,""" +
+            """"form":{"name":"Villa","legalName":"Villa Ltd"},""" +
+            """"writes":[{"id":"company.update","label":"Edit company","target":"page","fields":[""" +
+            """{"name":"name","label":"Name","type":"text","required":true,"present":true,"max":500},""" +
+            """{"name":"legalName","label":"Legal name","type":"text","present":true,"max":500},""" +
+            """{"name":"currency","label":"Currency","type":"choice","options":["EGP","SAR"]}]}],""" +
+            """"rows":[{"id":"name","title":"Name","key":"name","value":"Villa",""" +
+            """"actions":["company.update"]}]}""", org)
+        val op = area.writes.single()
+        assertEquals("company.update", op.id)
+        assertEquals("Edit company", op.label)
+        assertEquals("page", op.target)
+        assertEquals(3, op.fields.size)
+        val name = op.fields.first { it.name == "name" }
+        assertTrue(name.required)
+        assertTrue(name.present)
+        assertEquals(500, name.max)
+        val currency = op.fields.first { it.name == "currency" }
+        assertTrue(currency.isChoice)
+        assertEquals(listOf("EGP", "SAR"), currency.options)
+        // The starting values come with the page, so a body can carry every present key.
+        assertEquals("Villa Ltd", area.form["legalName"])
+        assertEquals(listOf("company.update"), area.rows.single().actions)
+    }
+
+    @Test fun aRowTakesItsOpsAsIdsOrAsObjects() {
+        val rows = Lane6AdminArea.parse("""{"orgId":"$org","title":"Tasks","rows":[""" +
+            """{"id":"t1","title":"x","actions":["task.complete","task.reassign"]},""" +
+            """{"id":"t2","title":"y","actions":[{"id":"task.complete"}]},""" +
+            """{"id":"t3","title":"z"}]}""", org).rows
+        assertEquals(listOf("task.complete", "task.reassign"), rows[0].actions)
+        assertEquals(listOf("task.complete"), rows[1].actions)
+        assertTrue(rows[2].actions.isEmpty())
     }
 }

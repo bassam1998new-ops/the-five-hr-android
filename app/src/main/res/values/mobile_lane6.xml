@@ -281,4 +281,17 @@
     <string name="lane6_field_net_pay">Net paid</string>
     <string name="lane6_field_employer_cost">Employer cost</string>
     <string name="lane6_field_payslips">Payslips</string>
+
+    <!-- The web's own flows, opened in the browser -->
+    <string name="lane6_web_forgot">Reset your password</string>
+    <string name="lane6_web_create">Create an account</string>
+    <string name="lane6_web_reset_hint">Resetting a password finishes in your browser. Come back and sign in here.</string>
+    <string name="lane6_web_signup_hint">Creating an account finishes in your browser. Come back and sign in here.</string>
+
+    <!-- Admin editing -->
+    <string name="lane6_admin_edit_save">Save</string>
+    <string name="lane6_admin_edit_cancel">Cancel</string>
+    <string name="lane6_admin_edit_failed">Couldn\'t save. Try again.</string>
+    <string name="lane6_admin_edit_unchanged">Change the value to save it</string>
+    <string name="lane6_admin_edit_required">Fill the required fields</string>
 </resources>

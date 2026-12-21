@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import space.thefive.hr.BuildConfig
 import space.thefive.hr.R
+import space.thefive.hr.mobile.lane6OpenWeb
 import space.thefive.hr.ui.components.*
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -84,7 +85,6 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
     var showAttendanceRequests by remember { mutableStateOf(false) }
     var showCheckinHelp by remember { mutableStateOf(false) }
     var showAccountSettings by remember { mutableStateOf(false) }
-    var showRecovery by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
     var mfaNeeded by remember { mutableStateOf(false) }
     var mfaCode by remember { mutableStateOf("") }
@@ -517,7 +517,8 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(rememberMe, { rememberMe = it })
                     Text(stringResource(R.string.review_keep_signed_in), Modifier.weight(1f), style = FiveHrTheme.textStyles.small)
-                    TextButton(onClick = { showRecovery = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.review_forgot)) }
+                    // Reset is the web's flow with the web's own server-side rules; the phone hands over.
+                    TextButton(onClick = { lane6OpenWeb(context, "/login?forgot=1") }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.review_forgot)) }
                 }
                 FivePrimaryButton(stringResource(R.string.review_sign_in), {
                     val submittedEmail = email.trim()
@@ -542,11 +543,13 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
                 FiveSecondaryButton(stringResource(R.string.review_google), {}, enabled = false,
                     disabledReason = stringResource(R.string.review_not_connected))
             }
+            // Signing up is the web's flow too: an account made here would have no workspace.
+            Text(stringResource(R.string.lane6_web_signup_hint), style = FiveHrTheme.textStyles.small)
+            TextButton(onClick = { lane6OpenWeb(context, "/signup") }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.lane6_web_create))
+            }
         }
     }
-    }
-    if (showRecovery) FiveHrBottomSheet(stringResource(R.string.review_forgot), { showRecovery = false }) {
-        Text(stringResource(R.string.foundation_recovery_web))
     }
     if (confirmSignOut && session != null) FiveHrDangerConfirm(title = stringResource(R.string.settings_signout),
         question = stringResource(R.string.mobile_signout_question),
