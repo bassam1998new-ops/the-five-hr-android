@@ -472,7 +472,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
     // Signed out, the sign-in screen is laid out to the screen: it must end where the web's ends.
     val signedOut = home == null && !busy && session != null && !mfaNeeded
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()
-            .then(if (signedOut) Modifier else Modifier.verticalScroll(rememberScrollState())).padding(16.dp),
+            .then(if (signedOut) Modifier else Modifier.verticalScroll(rememberScrollState())).padding(if (signedOut) 0.dp else 16.dp),
         verticalArrangement = Arrangement.spacedBy(if (signedOut) 6.dp else 16.dp)) {
         // Signed in only: the sign-in screen carries the product's own wordmark instead of this bar.
         if (home != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -538,20 +538,20 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
             val onBrand = androidx.compose.ui.graphics.Color(0xFFF9FAFB)
             Column(Modifier.fillMaxSize().background(pageBg).verticalScroll(rememberScrollState())) {
                 // auth_entryBrandTop + auth_entryHero
-                Box(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                Box(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp)) {
                     Image(painterResource(R.drawable.login_wordmark), contentDescription = stringResource(R.string.app_name),
                         modifier = Modifier.align(Alignment.Center).height(24.dp))
-                    Surface(onClick = onLanguage, shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-                        color = androidx.compose.ui.graphics.Color.White,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, line),
-                        modifier = Modifier.align(if (arabic) Alignment.CenterStart else Alignment.CenterEnd)) {
+                    Box(Modifier.align(if (arabic) Alignment.CenterStart else Alignment.CenterEnd)
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                            .background(androidx.compose.ui.graphics.Color.White)
+                            .border(1.dp, line, androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                            .clickable { onLanguage() }) {
                         Text(if (arabic) "English" else stringResource(R.string.review_arabic),
                             Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
                             style = androidx.compose.ui.text.TextStyle(fontSize = 11.sp, lineHeight = 16.sp, fontFamily = family, color = ink))
                     }
                 }
-                val screenW = LocalConfiguration.current.screenWidthDp.dp
-                Box(Modifier.width(screenW).offset(x = (-16).dp).aspectRatio(1f)) {
+                Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
                     Image(painterResource(R.drawable.login_hero), contentDescription = null,
                         contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     Column(Modifier.align(if (arabic) Alignment.CenterStart else Alignment.CenterEnd).fillMaxWidth(0.51f).padding(horizontal = 3.dp)) {
