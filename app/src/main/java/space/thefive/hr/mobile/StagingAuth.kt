@@ -204,15 +204,13 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
             connection.connectTimeout = 12000
             connection.readTimeout = 15000
             connection.requestMethod = method
+            // Our defaults first, the caller's headers last, so a caller that asks for something
+            // specific gets it and our defaults only fill the gaps.
+            if (method != "GET") connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("Accept", "application/json")
             for ((name, value) in headers) connection.setRequestProperty(name, value)
             if (method != "GET") {
                 connection.doOutput = true
-                if (headers.keys.none { it.equals("Content-Type", true) }) {
-                    connection.setRequestProperty("Content-Type", "application/json")
-                }
-            }
-            connection.setRequestProperty("Accept", "application/json")
-            if (method != "GET") {
                 connection.outputStream.use { it.write((body ?: "{}").toByteArray(Charsets.UTF_8)) }
             }
             val status = connection.responseCode

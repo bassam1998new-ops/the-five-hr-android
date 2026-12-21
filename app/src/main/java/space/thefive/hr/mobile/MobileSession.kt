@@ -370,6 +370,9 @@ internal class MobileSession(
     suspend fun publicCall(path: String, method: String, body: String?,
         headers: Map<String, String>): MobileHttpResult {
         require(path.startsWith("/api/mobile/v1/") && !path.contains("..") && path.length <= 512) { "mobile_path" }
+        // The signup routes refuse a query string with a 400, so a "?" here is a bug worth
+        // catching on the phone rather than reading in a server response.
+        require(!path.contains("?")) { "mobile_query" }
         require(method == "GET" || method == "POST") { "mobile_method" }
         require(method == "GET" || body != null) { "mobile_body" }
         require(headers.size <= 8) { "mobile_headers" }
