@@ -541,7 +541,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
             val line = androidx.compose.ui.graphics.Color(0xFFD8DDEB)
             val onBrand = androidx.compose.ui.graphics.Color(0xFFF9FAFB)
             WebPortFrame(412f, pageBg) {
-            Column(Modifier.fillMaxWidth().background(pageBg)) {
+            Column(Modifier.fillMaxWidth().background(pageBg).verticalScroll(rememberScrollState())) {
                 // auth_entryBrandTop + auth_entryHero
                 Box(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp)) {
                     Image(painterResource(R.drawable.login_wordmark), contentDescription = stringResource(R.string.app_name),
@@ -556,15 +556,20 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
                             style = androidx.compose.ui.text.TextStyle(fontSize = 11.sp, lineHeight = 16.sp, fontFamily = family, color = ink))
                     }
                 }
-                Box(Modifier.fillMaxWidth().aspectRatio(412f / 422f)) {
+                // .auth_entryHero: aspect-ratio 1, width 100%, the image as a background at 100% 100%
+                Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
                     Image(painterResource(R.drawable.login_hero), contentDescription = null,
-                        contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
+                    // .auth_entryHeroCopy: width 51%, padding 0 3%, start 46% (RTL: end 46%), 48% down
                     Column(Modifier.align(if (arabic) Alignment.CenterStart else Alignment.CenterEnd).fillMaxWidth(0.51f).padding(horizontal = 3.dp)) {
                         Text(stringResource(R.string.lane6_signin_hero_title),
-                            style = androidx.compose.ui.text.TextStyle(fontSize = 20.sp, lineHeight = 24.sp, fontFamily = family, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = ink))
-                        Spacer(Modifier.height(6.dp))
+                            style = androidx.compose.ui.text.TextStyle(fontSize = 20.sp, lineHeight = 21.6.sp, fontFamily = family,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, letterSpacing = (-0.034).em,
+                                color = androidx.compose.ui.graphics.Color(0xFF111B60)))
+                        Spacer(Modifier.height(8.dp))
                         Text(stringResource(R.string.lane6_signin_hero_text),
-                            style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontFamily = family, color = ink))
+                            style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, lineHeight = 17.7.sp, fontFamily = family,
+                                color = androidx.compose.ui.graphics.Color(0xFF323C66)))
                     }
                 }
                 // auth_entryAuthMain: 32px top, clamp(16,5vw,32) sides
@@ -772,21 +777,18 @@ private fun SignInLink(text: String, onClick: () -> Unit) {
 @Composable
 private fun WebPortFrame(designWidthDp: Float, bg: androidx.compose.ui.graphics.Color, content: @Composable () -> Unit) {
     val d = androidx.compose.ui.platform.LocalDensity.current
-    val measured = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0f) }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(bg),
         contentAlignment = Alignment.TopCenter) {
         val availW = maxWidth.value
         val availH = maxHeight.value
         val widthFit = if (availW > 0f) availW / designWidthDp else 1f
-        val h = measured.value
-        // 8dp of slack, so a phone with a slightly taller cutout still lands inside.
-        val heightFit = if (h > 0f) (availH - 8f) / h else widthFit
-        val fit = minOf(widthFit, heightFit)
+        // Width only: the page fills the screen edge to edge, exactly as the web's page does.
+        // A shorter screen scrolls; it does not shrink into margins.
+        val fit = widthFit
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density * fit, d.fontScale)
         ) {
-            androidx.compose.foundation.layout.Box(Modifier.width(designWidthDp.dp)
-                .onSizeChanged { measured.value = it.height / (d.density * fit) }) { content() }
+            androidx.compose.foundation.layout.Box(Modifier.width(designWidthDp.dp)) { content() }
         }
     }
 }
