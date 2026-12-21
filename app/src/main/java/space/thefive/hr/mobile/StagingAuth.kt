@@ -190,6 +190,42 @@ internal class StagingMeTransport(private val config: MobileConfig) : MeTranspor
         body: String?, idempotencyKey: String?): MobileHttpResult =
         request(path, access, workplace, method = method, body = body ?: "{}", idempotencyKey = idempotencyKey)
 
+    /**
+     * A mobile route that answers before sign-in: no token and no workplace, only the headers the
+     * caller passes. Signup is the only caller, and the guard lives in MobileSession.publicCall.
+     */
+    override suspend fun publicCall(path: String, method: String, body: String?,
+        headers: Map<String, String>): MobileHttpResult = withContext(Dispatchers.IO) {
+        val connection = URL(config.api + path).openConnection() as HttpURLConnection
+        try {
+            connection.instanceFollowRedirects = false
+            // Every request names the build that made it, so errors group by build.
+            connection.setRequestProperty("X-App-Version", AppVersion.header)
+            connection.connectTimeout = 12000
+            connection.readTimeout = 15000
+            connection.requestMethod = method
+            for ((name, value) in headers) connection.setRequestProperty(name, value)
+            if (method != "GET") {
+                connection.doOutput = true
+                if (headers.keys.none { it.equals("Content-Type", true) }) {
+                    connection.setRequestProperty("Content-Type", "application/json")
+                }
+            }
+            connection.setRequestProperty("Accept", "application/json")
+            if (method != "GET") {
+                connection.outputStream.use { it.write((body ?: "{}").toByteArray(Charsets.UTF_8)) }
+            }
+            val status = connection.responseCode
+            val text = if (status == 200) connection.inputStream.bufferedReader().use { reader ->
+                readResponseBody(reader)
+            } else {
+                runCatching { connection.errorStream?.use { it.readBytes() } }
+                ""
+            }
+            MobileHttpResult(status, text)
+        } finally { connection.disconnect() }
+    }
+
     /** Any file the mobile API serves for a document: a PDF or an image, so no PDF-only assumption. */
     override suspend fun callBytes(access: String, workplace: String, path: String): MobileBytesResult =
         Telemetry.trace<MobileBytesResult>(path, "GET", { it.status }) {

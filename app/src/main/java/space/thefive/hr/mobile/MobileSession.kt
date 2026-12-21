@@ -140,6 +140,10 @@ internal interface MeTransport {
     /** A multipart POST to one mobile route: the route's own fields, then one file. */
     suspend fun upload(access: String, workplace: String, path: String, fields: Map<String, String>,
         filename: String, mime: String, bytes: ByteArray): MobileHttpResult = error("upload_unavailable")
+    /** One mobile route that must answer before anyone is signed in, so it carries no token
+     * and no workplace. Signup is the only caller. */
+    suspend fun publicCall(path: String, method: String, body: String?,
+        headers: Map<String, String>): MobileHttpResult = error("public_call_unavailable")
 }
 
 /** One mutex owns SDK refresh and persistent token rotation. A stale 401 can
@@ -354,6 +358,27 @@ internal class MobileSession(
         return read { token, org ->
             transport.call(token, checkNotNull(org), path, method, body, idempotencyKey)
         }
+    }
+
+    /**
+     * One mobile route that answers before anyone has signed in, so it carries no token and no
+     * workplace: signup is the only flow that needs it. The path guard is [call]'s, the verbs are
+     * GET (the challenge read that starts signup) and POST (the steps that follow), and the caller
+     * may not name the two headers the session owns, so this cannot be used to send someone
+     * else's identity or workplace.
+     */
+    suspend fun publicCall(path: String, method: String, body: String?,
+        headers: Map<String, String>): MobileHttpResult {
+        require(path.startsWith("/api/mobile/v1/") && !path.contains("..") && path.length <= 512) { "mobile_path" }
+        require(method == "GET" || method == "POST") { "mobile_method" }
+        require(method == "GET" || body != null) { "mobile_body" }
+        require(headers.size <= 8) { "mobile_headers" }
+        require(headers.keys.all { it.matches(Regex("[A-Za-z][A-Za-z0-9-]{0,40}")) }) { "mobile_headers" }
+        require(headers.values.all { it.length <= 2000 }) { "mobile_headers" }
+        require(headers.keys.none { it.equals("Authorization", true) || it.equals("X-Workplace-Id", true) }) {
+            "mobile_headers"
+        }
+        return transport.publicCall(path, method, body, headers)
     }
 
     /**
