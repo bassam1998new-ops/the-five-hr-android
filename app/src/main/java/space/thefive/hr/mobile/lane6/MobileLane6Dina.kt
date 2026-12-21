@@ -76,7 +76,6 @@ internal fun Lane6DinaHub(api: Lane6Api, onBack: () -> Unit, onSessionRejected: 
             if (!summary.canManage) {
                 FiveHrMessage(stringResource(R.string.lane6_dina_read_only))
             }
-            Lane6Caption(stringResource(R.string.lane6_dina_hint))
         }
     }
 }

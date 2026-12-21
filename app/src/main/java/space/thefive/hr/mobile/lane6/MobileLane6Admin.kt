@@ -33,7 +33,6 @@ import space.thefive.hr.ui.theme.FiveHrTheme
 internal fun Lane6AdminHub(api: Lane6Api, onBack: () -> Unit, onOpen: (Lane6AdminAreaKey) -> Unit) {
     BackHandler { onBack() }
     Lane6Page(stringResource(R.string.lane6_admin_title), onBack) {
-        FiveHrMessage(stringResource(R.string.lane6_admin_note))
         val groups = listOf(
             stringResource(R.string.lane6_admin_group_company) to listOf(
                 Lane6AdminAreaKey.Company, Lane6AdminAreaKey.Billing, Lane6AdminAreaKey.Hiring,
@@ -55,7 +54,6 @@ internal fun Lane6AdminHub(api: Lane6Api, onBack: () -> Unit, onOpen: (Lane6Admi
                 }
             }
         }
-        Lane6Caption(stringResource(R.string.lane6_admin_hint))
     }
 }
 

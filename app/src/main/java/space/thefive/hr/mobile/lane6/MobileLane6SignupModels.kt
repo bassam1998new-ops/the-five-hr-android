@@ -87,10 +87,10 @@ internal fun interface Lane6SignupChallengeSolver {
 /**
  * The default solver: find a counter whose hash carries the required number of leading zero bits.
  *
- * UNCONFIRMED, and deliberately in one place: the exact string that goes into the hash (nonce and
- * counter joined how, in which base) and what the start body's challenge field carries are the
- * route's to state. Until lane 7 states them, this hashes nonce + decimal counter with SHA-256 and
- * returns the counter in decimal. Every one of those three choices is a single line below.
+ * The route's own rule: the hash input is exactly nonce + ":" + solution as UTF-8, SHA-256, and
+ * the solution is any string of 1 to 256 characters - decimal counting from "0" is the obvious
+ * choice. A pass is 18 or more leading zero bits across the 32-byte digest, which is about one
+ * counter in 262144.
  */
 internal object Lane6Sha256ChallengeSolver : Lane6SignupChallengeSolver {
     override fun solve(nonce: String, difficulty: Int): String {
@@ -98,7 +98,7 @@ internal object Lane6Sha256ChallengeSolver : Lane6SignupChallengeSolver {
         val digest = MessageDigest.getInstance("SHA-256")
         var counter = 0L
         while (counter < 50_000_000L) {
-            val hash = digest.digest((nonce + counter.toString()).toByteArray(Charsets.UTF_8))
+            val hash = digest.digest((nonce + ":" + counter.toString()).toByteArray(Charsets.UTF_8))
             if (lane6LeadingZeroBits(hash) >= difficulty) return counter.toString()
             counter++
         }

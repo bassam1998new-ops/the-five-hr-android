@@ -93,10 +93,14 @@ internal fun Lane6SignupScreen(
     )
 
     // One place for every refusal: the route's sentence if it sent one, ours if it did not.
+    val powText = stringResource(R.string.lane6_signup_pow)
     fun refusal(status: Int, body: String) {
         val parsed = Lane6SignupRefusal.parse(body)
-        error = parsed?.message?.takeIf { it.isNotBlank() }
-            ?: fallbackFor[lane6Error(status)] ?: failedText
+        val own = when (parsed?.code) {
+            "pow_required", "pow_invalid" -> powText
+            else -> fallbackFor[lane6Error(status)] ?: failedText
+        }
+        error = parsed?.message?.takeIf { it.isNotBlank() } ?: own
         attemptsRemaining = parsed?.attemptsRemaining
     }
 
@@ -118,9 +122,12 @@ internal fun Lane6SignupScreen(
                             solver.solve(challenge.nonce, challenge.difficulty)
                         }
                         checking = false
+                        // The nonce goes back exactly as it was issued, beside the solution.
                         val body = JSONObject()
                             .put("email", email.trim())
-                            .put("challenge", counter)
+                            .put("challenge", JSONObject()
+                                .put("nonce", challenge.nonce)
+                                .put("solution", counter))
                             .toString()
                         val response = gateway.post("/api/mobile/v1/signup/start", body, null)
                         when (response.status) {
