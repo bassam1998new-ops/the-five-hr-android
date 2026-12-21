@@ -18,12 +18,21 @@ class Lane6SignupModelsTest {
         assertEquals(24, lane6LeadingZeroBits(byteArrayOf(0x00, 0x00, 0x00)))
     }
 
+    /**
+     * The solver is checked by hashing here, independently: the string the route's rule names
+     * (nonce + ":" + solution), SHA-256, and the leading zero bits counted with BigInteger's own
+     * bit length rather than the solver's counting function. A solver that agrees with itself
+     * proves nothing.
+     */
     @Test fun theSolverReturnsACounterThatActuallySatisfiesTheChallenge() {
         val nonce = "abc123"
-        val counter = Lane6Sha256ChallengeSolver.solve(nonce, 10)
-        val hash = MessageDigest.getInstance("SHA-256")
-            .digest((nonce + counter).toByteArray(Charsets.UTF_8))
-        assertTrue(lane6LeadingZeroBits(hash) >= 10)
+        val difficulty = 10
+        val counter = Lane6Sha256ChallengeSolver.solve(nonce, difficulty)
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest((nonce + ":" + counter).toByteArray(Charsets.UTF_8))
+        val bits = digest.size * 8 - java.math.BigInteger(1, digest).bitLength()
+        assertTrue("counter=$counter gives $bits leading zero bits, wanted $difficulty",
+            bits >= difficulty)
     }
 
     @Test fun readsAnAttemptAndASession() {
