@@ -1,6 +1,10 @@
 package space.thefive.hr.mobile
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -511,20 +515,20 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
                 })
             }
         } else if (home == null) {
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 // The web's sign-in page, in its own order and its own words.
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.fillMaxWidth()) {
                     Image(painterResource(R.drawable.login_wordmark), contentDescription = stringResource(R.string.app_name),
-                        modifier = Modifier.height(26.dp))
-                    Spacer(Modifier.weight(1f))
+                        modifier = Modifier.align(Alignment.Center).height(24.dp))
                     Surface(onClick = onLanguage, shape = FiveHrTheme.shapes.control,
-                        color = FiveHrTheme.colors.surface, border = androidx.compose.foundation.BorderStroke(1.dp, FiveHrTheme.colors.lineStrong)) {
+                        color = FiveHrTheme.colors.surface, border = androidx.compose.foundation.BorderStroke(1.dp, FiveHrTheme.colors.lineStrong),
+                        modifier = Modifier.align(if (arabic) Alignment.CenterStart else Alignment.CenterEnd)) {
                         Text(if (arabic) "English" else stringResource(R.string.review_arabic),
-                            Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = FiveHrTheme.textStyles.small)
+                            Modifier.padding(horizontal = 10.dp, vertical = 3.dp), style = FiveHrTheme.textStyles.small)
                     }
                 }
                 val screenW = LocalConfiguration.current.screenWidthDp.dp
-                Box(Modifier.width(screenW).offset(x = (-16).dp).weight(1f)) {
+                Box(Modifier.width(screenW).offset(x = (-16).dp).aspectRatio(1f)) {
                     Image(painterResource(R.drawable.login_hero), contentDescription = null,
                         contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     Column(Modifier.align(if (arabic) Alignment.CenterStart else Alignment.CenterEnd).fillMaxWidth(0.52f).padding(start = 12.dp, end = 20.dp)) {
@@ -536,25 +540,22 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
                 Text(stringResource(R.string.lane6_signin_welcome), style = FiveHrTheme.textStyles.itemTitle)
                 Text(stringResource(R.string.lane6_signin_sub), style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
                 if (message != 0) Text(stringResource(message), color = FiveHrTheme.colors.failed)
-                FiveField(stringResource(R.string.lane6_field_email), email, { email = it; emailTouched = true },
+                SignInField(stringResource(R.string.lane6_field_email), email, { email = it; emailTouched = true },
+                    placeholder = stringResource(R.string.lane6_signin_email_ph), glyph = "mail",
                     error = if (emailTouched && !android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) stringResource(R.string.mobile_email_invalid) else null,
-                    placeholder = stringResource(R.string.lane6_signin_email_ph),
-                    fieldHeight = 40.dp,
-                    leadingContent = { FiveGlyph("mail", Modifier.size(18.dp), FiveHrTheme.colors.textQuiet) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next))
-                FiveField(stringResource(R.string.review_password), password, { password = it; passwordTouched = true },
+                    keyboardType = KeyboardType.Email)
+                SignInField(stringResource(R.string.review_password), password, { password = it; passwordTouched = true },
+                    placeholder = stringResource(R.string.lane6_signin_password_ph), glyph = "lock",
                     error = if (passwordTouched && password.isEmpty()) stringResource(R.string.mobile_password_required) else null,
-                    placeholder = stringResource(R.string.lane6_signin_password_ph),
-                    fieldHeight = 40.dp,
-                    leadingContent = { FiveGlyph("lock", Modifier.size(18.dp), FiveHrTheme.colors.textQuiet) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardType = KeyboardType.Password, imeAction = ImeAction.Done,
                     visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingContent = { FiveHrIconButton(if (show) "eye-off" else "eye",
+                    trailing = { FiveHrIconButton(if (show) "eye-off" else "eye",
                         stringResource(if (show) R.string.review_hide_password else R.string.review_show_password)) { show = !show } })
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(rememberMe, { rememberMe = it }, modifier = Modifier.size(20.dp))
+                Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(rememberMe, { rememberMe = it }, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.lane6_signin_remember), Modifier.weight(1f), style = FiveHrTheme.textStyles.small)
-                    TextButton(onClick = { lane6OpenWeb(context, "/login?forgot=1") }, modifier = Modifier.heightIn(min = 32.dp)) { Text(stringResource(R.string.review_forgot)) }
+                    SignInLink(stringResource(R.string.review_forgot)) { lane6OpenWeb(context, "/login?forgot=1") }
                 }
                 FivePrimaryButton(stringResource(R.string.review_sign_in), {
                     val submittedEmail = email.trim()
@@ -576,15 +577,17 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
                 })
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                     Text(stringResource(R.string.lane6_signin_new), style = FiveHrTheme.textStyles.small)
-                    TextButton(onClick = { lane6OpenWeb(context, "/signup") }, modifier = Modifier.heightIn(min = 30.dp)) { Text(stringResource(R.string.lane6_signin_create)) }
+                    SignInLink(stringResource(R.string.lane6_signin_create)) { lane6OpenWeb(context, "/signup") }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    TextButton(onClick = { lane6OpenWeb(context, "/terms") }, modifier = Modifier.heightIn(min = 32.dp)) { Text(stringResource(R.string.lane6_signin_terms)) }
-                    TextButton(onClick = { lane6OpenWeb(context, "/privacy") }, modifier = Modifier.heightIn(min = 32.dp)) { Text(stringResource(R.string.lane6_signin_privacy)) }
-                    TextButton(onClick = {
+                    SignInLink(stringResource(R.string.lane6_signin_terms)) { lane6OpenWeb(context, "/terms") }
+                    Spacer(Modifier.width(16.dp))
+                    SignInLink(stringResource(R.string.lane6_signin_privacy)) { lane6OpenWeb(context, "/privacy") }
+                    Spacer(Modifier.width(16.dp))
+                    SignInLink(stringResource(R.string.lane6_signin_support)) {
                         runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO,
                             android.net.Uri.parse("mailto:hello@thefive.space"))) }
-                    }, modifier = Modifier.heightIn(min = 32.dp)) { Text(stringResource(R.string.lane6_signin_support)) }
+                    }
                 }
             }
         }
@@ -626,4 +629,40 @@ private fun MobileUpdateRequired(updateUrl: String) {
                 android.net.Uri.parse(updateUrl))) }
         })
     }
+}
+
+/** The web's own field: 44dp tall, icon inside, placeholder until it has a value. */
+@Composable
+private fun SignInField(label: String, value: String, onValueChange: (String) -> Unit, placeholder: String,
+                        glyph: String, error: String? = null, keyboardType: KeyboardType = KeyboardType.Text,
+                        imeAction: ImeAction = ImeAction.Next,
+                        visualTransformation: VisualTransformation = VisualTransformation.None,
+                        trailing: (@Composable () -> Unit)? = null) {
+    val c = FiveHrTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, style = FiveHrTheme.textStyles.smallBold, color = c.text)
+        Row(Modifier.fillMaxWidth().height(44.dp).clip(FiveHrTheme.shapes.control)
+                .border(1.dp, if (error != null) c.failed else c.lineStrong, FiveHrTheme.shapes.control)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            FiveGlyph(glyph, Modifier.size(18.dp), c.textQuiet)
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.weight(1f)) {
+                if (value.isEmpty()) Text(placeholder, style = FiveHrTheme.textStyles.body, color = c.textQuiet)
+                BasicTextField(value = value, onValueChange = onValueChange, singleLine = true,
+                    textStyle = FiveHrTheme.textStyles.body.copy(color = c.text),
+                    cursorBrush = SolidColor(c.brand), visualTransformation = visualTransformation,
+                    keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+                    modifier = Modifier.fillMaxWidth())
+            }
+            trailing?.invoke()
+        }
+    }
+}
+
+/** The web's links are text, not buttons: no 48dp touch floor to stretch the page. */
+@Composable
+private fun SignInLink(text: String, onClick: () -> Unit) {
+    Text(text, style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.brand,
+        modifier = Modifier.clickable(onClick = onClick).padding(vertical = 3.dp))
 }
