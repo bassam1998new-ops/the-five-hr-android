@@ -24,6 +24,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -515,79 +518,132 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
                 })
             }
         } else if (home == null) {
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                // The web's sign-in page, in its own order and its own words.
-                Box(Modifier.fillMaxWidth()) {
+            // A port of the web's auth_entrySignin component: its own numbers, its own colours.
+            val gs = androidx.compose.ui.text.font.FontFamily(
+                androidx.compose.ui.text.font.Font(R.font.gs_regular, androidx.compose.ui.text.font.FontWeight.Normal),
+                androidx.compose.ui.text.font.Font(R.font.gs_medium, androidx.compose.ui.text.font.FontWeight.Medium),
+                androidx.compose.ui.text.font.Font(R.font.gs_semibold, androidx.compose.ui.text.font.FontWeight.SemiBold),
+                androidx.compose.ui.text.font.Font(R.font.gs_bold, androidx.compose.ui.text.font.FontWeight.Bold))
+            val cairo = androidx.compose.ui.text.font.FontFamily(
+                androidx.compose.ui.text.font.Font(R.font.cairo, androidx.compose.ui.text.font.FontWeight.Normal),
+                androidx.compose.ui.text.font.Font(R.font.cairo, androidx.compose.ui.text.font.FontWeight.Medium),
+                androidx.compose.ui.text.font.Font(R.font.cairo, androidx.compose.ui.text.font.FontWeight.SemiBold),
+                androidx.compose.ui.text.font.Font(R.font.cairo, androidx.compose.ui.text.font.FontWeight.Bold))
+            val family = if (arabic) cairo else gs
+            val pageBg = androidx.compose.ui.graphics.Color(0xFFF2F4FB)
+            val ink = androidx.compose.ui.graphics.Color(0xFF171C35)
+            val muted = androidx.compose.ui.graphics.Color(0xFF4B5368)
+            val brand = androidx.compose.ui.graphics.Color(0xFF0011A8)
+            val line = androidx.compose.ui.graphics.Color(0xFFD8DDEB)
+            val onBrand = androidx.compose.ui.graphics.Color(0xFFF9FAFB)
+            Column(Modifier.fillMaxSize().background(pageBg).verticalScroll(rememberScrollState())) {
+                // auth_entryBrandTop + auth_entryHero
+                Box(Modifier.fillMaxWidth().padding(top = 12.dp)) {
                     Image(painterResource(R.drawable.login_wordmark), contentDescription = stringResource(R.string.app_name),
                         modifier = Modifier.align(Alignment.Center).height(24.dp))
-                    Surface(onClick = onLanguage, shape = FiveHrTheme.shapes.control,
-                        color = FiveHrTheme.colors.surface, border = androidx.compose.foundation.BorderStroke(1.dp, FiveHrTheme.colors.lineStrong),
+                    Surface(onClick = onLanguage, shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                        color = androidx.compose.ui.graphics.Color.White,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, line),
                         modifier = Modifier.align(if (arabic) Alignment.CenterStart else Alignment.CenterEnd)) {
                         Text(if (arabic) "English" else stringResource(R.string.review_arabic),
-                            Modifier.padding(horizontal = 10.dp, vertical = 3.dp), style = FiveHrTheme.textStyles.small)
+                            Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                            style = androidx.compose.ui.text.TextStyle(fontSize = 11.sp, lineHeight = 16.sp, fontFamily = family, color = ink))
                     }
                 }
                 val screenW = LocalConfiguration.current.screenWidthDp.dp
                 Box(Modifier.width(screenW).offset(x = (-16).dp).aspectRatio(1f)) {
                     Image(painterResource(R.drawable.login_hero), contentDescription = null,
                         contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    Column(Modifier.align(if (arabic) Alignment.CenterStart else Alignment.CenterEnd).fillMaxWidth(0.52f).padding(start = 12.dp, end = 20.dp)) {
-                        Text(stringResource(R.string.lane6_signin_hero_title), style = FiveHrTheme.textStyles.itemTitle)
+                    Column(Modifier.align(if (arabic) Alignment.CenterStart else Alignment.CenterEnd).fillMaxWidth(0.51f).padding(horizontal = 3.dp)) {
+                        Text(stringResource(R.string.lane6_signin_hero_title),
+                            style = androidx.compose.ui.text.TextStyle(fontSize = 20.sp, lineHeight = 24.sp, fontFamily = family, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = ink))
                         Spacer(Modifier.height(6.dp))
-                        Text(stringResource(R.string.lane6_signin_hero_text), style = FiveHrTheme.textStyles.small)
+                        Text(stringResource(R.string.lane6_signin_hero_text),
+                            style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontFamily = family, color = ink))
                     }
                 }
-                Text(stringResource(R.string.lane6_signin_welcome), style = FiveHrTheme.textStyles.itemTitle)
-                Text(stringResource(R.string.lane6_signin_sub), style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
-                if (message != 0) Text(stringResource(message), color = FiveHrTheme.colors.failed)
-                SignInField(stringResource(R.string.lane6_field_email), email, { email = it; emailTouched = true },
-                    placeholder = stringResource(R.string.lane6_signin_email_ph), glyph = "mail",
-                    error = if (emailTouched && !android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) stringResource(R.string.mobile_email_invalid) else null,
-                    keyboardType = KeyboardType.Email)
-                SignInField(stringResource(R.string.review_password), password, { password = it; passwordTouched = true },
-                    placeholder = stringResource(R.string.lane6_signin_password_ph), glyph = "lock",
-                    error = if (passwordTouched && password.isEmpty()) stringResource(R.string.mobile_password_required) else null,
-                    keyboardType = KeyboardType.Password, imeAction = ImeAction.Done,
-                    visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailing = { FiveHrIconButton(if (show) "eye-off" else "eye",
-                        stringResource(if (show) R.string.review_hide_password else R.string.review_show_password)) { show = !show } })
-                Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(rememberMe, { rememberMe = it }, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.lane6_signin_remember), Modifier.weight(1f), style = FiveHrTheme.textStyles.small)
-                    SignInLink(stringResource(R.string.review_forgot)) { lane6OpenWeb(context, "/login?forgot=1") }
-                }
-                FivePrimaryButton(stringResource(R.string.review_sign_in), {
-                    val submittedEmail = email.trim()
-                    val submittedPassword = password
-                    password = ""; passwordTouched = false; show = false; busy = true; message = 0
-                    scope.launch {
-                        try {
-                            withContext(Dispatchers.IO) { session.signIn(submittedEmail, submittedPassword, rememberMe) }
-                            load(session)
-                        } catch (e: CancellationException) { throw e }
-                        catch (_: MfaRequired) { mfaNeeded = true; mfaCode = ""; message = 0 }
-                        catch (failed: Exception) {
-                            Telemetry.error(failed, TelemetryNames.AUTH_FAILED, "entry",
-                                mapOf("stage" to "sign_in"))
-                            withContext(Dispatchers.IO) { session.signOut() }
-                            message = R.string.mobile_signin_error
-                        } finally { busy = false }
+                // auth_entryAuthMain: 32px top, clamp(16,5vw,32) sides
+                Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 32.dp, bottom = 8.dp)) {
+                    Text(stringResource(R.string.lane6_signin_welcome),
+                        style = androidx.compose.ui.text.TextStyle(fontSize = 32.sp, lineHeight = 46.sp, fontFamily = family, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                            letterSpacing = (-0.022).em, color = ink))
+                    Text(stringResource(R.string.lane6_signin_sub),
+                        Modifier.padding(top = 2.dp),
+                        style = androidx.compose.ui.text.TextStyle(fontSize = 17.sp, lineHeight = 24.sp, fontFamily = family, color = muted))
+                    Spacer(Modifier.height(20.dp))
+                    if (message != 0) Text(stringResource(message), color = FiveHrTheme.colors.failed)
+                    PortField(stringResource(R.string.lane6_field_email), email, { email = it; emailTouched = true },
+                        stringResource(R.string.lane6_signin_email_ph), "mail", family,
+                        error = if (emailTouched && !android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) stringResource(R.string.mobile_email_invalid) else null,
+                        keyboardType = KeyboardType.Email)
+                    Spacer(Modifier.height(15.dp))
+                    PortField(stringResource(R.string.review_password), password, { password = it; passwordTouched = true },
+                        stringResource(R.string.lane6_signin_password_ph), "lock", family,
+                        error = if (passwordTouched && password.isEmpty()) stringResource(R.string.mobile_password_required) else null,
+                        keyboardType = KeyboardType.Password, imeAction = ImeAction.Done,
+                        visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailing = { FiveHrIconButton(if (show) "eye-off" else "eye",
+                            stringResource(if (show) R.string.review_hide_password else R.string.review_show_password)) { show = !show } })
+                    Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(16.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
+                                .background(if (rememberMe) brand else androidx.compose.ui.graphics.Color.White)
+                                .border(1.dp, if (rememberMe) brand else line, androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
+                                .clickable { rememberMe = !rememberMe },
+                            contentAlignment = Alignment.Center) {
+                            if (rememberMe) FiveGlyph("check", Modifier.size(10.dp), onBrand)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Text(stringResource(R.string.lane6_signin_remember),
+                            style = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontFamily = family, color = ink))
+                        Spacer(Modifier.weight(1f))
+                        Text(stringResource(R.string.review_forgot),
+                            Modifier.clickable { lane6OpenWeb(context, "/login?forgot=1") },
+                            style = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontFamily = family, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = brand))
                     }
-                })
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    Text(stringResource(R.string.lane6_signin_new), style = FiveHrTheme.textStyles.small)
-                    SignInLink(stringResource(R.string.lane6_signin_create)) { lane6OpenWeb(context, "/signup") }
+                    Spacer(Modifier.height(20.dp))
+                    Box(Modifier.fillMaxWidth().height(34.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                            .background(brand).clickable {
+                                val submittedEmail = email.trim()
+                                val submittedPassword = password
+                                password = ""; passwordTouched = false; show = false; busy = true; message = 0
+                                scope.launch {
+                                    try {
+                                        withContext(Dispatchers.IO) { session.signIn(submittedEmail, submittedPassword, rememberMe) }
+                                        load(session)
+                                    } catch (e: CancellationException) { throw e }
+                                    catch (_: MfaRequired) { mfaNeeded = true; mfaCode = ""; message = 0 }
+                                    catch (failed: Exception) {
+                                        Telemetry.error(failed, TelemetryNames.AUTH_FAILED, "entry", mapOf("stage" to "sign_in"))
+                                        withContext(Dispatchers.IO) { session.signOut() }
+                                        message = R.string.mobile_signin_error
+                                    } finally { busy = false }
+                                }
+                            },
+                        contentAlignment = Alignment.Center) {
+                        Text(stringResource(R.string.review_sign_in),
+                            style = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontFamily = family, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = onBrand))
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.lane6_signin_new),
+                            style = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontFamily = family, color = muted))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.lane6_signin_create),
+                            Modifier.clickable { lane6OpenWeb(context, "/signup") },
+                            style = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontFamily = family, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = brand))
+                    }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    SignInLink(stringResource(R.string.lane6_signin_terms)) { lane6OpenWeb(context, "/terms") }
-                    Spacer(Modifier.width(16.dp))
-                    SignInLink(stringResource(R.string.lane6_signin_privacy)) { lane6OpenWeb(context, "/privacy") }
-                    Spacer(Modifier.width(16.dp))
-                    SignInLink(stringResource(R.string.lane6_signin_support)) {
+                // auth_entryFoot
+                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
+                    horizontalArrangement = Arrangement.Center) {
+                    Text(stringResource(R.string.lane6_signin_terms), Modifier.clickable { lane6OpenWeb(context, "/terms") }.padding(horizontal = 4.dp, vertical = 12.dp),
+                        style = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontFamily = family, color = muted))
+                    Text(stringResource(R.string.lane6_signin_privacy), Modifier.clickable { lane6OpenWeb(context, "/privacy") }.padding(horizontal = 4.dp, vertical = 12.dp),
+                        style = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontFamily = family, color = muted))
+                    Text(stringResource(R.string.lane6_signin_support), Modifier.clickable {
                         runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO,
                             android.net.Uri.parse("mailto:hello@thefive.space"))) }
-                    }
+                    }.padding(horizontal = 4.dp, vertical = 12.dp),
+                        style = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontFamily = family, color = muted))
                 }
             }
         }
@@ -628,6 +684,40 @@ private fun MobileUpdateRequired(updateUrl: String) {
             runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
                 android.net.Uri.parse(updateUrl))) }
         })
+    }
+}
+
+/** auth_entryField + auth_entryControl + auth_entryInput, in the web's own numbers. */
+@Composable
+private fun PortField(label: String, value: String, onValueChange: (String) -> Unit, placeholder: String,
+                      glyph: String, family: androidx.compose.ui.text.font.FontFamily, error: String? = null, keyboardType: KeyboardType = KeyboardType.Text,
+                      imeAction: ImeAction = ImeAction.Next,
+                      visualTransformation: VisualTransformation = VisualTransformation.None,
+                      trailing: (@Composable () -> Unit)? = null) {
+    val ink = androidx.compose.ui.graphics.Color(0xFF171C35)
+    val muted = androidx.compose.ui.graphics.Color(0xFF4B5368)
+    val line = androidx.compose.ui.graphics.Color(if (error != null) 0xFFAA312C else 0xFFD8DDEB)
+    val icon = androidx.compose.ui.graphics.Color(0xFF4E5157)
+    Column {
+        Text(label, style = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontFamily = family, color = muted))
+        Spacer(Modifier.height(7.dp))
+        Box(Modifier.fillMaxWidth().height(36.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                .background(androidx.compose.ui.graphics.Color.White)
+                .border(1.dp, line, androidx.compose.foundation.shape.RoundedCornerShape(8.dp))) {
+            FiveGlyph(glyph, Modifier.align(Alignment.CenterStart).padding(start = 10.dp).size(16.dp), icon)
+            Box(Modifier.fillMaxSize().padding(start = 32.dp, end = if (trailing != null) 40.dp else 12.dp), contentAlignment = Alignment.CenterStart) {
+                if (value.isEmpty()) Text(placeholder, style = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, lineHeight = 20.sp, fontFamily = family, color = muted))
+                BasicTextField(value = value, onValueChange = onValueChange, singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, lineHeight = 20.sp, fontFamily = family, color = ink),
+                    cursorBrush = SolidColor(androidx.compose.ui.graphics.Color(0xFF0011A8)),
+                    visualTransformation = visualTransformation,
+                    keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+                    modifier = Modifier.fillMaxWidth())
+            }
+            if (trailing != null) Box(Modifier.align(Alignment.CenterEnd).size(36.dp), contentAlignment = Alignment.Center) { trailing() }
+        }
+        if (error != null) Text(error, Modifier.padding(top = 4.dp),
+            style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, lineHeight = 18.sp, color = androidx.compose.ui.graphics.Color(0xFFAA312C)))
     }
 }
 
