@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import space.thefive.hr.BuildConfig
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -376,4 +377,20 @@ internal fun <T : Any, R> Lane6LazyRows(
         Column(Modifier.fillMaxWidth().imePadding()) { bottomBar() }
         }
     }
+}
+
+/**
+ * Opens one of the web app's own pages in the browser - signup and password reset are the web's
+ * flows with the web's protections, so the phone hands the person to them rather than
+ * reimplementing them in Kotlin.
+ *
+ * The host is the environment this build is pointed at, not a constant: a staging build opens
+ * staging and a production build opens production. A hardcoded host would send someone to the
+ * wrong workspace, and their account would look as if it had vanished.
+ */
+internal fun lane6OpenWeb(context: android.content.Context, path: String) {
+    val url = BuildConfig.FIVEHR_API_BASE_URL.trimEnd('/') + path
+    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }
 }

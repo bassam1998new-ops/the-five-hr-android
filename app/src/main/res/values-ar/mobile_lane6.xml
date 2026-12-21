@@ -304,4 +304,9 @@
     <string name="lane6_field_net_pay">صافي المدفوع</string>
     <string name="lane6_field_employer_cost">تكلفة صاحب العمل</string>
     <string name="lane6_field_payslips">قسائم الرواتب</string>
+
+    <string name="lane6_web_forgot">إعادة تعيين كلمة المرور</string>
+    <string name="lane6_web_create">إنشاء حساب</string>
+    <string name="lane6_web_reset_hint">تكتمل إعادة تعيين كلمة المرور في المتصفح. ثم عُد وسجّل الدخول من هنا.</string>
+    <string name="lane6_web_signup_hint">يكتمل إنشاء الحساب في المتصفح. ثم عُد وسجّل الدخول من هنا.</string>
 </resources>

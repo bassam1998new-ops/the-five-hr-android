@@ -10,6 +10,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import space.thefive.hr.mobile.lane6.lane6OpenWeb
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -47,6 +49,7 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
     var sheet by rememberSaveable { mutableStateOf("") }
     var employeeRole by rememberSaveable { mutableStateOf(false) }
     val toast=remember { SnackbarHostState() }
+    val context=LocalContext.current
     val unavailable=stringResource(R.string.review_not_connected)
     val validEmail=email.endsWith("@example.test") && email.substringBefore("@").isNotBlank()
     fun exit(){ entered=false; email=""; password=""; attempted=false; showPassword=false; keepSignedIn=false; route="home";sheet="";employeeRole=false;homeState=PreviewState.Ready;noticeReadMask=0;noticeTarget=null;noticeReturn=false }
@@ -77,13 +80,18 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                     Checkbox(keepSignedIn,{keepSignedIn=it})
                     Text(stringResource(R.string.review_keep_signed_in),Modifier.weight(1f),style=FiveHrTheme.textStyles.small)
-                    TextButton(onClick={sheet="forgot"},modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.review_forgot))}
+                    // Reset is the web's flow with the web's server-side rules; the phone hands over.
+                    TextButton(onClick={lane6OpenWeb(context,"/login?forgot=1")},modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.review_forgot))}
                 }
                 FivePrimaryButton(stringResource(R.string.review_sign_in),onClick={
                     attempted=true
                     if(validEmail&&password.isNotBlank()){password="";email="";entered=true}
                 })
                 FiveSecondaryButton(stringResource(R.string.review_google),{},enabled=false,disabledReason=unavailable)
+            }
+            Text(stringResource(R.string.lane6_web_signup_hint),style=FiveHrTheme.textStyles.small)
+            TextButton(onClick={lane6OpenWeb(context,"/signup")},modifier=Modifier.heightIn(min=48.dp)){
+                Text(stringResource(R.string.lane6_web_create))
             }
         }
     } else {
@@ -206,7 +214,6 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
     if(sheet.isNotBlank()){
         val current=sheet
         val title=stringResource(when(current){
-            "forgot"->R.string.review_forgot
             "more"->R.string.review_more;"search"->R.string.review_search
             else->R.string.review_notifications
         })
@@ -218,12 +225,6 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
                     FiveHrGroupRow(stringResource(R.string.review_leave),onClick={sheet="";route="leave"})
                     FiveHrGroupRow(stringResource(R.string.review_dina),onClick={sheet="";route="dina"})
                     FiveHrGroupRow(stringResource(R.string.review_settings),onClick={sheet="";route="settings"})
-                }
-                "forgot"->{
-                    var recoveryEmail by remember {mutableStateOf("")}
-                    FiveField(stringResource(R.string.preview_email),recoveryEmail,{recoveryEmail=it},
-                        keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email))
-                    FivePrimaryButton(stringResource(R.string.review_reset_link),{},enabled=false,disabledReason=unavailable)
                 }
                 "search"->{
                     var search by remember {mutableStateOf("")}
