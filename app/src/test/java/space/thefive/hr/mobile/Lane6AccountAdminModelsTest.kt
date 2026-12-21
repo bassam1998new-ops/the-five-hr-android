@@ -1,5 +1,6 @@
 package space.thefive.hr.mobile
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -98,7 +99,7 @@ class Lane6AccountAdminModelsTest {
             """{"id":"t2","title":"Send the contract","subtitle":"Bassam"}]}""", org)
         assertEquals("Needs the new shift pattern first.", area.rows[0].detail)
         assertNull(area.rows[1].detail)
-        assertNull(Lane6AdminRow.parse(org.json.JSONObject("""{"id":"t3","title":"x","detail":"   "}""")).detail)
+        assertNull(Lane6AdminRow.parse(JSONObject("""{"id":"t3","title":"x","detail":"   "}""")).detail)
     }
 
     @Test fun aFieldRowCarriesTheSlugAndAContentRowDoesNot() {
@@ -108,17 +109,20 @@ class Lane6AccountAdminModelsTest {
         assertEquals("legal_name", area.rows[0].fieldKey)
         assertNull(area.rows[1].fieldKey)
         assertEquals("tax_id",
-            Lane6AdminRow.parse(org.json.JSONObject("""{"id":"c3","title":"Tax ID","fieldKey":"tax_id"}""")).fieldKey)
+            Lane6AdminRow.parse(JSONObject("""{"id":"c3","title":"Tax ID","fieldKey":"tax_id"}""")).fieldKey)
     }
 
-    @Test fun theCompanyFormIsBuiltFromThePageAndSentWhole() {
-        val rows = Lane6AdminArea.parse("""{"orgId":"$org","title":"Company","rows":[{"id":"name","title":"t","key":"name","value":"Villa"},{"id":"legal_name","title":"t","key":"legal_name","value":"Villa Ltd"},{"id":"tax_id","title":"t","key":"tax_id","value":"123"},{"id":"address","title":"t","key":"address","value":"1 Street"},{"id":"phone","title":"t","key":"phone","value":"+201000000000"},{"id":"email","title":"t","key":"email","value":"a@b.co"},{"id":"financial_year_start","title":"t","key":"financial_year_start","value":"2026-01-01"},{"id":"reg_no","title":"t","key":"reg_no","value":"R-9"},{"id":"legal_name_ar","title":"t","key":"legal_name_ar","value":"فيلا"},{"id":"address_en","title":"t","key":"address_en","value":"1 Street"},{"id":"address_ar","title":"t","key":"address_ar","value":"١ شارع"},{"id":"currency","title":"t","key":"currency","value":"EGP"}]}""", org).rows
-        val form = Lane6CompanyForm.from(rows)
+    private val companyForm = """{"name":"Villa","legalName":"Villa Ltd","taxId":"123",""" +
+        """"address":"1 Street","phone":"+201000000000","email":"a@b.co",""" +
+        """"financialYearStart":"2026-01-01","registrationNumber":"R-9","legalNameAr":"فيلا",""" +
+        """"addressEn":"1 Street","addressAr":"١ شارع","expectedCurrency":"EGP"}"""
+
+    @Test fun theCompanyFormComesFromThePageAndGoesBackWhole() {
+        val area = Lane6AdminArea.parse("""{"orgId":"$org","title":"Company","canWrite":true,""" +
+            """"form":$companyForm,"rows":[{"id":"name","title":"Name","key":"name","value":"Villa"}]}""", org)
+        val form = area.form
         assertNotNull(form)
         assertEquals("Villa Ltd", form!!.legalName)
-        // The read names two of them differently from the write.
-        assertEquals("R-9", form.registrationNumber)
-        assertEquals("EGP", form.expectedCurrency)
         val changed = form.with("legal_name", "Villa Two")
         assertEquals("Villa Two", changed.legalName)
         assertEquals("Villa", changed.name)
@@ -126,13 +130,14 @@ class Lane6AccountAdminModelsTest {
         assertEquals(12, json.length())
         assertEquals("Villa Two", json.getString("legalName"))
         assertEquals("2026-01-01", json.getString("financialYearStart"))
+        assertEquals("EGP", json.getString("expectedCurrency"))
     }
 
-    @Test fun aPageThatDidNotSendEveryFieldRefusesToBuildTheForm() {
-        val rows = Lane6AdminArea.parse("""{"orgId":"$org","title":"Company","rows":[""" +
-            """{"id":"name","title":"Name","key":"name","value":"Villa"}]}""", org).rows
-        assertNull(Lane6CompanyForm.from(rows))
-        assertTrue(Lane6CompanyForm.missing(rows).contains("financial_year_start"))
-        assertFalse(Lane6CompanyForm.missing(rows).contains("name"))
+    @Test fun aPageWithoutItsFormIsNotEditable() {
+        val area = Lane6AdminArea.parse("""{"orgId":"$org","title":"Company","canWrite":true,""" +
+            """"rows":[{"id":"name","title":"Name","key":"name","value":"Villa"}]}""", org)
+        assertNull(area.form)
+        assertNull(Lane6CompanyForm.parse(JSONObject("""{"name":"Villa"}""")))
+        assertNull(Lane6CompanyForm.parse(null))
     }
 }

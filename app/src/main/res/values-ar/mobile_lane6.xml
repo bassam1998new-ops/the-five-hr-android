@@ -313,7 +313,5 @@
     <string name="lane6_admin_edit_save">حفظ</string>
     <string name="lane6_admin_edit_cancel">إلغاء</string>
     <string name="lane6_admin_edit_failed">تعذّر الحفظ. حاول مرة أخرى.</string>
-    <string name="lane6_admin_edit_incomplete">هذه الصفحة لم تُرسل كل الحقول التي يكتبها النموذج، والحفظ الآن قد يمسح أحدها. أعد التحميل وحاول مرة أخرى.</string>
-    <string name="lane6_admin_edit_reload">إعادة التحميل</string>
     <string name="lane6_admin_edit_unchanged">غيّر القيمة لحفظها</string>
 </resources>

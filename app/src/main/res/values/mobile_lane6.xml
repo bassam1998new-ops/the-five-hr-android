@@ -292,7 +292,5 @@
     <string name="lane6_admin_edit_save">Save</string>
     <string name="lane6_admin_edit_cancel">Cancel</string>
     <string name="lane6_admin_edit_failed">Couldn\'t save. Try again.</string>
-    <string name="lane6_admin_edit_incomplete">This page did not send every field the form writes, so saving now could wipe one. Reload and try again.</string>
-    <string name="lane6_admin_edit_reload">Reload</string>
     <string name="lane6_admin_edit_unchanged">Change the value to save it</string>
 </resources>

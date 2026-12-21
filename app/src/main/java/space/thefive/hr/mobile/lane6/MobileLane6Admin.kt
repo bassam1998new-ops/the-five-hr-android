@@ -188,7 +188,7 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
         },
         row = { row ->
             val editable = area == Lane6AdminAreaKey.Company && loadedPage?.canWrite == true &&
-                row.fieldKey != null
+                loadedPage?.form != null && row.fieldKey != null
             FiveHrGroupRow(lane6AdminRowTitle(row),
                 listOfNotNull(row.subtitle, row.value).joinToString(" · ").ifBlank { null },
                 onClick = if (editable) ({ editing = row }) else null,
@@ -271,16 +271,14 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
     }
 
     /* One field, sent back as the whole form. The web's write action writes every key
-     * unconditionally, so the sheet builds its body from the page it just read and replaces only
-     * the field the person changed - everything else goes back exactly as it arrived. It refuses
-     * to save at all when the page did not send every field, because a body built from a partial
-     * page would clear fields nobody looked at, and the server cannot tell that from a person
-     * clearing them on purpose. */
+     * unconditionally, so the body comes from the form the page arrived with, with only the field
+     * the person changed replaced - everything else goes back exactly as it was read. The sheet
+     * only opens when the page sent that form, because a body built from a partial page would
+     * clear fields nobody looked at, and the server cannot tell that from a person clearing them
+     * on purpose. */
     val editRow = editing
-    if (editRow != null) {
-        val rows = loadedPage?.rows.orEmpty()
-        val current = Lane6CompanyForm.from(rows)
-        val absent = Lane6CompanyForm.missing(rows)
+    val current = loadedPage?.form
+    if (editRow != null && current != null) {
         val original = editRow.value ?: ""
         var text by remember(editRow.id) { mutableStateOf(original) }
         var saving by remember(editRow.id) { mutableStateOf(false) }
@@ -288,15 +286,7 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
         val failedText = stringResource(R.string.lane6_admin_edit_failed)
         FiveHrBottomSheet(lane6AdminRowTitle(editRow), { if (!saving) editing = null },
             canDismiss = { !saving }) {
-            if (current == null) {
-                FiveHrMessage(stringResource(R.string.lane6_admin_edit_incomplete), MessageTone.Attention)
-                if (absent.isNotEmpty()) FiveHrMessage(absent.joinToString(", "))
-                FiveSecondaryButton(stringResource(R.string.lane6_admin_edit_reload), {
-                    editing = null
-                    reload++
-                })
-            } else {
-                FiveField(lane6AdminRowTitle(editRow), text, { text = it.take(320) }, enabled = !saving)
+            FiveField(lane6AdminRowTitle(editRow), text, { text = it.take(320) }, enabled = !saving)
                 if (editError.isNotBlank()) FiveHrMessage(editError, MessageTone.Attention)
                 FivePrimaryButton(stringResource(R.string.lane6_admin_edit_save), {
                     if (!saving) {
@@ -335,7 +325,6 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
                 FiveSecondaryButton(stringResource(R.string.lane6_admin_edit_cancel), {
                     if (!saving) editing = null
                 })
-            }
         }
     }
 }

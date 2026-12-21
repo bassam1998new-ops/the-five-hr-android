@@ -69,6 +69,8 @@ internal data class Lane6AdminArea(
     val rows: List<Lane6AdminRow>,
     val searchable: Boolean,
     val canWrite: Boolean,
+    /** The company form as the write takes it; null on every other area and on a read-only one. */
+    val form: Lane6CompanyForm? = null,
 ) {
     companion object {
         fun parse(body: String, workplace: String): Lane6AdminArea {
@@ -87,6 +89,7 @@ internal data class Lane6AdminArea(
                 rows = items,
                 searchable = json.optBoolean("searchable", false),
                 canWrite = json.optBoolean("canWrite", false),
+                form = Lane6CompanyForm.parse(if (json.isNull("form")) null else json.optJSONObject("form")),
             )
         }
     }
@@ -182,34 +185,33 @@ internal data class Lane6CompanyForm(
             "currency" to "expectedCurrency",
         )
 
-        /** The slugs the page did not send, so a write would have to guess their value. */
-        fun missing(rows: List<Lane6AdminRow>): List<String> {
-            val present = rows.mapNotNull { it.fieldKey }.toSet()
-            return FIELDS.map { it.first }.filter { it !in present }
-        }
+        private val KEYS: List<String> = listOf(
+            "name", "legalName", "taxId", "address", "phone", "email", "financialYearStart",
+            "registrationNumber", "legalNameAr", "addressEn", "addressAr", "expectedCurrency",
+        )
 
         /**
-         * The whole form, or null when the page did not send every field. Null is the safe
-         * answer: a body built from a partial page would send an empty string for a field nobody
-         * looked at, and the web treats an empty string as a deliberate clear.
+         * The page's own form, or null when it did not send one or sent it short. Null means the
+         * page is not editable: the write takes every key unconditionally, so a body missing one
+         * would clear a field nobody looked at, and the server cannot tell that from a person
+         * clearing it on purpose.
          */
-        fun from(rows: List<Lane6AdminRow>): Lane6CompanyForm? {
-            if (missing(rows).isNotEmpty()) return null
-            val values = rows.mapNotNull { row -> row.fieldKey?.let { it to (row.value ?: "") } }.toMap()
-            fun value(slug: String) = values[slug] ?: ""
+        fun parse(json: JSONObject?): Lane6CompanyForm? {
+            if (json == null) return null
+            if (KEYS.any { json.isNull(it) }) return null
             return Lane6CompanyForm(
-                name = value("name"),
-                legalName = value("legal_name"),
-                taxId = value("tax_id"),
-                address = value("address"),
-                phone = value("phone"),
-                email = value("email"),
-                financialYearStart = value("financial_year_start"),
-                registrationNumber = value("reg_no"),
-                legalNameAr = value("legal_name_ar"),
-                addressEn = value("address_en"),
-                addressAr = value("address_ar"),
-                expectedCurrency = value("currency"),
+                name = json.getString("name"),
+                legalName = json.getString("legalName"),
+                taxId = json.getString("taxId"),
+                address = json.getString("address"),
+                phone = json.getString("phone"),
+                email = json.getString("email"),
+                financialYearStart = json.getString("financialYearStart"),
+                registrationNumber = json.getString("registrationNumber"),
+                legalNameAr = json.getString("legalNameAr"),
+                addressEn = json.getString("addressEn"),
+                addressAr = json.getString("addressAr"),
+                expectedCurrency = json.getString("expectedCurrency"),
             )
         }
     }
