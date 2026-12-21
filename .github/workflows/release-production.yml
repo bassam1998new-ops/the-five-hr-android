@@ -57,7 +57,11 @@ jobs:
           FIVEHR_KEY_ALIAS: ${{ secrets.FIVEHR_KEY_ALIAS }}
           FIVEHR_KEY_PASSWORD: ${{ secrets.FIVEHR_KEY_PASSWORD }}
         run: |
-          ./gradlew --no-daemon bundleProductionRelease
+          # --no-build-cache: a restored cache entry from another commit made the Kotlin
+          # compiler fail with a bare InvocationTargetException on 146efd7, while the same
+          # commit compiles cleanly on a cold machine. --stacktrace so the next failure
+          # names its cause instead of hiding behind the worker wrapper.
+          ./gradlew --no-daemon --no-build-cache --stacktrace bundleProductionRelease
           AAB=app/build/outputs/bundle/productionRelease/app-production-release.aab
           test -f "$AAB"
           echo "AAB=$AAB" >> "$GITHUB_ENV"
