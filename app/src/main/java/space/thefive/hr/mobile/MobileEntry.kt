@@ -44,6 +44,10 @@ import space.thefive.hr.telemetry.TelemetryScreenGuard
 import space.thefive.hr.telemetry.TelemetryLevel
 import space.thefive.hr.telemetry.TelemetryNames
 
+import androidx.compose.ui.layout.onSizeChanged
+
+import androidx.compose.foundation.layout.width
+
 @Composable
 /**
  * The app's root. [initialArea] is where a tapped notification asked to land, and [onAreaConsumed]
@@ -536,7 +540,8 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
             val brand = androidx.compose.ui.graphics.Color(0xFF0011A8)
             val line = androidx.compose.ui.graphics.Color(0xFFD8DDEB)
             val onBrand = androidx.compose.ui.graphics.Color(0xFFF9FAFB)
-            Column(Modifier.fillMaxSize().background(pageBg).verticalScroll(rememberScrollState())) {
+            WebPortFrame(412f, pageBg) {
+            Column(Modifier.fillMaxWidth().background(pageBg)) {
                 // auth_entryBrandTop + auth_entryHero
                 Box(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp)) {
                     Image(painterResource(R.drawable.login_wordmark), contentDescription = stringResource(R.string.app_name),
@@ -551,7 +556,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
                             style = androidx.compose.ui.text.TextStyle(fontSize = 11.sp, lineHeight = 16.sp, fontFamily = family, color = ink))
                     }
                 }
-                Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+                Box(Modifier.fillMaxWidth().aspectRatio(412f / 422f)) {
                     Image(painterResource(R.drawable.login_hero), contentDescription = null,
                         contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     Column(Modifier.align(if (arabic) Alignment.CenterStart else Alignment.CenterEnd).fillMaxWidth(0.51f).padding(horizontal = 3.dp)) {
@@ -645,6 +650,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
                     }.padding(horizontal = 4.dp, vertical = 12.dp),
                         style = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontFamily = family, color = muted))
                 }
+            }
             }
         }
     }
@@ -755,4 +761,30 @@ private fun SignInField(label: String, value: String, onValueChange: (String) ->
 private fun SignInLink(text: String, onClick: () -> Unit) {
     Text(text, style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.brand,
         modifier = Modifier.clickable(onClick = onClick).padding(vertical = 3.dp))
+}
+
+/**
+ * The port's one scale factor. The page is laid out in the web's own coordinate space (its design
+ * width, every dp and sp as written in the web's CSS), then the whole thing is shrunk uniformly to
+ * fit the device: never wider than the screen, never taller than the usable height. Proportions stay
+ * exactly the web's; only the size changes. A taller phone lands at 1.0 and the page is untouched.
+ */
+@Composable
+private fun WebPortFrame(designWidthDp: Float, bg: androidx.compose.ui.graphics.Color, content: @Composable () -> Unit) {
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    val measured = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0f) }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(bg),
+        contentAlignment = Alignment.TopCenter) {
+        val availW = maxWidth.value
+        val availH = maxHeight.value
+        val widthFit = if (availW > 0f) availW / designWidthDp else 1f
+        val h = measured.value
+        val fit = if (h > 0f) minOf(widthFit, availH / h) else widthFit
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density * fit, d.fontScale)
+        ) {
+            androidx.compose.foundation.layout.Box(Modifier.width(designWidthDp.dp)
+                .onSizeChanged { measured.value = it.height / (d.density * fit) }) { content() }
+        }
+    }
 }
