@@ -59,6 +59,43 @@ internal fun Lane6AdminHub(api: Lane6Api, onBack: () -> Unit, onOpen: (Lane6Admi
     }
 }
 
+/**
+ * The field labels the phone translates itself, keyed by the slug the server sends beside a
+ * label. A slug that is not here falls back to the label the server sent - English rather than a
+ * raw key - so an area can ship before its slugs are covered, and covering one is a line each.
+ */
+private val LANE6_ADMIN_FIELD_LABELS: Map<String, Int> = mapOf(
+    "legal_name" to R.string.lane6_field_legal_name,
+    "trading_name" to R.string.lane6_field_trading_name,
+    "tax_id" to R.string.lane6_field_tax_id,
+    "vat_number" to R.string.lane6_field_vat_number,
+    "registration_number" to R.string.lane6_field_registration_number,
+    "address_line_1" to R.string.lane6_field_address_line_1,
+    "address_line_2" to R.string.lane6_field_address_line_2,
+    "city" to R.string.lane6_field_city,
+    "state" to R.string.lane6_field_state,
+    "postal_code" to R.string.lane6_field_postal_code,
+    "country" to R.string.lane6_field_country,
+    "phone" to R.string.lane6_field_phone,
+    "email" to R.string.lane6_field_email,
+    "website" to R.string.lane6_field_website,
+    "industry" to R.string.lane6_field_industry,
+    "currency" to R.string.lane6_field_currency,
+    "timezone" to R.string.lane6_field_timezone,
+    "billing_email" to R.string.lane6_field_billing_email,
+    "invoice_email" to R.string.lane6_field_invoice_email,
+    "plan" to R.string.lane6_field_plan,
+    "seats" to R.string.lane6_field_seats,
+    "billing_cycle" to R.string.lane6_field_billing_cycle,
+)
+
+/** The row's own line, in the app's language when the server sent a slug the app knows. */
+@Composable
+private fun lane6AdminRowTitle(row: Lane6AdminRow): String {
+    val known = row.fieldKey?.let { LANE6_ADMIN_FIELD_LABELS[it] }
+    return if (known != null) stringResource(known) else row.title
+}
+
 /** The values the web's support action accepts, in the order the phone offers them. */
 private val LANE6_SUPPORT_KINDS = listOf("bug", "improvement", "question")
 private val LANE6_SUPPORT_SEVERITIES = listOf("low", "normal", "high")
@@ -133,7 +170,7 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
             }
         },
         row = { row ->
-            FiveHrGroupRow(row.title,
+            FiveHrGroupRow(lane6AdminRowTitle(row),
                 listOfNotNull(row.subtitle, row.value).joinToString(" · ").ifBlank { null },
                 start = { Lane6GlyphTile(row.glyph ?: area.glyph) },
                 end = row.status?.let { status ->
