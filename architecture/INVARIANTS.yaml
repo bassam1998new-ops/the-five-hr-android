@@ -5,7 +5,7 @@ invariants:
     domain: security
     severity: critical
     status: partial
-    evidence: docs/PUBLIC-REPO-SAFETY.md; pending Slice 0.1 removal of .github/workflows/web-check.yml.
+    evidence: docs/PUBLIC-REPO-SAFETY.md; .github/workflows/web-check.yml removed and CI secret/privacy scanner hardened in .github/workflows/android.yml (PAT revocation and Firebase SHA-1 restriction remain pending owner browser action).
     enforced_by: Secret scan gate in .github/workflows/android.yml and PR review checklist.
 
   - id: ANDROID-SEC-002
