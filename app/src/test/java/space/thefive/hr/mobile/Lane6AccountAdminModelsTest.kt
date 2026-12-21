@@ -85,4 +85,14 @@ class Lane6AccountAdminModelsTest {
             Lane6HomeDashboard.parse("""{"orgId":"$org","attention":[{"id":"x","title":"t","target":"nowhere"}]}""", org)
         }
     }
+
+    @Test fun aRowKeepsTheSecondLineWhenTheWebHasOneAndStaysBareWhenItDoesNot() {
+        val area = Lane6AdminArea.parse("""{"orgId":"$org","title":"Tasks","rows":[""" +
+            """{"id":"t1","title":"Fix the rota","subtitle":"Bassam, Dina",""" +
+            """"detail":"  Needs the new shift pattern first.  "},""" +
+            """{"id":"t2","title":"Send the contract","subtitle":"Bassam"}]}""", org)
+        assertEquals("Needs the new shift pattern first.", area.rows[0].detail)
+        assertNull(area.rows[1].detail)
+        assertNull(Lane6AdminRow.parse(org.json.JSONObject("""{"id":"t3","title":"x","detail":"   "}""")).detail)
+    }
 }

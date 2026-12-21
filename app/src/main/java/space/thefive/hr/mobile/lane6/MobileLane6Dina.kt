@@ -33,28 +33,43 @@ internal fun Lane6DinaHub(api: Lane6Api, onBack: () -> Unit, onSessionRejected: 
         Lane6Load(key = "dina-home", reload = reload, onSessionRejected = onSessionRejected,
             fetch = { api.read("/api/mobile/v1/dina") },
             parse = { Lane6DinaSummary.parse(it, api.workplace) }) { summary ->
-            FiveHrNumberTiles(listOf(
-                stringResource(R.string.lane6_dina_running) to summary.activeAutomations.toString(),
-                stringResource(R.string.lane6_dina_today) to summary.daybookToday.toString()))
+            // Only what was measured. Two numbers make the tile row; one number is its own card;
+            // no number draws nothing at all - no zero, no placeholder.
+            val tiles = listOfNotNull(
+                summary.activeAutomations?.let {
+                    stringResource(R.string.lane6_dina_running) to it.toString()
+                },
+                summary.daybookToday?.let {
+                    stringResource(R.string.lane6_dina_today) to it.toString()
+                })
+            if (tiles.size >= 2) {
+                FiveHrNumberTiles(tiles.take(4))
+            } else if (tiles.size == 1) {
+                FiveCard {
+                    Text(tiles[0].first, style = FiveHrTheme.textStyles.small,
+                        color = FiveHrTheme.colors.textQuiet)
+                    Text(tiles[0].second, style = FiveHrTheme.textStyles.metricNumber)
+                }
+            }
             Lane6Section(stringResource(R.string.lane6_dina_ask)) {
                 FiveHrGroupRow(stringResource(R.string.lane6_dina_chat), null, onClick = onChat,
                     start = { FiveHrDinaRowPortrait() })
             }
             Lane6Section(stringResource(R.string.lane6_dina_work)) {
                 Lane6NavRow(stringResource(R.string.lane6_dina_automations),
-                    if (summary.automationsNeedAttention > 0)
-                        fiveHrQuantityString(R.plurals.lane6_dina_automations_attention,
-                            summary.automationsNeedAttention, summary.automationsNeedAttention)
-                    else stringResource(R.string.lane6_dina_automations_detail),
+                    summary.automationsNeedAttention?.takeIf { it > 0 }?.let {
+                        fiveHrQuantityString(R.plurals.lane6_dina_automations_attention, it, it)
+                    } ?: stringResource(R.string.lane6_dina_automations_detail),
                     "settings", onAutomations,
-                    end = { Lane6Badge(summary.automationsNeedAttention, mention = true) })
+                    end = { Lane6Badge(summary.automationsNeedAttention ?: 0, mention = true) })
                 Lane6NavRow(stringResource(R.string.lane6_dina_knowledge),
-                    fiveHrQuantityString(R.plurals.lane6_dina_knowledge_detail,
-                        summary.knowledgeItems, summary.knowledgeItems),
-                    "document", onKnowledge)
+                    summary.knowledgeItems?.let {
+                        fiveHrQuantityString(R.plurals.lane6_dina_knowledge_detail, it, it)
+                    }, "document", onKnowledge)
                 Lane6NavRow(stringResource(R.string.lane6_dina_files),
-                    fiveHrQuantityString(R.plurals.lane6_dina_files_detail,
-                        summary.files, summary.files), "document", onFiles)
+                    summary.files?.let {
+                        fiveHrQuantityString(R.plurals.lane6_dina_files_detail, it, it)
+                    }, "document", onFiles)
                 Lane6NavRow(stringResource(R.string.lane6_dina_daybook),
                     stringResource(R.string.lane6_dina_daybook_detail), "clock", onDaybook)
             }
@@ -253,10 +268,7 @@ internal fun Lane6DaybookScreen(api: Lane6Api, onBack: () -> Unit, onSessionReje
         empty = R.string.lane6_dina_daybook_empty,
         header = { Lane6TextAction(stringResource(R.string.lane6_dina_refresh), { reload++ }) },
         row = { entry ->
-            Lane6Record(entry.title, lane6Stamp(entry.at), entry.body,
-                end = {
-                    Lane6Chip(stringResource(lane6OutcomeLabel(entry.outcome)),
-                        brand = entry.outcome == "done")
-                })
+            // No time and no outcome chip: the case carries neither. A null at draws no line.
+            Lane6Record(entry.title, lane6Stamp(entry.at), entry.body)
         })
 }

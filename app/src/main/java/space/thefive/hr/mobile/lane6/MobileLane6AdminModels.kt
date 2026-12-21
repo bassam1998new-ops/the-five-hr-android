@@ -11,6 +11,13 @@ internal data class Lane6AdminRow(
     val value: String?,
     val status: String?,
     val glyph: String?,
+    /**
+     * A second line the web shows under the row's own line: a task's notes, a ticket's first
+     * words. Absent on most rows, and then the row looks exactly as it did before. It exists
+     * because the phone has no detail page to open, so a field the web can reach and the phone
+     * cannot would be information lost for good.
+     */
+    val detail: String?,
 ) {
     companion object {
         fun parse(row: JSONObject): Lane6AdminRow {
@@ -23,6 +30,8 @@ internal data class Lane6AdminRow(
                 value = if (row.isNull("value")) null else row.getString("value"),
                 status = if (row.isNull("status")) null else row.getString("status"),
                 glyph = if (row.isNull("glyph")) null else row.getString("glyph"),
+                detail = if (row.isNull("detail")) null
+                    else row.getString("detail").trim().take(400).ifBlank { null },
             )
         }
     }
@@ -82,7 +91,6 @@ internal enum class Lane6AdminAreaKey(val key: String, val label: Int, val glyph
     Reports("reports", R.string.lane6_admin_reports, "document", R.string.lane6_admin_reports_detail),
     Audit("audit", R.string.lane6_admin_audit, "clock", R.string.lane6_admin_audit_detail),
     Developer("developer", R.string.lane6_admin_developer, "settings", R.string.lane6_admin_developer_detail),
-    Import("import", R.string.lane6_admin_import, "document", R.string.lane6_admin_import_detail),
     Finance("finance", R.string.lane6_admin_finance, "payroll", R.string.lane6_admin_finance_detail),
     Tasks("tasks", R.string.lane6_admin_tasks, "check", R.string.lane6_admin_tasks_detail),
     Calendar("calendar", R.string.lane6_admin_calendar, "calendar", R.string.lane6_admin_calendar_detail),
