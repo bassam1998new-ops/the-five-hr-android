@@ -82,4 +82,13 @@ class Lane6SignupModelsTest {
         assertEquals("explore", draft.getString("firstHelp"))
         assertEquals("other", draft.getString("orgKind"))
     }
+
+    @Test fun theRoutesTextRuleRunsWhileThePersonTypes() {
+        // The draft refuses these characters outright, so they never reach the field.
+        assertEquals("Bassam", lane6SignupText("Bas\u200Bsam", 80))
+        assertEquals("Villa", lane6SignupText("Villa\u202E", 80))
+        assertEquals("abc", lane6SignupText("a\u0000b\uFEFFc", 80))
+        // And the field stops where the route stops: 80 for a name or a workspace.
+        assertEquals(80, lane6SignupText("x".repeat(200), 80).length)
+    }
 }

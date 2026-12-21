@@ -164,3 +164,25 @@ internal data class Lane6SignupProfile(
         .put("firstHelp", "explore")
         .put("orgKind", "other")
 }
+
+/**
+ * The route's own text rule, applied while the person types instead of after they submit.
+ *
+ * The web's draft validator trims, refuses anything longer than 80 characters for a name or a
+ * workspace, and refuses ASCII control characters plus the bidi and zero-width set that pasted
+ * text carries. A phone that only discovered that on submit would refuse a person for a character
+ * they cannot see, so the same rule runs on every keystroke here: the invisible characters are
+ * removed, and the field stops at the length the route accepts.
+ */
+internal fun lane6SignupText(value: String, max: Int): String {
+    val cleaned = buildString {
+        value.forEach { character ->
+            val code = character.code
+            val invisible = code in 0..0x1F || code == 0x7F || code == 0x61C ||
+                code in 0x200B..0x200F || code in 0x202A..0x202E || code == 0x2060 ||
+                code in 0x2066..0x2069 || code == 0xFEFF
+            if (!invisible) append(character)
+        }
+    }
+    return cleaned.take(max)
+}

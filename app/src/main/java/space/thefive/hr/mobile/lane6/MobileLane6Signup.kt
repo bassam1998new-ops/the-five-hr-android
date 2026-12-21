@@ -386,10 +386,10 @@ internal fun Lane6SignupScreen(
                 Lane6ChoiceRow(stringResource(R.string.lane6_signup_account_type),
                     listOf(stringResource(R.string.lane6_signup_company),
                         stringResource(R.string.lane6_signup_freelancer)), accountType) { accountType = it }
-                FiveField(stringResource(R.string.lane6_signup_name), name, { name = it.take(120) },
-                    enabled = !busy)
+                FiveField(stringResource(R.string.lane6_signup_name), name,
+                    { name = lane6SignupText(it, 80) }, enabled = !busy)
                 FiveField(stringResource(R.string.lane6_signup_workspace), workspace,
-                    { workspace = it.take(120) }, enabled = !busy)
+                    { workspace = lane6SignupText(it, 80) }, enabled = !busy)
                 Lane6ChoiceRow(stringResource(R.string.lane6_signup_country),
                     LANE6_SIGNUP_COUNTRIES, country) { country = it }
                 Lane6ChoiceRow(stringResource(R.string.lane6_signup_team_size),
