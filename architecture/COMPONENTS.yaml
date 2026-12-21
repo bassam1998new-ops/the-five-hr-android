@@ -1,0 +1,232 @@
+version: 1
+components:
+  # Existing foundation components
+  - id: app-shell-flavors
+    name: App Shell & Build Flavors
+    type: foundation
+    domain: app
+    status: active
+    paths:
+      - app/build.gradle.kts
+      - app/src/main/java/space/thefive/hr/MainActivity.kt
+      - app/src/staging/
+    notes: Configures staging and production flavors with pinned hosts and side-by-side package IDs.
+
+  - id: keystore-refresh-store
+    name: Keystore Refresh Token Store
+    type: security
+    domain: auth
+    status: active
+    paths:
+      - app/src/main/java/space/thefive/hr/mobile/KeystoreRefreshStore.kt
+    notes: Persists only the rotating refresh token using AES/GCM in Android Keystore; access tokens remain in memory.
+
+  - id: design-system-v85
+    name: Design System V85 & Fonts
+    type: ui
+    domain: design-system
+    status: active
+    paths:
+      - app/src/main/java/space/thefive/hr/ui/theme/
+      - app/src/main/java/space/thefive/hr/ui/components/
+      - app/src/main/res/font/
+    notes: Shared Settings V85 theme tokens, reusable components, and bundled EN/AR fonts (Cairo, Poppins, Mulish, Spline Sans Mono).
+
+  - id: hardware-checkin-sdks
+    name: Hardware Check-In SDKs & Permissions
+    type: platform
+    domain: attendance
+    status: active
+    paths:
+      - app/build.gradle.kts
+      - app/src/main/AndroidManifest.xml
+    notes: Camera, location, QR, and biometric/liveness dependencies and manifest declarations used by active check-in flows.
+
+  - id: fcm-push
+    name: Firebase Cloud Messaging Push
+    type: platform
+    domain: push
+    status: active
+    paths:
+      - app/src/main/java/space/thefive/hr/mobile/MobilePush.kt
+      - app/src/main/java/space/thefive/hr/mobile/MobilePushService.kt
+    notes: Handles FCM registration, notification channels, and incoming push messages; deep-link routing migrates to core-navigation.
+
+  - id: legacy-mobile-deprecated
+    name: Legacy Mobile Layer (Deprecated)
+    type: legacy
+    domain: legacy
+    status: deprecated
+    paths:
+      - app/src/main/java/space/thefive/hr/mobile/
+    notes: Legacy boolean-flag MobileEntry.kt, raw HttpURLConnection, manual JSONObject parsing, mobile/lane6/, and *Preview.kt screens. Do not extend; retire slice by slice as clean rebuild modules ship.
+
+  # Target clean rebuild core components (not yet built)
+  - id: core-network-ktor
+    name: Ktor Network & OpenAPI Layer
+    type: core
+    domain: network
+    status: proposed
+    paths: []
+    notes: Ktor Client (OkHttp), kotlinx.serialization, standard headers, envelope decoding, 401/403/409/426/429 handling, and SSE streaming.
+
+  - id: core-auth-session
+    name: Auth & Session Core
+    type: core
+    domain: auth
+    status: proposed
+    paths: []
+    notes: Supabase Auth, MFA/AAL enforcement, single-flight Mutex refresh, KeystoreRefreshStore integration, and logout/workspace-switch cleanup.
+
+  - id: core-navigation
+    name: Navigation Compose Core
+    type: core
+    domain: navigation
+    status: proposed
+    paths: []
+    notes: Type-safe Jetpack Navigation Compose routes, shell navigation chrome, and FCM notification deep links.
+
+  - id: core-cache
+    name: Local Cache Core
+    type: core
+    domain: storage
+    status: proposed
+    paths: []
+    notes: DataStore preferences and lightweight Room cache cleared completely on sign-out or workspace switch.
+
+  - id: core-updates
+    name: App Updates & Maintenance Core
+    type: core
+    domain: release
+    status: proposed
+    paths: []
+    notes: Startup /v1/config gate, HTTP 426 handling, Google Play In-App Updates (Flexible/Immediate), and staging APK update banner.
+
+  - id: core-telemetry
+    name: Observability & Scrubbing Core
+    type: core
+    domain: observability
+    status: proposed
+    paths: []
+    notes: Sentry EU, scrubbed PostHog analytics, X-Request-Id breadcrumbs, fail-closed PII scrubbing, and runtime opt-out.
+
+  # Target feature modules (not yet built)
+  - id: feature-auth
+    name: Auth Feature
+    type: feature
+    domain: auth
+    status: proposed
+    paths: []
+    notes: Frozen entry board sign-in, sign-up, MFA, password reset, and terms acceptance.
+
+  - id: feature-home
+    name: Home & Shell Feature
+    type: feature
+    domain: home
+    status: proposed
+    paths: []
+    notes: Bottom navigation bar, More drawer, and Dashboard.
+
+  - id: feature-attendance
+    name: Attendance Feature
+    type: feature
+    domain: attendance
+    status: proposed
+    paths: []
+    notes: GPS, Office QR, Face Liveness, personal attendance views, requests, and HR setup.
+
+  - id: feature-leave
+    name: Leave Feature
+    type: feature
+    domain: leave
+    status: proposed
+    paths: []
+    notes: Leave balance, request with workdays preview, history, and HR decisions.
+
+  - id: feature-payroll
+    name: Payroll Feature
+    type: feature
+    domain: payroll
+    status: proposed
+    paths: []
+    notes: My Payslips with PDF viewer, HR Payroll Hub, runs, employees, and settings.
+
+  - id: feature-people
+    name: People Feature
+    type: feature
+    domain: people
+    status: proposed
+    paths: []
+    notes: Employee directory, person record, edit employee, and documents.
+
+  - id: feature-approvals
+    name: Approvals Feature
+    type: feature
+    domain: approvals
+    status: proposed
+    paths: []
+    notes: Unified Approvals Inbox and My Requests queue.
+
+  - id: feature-dina
+    name: Dina AI Feature
+    type: feature
+    domain: dina
+    status: proposed
+    paths: []
+    notes: Live SSE chat, cancel, history, memory/knowledge, automations, and artifacts.
+
+  - id: feature-teams
+    name: Teams Feature
+    type: feature
+    domain: teams
+    status: proposed
+    paths: []
+    notes: Channels, messaging, and 10-second audited delete/Undo restore countdown.
+
+  - id: feature-hiring
+    name: Hiring Feature
+    type: feature
+    domain: hiring
+    status: proposed
+    paths: []
+    notes: Roles, candidates, interviews, hiring links, and archive.
+
+  - id: feature-workplace
+    name: Workplace Feature
+    type: feature
+    domain: workplace
+    status: proposed
+    paths: []
+    notes: Directory, floor view, search, and setup.
+
+  - id: feature-notifications
+    name: Notifications Feature
+    type: feature
+    domain: notifications
+    status: proposed
+    paths: []
+    notes: Inbox, unread badges, read/mark-all actions, and notification preferences.
+
+  - id: feature-company
+    name: Company Feature
+    type: feature
+    domain: company
+    status: proposed
+    paths: []
+    notes: Settings, tasks, calendar, projects, assets, finance, reports, audit, support, updates, and search.
+
+  - id: feature-billing
+    name: Billing Feature (View-Only)
+    type: feature
+    domain: billing
+    status: proposed
+    paths: []
+    notes: Google Play compliant view-only Plan, Usage & Invoices screen with no external checkout buttons or links.
+
+  - id: feature-account
+    name: Account Feature
+    type: feature
+    domain: account
+    status: proposed
+    paths: []
+    notes: Profile, EN/AR language switch, security/sessions, and in-app account deletion reachable even when suspended.
