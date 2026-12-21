@@ -1,0 +1,65 @@
+version: 1
+invariants:
+  - id: ANDROID-SEC-001
+    statement: The public repository contains zero secrets, private tokens, signing keystores, customer data, or private-repo workflows.
+    domain: security
+    severity: critical
+    status: partial
+    evidence: docs/PUBLIC-REPO-SAFETY.md; pending Slice 0.1 removal of .github/workflows/web-check.yml.
+    enforced_by: Secret scan gate in .github/workflows/android.yml and PR review checklist.
+
+  - id: ANDROID-SEC-002
+    statement: Only the rotating refresh token is persisted via AES/GCM Android Keystore; access tokens remain in memory only.
+    domain: security
+    severity: critical
+    status: enforced
+    evidence: app/src/main/java/space/thefive/hr/mobile/KeystoreRefreshStore.kt
+    enforced_by: KeystoreRefreshStore implementation and auth/session unit tests.
+
+  - id: ANDROID-SEC-003
+    statement: Allowed API and Auth hosts are pinned at compile time per flavor so staging builds cannot contact production and vice versa.
+    domain: security
+    severity: critical
+    status: enforced
+    evidence: app/build.gradle.kts; app/src/main/java/space/thefive/hr/mobile/MobileSession.kt
+    enforced_by: BuildConfig flavor configuration and host validation in session/network layer.
+
+  - id: ANDROID-ARCH-001
+    statement: New code uses Koin, Jetpack Navigation Compose, ViewModel/StateFlow, Ktor Client, and kotlinx.serialization; no new HttpURLConnection, manual JSONObject parsing, or MobileEntry boolean switches.
+    domain: architecture
+    severity: high
+    status: proposed
+    evidence: architecture/SYSTEM.md
+    enforced_by: Code review and future static checks during clean rebuild slices.
+
+  - id: ANDROID-UX-001
+    statement: Every screen matches web mobile UI (Settings V85 or frozen entry board) in EN LTR and AR RTL at 360-412dp, including shared Request Access dialog and 4-class Undo-first contract.
+    domain: ux
+    severity: high
+    status: partial
+    evidence: DESIGN.md
+    enforced_by: Compose UI/screenshot tests and EN/AR staging device verification in PRs.
+
+  - id: ANDROID-PLAY-001
+    statement: Billing is strictly view-only in-app with no external payment checkout buttons or links.
+    domain: play-policy
+    severity: critical
+    status: proposed
+    evidence: DESIGN.md; docs/RELEASE.md
+    enforced_by: PR safety checklist and Play Console pre-launch review.
+
+  - id: ANDROID-PLAY-002
+    statement: In-app Account Deletion remains reachable even on a suspended workspace.
+    domain: play-policy
+    severity: critical
+    status: partial
+    evidence: AGENTS.md; architecture/SYSTEM.md; docs/RELEASE.md
+    enforced_by: Staging verification and Play Console pre-launch checklist.
+
+  - id: ANDROID-OPS-001
+    statement: Crash and analytics payloads scrub PII, tokens, salaries, national IDs, and biometrics fail-closed and attach X-Request-Id breadcrumbs.
+    domain: observability
+    severity: high
+    status: partial
+    evidence: docs/OBSERVABILITY.md
+    enforced_by: Telemetry scrubber unit tests and target core-telemetry implementation.

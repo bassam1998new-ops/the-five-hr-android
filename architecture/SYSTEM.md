@@ -86,3 +86,8 @@ Error:
 
 ## Legacy Code Policy
 Legacy files under `mobile/` (`MobileEntry.kt`, `MobileSession.kt`, `StagingAuth.kt`, `mobile/lane6/`, and dead `*Preview.kt` files) are **deprecated** and must not be extended. They are removed slice by slice as clean `feature/*` replacements ship and pass staging verification.
+
+## Catalog
+- [COMPONENTS.yaml](COMPONENTS.yaml) — active foundation, deprecated legacy, and proposed rebuild modules.
+- [INVARIANTS.yaml](INVARIANTS.yaml) — security, architecture, UI parity, Play Store, and observability invariants.
+- Validate catalog and documentation links with `python3 scripts/check-architecture.py`.

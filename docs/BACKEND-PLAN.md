@@ -1,5 +1,5 @@
 > [!IMPORTANT]
-> **SUPERSEDED (historical reference only).** The legacy Next.js `/api/mobile/v1/**` plan below has been retired in favor of the standalone `/v1/...` API (`https://api.staging.thefive.space` / `https://api.thefive.space`). See [ARCHITECTURE.md](ARCHITECTURE.md) and [../AGENTS.md](../AGENTS.md) for current rules and contracts.
+> **SUPERSEDED (historical reference only).** The legacy Next.js `/api/mobile/v1/**` plan below has been retired in favor of the standalone `/v1/...` API (`https://api.staging.thefive.space` / `https://api.thefive.space`). See [../architecture/SYSTEM.md](../architecture/SYSTEM.md) and [../AGENTS.md](../AGENTS.md) for current rules and contracts.
 
 # Android backend plan - Step 12 (Opus review changes)
 

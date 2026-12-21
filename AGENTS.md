@@ -19,7 +19,7 @@ This repository (`the-five-hr-android`) is **PUBLIC**.
 
 ## Architecture Rules (Hard Rule)
 
-Target architecture is **100% Native Kotlin + Jetpack Compose** (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)):
+Target architecture is **100% Native Kotlin + Jetpack Compose** (see [architecture/SYSTEM.md](architecture/SYSTEM.md), [architecture/COMPONENTS.yaml](architecture/COMPONENTS.yaml), and [architecture/INVARIANTS.yaml](architecture/INVARIANTS.yaml)):
 
 - **Required stack:**
   - DI: **Koin**
@@ -44,7 +44,7 @@ Target architecture is **100% Native Kotlin + Jetpack Compose** (see [docs/ARCHI
 - Match the existing **web mobile UI** (**Settings V85** design language + **frozen sign-in/sign-up entry faces**) at `360–412dp` in **both English (LTR) and Arabic (RTL)**.
 - Do **not** invent a new visual design, new colors, or new interaction patterns.
 - Honor the **4-class Undo-first toast contract** and the single shared **Request Access** dialog.
-- Full checklist: [docs/UI-PARITY.md](docs/UI-PARITY.md).
+- Full checklist: [DESIGN.md](DESIGN.md).
 
 ## Security, Updates, Observability & Play Store
 
@@ -59,4 +59,4 @@ Target architecture is **100% Native Kotlin + Jetpack Compose** (see [docs/ARCHI
 
 ## Verification Before Opening a PR
 
-Run the checks in [docs/TESTING.md](docs/TESTING.md) and attach exact results (plus EN & AR screenshots for UI changes) in the PR template.
+Run the checks in [TESTING.md](TESTING.md) (including `python3 scripts/check-architecture.py`) and follow [docs/agent-delivery.md](docs/agent-delivery.md) to attach exact results (plus EN & AR screenshots for UI changes) in the PR template.

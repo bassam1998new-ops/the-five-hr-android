@@ -12,12 +12,15 @@ Every PR must run the relevant checks below and paste the actual results in the 
 # Build staging APK + test APK, run unit tests, run lint
 ./gradlew --no-daemon assembleStagingDebug assembleStagingDebugAndroidTest testStagingDebugUnitTest lintStagingDebug
 
+# Verify docs, links, and architecture catalog consistency
+python3 scripts/check-architecture.py
+
 # Verify release bundle compiles (requires signing configuration)
 ./gradlew --no-daemon bundleProductionRelease
 ```
 
 ## Public-Repo Secret Scan
-Run the repository secret scan before pushing any commit (checks tracked files for service-role keys, Supabase secret prefixes, and GitHub token prefixes — see `.github/workflows/android.yml` and [PUBLIC-REPO-SAFETY.md](PUBLIC-REPO-SAFETY.md)).
+Run the repository secret scan before pushing any commit (checks tracked files for service-role keys, secret key prefixes, and GitHub personal access token prefixes — see `.github/workflows/android.yml` and [docs/PUBLIC-REPO-SAFETY.md](docs/PUBLIC-REPO-SAFETY.md)).
 
 ## Required Test Coverage by Change Type
 | Change | Required Tests |

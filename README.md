@@ -23,6 +23,6 @@ export GRADLE_USER_HOME="$PWD/.gradle-user-home"
 ./gradlew --no-daemon assembleStagingDebug assembleStagingDebugAndroidTest testStagingDebugUnitTest lintStagingDebug
 ```
 
-See [docs/TESTING.md](docs/TESTING.md) for verification requirements, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for package structure and network contracts, [docs/UI-PARITY.md](docs/UI-PARITY.md) for web mobile UI parity rules, and [docs/RELEASE.md](docs/RELEASE.md) for signing, In-App Updates, and Play Store rollout.
+See [TESTING.md](TESTING.md) for verification requirements, [architecture/SYSTEM.md](architecture/SYSTEM.md) for package structure and network contracts, [DESIGN.md](DESIGN.md) for web mobile UI parity rules, [docs/agent-delivery.md](docs/agent-delivery.md) for the delivery workflow, and [docs/RELEASE.md](docs/RELEASE.md) for signing, In-App Updates, and Play Store rollout.
 
 > **Public repository:** Never commit secrets, signing keystores, private tokens, or customer data. See [docs/PUBLIC-REPO-SAFETY.md](docs/PUBLIC-REPO-SAFETY.md).

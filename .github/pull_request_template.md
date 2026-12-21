@@ -17,7 +17,7 @@
 - [ ] Billing remains view-only (no external payment checkout buttons or links)
 
 ## Verification and evidence
-<!-- Exact Gradle commands, test results, lint status, and EN/AR screenshots or staging device proof. -->
+<!-- Exact Gradle commands, test results, lint status, `python3 scripts/check-architecture.py`, and EN/AR screenshots or staging device proof. See TESTING.md and docs/agent-delivery.md. -->
 
 ## Remaining blockers
 <!-- None, or explain what is missing and why. -->
