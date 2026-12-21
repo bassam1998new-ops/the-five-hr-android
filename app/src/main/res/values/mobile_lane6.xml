@@ -313,4 +313,18 @@
     <string name="lane6_field_priority">Priority</string>
     <string name="lane6_field_status">Status</string>
     <string name="lane6_field_description">Description</string>
+
+    <string name="lane6_op_asset_create">New asset</string>
+    <string name="lane6_op_asset_assign">Assign</string>
+    <string name="lane6_op_asset_return">Return</string>
+    <string name="lane6_op_developer_key_revoke">Revoke key</string>
+    <string name="lane6_op_developer_webhook_pause">Pause</string>
+    <string name="lane6_op_developer_webhook_resume">Resume</string>
+    <string name="lane6_op_developer_webhook_archive">Remove</string>
+    <string name="lane6_field_code">Code</string>
+    <string name="lane6_field_category">Category</string>
+    <string name="lane6_field_location">Location</string>
+    <string name="lane6_field_employee_id">Person</string>
+    <string name="lane6_field_note">Note</string>
+    <string name="lane6_field_condition">Condition</string>
 </resources>

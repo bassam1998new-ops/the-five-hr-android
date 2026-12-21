@@ -107,6 +107,13 @@ private val LANE6_ADMIN_FIELD_LABELS: Map<String, Int> = mapOf(
     "priority" to R.string.lane6_field_priority,
     "status" to R.string.lane6_field_status,
     "description" to R.string.lane6_field_description,
+    // Assets and developer keys.
+    "code" to R.string.lane6_field_code,
+    "category" to R.string.lane6_field_category,
+    "location" to R.string.lane6_field_location,
+    "employee_id" to R.string.lane6_field_employee_id,
+    "note" to R.string.lane6_field_note,
+    "condition" to R.string.lane6_field_condition,
 )
 
 /**
@@ -122,6 +129,13 @@ private val LANE6_ADMIN_OP_LABELS: Map<String, Int> = mapOf(
     "project.create" to R.string.lane6_op_project_create,
     "project.status" to R.string.lane6_op_project_status,
     "project.archive" to R.string.lane6_op_project_archive,
+    "asset.create" to R.string.lane6_op_asset_create,
+    "asset.assign" to R.string.lane6_op_asset_assign,
+    "asset.return" to R.string.lane6_op_asset_return,
+    "developer.key.revoke" to R.string.lane6_op_developer_key_revoke,
+    "developer.webhook.pause" to R.string.lane6_op_developer_webhook_pause,
+    "developer.webhook.resume" to R.string.lane6_op_developer_webhook_resume,
+    "developer.webhook.archive" to R.string.lane6_op_developer_webhook_archive,
 )
 
 /** An op's own label: the app's words when it has them, the server's when it does not. */
