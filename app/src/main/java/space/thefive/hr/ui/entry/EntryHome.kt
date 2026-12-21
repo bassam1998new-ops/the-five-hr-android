@@ -85,7 +85,6 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
                 })
                 FiveSecondaryButton(stringResource(R.string.review_google),{},enabled=false,disabledReason=unavailable)
             }
-            TextButton(onClick={sheet="create"},modifier=Modifier.heightIn(min=48.dp)){Text(stringResource(R.string.review_create_account))}
         }
     } else {
         val tabs=if(employeeRole)listOf(
@@ -207,7 +206,7 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
     if(sheet.isNotBlank()){
         val current=sheet
         val title=stringResource(when(current){
-            "forgot"->R.string.review_forgot;"create"->R.string.review_create_account
+            "forgot"->R.string.review_forgot
             "more"->R.string.review_more;"search"->R.string.review_search
             else->R.string.review_notifications
         })
@@ -236,7 +235,6 @@ fun EntryHome(arabic:Boolean,onLanguage:()->Unit) {
                         if(name.contains(search,ignoreCase=true)) FiveHrGroupRow(name,onClick={sheet="";route=id})
                     }
                 }
-                else->Text(unavailable)
             }
         }
     }
