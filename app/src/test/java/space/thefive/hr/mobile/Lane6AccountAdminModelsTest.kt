@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.json.JSONObject
 import org.junit.Test
 
 class Lane6AccountAdminModelsTest {
@@ -93,6 +94,6 @@ class Lane6AccountAdminModelsTest {
             """{"id":"t2","title":"Send the contract","subtitle":"Bassam"}]}""", org)
         assertEquals("Needs the new shift pattern first.", area.rows[0].detail)
         assertNull(area.rows[1].detail)
-        assertNull(Lane6AdminRow.parse(org.json.JSONObject("""{"id":"t3","title":"x","detail":"   "}""")).detail)
+        assertNull(Lane6AdminRow.parse(JSONObject("""{"id":"t3","title":"x","detail":"   "}""")).detail)
     }
 }
