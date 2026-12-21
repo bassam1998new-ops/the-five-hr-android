@@ -54,7 +54,7 @@ jobs:
           # A release build signed with the owner's key when the secrets exist; otherwise the
           # debug-signed build, which installs the same way and says so in the notes.
           if [ -n "${FIVEHR_KEYSTORE_FILE:-}" ]; then
-            ./gradlew --no-daemon assembleStagingRelease
+            ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" assembleStagingRelease
             echo "APK=app/build/outputs/apk/staging/release/app-staging-release.apk" >> "$GITHUB_ENV"
             echo "KIND=release-signed" >> "$GITHUB_ENV"
           else

@@ -53,6 +53,15 @@ jobs:
           fi
           echo "$FIVEHR_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "FIVEHR_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+      - name: Show the JVM the build will use
+        run: |
+          # The runner gave the Gradle daemon 233 MiB of heap and 192 MiB of metaspace,
+          # which is why the release compile died of OutOfMemoryError: Metaspace. Print what
+          # the daemon actually gets so a regression is visible instead of silent.
+          echo "GRADLE_OPTS=${GRADLE_OPTS:-unset}"
+          echo "JAVA_OPTS=${JAVA_OPTS:-unset}"
+          echo "gradle.properties:"
+          grep -E 'jvmargs|workers' gradle.properties || true
       - name: Build the production AAB
         env:
           FIVEHR_KEYSTORE_PASSWORD: ${{ secrets.FIVEHR_KEYSTORE_PASSWORD }}
@@ -63,7 +72,11 @@ jobs:
           # compiler fail with a bare InvocationTargetException on 146efd7, while the same
           # commit compiles cleanly on a cold machine. --stacktrace so the next failure
           # names its cause instead of hiding behind the worker wrapper.
-          ./gradlew --no-daemon --no-build-cache --stacktrace bundleProductionRelease
+          # Explicit JVM sizes: the runner's own defaults starved the daemon and it died of
+          # OutOfMemoryError: Metaspace four seconds into the release compile.
+          ./gradlew --no-daemon --no-build-cache --stacktrace \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
+            bundleProductionRelease
           AAB=app/build/outputs/bundle/productionRelease/app-production-release.aab
           test -f "$AAB"
           echo "AAB=$AAB" >> "$GITHUB_ENV"
