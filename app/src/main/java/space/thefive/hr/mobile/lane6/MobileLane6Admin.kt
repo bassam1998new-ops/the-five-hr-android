@@ -352,7 +352,12 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
                         if (field.present || value.isNotBlank()) sent.put(field.name, value)
                     }
                     val body = JSONObject().put("op", op.id).put("values", sent)
-                    if (op.target == "row" && target != null) body.put("rowId", target.id)
+                    if (op.target == "row" && target != null) {
+                        body.put("rowId", target.id)
+                        // The web's fence for a versioned write (a project's archive): the exact
+                        // version the row was read at, sent back untouched.
+                        target.version?.let { body.put("rowVersion", it) }
+                    }
                     scope.launch {
                         try {
                             val response = api.write(

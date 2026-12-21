@@ -29,6 +29,12 @@ internal data class Lane6AdminRow(
     val actions: List<String> = emptyList(),
     /** A row op's starting values, when the server sends them with the row. */
     val values: Map<String, String> = emptyMap(),
+    /**
+     * The row's own raw version, for a write the web fences on it (a project's updated_at). The
+     * phone sends it back untouched; it is never displayed and never built from a clock. A row
+     * read without one cannot be version-fenced, so the write that needs it is refused.
+     */
+    val version: String? = null,
 ) {
     companion object {
         fun parse(row: JSONObject): Lane6AdminRow {
@@ -48,6 +54,8 @@ internal data class Lane6AdminRow(
                     ?.trim()?.take(64)?.ifBlank { null },
                 actions = lane6Strings(row.optJSONArray("actions")),
                 values = lane6StringMap(row.optJSONObject("values")),
+                version = (if (row.isNull("version")) null else row.optString("version"))
+                    ?.trim()?.take(64)?.ifBlank { null },
             )
         }
     }
