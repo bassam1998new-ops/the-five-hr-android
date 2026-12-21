@@ -145,10 +145,6 @@
     <string name="lane6_dina_pause">إيقاف هذه الأتمتة</string>
     <string name="lane6_dina_resume">تشغيل هذه الأتمتة</string>
     <string name="lane6_dina_run_now">شغّلها الآن</string>
-    <string name="lane6_dina_outcome_done">تم</string>
-    <string name="lane6_dina_outcome_waiting">بالانتظار</string>
-    <string name="lane6_dina_outcome_failed">فشل</string>
-    <string name="lane6_dina_outcome_skipped">تم تجاوزه</string>
 
     <string name="lane6_home_today">اليوم</string>
     <string name="lane6_home_in_at">سُجّل الحضور %1$s</string>
@@ -231,8 +227,6 @@
     <string name="lane6_admin_audit_detail">من فعل ماذا ومتى</string>
     <string name="lane6_admin_developer">المطورون</string>
     <string name="lane6_admin_developer_detail">مفاتيح الواجهة والويب هوك</string>
-    <string name="lane6_admin_import">الاستيراد</string>
-    <string name="lane6_admin_import_detail">إضافة الأشخاص من ملف</string>
     <string name="lane6_admin_finance">المالية</string>
     <string name="lane6_admin_finance_detail">الداخل والخارج والفواتير والمصروفات</string>
     <string name="lane6_admin_tasks">المهام</string>
@@ -256,11 +250,6 @@
     <string name="lane6_admin_refresh">تحديث</string>
     <string name="lane6_admin_search_field">ابحث في مساحة العمل</string>
     <string name="lane6_admin_search_go">بحث</string>
-    <string name="lane6_admin_import_pick">اختر ملف CSV</string>
-    <string name="lane6_admin_import_hint">يجب أن يسمّي الصف الأول الأعمدة. لا يُكتب شيء حتى يقبل الخادم الملف كاملًا.</string>
-    <string name="lane6_admin_import_failed">لم يُقرأ الملف.</string>
-    <string name="lane6_admin_import_too_large">هذا الملف كبير جدًا. قسّمه وحاول مرة أخرى.</string>
-    <string name="lane6_admin_import_invalid">قُرئ الملف لكن رُفضت صفوفه. تحقق من الأعمدة وحاول مرة أخرى.</string>
     <string name="lane6_admin_support_new">أبلغ عن مشكلة</string>
     <string name="lane6_admin_support_subject">ما المشكلة</string>
     <string name="lane6_admin_support_message">ما حدث</string>
@@ -270,4 +259,19 @@
     <string name="lane6_chat_channel_invalid">لا يمكن استخدام هذا الاسم: إما أنه مستخدم أو لا يحقق الشرط.</string>
     <string name="lane6_chat_attach_from_phone">المرفقات من هذا الهاتف. لا توجد مكتبة مستندات هنا.</string>
     <string name="lane6_chat_name_hint">حرفان على الأقل. يرى الاسم كل من في الغرفة.</string>
+
+    <string name="lane6_admin_support_choose">اختر</string>
+    <string name="lane6_admin_support_kind">النوع</string>
+    <string name="lane6_admin_support_kind_bug">شيء لا يعمل</string>
+    <string name="lane6_admin_support_kind_improvement">تحسين</string>
+    <string name="lane6_admin_support_kind_question">سؤال</string>
+    <string name="lane6_admin_support_severity">مدى الأثر</string>
+    <string name="lane6_admin_support_severity_low">منخفض، أستطيع العمل</string>
+    <string name="lane6_admin_support_severity_normal">عادي</string>
+    <string name="lane6_admin_support_severity_high">مرتفع، لا أستطيع العمل</string>
+    <string name="lane6_admin_support_category">المجال</string>
+    <string name="lane6_admin_support_category_billing">الفوترة</string>
+    <string name="lane6_admin_support_category_access">الصلاحيات</string>
+    <string name="lane6_admin_support_category_product">المنتج</string>
+    <string name="lane6_admin_support_category_other">شيء آخر</string>
 </resources>

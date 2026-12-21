@@ -1,19 +1,14 @@
 package space.thefive.hr.mobile
 
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import space.thefive.hr.R
 import space.thefive.hr.ui.components.*
@@ -22,12 +17,17 @@ import space.thefive.hr.ui.theme.FiveHrTheme
 
 /**
  * The company's own pages: settings, billing, hiring, Dina's limits, reports, the audit trail,
- * developer keys, an import, money in and out, tasks, the calendar, projects, equipment, release
- * notes, support and the search across all of it.
+ * developer keys, money in and out, tasks, the calendar, projects, equipment, release notes,
+ * support and the search across all of it.
  *
  * One surface draws them all, because on the web they are the same shape - a title, what the page
  * is, filters, and rows - and because the phone must show whatever the server says the person may
  * see rather than a second opinion about it.
+ *
+ * There is no import here on purpose. The web's import is a preview that writes a batch, a commit
+ * that decides create or update from its own reading of the file, and an undo fenced on each row.
+ * A phone screen that posts raw CSV would skip that whole gate, so the screen is not offered
+ * rather than the gate being dropped.
  */
 @Composable
 internal fun Lane6AdminHub(api: Lane6Api, onBack: () -> Unit, onOpen: (Lane6AdminAreaKey) -> Unit) {
@@ -42,8 +42,7 @@ internal fun Lane6AdminHub(api: Lane6Api, onBack: () -> Unit, onOpen: (Lane6Admi
                 Lane6AdminAreaKey.Tasks, Lane6AdminAreaKey.Calendar, Lane6AdminAreaKey.Projects,
                 Lane6AdminAreaKey.Assets, Lane6AdminAreaKey.Finance),
             stringResource(R.string.lane6_admin_group_records) to listOf(
-                Lane6AdminAreaKey.Reports, Lane6AdminAreaKey.Audit, Lane6AdminAreaKey.Import,
-                Lane6AdminAreaKey.Developer),
+                Lane6AdminAreaKey.Reports, Lane6AdminAreaKey.Audit, Lane6AdminAreaKey.Developer),
             stringResource(R.string.lane6_admin_group_help) to listOf(
                 Lane6AdminAreaKey.Updates, Lane6AdminAreaKey.Support, Lane6AdminAreaKey.Search),
         )
@@ -60,8 +59,10 @@ internal fun Lane6AdminHub(api: Lane6Api, onBack: () -> Unit, onOpen: (Lane6Admi
     }
 }
 
-/** An import larger than this is refused before it is read into memory. */
-private const val LANE6_MAX_IMPORT_BYTES = 4L * 1024 * 1024
+/** The values the web's support action accepts, in the order the phone offers them. */
+private val LANE6_SUPPORT_KINDS = listOf("bug", "improvement", "question")
+private val LANE6_SUPPORT_SEVERITIES = listOf("low", "normal", "high")
+private val LANE6_SUPPORT_CATEGORIES = listOf("billing", "access", "product", "other")
 
 /** One area. The same page for all of them, filled by the server. */
 @Composable
@@ -77,53 +78,10 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
     var compose by remember { mutableStateOf(false) }
     var subject by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
+    var kind by remember { mutableStateOf<Int?>(null) }
+    var severity by remember { mutableStateOf<Int?>(null) }
+    var category by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current.applicationContext
-    val importName = stringResource(R.string.lane6_admin_import_pick)
-
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        sending = true
-        actionError = 0
-        actionDone = false
-        scope.launch {
-            try {
-                // The provider's own size decides first: a huge file is refused before it is read.
-                val size = withContext(Dispatchers.IO) {
-                    runCatching { context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } }
-                        .getOrNull() ?: -1L
-                }
-                val text: String? = if (size > LANE6_MAX_IMPORT_BYTES) null else withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.use {
-                        it.readBytes().toString(Charsets.UTF_8)
-                    }
-                }
-                if (size > LANE6_MAX_IMPORT_BYTES || (text?.length ?: 0) > 2_000_000) {
-                    actionError = R.string.lane6_admin_import_too_large
-                } else if (text.isNullOrBlank()) {
-                    actionError = R.string.lane6_admin_import_failed
-                } else {
-                    val body = JSONObject().put("csv", text)
-                        .put("filename", uri.lastPathSegment ?: importName)
-                    val response = api.write("/api/mobile/v1/admin/import", body.toString(),
-                        java.util.UUID.randomUUID().toString())
-                    when (response.status) {
-                        200, 201 -> { actionDone = true; reload++ }
-                        401 -> onSessionRejected()
-                        403 -> actionError = R.string.lane6_denied
-                        422 -> actionError = R.string.lane6_admin_import_invalid
-                        else -> actionError = lane6Error(response.status)
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                actionError = R.string.lane6_admin_import_failed
-            } finally {
-                sending = false
-            }
-        }
-    }
 
     BackHandler { onBack() }
     val path = "/api/mobile/v1/admin/" + area.key +
@@ -167,15 +125,6 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
         },
         footer = { page ->
             when (area) {
-                Lane6AdminAreaKey.Import -> if (page.canWrite) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FivePrimaryButton(stringResource(R.string.lane6_admin_import_pick), {
-                            picker.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain"))
-                        }, enabled = !sending,
-                            status = if (sending) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
-                        Lane6Caption(stringResource(R.string.lane6_admin_import_hint))
-                    }
-                } else Unit
                 Lane6AdminAreaKey.Support -> if (page.canWrite) {
                     FiveSecondaryButton(stringResource(R.string.lane6_admin_support_new), { compose = true },
                         tinted = true)
@@ -194,17 +143,30 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
                                 setOf("paid", "active", "done", "approved", "delivered"))
                     }
                 },
-                metadata = null,
+                metadata = row.detail,
                 modifier = Modifier.testTag("lane6-admin-" + row.id))
         })
 
     if (compose) {
         FiveHrBottomSheet(stringResource(R.string.lane6_admin_support_new), { compose = false },
             canDismiss = { !sending }) {
-            FiveField(stringResource(R.string.lane6_admin_support_subject), subject, { subject = it.take(120) },
-                enabled = !sending)
+            FiveField(stringResource(R.string.lane6_admin_support_subject), subject,
+                { subject = it.take(160) }, enabled = !sending)
             FiveHrTextareaField(stringResource(R.string.lane6_admin_support_message), message,
-                { message = it.take(4000) })
+                { message = it.take(5000) })
+            // The person says what kind it is and how bad; the phone does not choose for them.
+            Lane6ChoiceRow(stringResource(R.string.lane6_admin_support_kind),
+                listOf(R.string.lane6_admin_support_kind_bug, R.string.lane6_admin_support_kind_improvement,
+                    R.string.lane6_admin_support_kind_question).map { stringResource(it) }, kind) { kind = it }
+            Lane6ChoiceRow(stringResource(R.string.lane6_admin_support_severity),
+                listOf(R.string.lane6_admin_support_severity_low, R.string.lane6_admin_support_severity_normal,
+                    R.string.lane6_admin_support_severity_high).map { stringResource(it) }, severity) {
+                severity = it
+            }
+            Lane6ChoiceRow(stringResource(R.string.lane6_admin_support_category),
+                listOf(R.string.lane6_admin_support_category_billing, R.string.lane6_admin_support_category_access,
+                    R.string.lane6_admin_support_category_product, R.string.lane6_admin_support_category_other)
+                    .map { stringResource(it) }, category) { category = it }
             if (actionError != 0) FiveHrMessage(stringResource(actionError), MessageTone.Attention)
             FivePrimaryButton(stringResource(R.string.lane6_admin_support_send), {
                 if (!sending) {
@@ -214,10 +176,22 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
                         try {
                             val body = JSONObject().put("subject", subject.trim())
                                 .put("body", message.trim())
+                                .put("kind", LANE6_SUPPORT_KINDS[requireNotNull(kind)])
+                                .put("severity", LANE6_SUPPORT_SEVERITIES[requireNotNull(severity)])
+                                .put("category", LANE6_SUPPORT_CATEGORIES[requireNotNull(category)])
                             val response = api.write("/api/mobile/v1/admin/support", body.toString(),
                                 java.util.UUID.randomUUID().toString())
                             when (response.status) {
-                                200, 201 -> { compose = false; subject = ""; message = ""; actionDone = true; reload++ }
+                                200, 201 -> {
+                                    compose = false
+                                    subject = ""
+                                    message = ""
+                                    kind = null
+                                    severity = null
+                                    category = null
+                                    actionDone = true
+                                    reload++
+                                }
                                 401 -> onSessionRejected()
                                 403 -> actionError = R.string.lane6_denied
                                 else -> actionError = lane6Error(response.status)
@@ -231,9 +205,29 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
                         }
                     }
                 }
-            }, enabled = subject.trim().length >= 4 && message.trim().length >= 10 && !sending,
+            }, enabled = subject.trim().isNotEmpty() && subject.trim().length <= 160 &&
+                message.trim().length >= 10 && message.trim().length <= 5000 &&
+                kind != null && severity != null && category != null && !sending,
                 disabledReason = stringResource(R.string.lane6_admin_support_hint),
                 status = if (sending) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
+        }
+    }
+}
+
+/** A required pick: the row says what was chosen, or asks, and never defaults. */
+@Composable
+private fun Lane6ChoiceRow(label: String, options: List<String>, selected: Int?, onSelect: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    FiveHrGroupRow(label, selected?.let { options.getOrNull(it) }
+        ?: stringResource(R.string.lane6_admin_support_choose), onClick = { open = true })
+    if (open) {
+        FiveHrBottomSheet(label, { open = false }) {
+            options.forEachIndexed { index, option ->
+                FiveHrGroupRow(option, onClick = { onSelect(index); open = false },
+                    end = if (index == selected) {
+                        { FiveGlyph("check", Modifier.size(18.dp), FiveHrTheme.colors.brand) }
+                    } else null)
+            }
         }
     }
 }

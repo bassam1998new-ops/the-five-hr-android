@@ -113,18 +113,17 @@ internal data class Lane6DinaFiles(val items: List<Lane6DinaFile>) {
     }
 }
 
-/** What Dina did, in order, with how it ended. */
+/** What Dina did, in order. The web's daybook case carries no timestamp of its own and no
+ * outcome, so neither does this record: a null `at` simply draws no time line. */
 internal data class Lane6DaybookEntry(val id: String, val at: String?, val kind: String, val title: String,
-    val body: String?, val outcome: String) {
+    val body: String?) {
     companion object {
         fun parse(row: JSONObject): Lane6DaybookEntry {
             val id = row.getString("id")
             require(mobilePunchKey.matches(id))
-            val outcome = row.optString("outcome", "done")
-            require(outcome in setOf("done", "waiting", "failed", "skipped"))
             return Lane6DaybookEntry(id, if (row.isNull("at")) null else row.getString("at"),
                 row.optString("kind", "action"), row.getString("title"),
-                if (row.isNull("body")) null else row.getString("body"), outcome)
+                if (row.isNull("body")) null else row.getString("body"))
         }
     }
 }
@@ -143,36 +142,35 @@ internal data class Lane6Daybook(val items: List<Lane6DaybookEntry>) {
 
 /** The Dina home: what is running, what it knows, what it made and what it did today. */
 internal data class Lane6DinaSummary(
-    val activeAutomations: Int,
-    val automationsNeedAttention: Int,
-    val knowledgeItems: Int,
-    val files: Int,
-    val daybookToday: Int,
+    val activeAutomations: Int?,
+    val automationsNeedAttention: Int?,
+    val knowledgeItems: Int?,
+    val files: Int?,
+    val daybookToday: Int?,
     val canManage: Boolean,
 ) {
     companion object {
         fun parse(body: String, workplace: String): Lane6DinaSummary {
             val json = JSONObject(body)
             require(json.getString("orgId") == workplace)
-            val automations = json.getJSONObject("automations")
-            val knowledge = json.getJSONObject("knowledge")
-            val files = json.getJSONObject("files")
-            val daybook = json.getJSONObject("daybook")
+            // A block the server does not send is a number nobody measured: it stays absent here
+            // instead of becoming a zero, and the screen draws nothing for it. A block sent with a
+            // zero is a real zero and draws.
+            fun count(block: JSONObject?, key: String): Int? =
+                if (block != null && block.has(key) && !block.isNull(key))
+                    block.optInt(key).coerceAtLeast(0) else null
+            val automations = json.optJSONObject("automations")
+            val knowledge = json.optJSONObject("knowledge")
+            val files = json.optJSONObject("files")
+            val daybook = json.optJSONObject("daybook")
             return Lane6DinaSummary(
-                activeAutomations = automations.optInt("active", 0).coerceAtLeast(0),
-                automationsNeedAttention = automations.optInt("needsAttention", 0).coerceAtLeast(0),
-                knowledgeItems = knowledge.optInt("items", 0).coerceAtLeast(0),
-                files = files.optInt("count", 0).coerceAtLeast(0),
-                daybookToday = daybook.optInt("today", 0).coerceAtLeast(0),
+                activeAutomations = count(automations, "active"),
+                automationsNeedAttention = count(automations, "needsAttention"),
+                knowledgeItems = count(knowledge, "items"),
+                files = count(files, "count"),
+                daybookToday = count(daybook, "today"),
                 canManage = json.optBoolean("canManage", false),
             )
         }
     }
-}
-
-internal fun lane6OutcomeLabel(outcome: String): Int = when (outcome) {
-    "done" -> space.thefive.hr.R.string.lane6_dina_outcome_done
-    "waiting" -> space.thefive.hr.R.string.lane6_dina_outcome_waiting
-    "failed" -> space.thefive.hr.R.string.lane6_dina_outcome_failed
-    else -> space.thefive.hr.R.string.lane6_dina_outcome_skipped
 }

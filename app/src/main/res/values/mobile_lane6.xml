@@ -119,10 +119,6 @@
     <string name="lane6_dina_pause">Pause this automation</string>
     <string name="lane6_dina_resume">Start this automation</string>
     <string name="lane6_dina_run_now">Run it now</string>
-    <string name="lane6_dina_outcome_done">Done</string>
-    <string name="lane6_dina_outcome_waiting">Waiting</string>
-    <string name="lane6_dina_outcome_failed">Failed</string>
-    <string name="lane6_dina_outcome_skipped">Skipped</string>
 
     <!-- Home dashboard -->
     <string name="lane6_home_today">Today</string>
@@ -204,8 +200,6 @@
     <string name="lane6_admin_audit_detail">Who did what, and when</string>
     <string name="lane6_admin_developer">Developer</string>
     <string name="lane6_admin_developer_detail">API keys and webhooks</string>
-    <string name="lane6_admin_import">Import</string>
-    <string name="lane6_admin_import_detail">Bring people in from a file</string>
     <string name="lane6_admin_finance">Finance</string>
     <string name="lane6_admin_finance_detail">Money in and out, invoices, expenses</string>
     <string name="lane6_admin_tasks">Tasks</string>
@@ -229,11 +223,6 @@
     <string name="lane6_admin_refresh">Refresh</string>
     <string name="lane6_admin_search_field">Search the workspace</string>
     <string name="lane6_admin_search_go">Search</string>
-    <string name="lane6_admin_import_pick">Choose a CSV file</string>
-    <string name="lane6_admin_import_hint">The first row must name the columns. Nothing is written until the server accepts the whole file.</string>
-    <string name="lane6_admin_import_failed">The file could not be read.</string>
-    <string name="lane6_admin_import_too_large">That file is too large. Split it and try again.</string>
-    <string name="lane6_admin_import_invalid">The file was read but the rows were refused. Check the columns and try again.</string>
     <string name="lane6_admin_support_new">Report a problem</string>
     <string name="lane6_admin_support_subject">What is wrong</string>
     <string name="lane6_admin_support_message">What happened</string>
@@ -243,4 +232,20 @@
     <string name="lane6_chat_channel_invalid">That name cannot be used: it is either taken or it does not meet the rule.</string>
     <string name="lane6_chat_attach_from_phone">Attachments come from this phone. There is no document library here.</string>
     <string name="lane6_chat_name_hint">At least 2 letters. Everyone in the room sees the name.</string>
+
+    <!-- Support ticket fields, the web's own choices -->
+    <string name="lane6_admin_support_choose">Choose</string>
+    <string name="lane6_admin_support_kind">Kind</string>
+    <string name="lane6_admin_support_kind_bug">Something is broken</string>
+    <string name="lane6_admin_support_kind_improvement">An improvement</string>
+    <string name="lane6_admin_support_kind_question">A question</string>
+    <string name="lane6_admin_support_severity">How bad</string>
+    <string name="lane6_admin_support_severity_low">Low, I can work around it</string>
+    <string name="lane6_admin_support_severity_normal">Normal</string>
+    <string name="lane6_admin_support_severity_high">High, I cannot work</string>
+    <string name="lane6_admin_support_category">Area</string>
+    <string name="lane6_admin_support_category_billing">Billing</string>
+    <string name="lane6_admin_support_category_access">Access</string>
+    <string name="lane6_admin_support_category_product">The product</string>
+    <string name="lane6_admin_support_category_other">Something else</string>
 </resources>
