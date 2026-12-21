@@ -104,6 +104,6 @@ class Lane6AccountAdminModelsTest {
         assertEquals("legal_name", area.rows[0].fieldKey)
         assertNull(area.rows[1].fieldKey)
         assertEquals("tax_id",
-            Lane6AdminRow.parse(org.json.JSONObject("""{"id":"c3","title":"Tax ID","fieldKey":"tax_id"}""")).fieldKey)
+            Lane6AdminRow.parse(JSONObject("""{"id":"c3","title":"Tax ID","fieldKey":"tax_id"}""")).fieldKey)
     }
 }
