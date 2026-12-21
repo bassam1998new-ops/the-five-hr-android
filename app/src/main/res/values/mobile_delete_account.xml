@@ -4,10 +4,11 @@
     <string name="mobile_delete_account_section">Your account</string>
     <string name="mobile_delete_account_title">Delete account</string>
     <string name="mobile_delete_account_row">Permanently close your sign-in</string>
-    <string name="mobile_delete_account_lead">This deletes your sign-in and removes your personal details from %1$s. It cannot be undone.</string>
+    <string name="mobile_delete_account_lead">This deletes your sign-in and removes your name and personal details from the person record in %1$s. It cannot be undone.</string>
 
     <string name="mobile_delete_account_removes_title">What is deleted</string>
     <string name="mobile_delete_account_keeps_title">What stays with the company</string>
+    <string name="mobile_delete_account_keeps_lead">These stay, with your name and personal details removed from the person record:</string>
     <string name="mobile_delete_account_remove_sign_in">Your sign-in. You are signed out everywhere and cannot sign in again.</string>
     <string name="mobile_delete_account_remove_profile">Your membership of this workspace.</string>
     <string name="mobile_delete_account_remove_personal">Your name, work email, phone, national ID, birth date and emergency contact.</string>

@@ -197,6 +197,9 @@ internal fun Lane6DeleteAccountScreen(api: Lane6Api, onBack: () -> Unit, onDelet
                     }
                 }
                 if (kept.isNotEmpty()) {
+                    Text(stringResource(R.string.mobile_delete_account_keeps_lead),
+                        style = FiveHrTheme.textStyles.small,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
                     Lane6Section(stringResource(R.string.mobile_delete_account_keeps_title)) {
                         Bullets(kept)
                     }

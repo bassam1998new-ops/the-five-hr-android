@@ -3,10 +3,11 @@
     <string name="mobile_delete_account_section">حسابك</string>
     <string name="mobile_delete_account_title">حذف الحساب</string>
     <string name="mobile_delete_account_row">إغلاق تسجيل دخولك نهائيًا</string>
-    <string name="mobile_delete_account_lead">سيؤدي هذا إلى حذف تسجيل دخولك وإزالة بياناتك الشخصية من %1$s. لا يمكن التراجع عن ذلك.</string>
+    <string name="mobile_delete_account_lead">سيؤدي هذا إلى حذف تسجيل دخولك وإزالة اسمك وبياناتك الشخصية من سجل الشخص في %1$s. لا يمكن التراجع عن ذلك.</string>
 
     <string name="mobile_delete_account_removes_title">ما سيُحذف</string>
     <string name="mobile_delete_account_keeps_title">ما سيبقى مع الشركة</string>
+    <string name="mobile_delete_account_keeps_lead">تبقى هذه السجلات، بعد إزالة اسمك وبياناتك الشخصية من سجل الشخص:</string>
     <string name="mobile_delete_account_remove_sign_in">تسجيل الدخول. يتم تسجيل خروجك من كل الأجهزة ولا تستطيع الدخول مرة أخرى.</string>
     <string name="mobile_delete_account_remove_profile">عضويتك في مساحة العمل هذه.</string>
     <string name="mobile_delete_account_remove_personal">اسمك وبريد العمل والهاتف والرقم القومي وتاريخ الميلاد وجهة الاتصال في الطوارئ.</string>
