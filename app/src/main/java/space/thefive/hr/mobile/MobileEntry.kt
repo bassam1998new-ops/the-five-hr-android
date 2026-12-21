@@ -528,11 +528,11 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
                 androidx.compose.ui.text.font.Font(R.font.gs_medium, androidx.compose.ui.text.font.FontWeight.Medium),
                 androidx.compose.ui.text.font.Font(R.font.gs_semibold, androidx.compose.ui.text.font.FontWeight.SemiBold),
                 androidx.compose.ui.text.font.Font(R.font.gs_bold, androidx.compose.ui.text.font.FontWeight.Bold))
+            // Cairo as the web loads it: a real instance per weight, not one variable file for all four.
             val cairo = androidx.compose.ui.text.font.FontFamily(
-                androidx.compose.ui.text.font.Font(R.font.cairo, androidx.compose.ui.text.font.FontWeight.Normal),
-                androidx.compose.ui.text.font.Font(R.font.cairo, androidx.compose.ui.text.font.FontWeight.Medium),
-                androidx.compose.ui.text.font.Font(R.font.cairo, androidx.compose.ui.text.font.FontWeight.SemiBold),
-                androidx.compose.ui.text.font.Font(R.font.cairo, androidx.compose.ui.text.font.FontWeight.Bold))
+                androidx.compose.ui.text.font.Font(R.font.cairo_400, androidx.compose.ui.text.font.FontWeight.Normal),
+                androidx.compose.ui.text.font.Font(R.font.cairo_600, androidx.compose.ui.text.font.FontWeight.SemiBold),
+                androidx.compose.ui.text.font.Font(R.font.cairo_700, androidx.compose.ui.text.font.FontWeight.Bold))
             val family = if (arabic) cairo else gs
             val pageBg = androidx.compose.ui.graphics.Color(0xFFF2F4FB)
             val ink = androidx.compose.ui.graphics.Color(0xFF171C35)
@@ -561,8 +561,10 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
                     Image(painterResource(R.drawable.login_hero), contentDescription = null,
                         contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
                     // .auth_entryHeroCopy: width 51%, padding 0 3%, start 46% (RTL: end 46%), 48% down
-                    Column(Modifier.align(if (arabic) Alignment.CenterStart else Alignment.CenterEnd).fillMaxWidth(0.51f).padding(horizontal = 3.dp)) {
+                    Column(Modifier.align(if (arabic) Alignment.CenterStart else Alignment.CenterEnd).fillMaxWidth(0.51f).padding(horizontal = 3.dp)
+                            .onSizeChanged { android.util.Log.i("HeroCopy", "column w=" + it.width) }) {
                         Text(stringResource(R.string.lane6_signin_hero_title),
+                            onTextLayout = { tl -> android.util.Log.i("HeroCopy", "title lines=" + tl.lineCount + " w=" + tl.size.width + " h=" + tl.size.height + " fs=" + tl.layoutInput.style.fontSize) },
                             style = androidx.compose.ui.text.TextStyle(fontSize = 20.sp, lineHeight = 21.6.sp, fontFamily = family,
                                 fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, letterSpacing = (-0.034).em,
                                 color = androidx.compose.ui.graphics.Color(0xFF111B60)))
