@@ -243,7 +243,7 @@
     <string name="lane6_admin_support_detail">أبلغ عن مشكلة وتابعها</string>
     <string name="lane6_admin_search">البحث</string>
     <string name="lane6_admin_search_detail">ابحث عن شخص أو مستند أو سجل</string>
-    <string name="lane6_admin_hint">تغيير إعداد شركة أو خطة أو مفتاح قرار شخص، ولهذا توجد هذه الكتابات في صفحاتها الخاصة لا كمفاتيح هنا.</string>
+    <string name="lane6_admin_hint">الصفحة التي يمكنك تغييرها تعرض إجراءها الخاص، وما عداها للقراءة فقط.</string>
     <string name="lane6_admin_done">تم الحفظ.</string>
     <string name="lane6_admin_filter_all">الكل</string>
     <string name="lane6_admin_empty">لا يوجد شيء بعد.</string>
@@ -304,4 +304,19 @@
     <string name="lane6_field_net_pay">صافي المدفوع</string>
     <string name="lane6_field_employer_cost">تكلفة صاحب العمل</string>
     <string name="lane6_field_payslips">قسائم الرواتب</string>
+    <!-- Writes: what a page or a row may change, and the fields a write takes -->
+    <string name="lane6_admin_task_new">مهمة جديدة</string>
+    <string name="lane6_admin_task_complete">تمّت</string>
+    <string name="lane6_admin_task_reopen">إعادة الفتح</string>
+    <string name="lane6_admin_task_archive">أرشفة</string>
+    <string name="lane6_admin_write_save">حفظ</string>
+    <string name="lane6_admin_write_hint">املأ ما هو مطلوب.</string>
+    <string name="lane6_admin_write_pick_date">اختر تاريخاً</string>
+    <string name="lane6_admin_write_title">العنوان</string>
+    <string name="lane6_admin_write_notes">ملاحظات</string>
+    <string name="lane6_admin_write_due">تاريخ الاستحقاق</string>
+    <string name="lane6_admin_write_priority">الأولوية</string>
+    <string name="lane6_admin_write_priority_low">منخفضة</string>
+    <string name="lane6_admin_write_priority_normal">عادية</string>
+    <string name="lane6_admin_write_priority_high">عالية</string>
 </resources>

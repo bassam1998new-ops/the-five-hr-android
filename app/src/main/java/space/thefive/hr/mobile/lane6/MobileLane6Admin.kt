@@ -2,7 +2,7 @@ package space.thefive.hr.mobile
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -10,6 +10,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import java.time.LocalDate
+import java.time.ZoneOffset
 import space.thefive.hr.R
 import space.thefive.hr.ui.components.*
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
@@ -123,6 +125,11 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
     var sending by remember { mutableStateOf(false) }
     var actionError by remember { mutableIntStateOf(0) }
     var actionDone by remember { mutableStateOf(false) }
+    // The web's own sentence for a refused write, shown instead of a second wording.
+    var refused by remember { mutableStateOf<String?>(null) }
+    var page by remember { mutableStateOf<Lane6AdminArea?>(null) }
+    var actionTarget by remember { mutableStateOf<Lane6AdminRow?>(null) }
+    var draft by remember { mutableStateOf<Lane6AdminDraft?>(null) }
     var compose by remember { mutableStateOf(false) }
     var subject by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
@@ -136,6 +143,45 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
         (filter?.let { "?filter=" + Lane6Api.query(it) } ?: "") +
         (if (applied.isBlank()) "" else (if (filter == null) "?" else "&") + "q=" + Lane6Api.query(applied))
 
+    // One write, sent where the web's own action would run it: the op, the row it is about, and the
+    // values the person typed. A refusal carries the web's sentence, so the phone repeats it.
+    fun send(write: Lane6AdminWrite, rowId: String?, values: Map<String, String>) {
+        if (sending) return
+        sending = true
+        actionError = 0
+        refused = null
+        scope.launch {
+            try {
+                val body = JSONObject().put("op", write.id)
+                if (rowId != null) body.put("rowId", rowId)
+                if (values.isNotEmpty()) body.put("values", JSONObject(values as Map<*, *>))
+                val response = api.write("/api/mobile/v1/admin/" + area.key + "/write", body.toString(),
+                    java.util.UUID.randomUUID().toString())
+                when (response.status) {
+                    200, 201 -> {
+                        draft = null
+                        actionTarget = null
+                        actionDone = true
+                        reload++
+                    }
+                    401 -> onSessionRejected()
+                    403 -> actionError = R.string.lane6_denied
+                    else -> {
+                        val word = runCatching { JSONObject(response.body).optString("message") }
+                            .getOrNull()?.takeIf { it.isNotBlank() }
+                        if (word != null) refused = word else actionError = lane6Error(response.status)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                actionError = R.string.lane6_unavailable
+            } finally {
+                sending = false
+            }
+        }
+    }
+
     Lane6LazyRows(title = stringResource(area.label), onBack = onBack,
         loadKey = area.key + "|" + filter + "|" + applied, reload = reload,
         onSessionRejected = onSessionRejected,
@@ -144,12 +190,14 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
         rows = { it.rows }, rowKey = { it.id },
         empty = R.string.lane6_admin_empty,
         emptyExplainedBy = { it.note != null },
-        header = { page ->
+        header = { loaded ->
+            // The sheets below are drawn outside the list, so they read the page the list loaded.
+            SideEffect { if (page !== loaded) page = loaded }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (page.note != null) FiveHrMessage(page.note)
+                if (loaded.note != null) FiveHrMessage(loaded.note)
                 if (actionError != 0) FiveHrMessage(stringResource(actionError), MessageTone.Attention)
                 if (actionDone) FiveHrMessage(stringResource(R.string.lane6_admin_done))
-                if (page.searchable) {
+                if (loaded.searchable) {
                     Row(Modifier.fillMaxWidth(),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -162,29 +210,42 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
                         }, modifier = Modifier.width(96.dp), enabled = !sending)
                     }
                 }
-                if (page.filters.isNotEmpty()) {
+                if (loaded.filters.isNotEmpty()) {
                     val labels = listOf(stringResource(R.string.lane6_admin_filter_all)) +
-                        page.filters.map { it.label + if (it.count > 0) " (" + it.count + ")" else "" }
-                    val selected = page.filters.indexOfFirst { it.id == filter } + 1
+                        loaded.filters.map { it.label + if (it.count > 0) " (" + it.count + ")" else "" }
+                    val selected = loaded.filters.indexOfFirst { it.id == filter } + 1
                     FiveHrFilterStrip(labels, selected) { index ->
-                        filter = if (index == 0) null else page.filters[index - 1].id
+                        filter = if (index == 0) null else loaded.filters[index - 1].id
                     }
                 }
             }
         },
-        footer = { page ->
-            when (area) {
-                Lane6AdminAreaKey.Support -> if (page.canWrite) {
+        footer = { loaded ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (area == Lane6AdminAreaKey.Support && loaded.canWrite) {
                     FiveSecondaryButton(stringResource(R.string.lane6_admin_support_new), { compose = true },
                         tinted = true)
-                } else Unit
-                else -> Lane6TextAction(stringResource(R.string.lane6_admin_refresh), { reload++ })
+                }
+                // A page write: something new, drawn from the server's own declaration.
+                if (loaded.canWrite) {
+                    loaded.writes.filter { !it.onRow }.forEach { write ->
+                        FiveSecondaryButton(lane6AdminWriteLabel(write), {
+                            refused = null
+                            draft = Lane6AdminDraft(write, null, emptyMap())
+                        }, tinted = true, enabled = !sending)
+                    }
+                }
+                Lane6TextAction(stringResource(R.string.lane6_admin_refresh), { reload++ })
             }
         },
         row = { row ->
+            // A row the server gave actions to opens them; a row it did not stays a line of text.
+            val rowClick: (() -> Unit)? = if (row.actions.isEmpty()) null
+                else ({ refused = null; actionTarget = row })
             FiveHrGroupRow(lane6AdminRowTitle(row),
                 listOfNotNull(row.subtitle, row.value).joinToString(" · ").ifBlank { null },
                 start = { Lane6GlyphTile(row.glyph ?: area.glyph) },
+                onClick = rowClick,
                 end = row.status?.let { status ->
                     {
                         Lane6Chip(status,
@@ -195,6 +256,82 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
                 metadata = row.detail,
                 modifier = Modifier.testTag("lane6-admin-" + row.id))
         })
+
+    // What this row may have done to it: the ops the server named on it, by their own labels.
+    actionTarget?.let { row ->
+        val writes = page?.writes.orEmpty().filter { it.id in row.actions }
+        FiveHrBottomSheet(lane6AdminRowTitle(row), { actionTarget = null }, canDismiss = { !sending }) {
+            if (refused != null) FiveHrMessage(refused!!, MessageTone.Attention)
+            if (actionError != 0) FiveHrMessage(stringResource(actionError), MessageTone.Attention)
+            writes.forEach { write ->
+                FiveHrGroupRow(lane6AdminWriteLabel(write), onClick = {
+                    if (write.fields.isEmpty()) send(write, row.id, emptyMap())
+                    else { refused = null; draft = Lane6AdminDraft(write, row.id, emptyMap()) }
+                })
+            }
+        }
+    }
+
+    // The write's own fields, in the order the server declared them.
+    draft?.let { open ->
+        FiveHrBottomSheet(lane6AdminWriteLabel(open.write), { draft = null }, canDismiss = { !sending }) {
+            var values by remember(open) { mutableStateOf(open.values) }
+            var picking by remember(open) { mutableStateOf<Lane6AdminWriteField?>(null) }
+            open.write.fields.forEach { field ->
+                when (field.type) {
+                    "longtext" -> FiveHrTextareaField(lane6AdminFieldLabel(field), values[field.name] ?: "",
+                        { values = values + (field.name to it.take(field.max)) })
+                    "choice" -> Lane6ChoiceRow(lane6AdminFieldLabel(field), field.options.map { option ->
+                        LANE6_ADMIN_WRITE_FIELD_LABELS[option.value]?.let { stringResource(it) } ?: option.label
+                    },
+                        field.options.indexOfFirst { it.value == values[field.name] }.takeIf { it >= 0 }) { index ->
+                        values = values + (field.name to field.options[index].value)
+                    }
+                    "date" -> FiveHrGroupRow(lane6AdminFieldLabel(field),
+                        values[field.name] ?: stringResource(R.string.lane6_admin_write_pick_date),
+                        onClick = { picking = field })
+                    else -> FiveField(lane6AdminFieldLabel(field), values[field.name] ?: "",
+                        { values = values + (field.name to it.take(field.max)) }, enabled = !sending)
+                }
+            }
+            if (refused != null) FiveHrMessage(refused!!, MessageTone.Attention)
+            if (actionError != 0) FiveHrMessage(stringResource(actionError), MessageTone.Attention)
+            val ready = !sending && open.write.fields.all { field ->
+                !field.required || (values[field.name] ?: "").isNotBlank()
+            }
+            FivePrimaryButton(stringResource(R.string.lane6_admin_write_save), {
+                send(open.write, open.rowId, values)
+            }, enabled = ready,
+                disabledReason = stringResource(R.string.lane6_admin_write_hint),
+                status = if (sending) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
+
+            val picked = picking
+            if (picked != null) {
+                val initial = (values[picked.name]?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                    ?: LocalDate.now()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+                val state = rememberDatePickerState(initialSelectedDateMillis = initial,
+                    initialDisplayedMonthMillis = initial)
+                DatePickerDialog(onDismissRequest = { picking = null },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val date = state.selectedDateMillis?.let {
+                                java.time.Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+                            }
+                            if (date != null) values = values + (picked.name to date.toString())
+                            picking = null
+                        }, enabled = state.selectedDateMillis != null,
+                            modifier = Modifier.testTag("lane6-admin-date-confirm")) {
+                            Text(stringResource(R.string.a11y_use_date))
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { picking = null }) { Text(stringResource(R.string.mobile_leave_cancel)) }
+                    }) {
+                    FiveHrModalContent { DatePicker(state = state) }
+                }
+            }
+        }
+    }
 
     if (compose) {
         FiveHrBottomSheet(stringResource(R.string.lane6_admin_support_new), { compose = false },
@@ -262,6 +399,46 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
         }
     }
 }
+
+/** One write in flight: which op, about which row (null for a page write), and the values so far. */
+private data class Lane6AdminDraft(
+    val write: Lane6AdminWrite, val rowId: String?, val values: Map<String, String>,
+)
+
+/**
+ * The op's own label, in the app's language when it knows the id and the server's English when it
+ * does not - so a new write on the web reaches the phone before anyone has translated it.
+ */
+@Composable
+private fun lane6AdminWriteLabel(write: Lane6AdminWrite): String {
+    val known = LANE6_ADMIN_WRITE_LABELS[write.id]
+    return if (known != null) stringResource(known) else write.label
+}
+
+@Composable
+private fun lane6AdminFieldLabel(field: Lane6AdminWriteField): String {
+    val known = LANE6_ADMIN_WRITE_FIELD_LABELS[field.name]
+    return if (known != null) stringResource(known) else field.label
+}
+
+/** The ops the phone has its own words for. An id that is not here falls back to the label the
+ *  server sent, which is the same fallback a field uses. */
+private val LANE6_ADMIN_WRITE_LABELS: Map<String, Int> = mapOf(
+    "task.create" to R.string.lane6_admin_task_new,
+    "task.complete" to R.string.lane6_admin_task_complete,
+    "task.reopen" to R.string.lane6_admin_task_reopen,
+    "task.archive" to R.string.lane6_admin_task_archive,
+)
+
+private val LANE6_ADMIN_WRITE_FIELD_LABELS: Map<String, Int> = mapOf(
+    "title" to R.string.lane6_admin_write_title,
+    "notes" to R.string.lane6_admin_write_notes,
+    "due" to R.string.lane6_admin_write_due,
+    "priority" to R.string.lane6_admin_write_priority,
+    "low" to R.string.lane6_admin_write_priority_low,
+    "normal" to R.string.lane6_admin_write_priority_normal,
+    "high" to R.string.lane6_admin_write_priority_high,
+)
 
 /** A required pick: the row says what was chosen, or asks, and never defaults. */
 @Composable

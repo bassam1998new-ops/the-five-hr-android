@@ -25,6 +25,12 @@ internal data class Lane6AdminRow(
      * in English instead of showing a raw key. Null on rows whose title is the content itself.
      */
     val fieldKey: String? = null,
+    /**
+     * The writes this row offers, by op id. Empty on a row the caller may not change - the server
+     * names an action only where its own permission check would allow it, so the phone never draws
+     * a button that the write would then refuse.
+     */
+    val actions: List<String> = emptyList(),
 ) {
     companion object {
         fun parse(row: JSONObject): Lane6AdminRow {
@@ -42,6 +48,11 @@ internal data class Lane6AdminRow(
                 fieldKey = (if (row.isNull("key")) null else row.optString("key"))
                     ?: (if (row.isNull("fieldKey")) null else row.optString("fieldKey"))
                     ?.trim()?.take(64)?.ifBlank { null },
+                actions = (row.optJSONArray("actions")?.let { list ->
+                    (0 until minOf(list.length(), 8)).mapNotNull { index ->
+                        list.optString(index).trim().take(64).ifBlank { null }
+                    }
+                } ?: emptyList()),
             )
         }
     }
@@ -69,6 +80,8 @@ internal data class Lane6AdminArea(
     val rows: List<Lane6AdminRow>,
     val searchable: Boolean,
     val canWrite: Boolean,
+    /** What this area accepts when it can be written. Empty on a read-only area. */
+    val writes: List<Lane6AdminWrite> = emptyList(),
 ) {
     companion object {
         fun parse(body: String, workplace: String): Lane6AdminArea {
@@ -87,6 +100,11 @@ internal data class Lane6AdminArea(
                 rows = items,
                 searchable = json.optBoolean("searchable", false),
                 canWrite = json.optBoolean("canWrite", false),
+                writes = (json.optJSONArray("writes")?.let { list ->
+                    (0 until minOf(list.length(), 12)).mapNotNull { index ->
+                        runCatching { Lane6AdminWrite.parse(list.getJSONObject(index)) }.getOrNull()
+                    }
+                } ?: emptyList()),
             )
         }
     }
@@ -110,3 +128,67 @@ internal enum class Lane6AdminAreaKey(val key: String, val label: Int, val glyph
     Support("support", R.string.lane6_admin_support, "bell", R.string.lane6_admin_support_detail),
     Search("search", R.string.lane6_admin_search, "search", R.string.lane6_admin_search_detail),
 }
+
+/**
+ * One write an admin area accepts: the op the phone posts back, what it is called, whether it is
+ * offered on the page or on a row, and the fields it takes. The phone renders the fields it is
+ * given rather than knowing an area's shape, so an area that grows a write does not need a new
+ * screen - and an op the phone has no string for still draws the server's English label.
+ */
+internal data class Lane6AdminWrite(
+    val id: String,
+    val label: String,
+    val target: String,
+    val fields: List<Lane6AdminWriteField>,
+) {
+    val onRow: Boolean get() = target == "row"
+
+    companion object {
+        fun parse(json: JSONObject): Lane6AdminWrite {
+            val id = json.getString("id")
+            require(id.isNotBlank() && id.length <= 64 && id.none { it.isWhitespace() })
+            val fields = json.optJSONArray("fields")?.let { list ->
+                (0 until minOf(list.length(), 12)).map { Lane6AdminWriteField.parse(list.getJSONObject(it)) }
+            } ?: emptyList()
+            return Lane6AdminWrite(
+                id = id,
+                label = json.optString("label", id),
+                target = json.optString("target", "page"),
+                fields = fields,
+            )
+        }
+    }
+}
+
+/** One field of a write. `type` is text, longtext, date or choice; a choice carries its options. */
+internal data class Lane6AdminWriteField(
+    val name: String,
+    val label: String,
+    val type: String,
+    val required: Boolean,
+    val max: Int,
+    val options: List<Lane6AdminWriteOption>,
+) {
+    companion object {
+        fun parse(json: JSONObject): Lane6AdminWriteField {
+            val name = json.getString("name")
+            require(name.isNotBlank() && name.length <= 40 && name.none { it.isWhitespace() })
+            val options = json.optJSONArray("options")?.let { list ->
+                (0 until minOf(list.length(), 40)).map { index ->
+                    val option = list.getJSONObject(index)
+                    Lane6AdminWriteOption(option.getString("value").take(64), option.optString("label"))
+                }
+            } ?: emptyList()
+            return Lane6AdminWriteField(
+                name = name,
+                label = json.optString("label", name),
+                type = json.optString("type", "text"),
+                required = json.optBoolean("required", false),
+                max = json.optInt("max", 5000).coerceIn(1, 5000),
+                options = options,
+            )
+        }
+    }
+}
+
+internal data class Lane6AdminWriteOption(val value: String, val label: String)

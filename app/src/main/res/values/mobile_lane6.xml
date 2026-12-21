@@ -216,7 +216,7 @@
     <string name="lane6_admin_support_detail">Report a problem and follow it</string>
     <string name="lane6_admin_search">Search</string>
     <string name="lane6_admin_search_detail">Find a person, a document or a record</string>
-    <string name="lane6_admin_hint">Changing a company setting, a plan or a key is a person\'s decision, so those writes live on their own pages rather than as switches here.</string>
+    <string name="lane6_admin_hint">A page you may change offers its own action; everything else here is read only.</string>
     <string name="lane6_admin_done">Saved.</string>
     <string name="lane6_admin_filter_all">All</string>
     <string name="lane6_admin_empty">Nothing here yet.</string>
@@ -281,4 +281,19 @@
     <string name="lane6_field_net_pay">Net paid</string>
     <string name="lane6_field_employer_cost">Employer cost</string>
     <string name="lane6_field_payslips">Payslips</string>
+    <!-- Writes: what a page or a row may change, and the fields a write takes -->
+    <string name="lane6_admin_task_new">New task</string>
+    <string name="lane6_admin_task_complete">Mark done</string>
+    <string name="lane6_admin_task_reopen">Reopen</string>
+    <string name="lane6_admin_task_archive">Archive</string>
+    <string name="lane6_admin_write_save">Save</string>
+    <string name="lane6_admin_write_hint">Fill in what is required.</string>
+    <string name="lane6_admin_write_pick_date">Pick a date</string>
+    <string name="lane6_admin_write_title">Title</string>
+    <string name="lane6_admin_write_notes">Notes</string>
+    <string name="lane6_admin_write_due">Due date</string>
+    <string name="lane6_admin_write_priority">Priority</string>
+    <string name="lane6_admin_write_priority_low">Low</string>
+    <string name="lane6_admin_write_priority_normal">Normal</string>
+    <string name="lane6_admin_write_priority_high">High</string>
 </resources>
