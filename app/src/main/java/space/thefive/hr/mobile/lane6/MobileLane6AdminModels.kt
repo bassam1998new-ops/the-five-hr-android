@@ -111,13 +111,18 @@ internal data class Lane6WriteOp(
     }
 }
 
-/** One field of an op. `present` means the key must be in the body even when empty. */
+/**
+ * One field of an op. `present` means the key must be in the body even when empty. `carried` means
+ * it is sent back exactly as read and never drawn: it exists to carry a check, not to be edited -
+ * the company write's expectedCurrency is the server's currency concurrency check, not a picker.
+ */
 internal data class Lane6WriteField(
     val name: String,
     val label: String,
     val type: String,
     val required: Boolean,
     val present: Boolean,
+    val carried: Boolean,
     val max: Int?,
     val options: List<String>,
 ) {
@@ -135,6 +140,7 @@ internal data class Lane6WriteField(
                 type = row.optString("type", "text"),
                 required = row.optBoolean("required", false),
                 present = row.optBoolean("present", false),
+                carried = row.optBoolean("carried", false),
                 max = if (row.isNull("max")) null else row.optInt("max", 0).takeIf { it > 0 },
                 options = if (options == null) emptyList()
                 else (0 until options.length()).mapNotNull { options.optString(it).ifBlank { null } },

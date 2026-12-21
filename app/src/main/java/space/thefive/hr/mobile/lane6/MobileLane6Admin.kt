@@ -329,7 +329,9 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
                 editing = null
             }
         }, canDismiss = { !saving }) {
-            op.fields.forEach { field ->
+            // A carried field is never drawn: it is a check the server handed us, not a value the
+            // person edits, and the body below still sends it back exactly as read.
+            op.fields.filter { !it.carried }.forEach { field ->
                 val label = lane6AdminLabel(field.name, field.label)
                 if (field.isChoice) {
                     val selected = field.options.indexOf(values[field.name] ?: "").takeIf { it >= 0 }
