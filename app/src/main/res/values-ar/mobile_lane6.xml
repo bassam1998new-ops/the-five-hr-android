@@ -332,4 +332,18 @@
     <string name="lane6_field_priority">الأولوية</string>
     <string name="lane6_field_status">الحالة</string>
     <string name="lane6_field_description">الوصف</string>
+
+    <string name="lane6_op_asset_create">أصل جديد</string>
+    <string name="lane6_op_asset_assign">تعيين</string>
+    <string name="lane6_op_asset_return">إرجاع</string>
+    <string name="lane6_op_developer_key_revoke">إلغاء المفتاح</string>
+    <string name="lane6_op_developer_webhook_pause">إيقاف مؤقت</string>
+    <string name="lane6_op_developer_webhook_resume">استئناف</string>
+    <string name="lane6_op_developer_webhook_archive">إزالة</string>
+    <string name="lane6_field_code">الكود</string>
+    <string name="lane6_field_category">الفئة</string>
+    <string name="lane6_field_location">الموقع</string>
+    <string name="lane6_field_employee_id">الشخص</string>
+    <string name="lane6_field_note">ملاحظة</string>
+    <string name="lane6_field_condition">حالة الأصل</string>
 </resources>
