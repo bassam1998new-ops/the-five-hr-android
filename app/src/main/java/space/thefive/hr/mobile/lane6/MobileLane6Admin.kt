@@ -458,7 +458,7 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
 
 /** A required pick: the row says what was chosen, or asks, and never defaults. */
 @Composable
-private fun Lane6ChoiceRow(label: String, options: List<String>, selected: Int?, onSelect: (Int) -> Unit) {
+internal fun Lane6ChoiceRow(label: String, options: List<String>, selected: Int?, onSelect: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     FiveHrGroupRow(label, selected?.let { options.getOrNull(it) }
         ?: stringResource(R.string.lane6_admin_support_choose), onClick = { open = true })

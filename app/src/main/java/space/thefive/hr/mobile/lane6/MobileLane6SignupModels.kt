@@ -1,0 +1,159 @@
+package space.thefive.hr.mobile
+
+import org.json.JSONObject
+import java.security.MessageDigest
+
+/**
+ * The signup route's shapes, parsed where they arrive. Every refusal carries the product's own
+ * sentence in the reader's language, so nothing here writes a message of its own.
+ */
+internal data class Lane6SignupAttempt(
+    val attemptId: String,
+    val attemptToken: String,
+    val codeExpiresAt: String?,
+    val retryAfterSeconds: Int,
+) {
+    companion object {
+        fun parse(body: String): Lane6SignupAttempt {
+            val json = JSONObject(body)
+            val id = json.getString("attemptId")
+            val token = json.getString("attemptToken")
+            require(id.isNotBlank() && id.length <= 128)
+            require(token.isNotBlank() && token.length <= 512)
+            return Lane6SignupAttempt(
+                attemptId = id,
+                attemptToken = token,
+                codeExpiresAt = if (json.isNull("codeExpiresAt")) null else json.optString("codeExpiresAt"),
+                retryAfterSeconds = json.optInt("retryAfterSeconds", 0).coerceIn(0, 3600),
+            )
+        }
+    }
+}
+
+/** A refusal: the code the route used, and the sentence the person should read. */
+internal data class Lane6SignupRefusal(
+    val code: String,
+    val message: String,
+    val attemptsRemaining: Int?,
+) {
+    companion object {
+        fun parse(body: String): Lane6SignupRefusal? = try {
+            val json = JSONObject(body)
+            val message = json.optString("message").trim()
+            val code = json.optString("code").trim()
+            if (message.isEmpty() && code.isEmpty()) null
+            else Lane6SignupRefusal(
+                code = code,
+                message = message,
+                attemptsRemaining = if (json.isNull("attemptsRemaining")) null
+                else json.optInt("attemptsRemaining", -1).takeIf { it >= 0 },
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+}
+
+/** The session completion hands back, so the person is inside the app rather than asked to sign in. */
+internal data class Lane6SignupSession(
+    val accessToken: String,
+    val refreshToken: String,
+    val expiresAt: String?,
+    val userId: String,
+) {
+    companion object {
+        fun parse(json: JSONObject?): Lane6SignupSession? {
+            if (json == null) return null
+            val access = json.optString("accessToken")
+            val refresh = json.optString("refreshToken")
+            val user = json.optString("userId")
+            if (access.isBlank() || refresh.isBlank() || user.isBlank()) return null
+            return Lane6SignupSession(
+                accessToken = access,
+                refreshToken = refresh,
+                expiresAt = if (json.isNull("expiresAt")) null else json.optString("expiresAt"),
+                userId = user,
+            )
+        }
+    }
+}
+
+/** The proof-of-work the signup route asks for before it will spend a send. */
+internal fun interface Lane6SignupChallengeSolver {
+    /** The counter that satisfies the challenge, in whatever form the start body expects. */
+    fun solve(nonce: String, difficulty: Int): String
+}
+
+/**
+ * The default solver: find a counter whose hash carries the required number of leading zero bits.
+ *
+ * UNCONFIRMED, and deliberately in one place: the exact string that goes into the hash (nonce and
+ * counter joined how, in which base) and what the start body's challenge field carries are the
+ * route's to state. Until lane 7 states them, this hashes nonce + decimal counter with SHA-256 and
+ * returns the counter in decimal. Every one of those three choices is a single line below.
+ */
+internal object Lane6Sha256ChallengeSolver : Lane6SignupChallengeSolver {
+    override fun solve(nonce: String, difficulty: Int): String {
+        require(difficulty in 1..32) { "signup_challenge_difficulty" }
+        val digest = MessageDigest.getInstance("SHA-256")
+        var counter = 0L
+        while (counter < 50_000_000L) {
+            val hash = digest.digest((nonce + counter.toString()).toByteArray(Charsets.UTF_8))
+            if (lane6LeadingZeroBits(hash) >= difficulty) return counter.toString()
+            counter++
+        }
+        throw IllegalStateException("signup_challenge_unsolved")
+    }
+}
+
+/** How many high bits of a hash are zero. */
+internal fun lane6LeadingZeroBits(hash: ByteArray): Int {
+    var bits = 0
+    for (byte in hash) {
+        val value = byte.toInt() and 0xFF
+        if (value == 0) {
+            bits += 8
+            continue
+        }
+        return bits + (Integer.numberOfLeadingZeros(value) - 24)
+    }
+    return bits
+}
+
+/** One challenge from GET /api/mobile/v1/signup/challenge. */
+internal data class Lane6SignupChallenge(val nonce: String, val difficulty: Int, val expiresAt: String?) {
+    companion object {
+        fun parse(body: String): Lane6SignupChallenge {
+            val json = JSONObject(body)
+            val nonce = json.getString("nonce")
+            require(nonce.isNotBlank() && nonce.length <= 256)
+            return Lane6SignupChallenge(
+                nonce = nonce,
+                difficulty = json.optInt("difficulty", 0).coerceIn(1, 32),
+                expiresAt = if (json.isNull("expiresAt")) null else json.optString("expiresAt"),
+            )
+        }
+    }
+}
+
+/** The five things the profile screen asks, plus the three defaults lane 7 chose for the rest. */
+internal data class Lane6SignupProfile(
+    val accountType: String,
+    val name: String,
+    val workspaceName: String,
+    val country: String,
+    val teamSize: String,
+) {
+    /** The draft the route stores once. No revisions, no resume, no conversation. */
+    fun draft(): JSONObject = JSONObject()
+        .put("accountType", accountType)
+        .put("displayName", name.trim())
+        .put("workspaceName", workspaceName.trim())
+        .put("country", country)
+        .put("teamSize", teamSize)
+        // The three lane 7 chose as defaults: the questions the web asks here are deferred to a
+        // card in the workspace, not dropped.
+        .put("invitationChoice", "invite_later")
+        .put("firstHelp", "explore")
+        .put("orgKind", "other")
+}
