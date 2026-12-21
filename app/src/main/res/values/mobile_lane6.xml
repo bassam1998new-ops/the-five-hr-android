@@ -360,7 +360,7 @@
     <string name="lane6_signup_enter">Open my workspace</string>
     <string name="lane6_signup_failed">Couldn\'t finish that. Try again.</string>
     <string name="lane6_signup_no_session">Your account was created, but we could not sign you in. Sign in with the password you just chose.</string>
-    <string name="lane6_signup_pow">We couldn&apos;t confirm this device. Try again.</string>
+    <string name="lane6_signup_pow">We couldn\'t confirm this device. Try again.</string>
 
     <!-- The web's sign-in page, in its own words -->
     <string name="lane6_signin_heading">Welcome back.</string>
@@ -374,6 +374,6 @@
     <string name="lane6_signin_signing_in">Signing in…</string>
     <string name="lane6_signin_new_here">New to The Five?</string>
     <string name="lane6_signin_create">Create a workspace</string>
-    <string name="lane6_signin_error_generic">We couldn&apos;t sign you in right now. Please try again in a moment.</string>
-    <string name="lane6_signup_unreachable">We couldn&apos;t reach sign-up just now. Check your connection and try again.</string>
+    <string name="lane6_signin_error_generic">We couldn\'t sign you in right now. Please try again in a moment.</string>
+    <string name="lane6_signup_unreachable">We couldn\'t reach sign-up just now. Check your connection and try again.</string>
 </resources>
