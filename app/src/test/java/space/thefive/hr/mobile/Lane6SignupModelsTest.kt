@@ -91,4 +91,19 @@ class Lane6SignupModelsTest {
         // And the field stops where the route stops: 80 for a name or a workspace.
         assertEquals(80, lane6SignupText("x".repeat(200), 80).length)
     }
+
+    @Test fun anAttemptInFlightComesBackAtItsOwnStep() {
+        val progress = Lane6SignupProgress.parse(
+            """{"ok":true,"phase":"verified","email":"a@b.co","revision":1,"draft":""" +
+            """{"accountType":"company","displayName":"Bassam","workspaceName":"Villa",""" +
+            """"country":"EG","teamSize":"11-50","firstHelp":"explore"}}""")
+        assertEquals("verified", progress.phase)
+        assertEquals("a@b.co", progress.email)
+        assertEquals("Villa", progress.workspaceName)
+        assertEquals("11-50", progress.teamSize)
+        // A progress answer with no draft still tells the flow which step to restore.
+        val bare = Lane6SignupProgress.parse("""{"ok":true,"phase":"code_sent"}""")
+        assertEquals("code_sent", bare.phase)
+        assertNull(bare.workspaceName)
+    }
 }

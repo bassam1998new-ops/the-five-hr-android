@@ -207,6 +207,19 @@ private suspend fun lane6SignupResend(gateway: Lane6SignupGateway, attemptToken:
         Lane6SignupOutcome.Failed
     }
 
+/** Which step an attempt already in flight belongs at, or null when there is nothing to resume. */
+private suspend fun lane6SignupResume(
+    gateway: Lane6SignupGateway,
+    attemptToken: String,
+): Lane6SignupProgress? = try {
+    val response = gateway.post("/api/mobile/v1/signup/progress", "{}", attemptToken)
+    if (response.status == 200) Lane6SignupProgress.parse(response.body) else null
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    null
+}
+
 private fun lane6Refused(response: MobileHttpResult): Lane6SignupOutcome {
     val parsed = Lane6SignupRefusal.parse(response.body)
     return Lane6SignupOutcome.Refused(
@@ -245,6 +258,7 @@ internal fun Lane6SignupScreen(
     var attemptsRemaining by remember { mutableStateOf<Int?>(null) }
     var session by remember { mutableStateOf<Lane6SignupSession?>(null) }
     var attemptToken by remember { mutableStateOf(store.attemptToken()) }
+    var restoring by remember { mutableStateOf(store.attemptToken() != null) }
 
     // Resolved once, because the coroutine below cannot call a composable.
     val failedText = stringResource(R.string.lane6_signup_failed)
@@ -327,6 +341,37 @@ internal fun Lane6SignupScreen(
             render(lane6SignupResend(gateway, attemptToken))
             busy = false
         }
+    }
+
+    // The web resumes at the phase the attempt reached; the phone does the same, because a person
+    // who closed the app between the code and the password should not start again.
+    LaunchedEffect(Unit) {
+        val token = attemptToken ?: return@LaunchedEffect
+        val progress = lane6SignupResume(gateway, token)
+        if (progress == null) {
+            store.clear()
+            attemptToken = null
+        } else {
+            progress.email?.let { email = it }
+            progress.accountType?.let { accountType = if (it == "freelancer") 1 else 0 }
+            progress.displayName?.let { name = it }
+            progress.workspaceName?.let { workspace = it }
+            progress.country?.let { value -> LANE6_SIGNUP_COUNTRIES.indexOf(value).takeIf { it >= 0 }?.let { country = it } }
+            progress.teamSize?.let { value -> LANE6_SIGNUP_TEAM_SIZES.indexOf(value).takeIf { it >= 0 }?.let { teamSize = it } }
+            step = when (progress.phase) {
+                "verified", "claimed" -> Lane6SignupStep.Password
+                "completed" -> Lane6SignupStep.Done
+                else -> Lane6SignupStep.Code
+            }
+        }
+        restoring = false
+    }
+
+    if (restoring) {
+        Lane6Page(stringResource(R.string.lane6_signup_title), onClose) {
+            FiveHrStatePanel(StatePanelState.Loading, stringResource(R.string.lane6_signup_restoring))
+        }
+        return
     }
 
     when (step) {

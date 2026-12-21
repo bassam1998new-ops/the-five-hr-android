@@ -186,3 +186,37 @@ internal fun lane6SignupText(value: String, max: Int): String {
     }
     return cleaned.take(max)
 }
+
+/**
+ * What the route says about an attempt already in flight. The web's own signup page calls this on
+ * load and puts the person back where they were, so the phone does the same rather than starting
+ * someone over who closed the app between the code and the password.
+ */
+internal data class Lane6SignupProgress(
+    /** code_sent, verified, claimed or completed. */
+    val phase: String,
+    val email: String?,
+    val accountType: String?,
+    val displayName: String?,
+    val workspaceName: String?,
+    val country: String?,
+    val teamSize: String?,
+) {
+    companion object {
+        fun parse(body: String): Lane6SignupProgress {
+            val json = JSONObject(body)
+            val draft = if (json.isNull("draft")) null else json.optJSONObject("draft")
+            fun field(name: String): String? =
+                if (draft == null || draft.isNull(name)) null else draft.optString(name).ifBlank { null }
+            return Lane6SignupProgress(
+                phase = json.optString("phase", "code_sent"),
+                email = if (json.isNull("email")) null else json.optString("email").ifBlank { null },
+                accountType = field("accountType"),
+                displayName = field("displayName"),
+                workspaceName = field("workspaceName"),
+                country = field("country"),
+                teamSize = field("teamSize"),
+            )
+        }
+    }
+}
