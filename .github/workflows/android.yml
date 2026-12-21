@@ -14,9 +14,29 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: No service keys in the app
+      - name: Secret and privacy policy check
         run: |
-          if git grep -I -q -E 'service_role|sb_secret' -- . ':!.github/workflows/'; then echo "Credential policy failed" >&2; exit 1; fi
+          P1='service''_role'
+          P2='sb''_secret'
+          P3='ghp''_'
+          P4='github''_pat_'
+          P5='THE_FIVE''_HR_TOKEN'
+          PRIVATE_REPO='bassam1998new-ops/''The-Five-Hr'
+          PATTERN="${P1}|${P2}|${P3}|${P4}|${P5}"
+          FAILED=0
+          if git grep -I -n -E "$PATTERN" -- .; then
+            echo "Secret/privacy policy failed: forbidden token or keyword found" >&2
+            FAILED=1
+          fi
+          if git grep -I -n -F "$PRIVATE_REPO" -- .github/workflows/; then
+            echo "Secret/privacy policy failed: private repo reference found in workflows" >&2
+            FAILED=1
+          fi
+          if [ "$FAILED" -ne 0 ]; then
+            exit 1
+          fi
+      - name: Architecture and documentation check
+        run: python3 scripts/check-architecture.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
