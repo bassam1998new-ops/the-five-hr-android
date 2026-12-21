@@ -85,6 +85,13 @@ jobs:
             echo
             echo "Install: download this file on the phone and tap it. Android asks once to allow installs from this source."
           } > "$NOTES_FILE"
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "The Five HR for Android - $TAG" --notes-file "$NOTES_FILE" --prerelease
+          # The notes are rewritten on every build. Leaving them alone after the first
+          # creation meant the download page kept describing an old build - it said
+          # "debug-signed" for a release-signed APK and named the wrong commit.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file "$NOTES_FILE"
+          else
+            gh release create "$TAG" --title "The Five HR for Android - $TAG" --notes-file "$NOTES_FILE" --prerelease
+          fi
           gh release upload "$TAG" "$NAME" --clobber
           gh release view "$TAG" --json assets --jq '.assets[] | select(.name | endswith(".apk")) | .url'
