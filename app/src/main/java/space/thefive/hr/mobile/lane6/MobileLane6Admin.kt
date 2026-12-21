@@ -87,6 +87,12 @@ private val LANE6_ADMIN_FIELD_LABELS: Map<String, Int> = mapOf(
     "amount" to R.string.lane6_field_amount,
     "billing_interval" to R.string.lane6_field_billing_interval,
     "usage" to R.string.lane6_field_usage,
+    // Dina limits - the plan's own limits, one row each.
+    "max_employees" to R.string.lane6_field_max_employees,
+    "max_active_roles" to R.string.lane6_field_max_active_roles,
+    "max_payroll_employees" to R.string.lane6_field_max_payroll_employees,
+    "max_face_locations" to R.string.lane6_field_max_face_locations,
+    "max_api_keys" to R.string.lane6_field_max_api_keys,
 )
 
 /** The row's own line, in the app's language when the server sent a slug the app knows. */

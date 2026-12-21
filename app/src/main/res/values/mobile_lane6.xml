@@ -268,4 +268,11 @@
     <string name="lane6_field_amount">Amount</string>
     <string name="lane6_field_billing_interval">Billing interval</string>
     <string name="lane6_field_usage">Usage</string>
+
+    <!-- Dina limits, which are the plan's limits -->
+    <string name="lane6_field_max_employees">People allowed</string>
+    <string name="lane6_field_max_active_roles">Open roles allowed</string>
+    <string name="lane6_field_max_payroll_employees">People on payroll</string>
+    <string name="lane6_field_max_face_locations">Check-in places</string>
+    <string name="lane6_field_max_api_keys">Developer keys allowed</string>
 </resources>

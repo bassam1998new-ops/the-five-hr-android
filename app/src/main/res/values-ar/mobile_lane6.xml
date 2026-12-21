@@ -293,4 +293,10 @@
     <string name="lane6_field_amount">المبلغ</string>
     <string name="lane6_field_billing_interval">دورة الفوترة</string>
     <string name="lane6_field_usage">الاستخدام</string>
+
+    <string name="lane6_field_max_employees">عدد الأشخاص</string>
+    <string name="lane6_field_max_active_roles">عدد الوظائف المفتوحة</string>
+    <string name="lane6_field_max_payroll_employees">عدد الأشخاص على الرواتب</string>
+    <string name="lane6_field_max_face_locations">أماكن تسجيل الحضور</string>
+    <string name="lane6_field_max_api_keys">عدد مفاتيح المطورين</string>
 </resources>
