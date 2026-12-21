@@ -315,4 +315,21 @@
     <string name="lane6_admin_edit_failed">تعذّر الحفظ. حاول مرة أخرى.</string>
     <string name="lane6_admin_edit_unchanged">غيّر القيمة لحفظها</string>
     <string name="lane6_admin_edit_required">أكمل الحقول المطلوبة</string>
+
+    <string name="lane6_op_task_create">مهمة جديدة</string>
+    <string name="lane6_op_task_complete">تحديد كمنجزة</string>
+    <string name="lane6_op_task_reopen">إعادة الفتح</string>
+    <string name="lane6_op_task_archive">أرشفة</string>
+    <string name="lane6_op_company_update">تعديل بيانات الشركة</string>
+    <string name="lane6_op_project_create">مشروع جديد</string>
+    <string name="lane6_op_project_status">تغيير الحالة</string>
+    <string name="lane6_op_project_archive">أرشفة المشروع</string>
+    <string name="lane6_field_title">العنوان</string>
+    <string name="lane6_field_notes">ملاحظات</string>
+    <string name="lane6_field_due">الاستحقاق</string>
+    <string name="lane6_field_due_date">تاريخ الاستحقاق</string>
+    <string name="lane6_field_start_date">تاريخ البدء</string>
+    <string name="lane6_field_priority">الأولوية</string>
+    <string name="lane6_field_status">الحالة</string>
+    <string name="lane6_field_description">الوصف</string>
 </resources>

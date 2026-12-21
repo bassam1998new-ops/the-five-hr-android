@@ -294,4 +294,23 @@
     <string name="lane6_admin_edit_failed">Couldn\'t save. Try again.</string>
     <string name="lane6_admin_edit_unchanged">Change the value to save it</string>
     <string name="lane6_admin_edit_required">Fill the required fields</string>
+
+    <!-- Admin write ops -->
+    <string name="lane6_op_task_create">New task</string>
+    <string name="lane6_op_task_complete">Mark done</string>
+    <string name="lane6_op_task_reopen">Reopen</string>
+    <string name="lane6_op_task_archive">Archive</string>
+    <string name="lane6_op_company_update">Edit company</string>
+    <string name="lane6_op_project_create">New project</string>
+    <string name="lane6_op_project_status">Change status</string>
+    <string name="lane6_op_project_archive">Archive project</string>
+    <!-- The ops' own fields -->
+    <string name="lane6_field_title">Title</string>
+    <string name="lane6_field_notes">Notes</string>
+    <string name="lane6_field_due">Due</string>
+    <string name="lane6_field_due_date">Due date</string>
+    <string name="lane6_field_start_date">Start date</string>
+    <string name="lane6_field_priority">Priority</string>
+    <string name="lane6_field_status">Status</string>
+    <string name="lane6_field_description">Description</string>
 </resources>

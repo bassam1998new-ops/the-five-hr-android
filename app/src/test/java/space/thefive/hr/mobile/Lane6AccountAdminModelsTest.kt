@@ -143,4 +143,17 @@ class Lane6AccountAdminModelsTest {
         assertEquals(listOf("task.complete"), rows[1].actions)
         assertTrue(rows[2].actions.isEmpty())
     }
+
+    @Test fun aCarriedFieldIsSentButNeverDrawn() {
+        val op = Lane6WriteOp.parse(JSONObject("""{"id":"company.update","label":"Edit company",""" +
+            """"target":"page","fields":[""" +
+            """{"name":"name","label":"Name","type":"text","required":true,"present":true,"max":500},""" +
+            """{"name":"expectedCurrency","label":"Currency","type":"text","present":true,"carried":true,"max":500}]}"""))
+        assertEquals(2, op.fields.size)
+        val currency = op.fields.first { it.name == "expectedCurrency" }
+        assertTrue(currency.carried)
+        assertTrue(currency.present)
+        // A declaration that does not carry the flag behaves exactly as before.
+        assertFalse(op.fields.first { it.name == "name" }.carried)
+    }
 }
