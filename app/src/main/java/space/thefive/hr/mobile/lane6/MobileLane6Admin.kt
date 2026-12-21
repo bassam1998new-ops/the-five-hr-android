@@ -100,12 +100,23 @@ private val LANE6_ADMIN_FIELD_LABELS: Map<String, Int> = mapOf(
     "payslips" to R.string.lane6_field_payslips,
 )
 
+/**
+ * A label in the app's language when the server sent a slug the app knows, and the server's own
+ * label when it did not. Field names arrive in the web's camelCase (legalName) while the map is
+ * keyed by the read's slugs (legal_name), so both spellings are tried before falling back.
+ */
+@Composable
+private fun lane6AdminLabel(key: String?, fallback: String): String {
+    val slug = key?.let { name ->
+        LANE6_ADMIN_FIELD_LABELS[name]
+            ?: LANE6_ADMIN_FIELD_LABELS[name.replace(Regex("([a-z0-9])([A-Z])"), "$1_$2").lowercase()]
+    }
+    return if (slug != null) stringResource(slug) else fallback
+}
+
 /** The row's own line, in the app's language when the server sent a slug the app knows. */
 @Composable
-private fun lane6AdminRowTitle(row: Lane6AdminRow): String {
-    val known = row.fieldKey?.let { LANE6_ADMIN_FIELD_LABELS[it] }
-    return if (known != null) stringResource(known) else row.title
-}
+private fun lane6AdminRowTitle(row: Lane6AdminRow): String = lane6AdminLabel(row.fieldKey, row.title)
 
 /** The values the web's support action accepts, in the order the phone offers them. */
 private val LANE6_SUPPORT_KINDS = listOf("bug", "improvement", "question")
@@ -133,6 +144,8 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
     // when its payload says canWrite - billing stays read only whatever the payload says.
     var loadedPage by remember { mutableStateOf<Lane6AdminArea?>(null) }
     var editing by remember { mutableStateOf<Lane6AdminRow?>(null) }
+    var editingOp by remember { mutableStateOf<Lane6WriteOp?>(null) }
+    var choosingOpFor by remember { mutableStateOf<Lane6AdminRow?>(null) }
     val scope = rememberCoroutineScope()
 
     BackHandler { onBack() }
@@ -178,20 +191,37 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
             }
         },
         footer = { page ->
-            when (area) {
-                Lane6AdminAreaKey.Support -> if (page.canWrite) {
-                    FiveSecondaryButton(stringResource(R.string.lane6_admin_support_new), { compose = true },
-                        tinted = true)
-                } else Unit
-                else -> Lane6TextAction(stringResource(R.string.lane6_admin_refresh), { reload++ })
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (page.canWrite) {
+                    page.writes.filter { it.target == "page" }.forEach { op ->
+                        FiveSecondaryButton(lane6AdminLabel(null, op.label), {
+                            editing = null
+                            editingOp = op
+                        }, tinted = true)
+                    }
+                }
+                when (area) {
+                    Lane6AdminAreaKey.Support -> if (page.canWrite) {
+                        FiveSecondaryButton(stringResource(R.string.lane6_admin_support_new), { compose = true },
+                            tinted = true)
+                    } else Unit
+                    else -> Lane6TextAction(stringResource(R.string.lane6_admin_refresh), { reload++ })
+                }
             }
         },
         row = { row ->
-            val editable = area == Lane6AdminAreaKey.Company && loadedPage?.canWrite == true &&
-                loadedPage?.form != null && row.fieldKey != null
+            val rowOps = loadedPage?.writes.orEmpty().filter { it.target == "row" && it.id in row.actions }
+            val editable = loadedPage?.canWrite == true && rowOps.isNotEmpty()
             FiveHrGroupRow(lane6AdminRowTitle(row),
                 listOfNotNull(row.subtitle, row.value).joinToString(" · ").ifBlank { null },
-                onClick = if (editable) ({ editing = row }) else null,
+                onClick = if (editable) ({
+                    if (rowOps.size == 1) {
+                        editing = row
+                        editingOp = rowOps.first()
+                    } else {
+                        choosingOpFor = row
+                    }
+                }) else null,
                 start = { Lane6GlyphTile(row.glyph ?: area.glyph) },
                 end = row.status?.let { status ->
                     {
@@ -270,61 +300,113 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
         }
     }
 
-    /* One field, sent back as the whole form. The web's write action writes every key
-     * unconditionally, so the body comes from the form the page arrived with, with only the field
-     * the person changed replaced - everything else goes back exactly as it was read. The sheet
-     * only opens when the page sent that form, because a body built from a partial page would
-     * clear fields nobody looked at, and the server cannot tell that from a person clearing them
-     * on purpose. */
-    val editRow = editing
-    val current = loadedPage?.form
-    if (editRow != null && current != null) {
-        val original = editRow.value ?: ""
-        var text by remember(editRow.id) { mutableStateOf(original) }
-        var saving by remember(editRow.id) { mutableStateOf(false) }
-        var editError by remember(editRow.id) { mutableStateOf("") }
+    /* One sheet for every area. The page declares its ops and their fields, so the sheet draws
+     * itself from that declaration instead of a screen's own idea of a form - and the server
+     * refuses an unknown op, an unknown field, a missing required field, an over-length value or
+     * a choice outside its options before any handler runs, so the declaration is the contract.
+     *
+     * A field marked present is sent even when it is empty, because the write core nulls what it
+     * is not given and a partial body would clear fields the sheet never showed. A field that is
+     * only required must not be empty, and the sheet will not submit until it is filled. */
+    val op = editingOp
+    if (op != null) {
+        val target = editing
+        val initial = if (op.target == "page") loadedPage?.form.orEmpty()
+        else (target?.values ?: emptyMap()).ifEmpty { loadedPage?.form.orEmpty() }
+        val values = remember(op.id, target?.id) {
+            mutableStateMapOf<String, String>().apply {
+                op.fields.forEach { field -> put(field.name, initial[field.name] ?: "") }
+            }
+        }
+        var saving by remember(op.id, target?.id) { mutableStateOf(false) }
+        var editError by remember(op.id, target?.id) { mutableStateOf("") }
         val failedText = stringResource(R.string.lane6_admin_edit_failed)
-        FiveHrBottomSheet(lane6AdminRowTitle(editRow), { if (!saving) editing = null },
-            canDismiss = { !saving }) {
-            FiveField(lane6AdminRowTitle(editRow), text, { text = it.take(320) }, enabled = !saving)
-                if (editError.isNotBlank()) FiveHrMessage(editError, MessageTone.Attention)
-                FivePrimaryButton(stringResource(R.string.lane6_admin_edit_save), {
-                    if (!saving) {
-                        saving = true
-                        editError = ""
-                        val body = current.with(editRow.fieldKey ?: "", text.trim()).toJson().toString()
-                        scope.launch {
-                            try {
-                                val response = api.write("/api/mobile/v1/admin/company", body,
-                                    java.util.UUID.randomUUID().toString())
-                                when (response.status) {
-                                    200, 201 -> {
-                                        // The row redraws from the server: a write the server
-                                        // refused must never look accepted.
-                                        editing = null
-                                        actionDone = true
-                                        reload++
-                                    }
-                                    401 -> onSessionRejected()
-                                    else -> editError = lane6ServerMessage(response.body) ?: failedText
+        val ready = op.fields.none { it.required && (values[it.name] ?: "").isBlank() }
+        val changed = op.fields.any { (values[it.name] ?: "") != (initial[it.name] ?: "") }
+        FiveHrBottomSheet(lane6AdminLabel(null, op.label), {
+            if (!saving) {
+                editingOp = null
+                editing = null
+            }
+        }, canDismiss = { !saving }) {
+            op.fields.forEach { field ->
+                val label = lane6AdminLabel(field.name, field.label)
+                if (field.isChoice) {
+                    val selected = field.options.indexOf(values[field.name] ?: "").takeIf { it >= 0 }
+                    Lane6ChoiceRow(label, field.options, selected) { index ->
+                        values[field.name] = field.options.getOrNull(index) ?: ""
+                    }
+                } else {
+                    FiveField(label, values[field.name] ?: "",
+                        { values[field.name] = it.take(field.max ?: 2000) }, enabled = !saving)
+                }
+            }
+            if (editError.isNotBlank()) FiveHrMessage(editError, MessageTone.Attention)
+            FivePrimaryButton(stringResource(R.string.lane6_admin_edit_save), {
+                if (!saving && ready && changed) {
+                    saving = true
+                    editError = ""
+                    val sent = JSONObject()
+                    op.fields.forEach { field ->
+                        val value = values[field.name] ?: ""
+                        if (field.present || value.isNotBlank()) sent.put(field.name, value)
+                    }
+                    val body = JSONObject().put("op", op.id).put("values", sent)
+                    if (op.target == "row" && target != null) body.put("rowId", target.id)
+                    scope.launch {
+                        try {
+                            val response = api.write(
+                                "/api/mobile/v1/admin/" + area.key + "/write", body.toString(),
+                                java.util.UUID.randomUUID().toString())
+                            when (response.status) {
+                                200, 201 -> {
+                                    // The row redraws from the server: a write the server refused
+                                    // must never look accepted.
+                                    editingOp = null
+                                    editing = null
+                                    actionDone = true
+                                    reload++
                                 }
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (_: Exception) {
-                                editError = failedText
-                            } finally {
-                                saving = false
+                                401 -> onSessionRejected()
+                                else -> editError = lane6ServerMessage(response.body) ?: failedText
                             }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            editError = failedText
+                        } finally {
+                            saving = false
                         }
                     }
-                }, enabled = !saving && text.trim() != original,
-                    disabledReason = if (text.trim() == original) {
-                        stringResource(R.string.lane6_admin_edit_unchanged)
-                    } else null,
-                    status = if (saving) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
-                FiveSecondaryButton(stringResource(R.string.lane6_admin_edit_cancel), {
-                    if (!saving) editing = null
+                }
+            }, enabled = !saving && ready && changed,
+                disabledReason = when {
+                    !ready -> stringResource(R.string.lane6_admin_edit_required)
+                    !changed -> stringResource(R.string.lane6_admin_edit_unchanged)
+                    else -> null
+                },
+                status = if (saving) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
+            FiveSecondaryButton(stringResource(R.string.lane6_admin_edit_cancel), {
+                if (!saving) {
+                    editingOp = null
+                    editing = null
+                }
+            })
+        }
+    }
+
+    /* A row that accepts more than one op asks which one, instead of guessing. */
+    val chooser = choosingOpFor
+    if (chooser != null) {
+        val ops = loadedPage?.writes.orEmpty().filter { it.target == "row" && it.id in chooser.actions }
+        FiveHrBottomSheet(chooser.title, { choosingOpFor = null }) {
+            ops.forEach { op ->
+                FiveHrGroupRow(lane6AdminLabel(null, op.label), onClick = {
+                    choosingOpFor = null
+                    editing = chooser
+                    editingOp = op
                 })
+            }
         }
     }
 }

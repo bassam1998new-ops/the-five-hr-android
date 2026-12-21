@@ -112,32 +112,39 @@ class Lane6AccountAdminModelsTest {
             Lane6AdminRow.parse(JSONObject("""{"id":"c3","title":"Tax ID","fieldKey":"tax_id"}""")).fieldKey)
     }
 
-    private val companyForm = """{"name":"Villa","legalName":"Villa Ltd","taxId":"123",""" +
-        """"address":"1 Street","phone":"+201000000000","email":"a@b.co",""" +
-        """"financialYearStart":"2026-01-01","registrationNumber":"R-9","legalNameAr":"فيلا",""" +
-        """"addressEn":"1 Street","addressAr":"١ شارع","expectedCurrency":"EGP"}"""
-
-    @Test fun theCompanyFormComesFromThePageAndGoesBackWhole() {
+    @Test fun thePageDeclaresTheOpsAndTheSheetDrawsThem() {
         val area = Lane6AdminArea.parse("""{"orgId":"$org","title":"Company","canWrite":true,""" +
-            """"form":$companyForm,"rows":[{"id":"name","title":"Name","key":"name","value":"Villa"}]}""", org)
-        val form = area.form
-        assertNotNull(form)
-        assertEquals("Villa Ltd", form!!.legalName)
-        val changed = form.with("legal_name", "Villa Two")
-        assertEquals("Villa Two", changed.legalName)
-        assertEquals("Villa", changed.name)
-        val json = changed.toJson()
-        assertEquals(12, json.length())
-        assertEquals("Villa Two", json.getString("legalName"))
-        assertEquals("2026-01-01", json.getString("financialYearStart"))
-        assertEquals("EGP", json.getString("expectedCurrency"))
+            """"form":{"name":"Villa","legalName":"Villa Ltd"},""" +
+            """"writes":[{"id":"company.update","label":"Edit company","target":"page","fields":[""" +
+            """{"name":"name","label":"Name","type":"text","required":true,"present":true,"max":500},""" +
+            """{"name":"legalName","label":"Legal name","type":"text","present":true,"max":500},""" +
+            """{"name":"currency","label":"Currency","type":"choice","options":["EGP","SAR"]}]}],""" +
+            """"rows":[{"id":"name","title":"Name","key":"name","value":"Villa",""" +
+            """"actions":["company.update"]}]}""", org)
+        val op = area.writes.single()
+        assertEquals("company.update", op.id)
+        assertEquals("Edit company", op.label)
+        assertEquals("page", op.target)
+        assertEquals(3, op.fields.size)
+        val name = op.fields.first { it.name == "name" }
+        assertTrue(name.required)
+        assertTrue(name.present)
+        assertEquals(500, name.max)
+        val currency = op.fields.first { it.name == "currency" }
+        assertTrue(currency.isChoice)
+        assertEquals(listOf("EGP", "SAR"), currency.options)
+        // The starting values come with the page, so a body can carry every present key.
+        assertEquals("Villa Ltd", area.form["legalName"])
+        assertEquals(listOf("company.update"), area.rows.single().actions)
     }
 
-    @Test fun aPageWithoutItsFormIsNotEditable() {
-        val area = Lane6AdminArea.parse("""{"orgId":"$org","title":"Company","canWrite":true,""" +
-            """"rows":[{"id":"name","title":"Name","key":"name","value":"Villa"}]}""", org)
-        assertNull(area.form)
-        assertNull(Lane6CompanyForm.parse(JSONObject("""{"name":"Villa"}""")))
-        assertNull(Lane6CompanyForm.parse(null))
+    @Test fun aRowTakesItsOpsAsIdsOrAsObjects() {
+        val rows = Lane6AdminArea.parse("""{"orgId":"$org","title":"Tasks","rows":[""" +
+            """{"id":"t1","title":"x","actions":["task.complete","task.reassign"]},""" +
+            """{"id":"t2","title":"y","actions":[{"id":"task.complete"}]},""" +
+            """{"id":"t3","title":"z"}]}""", org).rows
+        assertEquals(listOf("task.complete", "task.reassign"), rows[0].actions)
+        assertEquals(listOf("task.complete"), rows[1].actions)
+        assertTrue(rows[2].actions.isEmpty())
     }
 }

@@ -120,7 +120,6 @@ internal fun <T : Any> Lane6Load(key: Any?, reload: Int, onSessionRejected: () -
         }
     }
     val loaded = data
-    LaunchedEffect(loaded) { onData(loaded) }
     if (loaded != null) content(loaded)
     else if (loading) FiveHrStatePanel(StatePanelState.Loading, stringResource(R.string.mobile_connecting))
     else FiveHrStatePanel(
@@ -331,6 +330,7 @@ internal fun <T : Any, R> Lane6LazyRows(
         }
     }
     val loaded = data
+    LaunchedEffect(loaded) { onData(loaded) }
     LaunchedEffect(loaded, scrollToEnd) {
         if (loaded != null && scrollToEnd) {
             val count = rows(loaded).size

@@ -293,4 +293,5 @@
     <string name="lane6_admin_edit_cancel">Cancel</string>
     <string name="lane6_admin_edit_failed">Couldn\'t save. Try again.</string>
     <string name="lane6_admin_edit_unchanged">Change the value to save it</string>
+    <string name="lane6_admin_edit_required">Fill the required fields</string>
 </resources>

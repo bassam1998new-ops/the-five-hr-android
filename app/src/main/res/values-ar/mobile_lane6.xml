@@ -314,4 +314,5 @@
     <string name="lane6_admin_edit_cancel">إلغاء</string>
     <string name="lane6_admin_edit_failed">تعذّر الحفظ. حاول مرة أخرى.</string>
     <string name="lane6_admin_edit_unchanged">غيّر القيمة لحفظها</string>
+    <string name="lane6_admin_edit_required">أكمل الحقول المطلوبة</string>
 </resources>

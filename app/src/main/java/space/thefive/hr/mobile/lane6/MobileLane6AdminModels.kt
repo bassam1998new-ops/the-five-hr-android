@@ -25,6 +25,10 @@ internal data class Lane6AdminRow(
      * in English instead of showing a raw key. Null on rows whose title is the content itself.
      */
     val fieldKey: String? = null,
+    /** The write ops the server will accept for this row; empty means the row is not editable. */
+    val actions: List<String> = emptyList(),
+    /** A row op's starting values, when the server sends them with the row. */
+    val values: Map<String, String> = emptyMap(),
 ) {
     companion object {
         fun parse(row: JSONObject): Lane6AdminRow {
@@ -42,6 +46,90 @@ internal data class Lane6AdminRow(
                 fieldKey = (if (row.isNull("key")) null else row.optString("key"))
                     ?: (if (row.isNull("fieldKey")) null else row.optString("fieldKey"))
                     ?.trim()?.take(64)?.ifBlank { null },
+                actions = lane6Strings(row.optJSONArray("actions")),
+                values = lane6StringMap(row.optJSONObject("values")),
+            )
+        }
+    }
+}
+
+/** The op ids a row accepts, whether the server sends bare ids or objects carrying them. */
+internal fun lane6Strings(json: org.json.JSONArray?): List<String> {
+    if (json == null) return emptyList()
+    return (0 until json.length()).mapNotNull { index ->
+        val value = json.opt(index)
+        when (value) {
+            is String -> value.ifBlank { null }
+            is JSONObject -> value.optString("id").ifBlank { null }
+            else -> null
+        }
+    }
+}
+
+/** A value the page or a row sends as a set of string fields. */
+internal fun lane6StringMap(json: JSONObject?): Map<String, String> {
+    if (json == null) return emptyMap()
+    val out = LinkedHashMap<String, String>()
+    json.keys().forEach { key -> if (!json.isNull(key)) out[key] = json.optString(key) }
+    return out
+}
+
+/**
+ * The write ops a page declares. The declaration is the contract: the server refuses an unknown
+ * op, an unknown field, a missing required field, an over-length value or a choice outside its
+ * options before any handler runs, so the sheet builds itself from this rather than from a
+ * screen's own idea of a form.
+ */
+internal data class Lane6WriteOp(
+    val id: String,
+    val label: String,
+    /** "page" or "row". */
+    val target: String,
+    val fields: List<Lane6WriteField>,
+) {
+    companion object {
+        fun parse(row: JSONObject): Lane6WriteOp {
+            val id = row.getString("id")
+            require(id.isNotBlank() && id.length <= 64)
+            val fields = row.optJSONArray("fields") ?: org.json.JSONArray()
+            require(fields.length() <= 40)
+            return Lane6WriteOp(
+                id = id,
+                label = row.optString("label", id),
+                target = row.optString("target", "row"),
+                fields = (0 until fields.length()).map { Lane6WriteField.parse(fields.getJSONObject(it)) },
+            )
+        }
+    }
+}
+
+/** One field of an op. `present` means the key must be in the body even when empty. */
+internal data class Lane6WriteField(
+    val name: String,
+    val label: String,
+    val type: String,
+    val required: Boolean,
+    val present: Boolean,
+    val max: Int?,
+    val options: List<String>,
+) {
+    val isChoice: Boolean get() = type == "choice"
+    val isLong: Boolean get() = type == "longtext"
+
+    companion object {
+        fun parse(row: JSONObject): Lane6WriteField {
+            val name = row.getString("name")
+            require(name.isNotBlank() && name.length <= 64)
+            val options = row.optJSONArray("options")
+            return Lane6WriteField(
+                name = name,
+                label = row.optString("label", name),
+                type = row.optString("type", "text"),
+                required = row.optBoolean("required", false),
+                present = row.optBoolean("present", false),
+                max = if (row.isNull("max")) null else row.optInt("max", 0).takeIf { it > 0 },
+                options = if (options == null) emptyList()
+                else (0 until options.length()).mapNotNull { options.optString(it).ifBlank { null } },
             )
         }
     }
@@ -69,8 +157,10 @@ internal data class Lane6AdminArea(
     val rows: List<Lane6AdminRow>,
     val searchable: Boolean,
     val canWrite: Boolean,
-    /** The company form as the write takes it; null on every other area and on a read-only one. */
-    val form: Lane6CompanyForm? = null,
+    /** The ops the server accepts on this page. Empty means the page is read only. */
+    val writes: List<Lane6WriteOp> = emptyList(),
+    /** A page op's starting values, when the server sends them with the page. */
+    val form: Map<String, String> = emptyMap(),
 ) {
     companion object {
         fun parse(body: String, workplace: String): Lane6AdminArea {
@@ -89,7 +179,10 @@ internal data class Lane6AdminArea(
                 rows = items,
                 searchable = json.optBoolean("searchable", false),
                 canWrite = json.optBoolean("canWrite", false),
-                form = Lane6CompanyForm.parse(if (json.isNull("form")) null else json.optJSONObject("form")),
+                writes = (json.optJSONArray("writes") ?: org.json.JSONArray()).let { array ->
+                    (0 until array.length()).map { Lane6WriteOp.parse(array.getJSONObject(it)) }
+                },
+                form = lane6StringMap(json.optJSONObject("form")),
             )
         }
     }
@@ -112,107 +205,4 @@ internal enum class Lane6AdminAreaKey(val key: String, val label: Int, val glyph
     Updates("updates", R.string.lane6_admin_updates, "bell", R.string.lane6_admin_updates_detail),
     Support("support", R.string.lane6_admin_support, "bell", R.string.lane6_admin_support_detail),
     Search("search", R.string.lane6_admin_search, "search", R.string.lane6_admin_search_detail),
-}
-
-/**
- * The company form as the web writes it: the whole thing every time, because its write action
- * writes every key unconditionally. Seven of these are required even when empty, and an empty
- * string is a person clearing a field while a missing key is refused - so the phone must send
- * all twelve, with the values it read and only the one the person changed replaced.
- *
- * The read names some of them differently from the write (reg_no, currency), which is why each
- * field carries both its read slug and its body key.
- */
-internal data class Lane6CompanyForm(
-    val name: String,
-    val legalName: String,
-    val taxId: String,
-    val address: String,
-    val phone: String,
-    val email: String,
-    val financialYearStart: String,
-    val registrationNumber: String,
-    val legalNameAr: String,
-    val addressEn: String,
-    val addressAr: String,
-    val expectedCurrency: String,
-) {
-    /** The same form with one field changed, by the slug the row carried. */
-    fun with(slug: String, value: String): Lane6CompanyForm = when (slug) {
-        "name" -> copy(name = value)
-        "legal_name" -> copy(legalName = value)
-        "tax_id" -> copy(taxId = value)
-        "address" -> copy(address = value)
-        "phone" -> copy(phone = value)
-        "email" -> copy(email = value)
-        "financial_year_start" -> copy(financialYearStart = value)
-        "reg_no" -> copy(registrationNumber = value)
-        "legal_name_ar" -> copy(legalNameAr = value)
-        "address_en" -> copy(addressEn = value)
-        "address_ar" -> copy(addressAr = value)
-        "currency" -> copy(expectedCurrency = value)
-        else -> this
-    }
-
-    fun toJson(): JSONObject = JSONObject()
-        .put("name", name)
-        .put("legalName", legalName)
-        .put("taxId", taxId)
-        .put("address", address)
-        .put("phone", phone)
-        .put("email", email)
-        .put("financialYearStart", financialYearStart)
-        .put("registrationNumber", registrationNumber)
-        .put("legalNameAr", legalNameAr)
-        .put("addressEn", addressEn)
-        .put("addressAr", addressAr)
-        .put("expectedCurrency", expectedCurrency)
-
-    companion object {
-        /** Read slug -> body key, in the order the write action lists them. */
-        val FIELDS: List<Pair<String, String>> = listOf(
-            "name" to "name",
-            "legal_name" to "legalName",
-            "tax_id" to "taxId",
-            "address" to "address",
-            "phone" to "phone",
-            "email" to "email",
-            "financial_year_start" to "financialYearStart",
-            "reg_no" to "registrationNumber",
-            "legal_name_ar" to "legalNameAr",
-            "address_en" to "addressEn",
-            "address_ar" to "addressAr",
-            "currency" to "expectedCurrency",
-        )
-
-        private val KEYS: List<String> = listOf(
-            "name", "legalName", "taxId", "address", "phone", "email", "financialYearStart",
-            "registrationNumber", "legalNameAr", "addressEn", "addressAr", "expectedCurrency",
-        )
-
-        /**
-         * The page's own form, or null when it did not send one or sent it short. Null means the
-         * page is not editable: the write takes every key unconditionally, so a body missing one
-         * would clear a field nobody looked at, and the server cannot tell that from a person
-         * clearing it on purpose.
-         */
-        fun parse(json: JSONObject?): Lane6CompanyForm? {
-            if (json == null) return null
-            if (KEYS.any { json.isNull(it) }) return null
-            return Lane6CompanyForm(
-                name = json.getString("name"),
-                legalName = json.getString("legalName"),
-                taxId = json.getString("taxId"),
-                address = json.getString("address"),
-                phone = json.getString("phone"),
-                email = json.getString("email"),
-                financialYearStart = json.getString("financialYearStart"),
-                registrationNumber = json.getString("registrationNumber"),
-                legalNameAr = json.getString("legalNameAr"),
-                addressEn = json.getString("addressEn"),
-                addressAr = json.getString("addressAr"),
-                expectedCurrency = json.getString("expectedCurrency"),
-            )
-        }
-    }
 }
