@@ -121,12 +121,13 @@ fun FiveField(label: String, value: String, onValueChange: (String) -> Unit,
     trailingContent: (@Composable () -> Unit)? = null,
     placeholder: String? = null,
     leadingContent: (@Composable () -> Unit)? = null,
+    fieldHeight: androidx.compose.ui.unit.Dp = FiveHrSpacing.FieldHeight,
     textDirection: androidx.compose.ui.text.style.TextDirection = androidx.compose.ui.text.style.TextDirection.Unspecified) {
     val c = FiveHrTheme.colors
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = FiveHrTheme.textStyles.smallBold, color = c.text)
         OutlinedTextField(value = value, onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth().heightIn(min = FiveHrSpacing.FieldHeight)
+            modifier = Modifier.fillMaxWidth().heightIn(min = fieldHeight)
                 .semantics { contentDescription = label; if (error != null) error(error) },
             enabled = enabled, isError = error != null, singleLine = true,
             shape = FiveHrTheme.shapes.control, textStyle = FiveHrTheme.textStyles.body.copy(textDirection = textDirection),
