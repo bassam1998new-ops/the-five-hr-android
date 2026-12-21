@@ -274,4 +274,23 @@
     <string name="lane6_admin_support_category_access">الصلاحيات</string>
     <string name="lane6_admin_support_category_product">المنتج</string>
     <string name="lane6_admin_support_category_other">شيء آخر</string>
+
+
+    <string name="lane6_field_name">الاسم</string>
+    <string name="lane6_field_legal_name">الاسم القانوني</string>
+    <string name="lane6_field_legal_name_ar">الاسم القانوني بالعربية</string>
+    <string name="lane6_field_reg_no">رقم السجل</string>
+    <string name="lane6_field_tax_id">الرقم الضريبي</string>
+    <string name="lane6_field_address">العنوان</string>
+    <string name="lane6_field_address_en">العنوان بالإنجليزية</string>
+    <string name="lane6_field_address_ar">العنوان بالعربية</string>
+    <string name="lane6_field_phone">الهاتف</string>
+    <string name="lane6_field_email">البريد الإلكتروني</string>
+    <string name="lane6_field_currency">العملة</string>
+    <string name="lane6_field_country">الدولة</string>
+    <string name="lane6_field_financial_year_start">بداية السنة المالية</string>
+    <string name="lane6_field_plan">الخطة</string>
+    <string name="lane6_field_amount">المبلغ</string>
+    <string name="lane6_field_billing_interval">دورة الفوترة</string>
+    <string name="lane6_field_usage">الاستخدام</string>
 </resources>

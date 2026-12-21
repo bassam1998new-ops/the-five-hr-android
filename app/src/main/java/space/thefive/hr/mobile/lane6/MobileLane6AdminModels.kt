@@ -18,6 +18,13 @@ internal data class Lane6AdminRow(
      * cannot would be information lost for good.
      */
     val detail: String?,
+    /**
+     * A stable slug for a row whose title is a field label rather than content - legal_name,
+     * tax_id. The phone draws its own translated label for a slug it knows and falls back to
+     * the server's English label for one it does not, so an area nobody has localized yet reads
+     * in English instead of showing a raw key. Null on rows whose title is the content itself.
+     */
+    val fieldKey: String? = null,
 ) {
     companion object {
         fun parse(row: JSONObject): Lane6AdminRow {
@@ -32,6 +39,9 @@ internal data class Lane6AdminRow(
                 glyph = if (row.isNull("glyph")) null else row.getString("glyph"),
                 detail = if (row.isNull("detail")) null
                     else row.getString("detail").trim().take(400).ifBlank { null },
+                fieldKey = (if (row.isNull("key")) null else row.optString("key"))
+                    ?: (if (row.isNull("fieldKey")) null else row.optString("fieldKey"))
+                    ?.trim()?.take(64)?.ifBlank { null },
             )
         }
     }

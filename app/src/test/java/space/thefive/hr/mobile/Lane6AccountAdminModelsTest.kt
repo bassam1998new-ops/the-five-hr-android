@@ -96,4 +96,14 @@ class Lane6AccountAdminModelsTest {
         assertNull(area.rows[1].detail)
         assertNull(Lane6AdminRow.parse(JSONObject("""{"id":"t3","title":"x","detail":"   "}""")).detail)
     }
+
+    @Test fun aFieldRowCarriesTheSlugAndAContentRowDoesNot() {
+        val area = Lane6AdminArea.parse("""{"orgId":"$org","title":"Company","rows":[""" +
+            """{"id":"c1","title":"Legal name","key":"legal_name","value":"Villa Ltd"},""" +
+            """{"id":"c2","title":"Bassam","subtitle":"HR"}]}""", org)
+        assertEquals("legal_name", area.rows[0].fieldKey)
+        assertNull(area.rows[1].fieldKey)
+        assertEquals("tax_id",
+            Lane6AdminRow.parse(org.json.JSONObject("""{"id":"c3","title":"Tax ID","fieldKey":"tax_id"}""")).fieldKey)
+    }
 }
