@@ -249,27 +249,23 @@
     <string name="lane6_admin_support_category_product">The product</string>
     <string name="lane6_admin_support_category_other">Something else</string>
 
+
     <!-- Admin field labels the phone translates itself, keyed by the server's slug -->
+    <string name="lane6_field_name">Name</string>
     <string name="lane6_field_legal_name">Legal name</string>
-    <string name="lane6_field_trading_name">Trading name</string>
+    <string name="lane6_field_legal_name_ar">Legal name in Arabic</string>
+    <string name="lane6_field_reg_no">Registration number</string>
     <string name="lane6_field_tax_id">Tax ID</string>
-    <string name="lane6_field_vat_number">VAT number</string>
-    <string name="lane6_field_registration_number">Registration number</string>
-    <string name="lane6_field_address_line_1">Address</string>
-    <string name="lane6_field_address_line_2">Address, second line</string>
-    <string name="lane6_field_city">City</string>
-    <string name="lane6_field_state">Governorate or state</string>
-    <string name="lane6_field_postal_code">Postal code</string>
-    <string name="lane6_field_country">Country</string>
+    <string name="lane6_field_address">Address</string>
+    <string name="lane6_field_address_en">Address in English</string>
+    <string name="lane6_field_address_ar">Address in Arabic</string>
     <string name="lane6_field_phone">Phone</string>
     <string name="lane6_field_email">Email</string>
-    <string name="lane6_field_website">Website</string>
-    <string name="lane6_field_industry">Industry</string>
     <string name="lane6_field_currency">Currency</string>
-    <string name="lane6_field_timezone">Time zone</string>
-    <string name="lane6_field_billing_email">Billing email</string>
-    <string name="lane6_field_invoice_email">Invoice email</string>
+    <string name="lane6_field_country">Country</string>
+    <string name="lane6_field_financial_year_start">Financial year starts</string>
     <string name="lane6_field_plan">Plan</string>
-    <string name="lane6_field_seats">Seats</string>
-    <string name="lane6_field_billing_cycle">Billing cycle</string>
+    <string name="lane6_field_amount">Amount</string>
+    <string name="lane6_field_billing_interval">Billing interval</string>
+    <string name="lane6_field_usage">Usage</string>
 </resources>

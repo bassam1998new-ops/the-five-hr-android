@@ -63,30 +63,30 @@ internal fun Lane6AdminHub(api: Lane6Api, onBack: () -> Unit, onOpen: (Lane6Admi
  * The field labels the phone translates itself, keyed by the slug the server sends beside a
  * label. A slug that is not here falls back to the label the server sent - English rather than a
  * raw key - so an area can ship before its slugs are covered, and covering one is a line each.
+ *
+ * The keys are the web's own org column names, sent by lane 7, so they are stable. Only areas
+ * whose row title is a label carry them: audit, reports and tasks send none and draw as sent.
  */
 private val LANE6_ADMIN_FIELD_LABELS: Map<String, Int> = mapOf(
+    // Company - lane 7 sends the org column names themselves.
+    "name" to R.string.lane6_field_name,
     "legal_name" to R.string.lane6_field_legal_name,
-    "trading_name" to R.string.lane6_field_trading_name,
+    "legal_name_ar" to R.string.lane6_field_legal_name_ar,
+    "reg_no" to R.string.lane6_field_reg_no,
     "tax_id" to R.string.lane6_field_tax_id,
-    "vat_number" to R.string.lane6_field_vat_number,
-    "registration_number" to R.string.lane6_field_registration_number,
-    "address_line_1" to R.string.lane6_field_address_line_1,
-    "address_line_2" to R.string.lane6_field_address_line_2,
-    "city" to R.string.lane6_field_city,
-    "state" to R.string.lane6_field_state,
-    "postal_code" to R.string.lane6_field_postal_code,
-    "country" to R.string.lane6_field_country,
+    "address" to R.string.lane6_field_address,
+    "address_en" to R.string.lane6_field_address_en,
+    "address_ar" to R.string.lane6_field_address_ar,
     "phone" to R.string.lane6_field_phone,
     "email" to R.string.lane6_field_email,
-    "website" to R.string.lane6_field_website,
-    "industry" to R.string.lane6_field_industry,
     "currency" to R.string.lane6_field_currency,
-    "timezone" to R.string.lane6_field_timezone,
-    "billing_email" to R.string.lane6_field_billing_email,
-    "invoice_email" to R.string.lane6_field_invoice_email,
+    "country" to R.string.lane6_field_country,
+    "financial_year_start" to R.string.lane6_field_financial_year_start,
+    // Billing.
     "plan" to R.string.lane6_field_plan,
-    "seats" to R.string.lane6_field_seats,
-    "billing_cycle" to R.string.lane6_field_billing_cycle,
+    "amount" to R.string.lane6_field_amount,
+    "billing_interval" to R.string.lane6_field_billing_interval,
+    "usage" to R.string.lane6_field_usage,
 )
 
 /** The row's own line, in the app's language when the server sent a slug the app knows. */
