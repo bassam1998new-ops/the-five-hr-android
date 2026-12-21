@@ -32,12 +32,16 @@ class Lane6SignupModelsTest {
         assertEquals("a-1", attempt.attemptId)
         assertEquals("t-1", attempt.attemptToken)
         assertEquals(30, attempt.retryAfterSeconds)
+        // The route's own completion body: userId beside the session, expiresAt in epoch seconds.
         val session = Lane6SignupSession.parse(JSONObject(
-            """{"accessToken":"at","refreshToken":"rt","userId":"u-1","expiresAt":"2026-12-21T10:00:00Z"}"""))
+            """{"ok":true,"phase":"completed","userId":"u-1","session":""" +
+            """{"accessToken":"at","refreshToken":"rt","expiresAt":1797000000}}"""))
         assertNotNull(session)
         assertEquals("u-1", session!!.userId)
+        assertEquals("1797000000", session.expiresAt)
         // A completion without a session is not a signed-in person, so it parses to nothing.
-        assertNull(Lane6SignupSession.parse(JSONObject("""{"accessToken":"at"}""")))
+        assertNull(Lane6SignupSession.parse(JSONObject("""{"ok":true,"userId":"u-1"}""")))
+        assertNull(Lane6SignupSession.parse(JSONObject("""{"session":{"accessToken":"at"}}""")))
         assertNull(Lane6SignupSession.parse(null))
     }
 

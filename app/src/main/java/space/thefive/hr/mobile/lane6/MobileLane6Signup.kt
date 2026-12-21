@@ -37,14 +37,25 @@ internal interface Lane6SignupGateway {
     suspend fun post(path: String, body: String, attemptToken: String?): MobileHttpResult
 }
 
-/** Wires the flow to MobileSession.publicCall, the one public route path. */
-internal class Lane6SessionSignupGateway(private val session: MobileSession) : Lane6SignupGateway {
+/**
+ * Wires the flow to MobileSession.publicCall, the one public route path.
+ *
+ * Accept-Language travels because every refusal's sentence is written server-side in the reader's
+ * language; without it an Arabic app would show English refusals.
+ */
+internal class Lane6SessionSignupGateway(
+    private val session: MobileSession,
+    private val language: String = java.util.Locale.getDefault().language,
+) : Lane6SignupGateway {
+    private val acceptLanguage: Map<String, String> =
+        if (language == "ar") mapOf("Accept-Language" to "ar") else mapOf("Accept-Language" to "en")
+
     override suspend fun get(path: String): MobileHttpResult =
-        session.publicCall(path, "GET", null, emptyMap())
+        session.publicCall(path, "GET", null, acceptLanguage)
 
     override suspend fun post(path: String, body: String, attemptToken: String?): MobileHttpResult =
         session.publicCall(path, "POST", body,
-            if (attemptToken == null) emptyMap() else mapOf("X-Signup-Attempt" to attemptToken))
+            acceptLanguage + if (attemptToken == null) emptyMap() else mapOf("X-Signup-Attempt" to attemptToken))
 }
 
 internal enum class Lane6SignupStep { Email, Code, Password, Profile, Review, Done }
@@ -172,8 +183,7 @@ private suspend fun lane6SignupStep(
                 } catch (_: Exception) {
                     null
                 }
-                val session = Lane6SignupSession.parse(
-                    if (json == null || json.isNull("session")) null else json.optJSONObject("session"))
+                val session = Lane6SignupSession.parse(json)
                 return Lane6SignupOutcome.Done(Lane6SignupStep.Done, session)
             }
 

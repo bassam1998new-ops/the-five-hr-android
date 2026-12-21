@@ -62,16 +62,23 @@ internal data class Lane6SignupSession(
     val userId: String,
 ) {
     companion object {
-        fun parse(json: JSONObject?): Lane6SignupSession? {
-            if (json == null) return null
-            val access = json.optString("accessToken")
-            val refresh = json.optString("refreshToken")
-            val user = json.optString("userId")
+        /**
+         * The completion body, not the session object: the route returns
+         * `{ ok, phase, userId, session: { accessToken, refreshToken, expiresAt } }`, so the
+         * person's id sits beside the session rather than inside it.
+         */
+        fun parse(body: JSONObject?): Lane6SignupSession? {
+            if (body == null) return null
+            val session = if (body.isNull("session")) null else body.optJSONObject("session") ?: return null
+            val access = session.optString("accessToken")
+            val refresh = session.optString("refreshToken")
+            val user = body.optString("userId")
             if (access.isBlank() || refresh.isBlank() || user.isBlank()) return null
             return Lane6SignupSession(
                 accessToken = access,
                 refreshToken = refresh,
-                expiresAt = if (json.isNull("expiresAt")) null else json.optString("expiresAt"),
+                // Epoch seconds on the wire, and absent when the provider did not say.
+                expiresAt = if (session.isNull("expiresAt")) null else session.optString("expiresAt"),
                 userId = user,
             )
         }
