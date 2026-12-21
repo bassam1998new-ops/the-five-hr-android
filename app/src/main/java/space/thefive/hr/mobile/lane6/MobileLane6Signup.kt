@@ -265,6 +265,7 @@ internal fun Lane6SignupScreen(
     val powText = stringResource(R.string.lane6_signup_pow)
     val noSessionText = stringResource(R.string.lane6_signup_no_session)
     val unreachableText = stringResource(R.string.lane6_signup_unreachable)
+    val expiredText = stringResource(R.string.lane6_signup_expired)
     val fallbackFor = mapOf(
         R.string.lane6_denied to stringResource(R.string.lane6_denied),
         R.string.lane6_missing to stringResource(R.string.lane6_missing),
@@ -295,9 +296,19 @@ internal fun Lane6SignupScreen(
                 step = Lane6SignupStep.Code
             }
             is Lane6SignupOutcome.Refused -> {
+                // The route's token refusals carry a code and no sentence, so an expired attempt
+                // has to be said here rather than left as "unavailable".
+                if (outcome.code == "invalid_attempt") {
+                    store.clear()
+                    attemptToken = null
+                    step = Lane6SignupStep.Email
+                }
                 error = outcome.message
-                    ?: if (outcome.code == "pow_required" || outcome.code == "pow_invalid") powText
-                    else fallbackFor[lane6Error(outcome.status)] ?: failedText
+                    ?: when (outcome.code) {
+                        "pow_required", "pow_invalid" -> powText
+                        "invalid_attempt" -> expiredText
+                        else -> fallbackFor[lane6Error(outcome.status)] ?: failedText
+                    }
                 attemptsRemaining = outcome.attemptsRemaining
             }
             Lane6SignupOutcome.Unreachable -> error = unreachableText

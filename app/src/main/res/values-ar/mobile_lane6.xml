@@ -394,4 +394,5 @@
     <string name="lane6_signin_error_generic">تعذّر تسجيل الدخول الآن. حاول مرة أخرى بعد قليل.</string>
     <string name="lane6_signup_unreachable">تعذّر الوصول إلى التسجيل الآن. تحقق من اتصالك وحاول مرة أخرى.</string>
     <string name="lane6_signup_restoring">جارٍ استعادة تسجيلك…</string>
+    <string name="lane6_signup_expired">انتهت صلاحية هذا التسجيل. ابدأ من جديد.</string>
 </resources>

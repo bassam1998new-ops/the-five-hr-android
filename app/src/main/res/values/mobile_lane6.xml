@@ -377,4 +377,5 @@
     <string name="lane6_signin_error_generic">We couldn\'t sign you in right now. Please try again in a moment.</string>
     <string name="lane6_signup_unreachable">We couldn\'t reach sign-up just now. Check your connection and try again.</string>
     <string name="lane6_signup_restoring">Restoring your sign-up…</string>
+    <string name="lane6_signup_expired">This sign-up expired. Start again.</string>
 </resources>
