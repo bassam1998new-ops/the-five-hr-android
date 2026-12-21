@@ -124,6 +124,16 @@ private val LANE6_ADMIN_OP_LABELS: Map<String, Int> = mapOf(
     "project.archive" to R.string.lane6_op_project_archive,
 )
 
+/**
+ * Fields a write needs carried but never shown. expectedCurrency is the web's currency
+ * concurrency check: the write refuses if the org's currency moved under you, and it is not a
+ * value a person edits from a company-details form - a field here would invite somebody to change
+ * their payroll currency, which the web refuses with its own sentence and which would look like a
+ * bug. It goes back exactly as read. Replace this set with the declaration's own flag when the
+ * model carries one; until then this is the one place that knows.
+ */
+private val LANE6_CARRIED_ONLY_FIELDS: Set<String> = setOf("expectedCurrency")
+
 /** An op's own label: the app's words when it has them, the server's when it does not. */
 @Composable
 private fun lane6AdminOpLabel(op: Lane6WriteOp): String {
@@ -360,7 +370,7 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
                 editing = null
             }
         }, canDismiss = { !saving }) {
-            op.fields.forEach { field ->
+            op.fields.filter { it.name !in LANE6_CARRIED_ONLY_FIELDS }.forEach { field ->
                 val label = lane6AdminLabel(field.name, field.label)
                 if (field.isChoice) {
                     val selected = field.options.indexOf(values[field.name] ?: "").takeIf { it >= 0 }
