@@ -112,6 +112,12 @@ internal data class Lane6WriteField(
     val present: Boolean,
     val max: Int?,
     val options: List<String>,
+    /**
+     * The write needs this value but nobody edits it here - the web's currency concurrency check
+     * is the first one. It is carried back exactly as read and never drawn. Absent means an
+     * ordinary field, so a declaration that does not carry the flag behaves as it always did.
+     */
+    val carried: Boolean = false,
 ) {
     val isChoice: Boolean get() = type == "choice"
     val isLong: Boolean get() = type == "longtext"
@@ -130,6 +136,7 @@ internal data class Lane6WriteField(
                 max = if (row.isNull("max")) null else row.optInt("max", 0).takeIf { it > 0 },
                 options = if (options == null) emptyList()
                 else (0 until options.length()).mapNotNull { options.optString(it).ifBlank { null } },
+                carried = row.optBoolean("carried", false),
             )
         }
     }
