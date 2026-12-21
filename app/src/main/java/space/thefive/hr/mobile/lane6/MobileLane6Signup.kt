@@ -251,7 +251,6 @@ internal fun Lane6SignupScreen(
 
     when (step) {
         Lane6SignupStep.Email -> Lane6Page(stringResource(R.string.lane6_signup_title), onClose) {
-            FiveHrMessage(stringResource(R.string.lane6_signup_email_help))
             FiveCard {
                 FiveField(stringResource(R.string.lane6_signup_email), email, { email = it.trim().take(254) },
                     enabled = !busy)
@@ -305,7 +304,6 @@ internal fun Lane6SignupScreen(
         }
 
         Lane6SignupStep.Profile -> Lane6Page(stringResource(R.string.lane6_signup_profile_title), onClose) {
-            FiveHrMessage(stringResource(R.string.lane6_signup_profile_help))
             FiveCard {
                 Lane6ChoiceRow(stringResource(R.string.lane6_signup_account_type),
                     listOf(stringResource(R.string.lane6_signup_company),
@@ -357,7 +355,6 @@ internal fun Lane6SignupScreen(
         }
 
         Lane6SignupStep.Done -> Lane6Page(stringResource(R.string.lane6_signup_done_title), onClose) {
-            FiveHrMessage(stringResource(R.string.lane6_signup_done_help))
             FivePrimaryButton(stringResource(R.string.lane6_signup_enter), {
                 val signedIn = session
                 if (signedIn != null) onSignedIn(signedIn) else onClose()

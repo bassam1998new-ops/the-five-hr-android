@@ -222,7 +222,6 @@
     <string name="lane6_admin_support_subject">What is wrong</string>
     <string name="lane6_admin_support_message">What happened</string>
     <string name="lane6_admin_support_send">Send</string>
-    <string name="lane6_admin_support_hint">A subject and a few lines about what happened are enough.</string>
     <string name="lane6_chat_attach_no_body">The file uploaded but the phone could not attach it. Try again.</string>
     <string name="lane6_chat_channel_invalid">That name cannot be used: it is either taken or it does not meet the rule.</string>
     <string name="lane6_chat_attach_from_phone">Attachments come from this phone. There is no document library here.</string>
@@ -325,7 +324,6 @@
 
     <!-- Signing up in the app -->
     <string name="lane6_signup_title">Create an account</string>
-    <string name="lane6_signup_email_help">We send a code to your work email, and that is what proves the address is yours.</string>
     <string name="lane6_signup_email">Work email</string>
     <string name="lane6_signup_checking">Checking your connection…</string>
     <string name="lane6_signup_continue">Continue</string>
@@ -344,7 +342,6 @@
     <string name="lane6_signup_mismatch">Passwords don\'t match yet.</string>
     <string name="lane6_signup_password_rule">Use 12 characters or more, and make both entries the same</string>
     <string name="lane6_signup_profile_title">Your workspace</string>
-    <string name="lane6_signup_profile_help">Five things, and then the account exists. The rest of the setup waits inside your workspace.</string>
     <string name="lane6_signup_account_type">Account type</string>
     <string name="lane6_signup_company">A company</string>
     <string name="lane6_signup_freelancer">Just me</string>
@@ -360,9 +357,22 @@
     <string name="lane6_signup_create">Create account</string>
     <string name="lane6_signup_terms_required">Agree to the Terms to continue</string>
     <string name="lane6_signup_done_title">Your workspace is ready</string>
-    <string name="lane6_signup_done_help">You are signed in. The next questions - what you need first and which tools you use - are waiting on your home screen.</string>
     <string name="lane6_signup_enter">Open my workspace</string>
     <string name="lane6_signup_failed">Couldn\'t finish that. Try again.</string>
     <string name="lane6_signup_no_session">Your account was created, but we could not sign you in. Sign in with the password you just chose.</string>
     <string name="lane6_signup_pow">We couldn&apos;t confirm this device. Try again.</string>
+
+    <!-- The web's sign-in page, in its own words -->
+    <string name="lane6_signin_heading">Welcome back.</string>
+    <string name="lane6_signin_sub">Sign in to your workspace at The Five.</string>
+    <string name="lane6_signin_email">Email</string>
+    <string name="lane6_signin_email_hint">Enter your email</string>
+    <string name="lane6_signin_password">Password</string>
+    <string name="lane6_signin_password_hint">Enter your password</string>
+    <string name="lane6_signin_remember">Remember me</string>
+    <string name="lane6_signin_submit">Sign in</string>
+    <string name="lane6_signin_signing_in">Signing in…</string>
+    <string name="lane6_signin_new_here">New to The Five?</string>
+    <string name="lane6_signin_create">Create a workspace</string>
+    <string name="lane6_signin_error_generic">We couldn&apos;t sign you in right now. Please try again in a moment.</string>
 </resources>

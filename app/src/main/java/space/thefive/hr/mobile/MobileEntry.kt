@@ -60,7 +60,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
     var emailTouched by remember { mutableStateOf(false) }
     var passwordTouched by remember { mutableStateOf(false) }
     var show by remember { mutableStateOf(false) }
-    var rememberMe by remember { mutableStateOf(false) }
+    var rememberMe by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(session != null) }
     var message by remember { mutableIntStateOf(0) }
     var showProfile by remember { mutableStateOf(false) }
@@ -487,13 +487,17 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
                 })
             }
         } else if (home == null) {
-            Text(stringResource(R.string.review_sign_in), style = FiveHrTheme.textStyles.screenTitle)
+            // The web's own sign-in page, at phone width: its heading, its fields, its words.
+            Text(stringResource(R.string.lane6_signin_heading), style = FiveHrTheme.textStyles.screenTitle)
+            Text(stringResource(R.string.lane6_signin_sub), style = FiveHrTheme.textStyles.small)
             if (message != 0) Text(stringResource(message), color = FiveHrTheme.colors.failed)
             FiveCard {
-                FiveField(stringResource(R.string.lane6_field_email), email, { email = it; emailTouched = true },
+                FiveField(stringResource(R.string.lane6_signin_email), email, { email = it; emailTouched = true },
+                    hint = stringResource(R.string.lane6_signin_email_hint),
                     error = if (emailTouched && !android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) stringResource(R.string.mobile_email_invalid) else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next))
-                FiveField(stringResource(R.string.review_password), password, { password = it; passwordTouched = true },
+                FiveField(stringResource(R.string.lane6_signin_password), password, { password = it; passwordTouched = true },
+                    hint = stringResource(R.string.lane6_signin_password_hint),
                     error = if (passwordTouched && password.isEmpty()) stringResource(R.string.mobile_password_required) else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                     visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
@@ -501,11 +505,12 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
                         stringResource(if (show) R.string.review_hide_password else R.string.review_show_password)) { show = !show } })
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(rememberMe, { rememberMe = it })
-                    Text(stringResource(R.string.review_keep_signed_in), Modifier.weight(1f), style = FiveHrTheme.textStyles.small)
+                    Text(stringResource(R.string.lane6_signin_remember), Modifier.weight(1f), style = FiveHrTheme.textStyles.small)
                     // Reset is the web's flow with the web's own server-side rules; the phone hands over.
                     TextButton(onClick = { lane6OpenWeb(context, "/login?forgot=1") }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.review_forgot)) }
                 }
-                FivePrimaryButton(stringResource(R.string.review_sign_in), {
+                FivePrimaryButton(stringResource(if (busy) R.string.lane6_signin_signing_in
+                    else R.string.lane6_signin_submit), {
                     val submittedEmail = email.trim()
                     val submittedPassword = password
                     password = ""; passwordTouched = false; show = false; busy = true; message = 0
@@ -520,13 +525,17 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
                             Telemetry.error(failed, TelemetryNames.AUTH_FAILED, "entry",
                                 mapOf("stage" to "sign_in"))
                             withContext(Dispatchers.IO) { session.signOut() }
-                            message = R.string.mobile_signin_error
+                            message = R.string.lane6_signin_error_generic
                         } finally { busy = false }
                     }
                 }, enabled = android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() && password.isNotEmpty())
             }
-            TextButton(onClick = { lane6OpenWeb(context, "/signup") }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.lane6_web_create))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.lane6_signin_new_here), style = FiveHrTheme.textStyles.small)
+                TextButton(onClick = { lane6OpenWeb(context, "/signup") },
+                    modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.lane6_signin_create))
+                }
             }
         }
     }

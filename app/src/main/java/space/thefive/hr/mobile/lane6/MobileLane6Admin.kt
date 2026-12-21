@@ -338,7 +338,6 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
             }, enabled = subject.trim().isNotEmpty() && subject.trim().length <= 160 &&
                 message.trim().length >= 10 && message.trim().length <= 5000 &&
                 kind != null && severity != null && category != null && !sending,
-                disabledReason = stringResource(R.string.lane6_admin_support_hint),
                 status = if (sending) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
         }
     }
