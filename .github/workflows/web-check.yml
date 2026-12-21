@@ -1,0 +1,75 @@
+name: Web check
+
+# The web repository is private and this account has no GitHub-hosted minutes for it, so its own
+# workflows have to run on a self-hosted box. This repository is public, which means GitHub gives
+# it hosted runners, and a hosted runner here can check out the private web repository with a
+# token and run the checks on it. Nothing of the web source is committed here: the checkout lives
+# for the length of the job and is thrown away with the runner.
+#
+# The owner's rule this exists to satisfy: builds and checks run on GitHub's machines, and the
+# server that serves the site only pulls a finished image and restarts.
+on:
+  workflow_dispatch:
+    inputs:
+      web_ref:
+        description: "The-Five-Hr branch or sha to check"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      NODE_OPTIONS: "--max-old-space-size=6144"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: bassam1998new-ops/The-Five-Hr
+          ref: ${{ inputs.web_ref }}
+          token: ${{ secrets.THE_FIVE_HR_TOKEN }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Say which tree this is
+        run: |
+          git log -1 --format='head %H %s'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+
+      - name: Install the locked dependencies
+        run: |
+          corepack enable
+          corepack pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Write the generated Next types
+        # next-env.d.ts is gitignored by design: Next writes it itself, so a fresh checkout has
+        # none. Writing the same lines Next writes keeps the check honest.
+        run: |
+          printf '%s\n' \
+            '/// <reference types="next" />' \
+            '/// <reference types="next/image-types/global" />' \
+            '' \
+            '// NOTE: This file should not be edited' \
+            '// see https://nextjs.org/docs/app/api-reference/config/typescript for more information.' \
+            > next-env.d.ts
+          head -2 next-env.d.ts
+
+      - name: Type check from an empty cache
+        # Both lines are load bearing: an incremental tsbuildinfo makes tsc print nothing and exit
+        # 0, and a leftover file makes the result about the workspace instead of the commit.
+        run: |
+          rm -rf .typecheck-cache
+          git clean -ffdx -e node_modules -e .pnpm-store -e next-env.d.ts
+
+      - name: Type check the application
+        run: npx tsc --noEmit -p tsconfig.typecheck.app.json
+
+      - name: Type check the tests
+        run: npx tsc --noEmit -p tsconfig.typecheck.tests.json
