@@ -35,6 +35,8 @@ internal data class Lane6SignupRefusal(
     val code: String,
     val message: String,
     val attemptsRemaining: Int?,
+    /** The revision the server holds, when a draft save lost the race to one. */
+    val revision: Int?,
 ) {
     companion object {
         fun parse(body: String): Lane6SignupRefusal? = try {
@@ -47,6 +49,8 @@ internal data class Lane6SignupRefusal(
                 message = message,
                 attemptsRemaining = if (json.isNull("attemptsRemaining")) null
                 else json.optInt("attemptsRemaining", -1).takeIf { it >= 0 },
+                revision = if (json.isNull("revision")) null
+                else json.optInt("revision", -1).takeIf { it >= 0 },
             )
         } catch (_: Exception) {
             null

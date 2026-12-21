@@ -157,11 +157,22 @@ private suspend fun lane6SignupStep(
 
             Lane6SignupStep.Profile -> {
                 val profile = input.profile ?: return Lane6SignupOutcome.Failed
-                val body = JSONObject()
-                    .put("expectedRevision", 0)
+                fun body(revision: Int) = JSONObject()
+                    .put("expectedRevision", revision)
                     .put("draft", profile.draft())
                     .toString()
-                val response = gateway.post("/api/mobile/v1/signup/draft", body, attemptToken)
+                var response = gateway.post("/api/mobile/v1/signup/draft", body(0), attemptToken)
+                if (response.status != 200 && response.status != 201) {
+                    /* The draft is written once per attempt, but a resumed flow can find the
+                     * server already holding one. The refusal names the revision it holds, so
+                     * the save is retried at that revision instead of failing the person for a
+                     * race they cannot see. */
+                    val refusal = Lane6SignupRefusal.parse(response.body)
+                    val held = refusal?.revision
+                    if (refusal?.code == "revision_conflict" && held != null) {
+                        response = gateway.post("/api/mobile/v1/signup/draft", body(held), attemptToken)
+                    }
+                }
                 if (response.status != 200 && response.status != 201) return lane6Refused(response)
                 return Lane6SignupOutcome.Done(Lane6SignupStep.Review, null)
             }

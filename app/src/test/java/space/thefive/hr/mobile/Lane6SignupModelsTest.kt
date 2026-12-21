@@ -62,6 +62,10 @@ class Lane6SignupModelsTest {
         assertEquals("That code is not right.", refusal.message)
         assertEquals(2, refusal.attemptsRemaining)
         assertNull(Lane6SignupRefusal.parse("""{"ok":true}"""))
+        // A lost draft race names the revision the server holds.
+        val conflict = Lane6SignupRefusal.parse(
+            """{"ok":false,"code":"revision_conflict","message":"x","revision":1}""")
+        assertEquals(1, conflict!!.revision)
         assertNull(Lane6SignupRefusal.parse("not json"))
     }
 
