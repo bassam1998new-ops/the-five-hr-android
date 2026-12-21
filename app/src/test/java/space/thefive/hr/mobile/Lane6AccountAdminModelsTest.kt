@@ -2,6 +2,7 @@ package space.thefive.hr.mobile
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -108,5 +109,30 @@ class Lane6AccountAdminModelsTest {
         assertNull(area.rows[1].fieldKey)
         assertEquals("tax_id",
             Lane6AdminRow.parse(org.json.JSONObject("""{"id":"c3","title":"Tax ID","fieldKey":"tax_id"}""")).fieldKey)
+    }
+
+    @Test fun theCompanyFormIsBuiltFromThePageAndSentWhole() {
+        val rows = Lane6AdminArea.parse("""{"orgId":"$org","title":"Company","rows":[{"id":"name","title":"t","key":"name","value":"Villa"},{"id":"legal_name","title":"t","key":"legal_name","value":"Villa Ltd"},{"id":"tax_id","title":"t","key":"tax_id","value":"123"},{"id":"address","title":"t","key":"address","value":"1 Street"},{"id":"phone","title":"t","key":"phone","value":"+201000000000"},{"id":"email","title":"t","key":"email","value":"a@b.co"},{"id":"financial_year_start","title":"t","key":"financial_year_start","value":"2026-01-01"},{"id":"reg_no","title":"t","key":"reg_no","value":"R-9"},{"id":"legal_name_ar","title":"t","key":"legal_name_ar","value":"فيلا"},{"id":"address_en","title":"t","key":"address_en","value":"1 Street"},{"id":"address_ar","title":"t","key":"address_ar","value":"١ شارع"},{"id":"currency","title":"t","key":"currency","value":"EGP"}]}""", org).rows
+        val form = Lane6CompanyForm.from(rows)
+        assertNotNull(form)
+        assertEquals("Villa Ltd", form!!.legalName)
+        // The read names two of them differently from the write.
+        assertEquals("R-9", form.registrationNumber)
+        assertEquals("EGP", form.expectedCurrency)
+        val changed = form.with("legal_name", "Villa Two")
+        assertEquals("Villa Two", changed.legalName)
+        assertEquals("Villa", changed.name)
+        val json = changed.toJson()
+        assertEquals(12, json.length())
+        assertEquals("Villa Two", json.getString("legalName"))
+        assertEquals("2026-01-01", json.getString("financialYearStart"))
+    }
+
+    @Test fun aPageThatDidNotSendEveryFieldRefusesToBuildTheForm() {
+        val rows = Lane6AdminArea.parse("""{"orgId":"$org","title":"Company","rows":[""" +
+            """{"id":"name","title":"Name","key":"name","value":"Villa"}]}""", org).rows
+        assertNull(Lane6CompanyForm.from(rows))
+        assertTrue(Lane6CompanyForm.missing(rows).contains("financial_year_start"))
+        assertFalse(Lane6CompanyForm.missing(rows).contains("name"))
     }
 }

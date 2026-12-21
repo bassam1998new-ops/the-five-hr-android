@@ -110,3 +110,107 @@ internal enum class Lane6AdminAreaKey(val key: String, val label: Int, val glyph
     Support("support", R.string.lane6_admin_support, "bell", R.string.lane6_admin_support_detail),
     Search("search", R.string.lane6_admin_search, "search", R.string.lane6_admin_search_detail),
 }
+
+/**
+ * The company form as the web writes it: the whole thing every time, because its write action
+ * writes every key unconditionally. Seven of these are required even when empty, and an empty
+ * string is a person clearing a field while a missing key is refused - so the phone must send
+ * all twelve, with the values it read and only the one the person changed replaced.
+ *
+ * The read names some of them differently from the write (reg_no, currency), which is why each
+ * field carries both its read slug and its body key.
+ */
+internal data class Lane6CompanyForm(
+    val name: String,
+    val legalName: String,
+    val taxId: String,
+    val address: String,
+    val phone: String,
+    val email: String,
+    val financialYearStart: String,
+    val registrationNumber: String,
+    val legalNameAr: String,
+    val addressEn: String,
+    val addressAr: String,
+    val expectedCurrency: String,
+) {
+    /** The same form with one field changed, by the slug the row carried. */
+    fun with(slug: String, value: String): Lane6CompanyForm = when (slug) {
+        "name" -> copy(name = value)
+        "legal_name" -> copy(legalName = value)
+        "tax_id" -> copy(taxId = value)
+        "address" -> copy(address = value)
+        "phone" -> copy(phone = value)
+        "email" -> copy(email = value)
+        "financial_year_start" -> copy(financialYearStart = value)
+        "reg_no" -> copy(registrationNumber = value)
+        "legal_name_ar" -> copy(legalNameAr = value)
+        "address_en" -> copy(addressEn = value)
+        "address_ar" -> copy(addressAr = value)
+        "currency" -> copy(expectedCurrency = value)
+        else -> this
+    }
+
+    fun toJson(): JSONObject = JSONObject()
+        .put("name", name)
+        .put("legalName", legalName)
+        .put("taxId", taxId)
+        .put("address", address)
+        .put("phone", phone)
+        .put("email", email)
+        .put("financialYearStart", financialYearStart)
+        .put("registrationNumber", registrationNumber)
+        .put("legalNameAr", legalNameAr)
+        .put("addressEn", addressEn)
+        .put("addressAr", addressAr)
+        .put("expectedCurrency", expectedCurrency)
+
+    companion object {
+        /** Read slug -> body key, in the order the write action lists them. */
+        val FIELDS: List<Pair<String, String>> = listOf(
+            "name" to "name",
+            "legal_name" to "legalName",
+            "tax_id" to "taxId",
+            "address" to "address",
+            "phone" to "phone",
+            "email" to "email",
+            "financial_year_start" to "financialYearStart",
+            "reg_no" to "registrationNumber",
+            "legal_name_ar" to "legalNameAr",
+            "address_en" to "addressEn",
+            "address_ar" to "addressAr",
+            "currency" to "expectedCurrency",
+        )
+
+        /** The slugs the page did not send, so a write would have to guess their value. */
+        fun missing(rows: List<Lane6AdminRow>): List<String> {
+            val present = rows.mapNotNull { it.fieldKey }.toSet()
+            return FIELDS.map { it.first }.filter { it !in present }
+        }
+
+        /**
+         * The whole form, or null when the page did not send every field. Null is the safe
+         * answer: a body built from a partial page would send an empty string for a field nobody
+         * looked at, and the web treats an empty string as a deliberate clear.
+         */
+        fun from(rows: List<Lane6AdminRow>): Lane6CompanyForm? {
+            if (missing(rows).isNotEmpty()) return null
+            val values = rows.mapNotNull { row -> row.fieldKey?.let { it to (row.value ?: "") } }.toMap()
+            fun value(slug: String) = values[slug] ?: ""
+            return Lane6CompanyForm(
+                name = value("name"),
+                legalName = value("legal_name"),
+                taxId = value("tax_id"),
+                address = value("address"),
+                phone = value("phone"),
+                email = value("email"),
+                financialYearStart = value("financial_year_start"),
+                registrationNumber = value("reg_no"),
+                legalNameAr = value("legal_name_ar"),
+                addressEn = value("address_en"),
+                addressAr = value("address_ar"),
+                expectedCurrency = value("currency"),
+            )
+        }
+    }
+}

@@ -129,6 +129,10 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
     var kind by remember { mutableStateOf<Int?>(null) }
     var severity by remember { mutableStateOf<Int?>(null) }
     var category by remember { mutableStateOf<Int?>(null) }
+    // The page itself, and the row being edited. Only the company area is editable, and only
+    // when its payload says canWrite - billing stays read only whatever the payload says.
+    var loadedPage by remember { mutableStateOf<Lane6AdminArea?>(null) }
+    var editing by remember { mutableStateOf<Lane6AdminRow?>(null) }
     val scope = rememberCoroutineScope()
 
     BackHandler { onBack() }
@@ -144,6 +148,7 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
         rows = { it.rows }, rowKey = { it.id },
         empty = R.string.lane6_admin_empty,
         emptyExplainedBy = { it.note != null },
+        onData = { loadedPage = it },
         header = { page ->
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (page.note != null) FiveHrMessage(page.note)
@@ -182,8 +187,11 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
             }
         },
         row = { row ->
+            val editable = area == Lane6AdminAreaKey.Company && loadedPage?.canWrite == true &&
+                row.fieldKey != null
             FiveHrGroupRow(lane6AdminRowTitle(row),
                 listOfNotNull(row.subtitle, row.value).joinToString(" · ").ifBlank { null },
+                onClick = if (editable) ({ editing = row }) else null,
                 start = { Lane6GlyphTile(row.glyph ?: area.glyph) },
                 end = row.status?.let { status ->
                     {
@@ -259,6 +267,75 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
                 kind != null && severity != null && category != null && !sending,
                 disabledReason = stringResource(R.string.lane6_admin_support_hint),
                 status = if (sending) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
+        }
+    }
+
+    /* One field, sent back as the whole form. The web's write action writes every key
+     * unconditionally, so the sheet builds its body from the page it just read and replaces only
+     * the field the person changed - everything else goes back exactly as it arrived. It refuses
+     * to save at all when the page did not send every field, because a body built from a partial
+     * page would clear fields nobody looked at, and the server cannot tell that from a person
+     * clearing them on purpose. */
+    val editRow = editing
+    if (editRow != null) {
+        val rows = loadedPage?.rows.orEmpty()
+        val current = Lane6CompanyForm.from(rows)
+        val absent = Lane6CompanyForm.missing(rows)
+        val original = editRow.value ?: ""
+        var text by remember(editRow.id) { mutableStateOf(original) }
+        var saving by remember(editRow.id) { mutableStateOf(false) }
+        var editError by remember(editRow.id) { mutableStateOf("") }
+        val failedText = stringResource(R.string.lane6_admin_edit_failed)
+        FiveHrBottomSheet(lane6AdminRowTitle(editRow), { if (!saving) editing = null },
+            canDismiss = { !saving }) {
+            if (current == null) {
+                FiveHrMessage(stringResource(R.string.lane6_admin_edit_incomplete), MessageTone.Attention)
+                if (absent.isNotEmpty()) FiveHrMessage(absent.joinToString(", "))
+                FiveSecondaryButton(stringResource(R.string.lane6_admin_edit_reload), {
+                    editing = null
+                    reload++
+                })
+            } else {
+                FiveField(lane6AdminRowTitle(editRow), text, { text = it.take(320) }, enabled = !saving)
+                if (editError.isNotBlank()) FiveHrMessage(editError, MessageTone.Attention)
+                FivePrimaryButton(stringResource(R.string.lane6_admin_edit_save), {
+                    if (!saving) {
+                        saving = true
+                        editError = ""
+                        val body = current.with(editRow.fieldKey ?: "", text.trim()).toJson().toString()
+                        scope.launch {
+                            try {
+                                val response = api.write("/api/mobile/v1/admin/company", body,
+                                    java.util.UUID.randomUUID().toString())
+                                when (response.status) {
+                                    200, 201 -> {
+                                        // The row redraws from the server: a write the server
+                                        // refused must never look accepted.
+                                        editing = null
+                                        actionDone = true
+                                        reload++
+                                    }
+                                    401 -> onSessionRejected()
+                                    else -> editError = lane6ServerMessage(response.body) ?: failedText
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                editError = failedText
+                            } finally {
+                                saving = false
+                            }
+                        }
+                    }
+                }, enabled = !saving && text.trim() != original,
+                    disabledReason = if (text.trim() == original) {
+                        stringResource(R.string.lane6_admin_edit_unchanged)
+                    } else null,
+                    status = if (saving) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
+                FiveSecondaryButton(stringResource(R.string.lane6_admin_edit_cancel), {
+                    if (!saving) editing = null
+                })
+            }
         }
     }
 }

@@ -120,6 +120,7 @@ internal fun <T : Any> Lane6Load(key: Any?, reload: Int, onSessionRejected: () -
         }
     }
     val loaded = data
+    LaunchedEffect(loaded) { onData(loaded) }
     if (loaded != null) content(loaded)
     else if (loading) FiveHrStatePanel(StatePanelState.Loading, stringResource(R.string.mobile_connecting))
     else FiveHrStatePanel(
@@ -301,6 +302,9 @@ internal fun <T : Any, R> Lane6LazyRows(
     // open the page but not read pay) must not also draw "nothing to show" under it, because the
     // two read as one message: that there is nothing there.
     emptyExplainedBy: (T) -> Boolean = { false },
+    // The parsed page itself, for a screen that needs more than the rows to draw them - an edit
+    // sheet needs every field the page holds, not only the one that was tapped.
+    onData: (T?) -> Unit = {},
     row: @Composable (R) -> Unit,
 ) {
     var data by remember(loadKey) { mutableStateOf<T?>(null) }
@@ -394,3 +398,15 @@ internal fun lane6OpenWeb(context: android.content.Context, path: String) {
         .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
     runCatching { context.startActivity(intent) }
 }
+
+/**
+ * The sentence the server sent with a refusal. The web's write actions each carry their own
+ * wording for a refused write, and the phone shows it rather than inventing a second opinion;
+ * null when the body carries none, and the caller falls back to its own line.
+ */
+internal fun lane6ServerMessage(body: String): String? = try {
+    val json = JSONObject(body)
+    listOf("message", "error", "detail").firstNotNullOfOrNull { key ->
+        if (json.isNull(key)) null else json.optString(key).trim().ifBlank { null }
+    }?.take(300)
+} catch (_: Exception) { null }
