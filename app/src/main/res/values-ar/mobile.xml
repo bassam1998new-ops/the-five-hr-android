@@ -24,4 +24,17 @@
     <string name="mobile_people_search_hint">اكتب اسماً أو إدارة أو فرعاً</string>
     <string name="mobile_people_search_none">لا أحد يطابق هذا البحث.</string>
     <string name="mobile_currency_egp">ج.م</string>
+
+    <string name="lane6_signin_hero_title">وفّر وقتًا لفريقك</string>
+    <string name="lane6_signin_hero_text">دع الذكاء الاصطناعي يساعدك في إدارة العمل اليومي لفريقك</string>
+    <string name="lane6_signin_welcome">أهلًا بعودتك</string>
+    <string name="lane6_signin_sub">سجّل الدخول إلى مساحة عملك في The Five</string>
+    <string name="lane6_signin_email_ph">أدخل بريدك الإلكتروني</string>
+    <string name="lane6_signin_password_ph">أدخل كلمة المرور</string>
+    <string name="lane6_signin_remember">تذكرني</string>
+    <string name="lane6_signin_new">جديد في The Five؟</string>
+    <string name="lane6_signin_create">إنشاء مساحة عمل</string>
+    <string name="lane6_signin_terms">الشروط</string>
+    <string name="lane6_signin_privacy">الخصوصية</string>
+    <string name="lane6_signin_support">الدعم</string>
 </resources>

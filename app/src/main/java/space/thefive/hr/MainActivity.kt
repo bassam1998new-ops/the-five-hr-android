@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -45,7 +46,12 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
         pushArea = intent?.getStringExtra(MobilePush.EXTRA_AREA)
-        setContent { FoundationScreen(pushArea) { pushArea = null } }
+        setContent {
+            // The activity owns the one result registry every screen's launcher binds to.
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides this@MainActivity) {
+                FoundationScreen(pushArea) { pushArea = null }
+            }
+        }
     }
 }
 

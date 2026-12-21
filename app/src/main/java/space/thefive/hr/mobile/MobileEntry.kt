@@ -1,6 +1,10 @@
 package space.thefive.hr.mobile
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
@@ -60,7 +64,7 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
     var emailTouched by remember { mutableStateOf(false) }
     var passwordTouched by remember { mutableStateOf(false) }
     var show by remember { mutableStateOf(false) }
-    var rememberMe by remember { mutableStateOf(false) }
+    var rememberMe by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(session != null) }
     var message by remember { mutableIntStateOf(0) }
     var showProfile by remember { mutableStateOf(false) }
@@ -458,7 +462,8 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
     } else {
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        // Signed in only: the sign-in screen carries the product's own wordmark instead of this bar.
+        if (home != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.app_name), Modifier.weight(1f), style = FiveHrTheme.textStyles.itemTitle)
             TextButton(onClick = onLanguage, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(if (arabic) "EN" else stringResource(R.string.review_arabic))
@@ -501,22 +506,44 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
                 })
             }
         } else if (home == null) {
-            Text(stringResource(R.string.review_sign_in), style = FiveHrTheme.textStyles.screenTitle)
-            if (message != 0) Text(stringResource(message), color = FiveHrTheme.colors.failed)
-            FiveCard {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // The web's sign-in page, in its own order and its own words.
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Image(painterResource(R.drawable.login_wordmark), contentDescription = stringResource(R.string.app_name),
+                        modifier = Modifier.height(26.dp))
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = onLanguage, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(if (arabic) "EN" else stringResource(R.string.review_arabic))
+                    }
+                }
+                Box(Modifier.fillMaxWidth().clip(FiveHrTheme.shapes.card).aspectRatio(1f)) {
+                    Image(painterResource(R.drawable.login_hero), contentDescription = null,
+                        contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    Column(Modifier.align(if (arabic) Alignment.CenterStart else Alignment.CenterEnd).fillMaxWidth(0.52f).padding(start = 12.dp, end = 20.dp)) {
+                        Text(stringResource(R.string.lane6_signin_hero_title), style = FiveHrTheme.textStyles.sectionTitle)
+                        Spacer(Modifier.height(6.dp))
+                        Text(stringResource(R.string.lane6_signin_hero_text), style = FiveHrTheme.textStyles.small)
+                    }
+                }
+                Text(stringResource(R.string.lane6_signin_welcome), style = FiveHrTheme.textStyles.screenTitle)
+                Text(stringResource(R.string.lane6_signin_sub), style = FiveHrTheme.textStyles.small, color = FiveHrTheme.colors.textQuiet)
+                if (message != 0) Text(stringResource(message), color = FiveHrTheme.colors.failed)
                 FiveField(stringResource(R.string.lane6_field_email), email, { email = it; emailTouched = true },
                     error = if (emailTouched && !android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) stringResource(R.string.mobile_email_invalid) else null,
+                    placeholder = stringResource(R.string.lane6_signin_email_ph),
+                    leadingContent = { FiveGlyph("mail", Modifier.size(18.dp), FiveHrTheme.colors.textQuiet) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next))
                 FiveField(stringResource(R.string.review_password), password, { password = it; passwordTouched = true },
                     error = if (passwordTouched && password.isEmpty()) stringResource(R.string.mobile_password_required) else null,
+                    placeholder = stringResource(R.string.lane6_signin_password_ph),
+                    leadingContent = { FiveGlyph("lock", Modifier.size(18.dp), FiveHrTheme.colors.textQuiet) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                     visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingContent = { FiveHrIconButton(if (show) "eye-off" else "eye",
                         stringResource(if (show) R.string.review_hide_password else R.string.review_show_password)) { show = !show } })
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(rememberMe, { rememberMe = it })
-                    Text(stringResource(R.string.review_keep_signed_in), Modifier.weight(1f), style = FiveHrTheme.textStyles.small)
-                    // Reset is the web's flow with the web's own server-side rules; the phone hands over.
+                    Text(stringResource(R.string.lane6_signin_remember), Modifier.weight(1f), style = FiveHrTheme.textStyles.small)
                     TextButton(onClick = { lane6OpenWeb(context, "/login?forgot=1") }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.review_forgot)) }
                 }
                 FivePrimaryButton(stringResource(R.string.review_sign_in), {
@@ -530,17 +557,25 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
                         } catch (e: CancellationException) { throw e }
                         catch (_: MfaRequired) { mfaNeeded = true; mfaCode = ""; message = 0 }
                         catch (failed: Exception) {
-                            // Never the address or the password: only what kind of failure it was.
                             Telemetry.error(failed, TelemetryNames.AUTH_FAILED, "entry",
                                 mapOf("stage" to "sign_in"))
                             withContext(Dispatchers.IO) { session.signOut() }
                             message = R.string.mobile_signin_error
                         } finally { busy = false }
                     }
-                }, enabled = android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() && password.isNotEmpty())
-            }
-            TextButton(onClick = { lane6OpenWeb(context, "/signup") }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.lane6_web_create))
+                })
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    Text(stringResource(R.string.lane6_signin_new), style = FiveHrTheme.textStyles.small)
+                    TextButton(onClick = { lane6OpenWeb(context, "/signup") }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.lane6_signin_create)) }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    TextButton(onClick = { lane6OpenWeb(context, "/terms") }) { Text(stringResource(R.string.lane6_signin_terms)) }
+                    TextButton(onClick = { lane6OpenWeb(context, "/privacy") }) { Text(stringResource(R.string.lane6_signin_privacy)) }
+                    TextButton(onClick = {
+                        runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO,
+                            android.net.Uri.parse("mailto:hello@thefive.space"))) }
+                    }) { Text(stringResource(R.string.lane6_signin_support)) }
+                }
             }
         }
     }

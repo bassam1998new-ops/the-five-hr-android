@@ -83,6 +83,7 @@ fun FiveGlyph(name: String, modifier: Modifier = Modifier.size(20.dp),
                     lines(7f,7f,9f,7f); lines(15f,7f,17f,7f); lines(7f,11f,9f,11f); lines(15f,11f,17f,11f)
                 }
                 "empty" -> { lines(3f,7f,21f,7f,21f,20f,3f,20f,3f,7f); lines(6f,4f,18f,4f) }
+                "mail" -> { lines(3f,5f,21f,5f,21f,19f,3f,19f,3f,5f); lines(3f,5f,12f,13f,21f,5f) }
                 "lock" -> { lines(5f,11f,19f,11f,19f,21f,5f,21f,5f,11f); lines(8f,11f,8f,7f,10f,4f,14f,4f,16f,7f,16f,11f) }
                 else -> { drawCircle(tint,9f*u,point(12f,12f),style=Stroke(1.8f*u)); lines(12f,6f,12f,13f); drawCircle(tint,1f*u,point(12f,17f)) }
             }
