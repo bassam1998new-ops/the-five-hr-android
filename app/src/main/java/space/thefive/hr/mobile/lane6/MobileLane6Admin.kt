@@ -98,7 +98,38 @@ private val LANE6_ADMIN_FIELD_LABELS: Map<String, Int> = mapOf(
     "net_pay" to R.string.lane6_field_net_pay,
     "employer_cost" to R.string.lane6_field_employer_cost,
     "payslips" to R.string.lane6_field_payslips,
+    // The write ops' own fields, in the web's camelCase; the lookup converts them to these slugs.
+    "title" to R.string.lane6_field_title,
+    "notes" to R.string.lane6_field_notes,
+    "due" to R.string.lane6_field_due,
+    "due_date" to R.string.lane6_field_due_date,
+    "start_date" to R.string.lane6_field_start_date,
+    "priority" to R.string.lane6_field_priority,
+    "status" to R.string.lane6_field_status,
+    "description" to R.string.lane6_field_description,
 )
+
+/**
+ * The write ops the phone has words for, keyed by the op id the server declares. An op that is
+ * not here draws the server's own label, so a new op reads in English rather than as a raw id.
+ */
+private val LANE6_ADMIN_OP_LABELS: Map<String, Int> = mapOf(
+    "task.create" to R.string.lane6_op_task_create,
+    "task.complete" to R.string.lane6_op_task_complete,
+    "task.reopen" to R.string.lane6_op_task_reopen,
+    "task.archive" to R.string.lane6_op_task_archive,
+    "company.update" to R.string.lane6_op_company_update,
+    "project.create" to R.string.lane6_op_project_create,
+    "project.status" to R.string.lane6_op_project_status,
+    "project.archive" to R.string.lane6_op_project_archive,
+)
+
+/** An op's own label: the app's words when it has them, the server's when it does not. */
+@Composable
+private fun lane6AdminOpLabel(op: Lane6WriteOp): String {
+    val known = LANE6_ADMIN_OP_LABELS[op.id]
+    return if (known != null) stringResource(known) else op.label
+}
 
 /**
  * A label in the app's language when the server sent a slug the app knows, and the server's own
@@ -194,7 +225,7 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (page.canWrite) {
                     page.writes.filter { it.target == "page" }.forEach { op ->
-                        FiveSecondaryButton(lane6AdminLabel(null, op.label), {
+                        FiveSecondaryButton(lane6AdminOpLabel(op), {
                             editing = null
                             editingOp = op
                         }, tinted = true)
@@ -323,7 +354,7 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
         val failedText = stringResource(R.string.lane6_admin_edit_failed)
         val ready = op.fields.none { it.required && (values[it.name] ?: "").isBlank() }
         val changed = op.fields.any { (values[it.name] ?: "") != (initial[it.name] ?: "") }
-        FiveHrBottomSheet(lane6AdminLabel(null, op.label), {
+        FiveHrBottomSheet(lane6AdminOpLabel(op), {
             if (!saving) {
                 editingOp = null
                 editing = null
@@ -401,7 +432,7 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
         val ops = loadedPage?.writes.orEmpty().filter { it.target == "row" && it.id in chooser.actions }
         FiveHrBottomSheet(chooser.title, { choosingOpFor = null }) {
             ops.forEach { op ->
-                FiveHrGroupRow(lane6AdminLabel(null, op.label), onClick = {
+                FiveHrGroupRow(lane6AdminOpLabel(op), onClick = {
                     choosingOpFor = null
                     editing = chooser
                     editingOp = op
