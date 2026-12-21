@@ -28,7 +28,9 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          # 21, not 17: the same commit compiles in ~90 seconds on JDK 21 locally, while
+          # on JDK 17 the release Kotlin compile failed once and hung for 89 minutes once.
+          java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
       # A Play upload must be signed with the upload key. These four secrets are required:
       # the job stops here rather than producing an unsigned bundle nobody can upload.
