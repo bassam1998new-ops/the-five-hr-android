@@ -18,7 +18,6 @@
     <string name="lane6_chat_all_read">Nothing unread.</string>
     <string name="lane6_chat_untitled">Conversation</string>
     <string name="lane6_chat_no_messages">No messages yet.</string>
-    <string name="lane6_chat_hint">Mentions and files reach the same people on the phone as on the web.</string>
     <plurals name="lane6_chat_channel_hint">
         <item quantity="one">%1$d person in this room</item>
         <item quantity="other">%1$d people in this room</item>
@@ -100,7 +99,6 @@
     <string name="lane6_dina_daybook">Daybook</string>
     <string name="lane6_dina_daybook_detail">What Dina did, in order</string>
     <string name="lane6_dina_daybook_empty">Nothing in the daybook yet.</string>
-    <string name="lane6_dina_hint">Dina writes only after a person confirms. These pages show what she did, not what she may do next.</string>
     <string name="lane6_dina_read_only">You can read what Dina does. Changing it needs an owner or admin.</string>
     <string name="lane6_dina_admin_denied">Only an owner or admin can change this.</string>
     <string name="lane6_dina_filter_all">All</string>
@@ -177,11 +175,9 @@
     <string name="lane6_account_sign_out_all_detail">Ends this account\'s sessions everywhere, including this phone.</string>
     <string name="lane6_account_sign_out_all_question">Sign out everywhere? Every device will need the password again, including this one.</string>
     <string name="lane6_account_sign_out_all_confirm">Sign out everywhere</string>
-    <string name="lane6_account_hint">Changing a password or a second factor signs nothing else out by itself. Use Sign out of all devices when you want every session gone.</string>
 
     <!-- Admin and business -->
     <string name="lane6_admin_title">Company</string>
-    <string name="lane6_admin_note">These pages show what your role may open. A page the company has not set up yet says so instead of showing an empty one.</string>
     <string name="lane6_admin_group_company">The company</string>
     <string name="lane6_admin_group_work">Work</string>
     <string name="lane6_admin_group_records">Records</string>
@@ -216,7 +212,6 @@
     <string name="lane6_admin_support_detail">Report a problem and follow it</string>
     <string name="lane6_admin_search">Search</string>
     <string name="lane6_admin_search_detail">Find a person, a document or a record</string>
-    <string name="lane6_admin_hint">Changing a company setting, a plan or a key is a person\'s decision, so those writes live on their own pages rather than as switches here.</string>
     <string name="lane6_admin_done">Saved.</string>
     <string name="lane6_admin_filter_all">All</string>
     <string name="lane6_admin_empty">Nothing here yet.</string>
@@ -327,4 +322,47 @@
     <string name="lane6_field_employee_id">Person</string>
     <string name="lane6_field_note">Note</string>
     <string name="lane6_field_condition">Condition</string>
+
+    <!-- Signing up in the app -->
+    <string name="lane6_signup_title">Create an account</string>
+    <string name="lane6_signup_email_help">We send a code to your work email, and that is what proves the address is yours.</string>
+    <string name="lane6_signup_email">Work email</string>
+    <string name="lane6_signup_checking">Checking your connection…</string>
+    <string name="lane6_signup_continue">Continue</string>
+    <string name="lane6_signup_back">Back to sign in</string>
+    <string name="lane6_signup_code_title">Enter your code</string>
+    <string name="lane6_signup_code_help">We sent a six-digit code to %s.</string>
+    <string name="lane6_signup_code">Code</string>
+    <string name="lane6_signup_attempts">%d attempts left.</string>
+    <string name="lane6_signup_verify">Verify</string>
+    <string name="lane6_signup_resend">Send a new code</string>
+    <string name="lane6_signup_change_email">Use a different email</string>
+    <string name="lane6_signup_password_title">Choose a password</string>
+    <string name="lane6_signup_password_help">At least 12 characters, and not one that has appeared in a known breach.</string>
+    <string name="lane6_signup_password">Password</string>
+    <string name="lane6_signup_confirm">Confirm password</string>
+    <string name="lane6_signup_mismatch">Passwords don\'t match yet.</string>
+    <string name="lane6_signup_password_rule">Use 12 characters or more, and make both entries the same</string>
+    <string name="lane6_signup_profile_title">Your workspace</string>
+    <string name="lane6_signup_profile_help">Five things, and then the account exists. The rest of the setup waits inside your workspace.</string>
+    <string name="lane6_signup_account_type">Account type</string>
+    <string name="lane6_signup_company">A company</string>
+    <string name="lane6_signup_freelancer">Just me</string>
+    <string name="lane6_signup_name">Your name</string>
+    <string name="lane6_signup_workspace">Workspace name</string>
+    <string name="lane6_signup_country">Country</string>
+    <string name="lane6_signup_team_size">Team size</string>
+    <string name="lane6_signup_review_title">Review</string>
+    <string name="lane6_signup_terms">I agree to the Terms and the Privacy Policy</string>
+    <string name="lane6_signup_agree">Agree</string>
+    <string name="lane6_signup_agreed">Agreed</string>
+    <string name="lane6_signup_marketing">Send me product news</string>
+    <string name="lane6_signup_create">Create account</string>
+    <string name="lane6_signup_terms_required">Agree to the Terms to continue</string>
+    <string name="lane6_signup_done_title">Your workspace is ready</string>
+    <string name="lane6_signup_done_help">You are signed in. The next questions - what you need first and which tools you use - are waiting on your home screen.</string>
+    <string name="lane6_signup_enter">Open my workspace</string>
+    <string name="lane6_signup_failed">Couldn\'t finish that. Try again.</string>
+    <string name="lane6_signup_no_session">Your account was created, but we could not sign you in. Sign in with the password you just chose.</string>
+    <string name="lane6_signup_pow">We couldn&apos;t confirm this device. Try again.</string>
 </resources>

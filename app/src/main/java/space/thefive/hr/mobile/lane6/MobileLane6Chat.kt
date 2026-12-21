@@ -104,7 +104,6 @@ private fun Lane6TeamsList(api: Lane6Api, reload: Int, onBack: () -> Unit, onSes
                     Lane6NavRow(stringResource(R.string.lane6_chat_admin_members),
                         stringResource(R.string.lane6_chat_admin_members_detail), "people", onAdmin)
                 }
-                Lane6Caption(stringResource(R.string.lane6_chat_hint))
             }
         },
         row = { row ->

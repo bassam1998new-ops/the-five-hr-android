@@ -17,7 +17,6 @@
     <string name="lane6_chat_all_read">لا شيء غير مقروء.</string>
     <string name="lane6_chat_untitled">محادثة</string>
     <string name="lane6_chat_no_messages">لا توجد رسائل بعد.</string>
-    <string name="lane6_chat_hint">الإشارات والملفات تصل إلى نفس الأشخاص على الهاتف كما على الويب.</string>
     <plurals name="lane6_chat_channel_hint">
         <item quantity="zero">%1$d أشخاص في هذه الغرفة</item>
         <item quantity="one">%1$d شخص في هذه الغرفة</item>
@@ -122,7 +121,6 @@
     <string name="lane6_dina_daybook">دفتر اليوم</string>
     <string name="lane6_dina_daybook_detail">ما فعلته دينا بالترتيب</string>
     <string name="lane6_dina_daybook_empty">لا شيء في دفتر اليوم بعد.</string>
-    <string name="lane6_dina_hint">دينا لا تكتب إلا بعد تأكيد شخص. تعرض هذه الصفحات ما فعلته، لا ما قد تفعله.</string>
     <string name="lane6_dina_read_only">يمكنك قراءة ما تفعله دينا. التعديل يحتاج مالكًا أو مديرًا.</string>
     <string name="lane6_dina_admin_denied">المالك أو المدير فقط يمكنه تغيير هذا.</string>
     <string name="lane6_dina_filter_all">الكل</string>
@@ -205,10 +203,8 @@
     <string name="lane6_account_sign_out_all_detail">ينهي جلسات هذا الحساب في كل مكان، بما في ذلك هذا الهاتف.</string>
     <string name="lane6_account_sign_out_all_question">تسجيل الخروج من كل مكان؟ سيحتاج كل جهاز إلى كلمة المرور مرة أخرى، ومنها هذا الهاتف.</string>
     <string name="lane6_account_sign_out_all_confirm">تسجيل الخروج من كل مكان</string>
-    <string name="lane6_account_hint">تغيير كلمة المرور أو عامل التحقق لا يُخرج الأجهزة الأخرى تلقائيًا. استخدم تسجيل الخروج من كل الأجهزة عندما تريد إنهاء كل الجلسات.</string>
 
     <string name="lane6_admin_title">الشركة</string>
-    <string name="lane6_admin_note">تعرض هذه الصفحات ما يفتحه دورك. والصفحة التي لم تُعدّها الشركة بعد تقول ذلك بدلًا من أن تظهر فارغة.</string>
     <string name="lane6_admin_group_company">الشركة</string>
     <string name="lane6_admin_group_work">العمل</string>
     <string name="lane6_admin_group_records">السجلات</string>
@@ -243,7 +239,6 @@
     <string name="lane6_admin_support_detail">أبلغ عن مشكلة وتابعها</string>
     <string name="lane6_admin_search">البحث</string>
     <string name="lane6_admin_search_detail">ابحث عن شخص أو مستند أو سجل</string>
-    <string name="lane6_admin_hint">تغيير إعداد شركة أو خطة أو مفتاح قرار شخص، ولهذا توجد هذه الكتابات في صفحاتها الخاصة لا كمفاتيح هنا.</string>
     <string name="lane6_admin_done">تم الحفظ.</string>
     <string name="lane6_admin_filter_all">الكل</string>
     <string name="lane6_admin_empty">لا يوجد شيء بعد.</string>
@@ -346,4 +341,46 @@
     <string name="lane6_field_employee_id">الشخص</string>
     <string name="lane6_field_note">ملاحظة</string>
     <string name="lane6_field_condition">حالة الأصل</string>
+
+    <string name="lane6_signup_title">إنشاء حساب</string>
+    <string name="lane6_signup_email_help">نرسل رمزًا إلى بريد العمل، وهو ما يثبت أن العنوان لك.</string>
+    <string name="lane6_signup_email">بريد العمل</string>
+    <string name="lane6_signup_checking">جارٍ التحقق من الاتصال…</string>
+    <string name="lane6_signup_continue">متابعة</string>
+    <string name="lane6_signup_back">العودة إلى تسجيل الدخول</string>
+    <string name="lane6_signup_code_title">أدخل الرمز</string>
+    <string name="lane6_signup_code_help">أرسلنا رمزًا من ستة أرقام إلى %s.</string>
+    <string name="lane6_signup_code">الرمز</string>
+    <string name="lane6_signup_attempts">بقيت %d محاولات.</string>
+    <string name="lane6_signup_verify">تحقّق</string>
+    <string name="lane6_signup_resend">أرسل رمزًا جديدًا</string>
+    <string name="lane6_signup_change_email">استخدام بريد آخر</string>
+    <string name="lane6_signup_password_title">اختر كلمة المرور</string>
+    <string name="lane6_signup_password_help">١٢ حرفًا على الأقل، وألا تكون ظهرت في تسريب معروف.</string>
+    <string name="lane6_signup_password">كلمة المرور</string>
+    <string name="lane6_signup_confirm">تأكيد كلمة المرور</string>
+    <string name="lane6_signup_mismatch">كلمتا المرور غير متطابقتين بعد.</string>
+    <string name="lane6_signup_password_rule">استخدم ١٢ حرفًا أو أكثر، واجعل المدخلين متطابقين</string>
+    <string name="lane6_signup_profile_title">مساحة عملك</string>
+    <string name="lane6_signup_profile_help">خمسة أسئلة ويوجد الحساب. بقية الإعداد تنتظرك داخل مساحة العمل.</string>
+    <string name="lane6_signup_account_type">نوع الحساب</string>
+    <string name="lane6_signup_company">شركة</string>
+    <string name="lane6_signup_freelancer">أنا فقط</string>
+    <string name="lane6_signup_name">اسمك</string>
+    <string name="lane6_signup_workspace">اسم مساحة العمل</string>
+    <string name="lane6_signup_country">الدولة</string>
+    <string name="lane6_signup_team_size">حجم الفريق</string>
+    <string name="lane6_signup_review_title">مراجعة</string>
+    <string name="lane6_signup_terms">أوافق على الشروط وسياسة الخصوصية</string>
+    <string name="lane6_signup_agree">موافق</string>
+    <string name="lane6_signup_agreed">تمت الموافقة</string>
+    <string name="lane6_signup_marketing">أرسلوا لي أخبار المنتج</string>
+    <string name="lane6_signup_create">إنشاء الحساب</string>
+    <string name="lane6_signup_terms_required">وافق على الشروط للمتابعة</string>
+    <string name="lane6_signup_done_title">مساحة عملك جاهزة</string>
+    <string name="lane6_signup_done_help">أنت مسجّل الدخول. الأسئلة التالية - ما تحتاجه أولًا وأي الأدوات تستخدم - تنتظرك في الشاشة الرئيسية.</string>
+    <string name="lane6_signup_enter">افتح مساحة عملي</string>
+    <string name="lane6_signup_failed">تعذّر إتمام ذلك. حاول مرة أخرى.</string>
+    <string name="lane6_signup_no_session">أُنشئ حسابك، لكن تعذّر تسجيل دخولك. سجّل الدخول بكلمة المرور التي اخترتها الآن.</string>
+    <string name="lane6_signup_pow">تعذّر التحقق من هذا الجهاز. حاول مرة أخرى.</string>
 </resources>

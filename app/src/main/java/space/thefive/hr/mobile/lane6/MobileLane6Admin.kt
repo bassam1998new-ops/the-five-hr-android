@@ -33,7 +33,6 @@ import space.thefive.hr.ui.theme.FiveHrTheme
 internal fun Lane6AdminHub(api: Lane6Api, onBack: () -> Unit, onOpen: (Lane6AdminAreaKey) -> Unit) {
     BackHandler { onBack() }
     Lane6Page(stringResource(R.string.lane6_admin_title), onBack) {
-        FiveHrMessage(stringResource(R.string.lane6_admin_note))
         val groups = listOf(
             stringResource(R.string.lane6_admin_group_company) to listOf(
                 Lane6AdminAreaKey.Company, Lane6AdminAreaKey.Billing, Lane6AdminAreaKey.Hiring,
@@ -55,7 +54,6 @@ internal fun Lane6AdminHub(api: Lane6Api, onBack: () -> Unit, onOpen: (Lane6Admi
                 }
             }
         }
-        Lane6Caption(stringResource(R.string.lane6_admin_hint))
     }
 }
 
@@ -463,7 +461,7 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
 
 /** A required pick: the row says what was chosen, or asks, and never defaults. */
 @Composable
-private fun Lane6ChoiceRow(label: String, options: List<String>, selected: Int?, onSelect: (Int) -> Unit) {
+internal fun Lane6ChoiceRow(label: String, options: List<String>, selected: Int?, onSelect: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     FiveHrGroupRow(label, selected?.let { options.getOrNull(it) }
         ?: stringResource(R.string.lane6_admin_support_choose), onClick = { open = true })

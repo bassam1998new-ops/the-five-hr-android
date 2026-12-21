@@ -502,10 +502,9 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
             }
         } else if (home == null) {
             Text(stringResource(R.string.review_sign_in), style = FiveHrTheme.textStyles.screenTitle)
-            Text(stringResource(R.string.mobile_staging), style = FiveHrTheme.textStyles.small)
             if (message != 0) Text(stringResource(message), color = FiveHrTheme.colors.failed)
             FiveCard {
-                FiveField(stringResource(R.string.preview_email), email, { email = it; emailTouched = true },
+                FiveField(stringResource(R.string.lane6_field_email), email, { email = it; emailTouched = true },
                     error = if (emailTouched && !android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) stringResource(R.string.mobile_email_invalid) else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next))
                 FiveField(stringResource(R.string.review_password), password, { password = it; passwordTouched = true },
@@ -538,13 +537,8 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
                             message = R.string.mobile_signin_error
                         } finally { busy = false }
                     }
-                }, enabled = android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() && password.isNotEmpty(),
-                    disabledReason = stringResource(R.string.mobile_enter_credentials))
-                FiveSecondaryButton(stringResource(R.string.review_google), {}, enabled = false,
-                    disabledReason = stringResource(R.string.review_not_connected))
+                }, enabled = android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() && password.isNotEmpty())
             }
-            // Signing up is the web's flow too: an account made here would have no workspace.
-            Text(stringResource(R.string.lane6_web_signup_hint), style = FiveHrTheme.textStyles.small)
             TextButton(onClick = { lane6OpenWeb(context, "/signup") }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.lane6_web_create))
             }

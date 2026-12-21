@@ -133,7 +133,6 @@ internal fun Lane6AccountScreen(api: Lane6Api, onBack: () -> Unit, onSessionReje
             FiveHrDangerAction(stringResource(R.string.lane6_account_sign_out_all),
                 onClick = { confirmSignOutAll = true },
                 description = stringResource(R.string.lane6_account_sign_out_all_detail))
-            Lane6Caption(stringResource(R.string.lane6_account_hint))
         }
         // Outside the account read on purpose: this row must exist even when /account cannot be
         // read, because it is the route Play requires and the person may be leaving precisely
