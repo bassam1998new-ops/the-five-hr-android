@@ -1,113 +1,99 @@
 # Shipping The Five HR for Android
 
-Two flavors, one build number, one signed bundle for Play. This page is the whole release
-path; anything not here is not part of shipping.
+Two flavors, one build number, one signed bundle for Google Play. This guide covers the full release, update, and rollout lifecycle.
 
 ## Flavors
 
 | | `staging` | `production` |
 |---|---|---|
-| package | `space.thefive.hr.staging` | `space.thefive.hr` |
-| API | `https://staging.thefive.space` | `https://hr.thefive.space` |
-| auth host | `supabase-staging.preview.thefive.space` | `voszttqkdosyqqdfgvnu.supabase.co` |
-| launcher name | "The Five HR staging" | "The Five HR" |
-| store build | never uploaded | the only one that goes to Play |
+| Package | `space.thefive.hr.staging` | `space.thefive.hr` |
+| API Base URL | `https://api.staging.thefive.space` | `https://api.thefive.space` |
+| Auth host | `supabase-staging.preview.thefive.space` | `voszttqkdosyqqdfgvnu.supabase.co` |
+| Launcher name | "The Five HR staging" | "The Five HR" |
+| Store build | never uploaded | the only one that goes to Play |
 
-Both can sit on one phone, and installing one can never replace the other. The allowed
-hosts are compiled in per flavor (`MobileHosts.current`), so a staging build cannot be
-pointed at production and a production build cannot be pointed at staging, not even by an
-environment variable. The staging flavor is the only one that shows the "staging test
-accounts" wording: those strings live in `app/src/staging/res`, so they are not in the
-production APK at all.
+Both can sit on one phone, and installing one can never replace the other. Allowed hosts are compiled in per flavor so a staging build cannot talk to production and a production build cannot talk to staging.
 
-Build one:
+Build commands:
 
-    ./gradlew assembleStagingDebug      # app/build/outputs/apk/staging/debug/
-    ./gradlew assembleProductionDebug
-    ./gradlew bundleProductionRelease   # app/build/outputs/bundle/productionRelease/
+```bash
+./gradlew assembleStagingDebug      # app/build/outputs/apk/staging/debug/
+./gradlew assembleProductionDebug
+./gradlew bundleProductionRelease   # app/build/outputs/bundle/productionRelease/
+```
 
-## The build number
+## Build Number
 
-`version.properties` at the repo root is the only place `versionCode` and `versionName` live.
-Play refuses an upload whose versionCode is not higher than the last one it accepted, so
-raise it before every Play upload:
+`version.properties` at the repo root is the **single source of truth** for `versionCode` and `versionName`. Play refuses any upload whose `versionCode` is not higher than the previous one:
 
-    ./gradlew bumpVersion                        # versionCode 1 -> 2, versionName unchanged
-    ./gradlew bumpVersion -PversionName=1.1.0    # both at once
+```bash
+./gradlew bumpVersion                        # versionCode 1 -> 2, versionName unchanged
+./gradlew bumpVersion -PversionName=1.1.0    # both at once
+```
 
-The CI builds read the same file; `FIVEHR_VERSION_CODE` / `FIVEHR_VERSION_NAME` can override
-it for a one-off build but are not used by the workflows.
+CI builds read the same file; `FIVEHR_VERSION_CODE` / `FIVEHR_VERSION_NAME` can override it for a one-off build only.
 
 ## Signing
 
-A release build without a signing key now fails instead of producing an unsigned artifact.
+A release build without a signing key fails on purpose instead of producing an unsigned artifact.
 
-Create the upload key once, and keep it forever. Losing it means you cannot ship an update
-to the same listing (unless Play App Signing holds the app signing key and only the upload
-key is lost, in which case Google can reset the upload key).
+Create the upload key once and back it up securely (never commit it):
 
-    keytool -genkeypair -v -keystore thefive-release.jks -alias thefive \
-      -keyalg RSA -keysize 4096 -validity 10000
+```bash
+keytool -genkeypair -v -keystore thefive-release.jks -alias thefive \
+  -keyalg RSA -keysize 4096 -validity 10000
+```
 
-Locally, put it in `keystore.properties` at the repo root (git-ignored):
+Locally, configure it in git-ignored `keystore.properties` at the repo root:
 
-    storeFile=/absolute/path/to/thefive-release.jks
-    storePassword=...
-    keyAlias=thefive
-    keyPassword=...
+```properties
+storeFile=/absolute/path/to/thefive-release.jks
+storePassword=...
+keyAlias=thefive
+keyPassword=...
+```
 
-In CI the same four values come from environment variables, never from a committed file.
+The keystore is PKCS12 (JDK 9+ default). Do **not** set `-storetype JKS` explicitly or a PKCS12 keystore will fail to open.
 
-The keystore is PKCS12 (what `keytool` produces by default on any current JDK), and the build
-sets no store type on purpose so the signer detects the file. Do not add `-storetype JKS` to a
-workflow or a Gradle block: naming JKS explicitly makes a PKCS12 keystore fail to open.
+## GitHub Actions Secrets
 
-## The secrets to add to GitHub
-
-Repository → Settings → Secrets and variables → Actions → New repository secret:
+Repository → Settings → Secrets and variables → Actions:
 
 | Secret | What it is |
 |---|---|
-| `FIVEHR_KEYSTORE_BASE64` | the `.jks` file, base64 encoded: `base64 -w0 thefive-release.jks` |
-| `FIVEHR_KEYSTORE_PASSWORD` | the keystore password |
-| `FIVEHR_KEY_ALIAS` | `thefive` (or whatever alias was used) |
-| `FIVEHR_KEY_PASSWORD` | the key password |
+| `FIVEHR_KEYSTORE_BASE64` | Base64-encoded `.jks` upload keystore |
+| `FIVEHR_KEYSTORE_PASSWORD` | Keystore password |
+| `FIVEHR_KEY_ALIAS` | Upload key alias |
+| `FIVEHR_KEY_PASSWORD` | Upload key password |
+| `SENTRY_AUTH_TOKEN` | Used to upload R8/ProGuard mapping files to Sentry EU during release builds |
 
-`FIVEHR_KEYSTORE_BASE64` is only needed by the release workflows; the local build reads
-`keystore.properties`. The staging workflow uses the same four so a staging APK can also be
-signed; without them it falls back to a debug-signed APK, which is fine for sideloading.
+## Release Pipelines
 
-## Workflows
+- **PR & `staging` checks** (`.github/workflows/android.yml`): public-repo secret scan, unit tests, lint, EN/AR Compose UI checks.
+- **Staging APK** (`.github/workflows/release-staging.yml`): builds and publishes the signed staging APK on the `staging-latest` pre-release for 1-tap phone installs.
+- **Production Bundle** (`.github/workflows/release-production.yml`): on release tag `vX.Y.Z`, builds R8-minified signed `bundleProductionRelease` (`.aab`), uploads R8 mapping files to **Sentry EU**, and publishes to Google Play **Internal Testing**.
 
-- **Production bundle** (`.github/workflows/release-production.yml`) — manual. Builds
-  `bundleProductionRelease`, prints the versionCode/versionName and the SHA-256, and uploads
-  the `.aab` as a workflow artifact. It does not talk to Play.
-- **Staging APK** (`.github/workflows/release-staging.yml`) — manual. Publishes the staging
-  APK on the `staging-latest` GitHub release, which is the link the phone installs from.
-- **Android checks** (`.github/workflows/android.yml`) — manual, paused at the owner's
-  request. Runs lint, unit tests and the emulator walk for the staging flavor.
+## In-App Updates, Version Gate & Maintenance Mode
 
-## Play Console steps that are not in this repo
+Every API request sends `X-App-Version: <versionName>+<versionCode>`, and startup fetches `GET /v1/config`:
 
-These cannot be automated from here and are still owed before the first upload:
+- **Soft update (`current < recommendedVersion`):** Production uses **Google Play In-App Updates (Flexible)** — downloads in the background and prompts calmly to restart.
+- **Force update (`current < minSupportedVersion` or HTTP `426 Upgrade Required`):** Production uses **Google Play In-App Updates (Immediate)** blocking screen with Play Store fallback link.
+- **Staging APK updater:** Staging flavor displays a direct in-app banner linking to the latest staging pre-release APK so testers stay current.
+- **Maintenance mode:** Driven by `/v1/config` — shows a localized EN/AR maintenance screen without needing an app update.
 
-1. A Play Console developer account (one-time $25).
-2. The app created with package `space.thefive.hr`.
-3. Play App Signing enabled, with the keystore above used only as the upload key.
-4. A privacy policy URL, the data safety form, content rating, screenshots, feature graphic
-   and listing copy.
-5. Account deletion: Play requires a route for any app with accounts. Not built yet.
+## Production Staged Rollout & Auto-Halt Rules
 
-## Telling the app it is too old
+1. **Internal Testing** (team devices)
+2. **Closed Beta** (selected testers)
+3. **Production staged rollout:** `10%` → `25%` → `50%` → `100%`
+4. **Auto-halt gate:** Pause rollout immediately if **crash-free sessions drop below `99.5%`** or **ANR rate exceeds `0.4%`**.
 
-Every request carries `X-App-Version: <versionName>+<versionCode>`. Two ways the server can
-force an update:
+## Play Console Pre-Launch Checklist
 
-- `/api/mobile/v1/config` may answer `"minSupportedVersion": <versionCode>` (and optionally
-  `"updateUrl": "https://..."`). A build below it shows a blocking update screen at start-up.
-- Any API route may answer **426 Upgrade Required**. The next screen render stops at the same
-  update screen.
-
-The update screen opens `updateUrl` when the server gave one, otherwise the Play listing for
-the installed package. It is one screen with no way past it, because everything behind it
-would fail anyway.
+1. Play Console developer account and app listing for `space.thefive.hr`.
+2. Play App Signing enabled (keystore above used as upload key only).
+3. Privacy policy URL, content rating, screenshots (EN + AR), feature graphic, and listing copy.
+4. **Data Safety form** accurately declaring: account email, check-in location (in-use only), uploaded documents/photos, scrubbed crash logs — zero ad tracking, zero data selling.
+5. **View-only Billing** verified (no external payment checkout buttons or links in-app).
+6. **In-app Account Deletion** verified (works even when a workspace is suspended).

@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **SUPERSEDED (historical reference only).** The legacy Next.js `/api/mobile/v1/**` plan below has been retired in favor of the standalone `/v1/...` API (`https://api.staging.thefive.space` / `https://api.thefive.space`). See [ARCHITECTURE.md](ARCHITECTURE.md) and [../AGENTS.md](../AGENTS.md) for current rules and contracts.
+
 # Android backend plan - Step 12 (Opus review changes)
 
 **First slice only:** native sign-in, authenticated GET /api/mobile/v1/me, Home bootstrap, sign-out. Other screens remain local previews until this slice passes review and staging tests. Reuse the existing Next.js/Supabase backend; no separate backend. Staging only.

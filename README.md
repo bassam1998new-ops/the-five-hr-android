@@ -1,16 +1,28 @@
-# Native Android foundation
+# The Five HR — Android
 
-This is the isolated Kotlin + Jetpack Compose Android client. It has no backend connection, internet permission, account data, production configuration or release signing. The foundation screen is a development-only notice, not approved product UI. The application ID is provisional and must be reviewed before store preparation.
+Native **Kotlin + Jetpack Compose** Android client for **The Five HR** (English LTR & Arabic RTL), connected to the standalone `/v1/...` API.
 
-Run from WSL with JDK 17 and Android SDK 36:
+- **Start here (rules & workflow):** [AGENTS.md](AGENTS.md)
+- **Documentation map:** [docs/README.md](docs/README.md)
 
-    export ANDROID_HOME="$HOME/Android/Sdk"
-    cd android
-    export GRADLE_USER_HOME="$PWD/.gradle-user-home"
-    ./gradlew --no-daemon --max-workers=4 assembleDebug testDebugUnitTest lintDebug
+## Flavors
 
-The private Gradle user home avoids importing workstation-wide Gradle init scripts and keeps writable caches isolated. Do not edit the shared Gradle configuration.
+| Flavor | Package ID | API Base URL | Purpose |
+| --- | --- | --- | --- |
+| `staging` | `space.thefive.hr.staging` | `https://api.staging.thefive.space` | Internal testing against fake-data staging |
+| `production` | `space.thefive.hr` | `https://api.thefive.space` | Google Play release (`space.thefive.hr`) |
 
-For instrumentation, build the test APK before starting an emulator when the PC is shared; use the Linux SDK adb by absolute path. Do not start a second heavy job or access production. The existing web application's DESIGN.md and staging behavior remain the design and functional authorities. No backend changes are included.
+Both flavors can be installed side by side on the same phone.
 
-The app uses Gradle 9.3.1, AGP 9.1.1 and built-in Kotlin with the Compose compiler plugin. API 36 matches the installed WSL SDK; minimum API 26 and the temporary ID are engineering defaults, not release decisions.
+## Quickstart
+
+Requires **JDK 17** and **Android SDK 36** (`ANDROID_HOME`).
+
+```bash
+export GRADLE_USER_HOME="$PWD/.gradle-user-home"
+./gradlew --no-daemon assembleStagingDebug assembleStagingDebugAndroidTest testStagingDebugUnitTest lintStagingDebug
+```
+
+See [docs/TESTING.md](docs/TESTING.md) for verification requirements, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for package structure and network contracts, [docs/UI-PARITY.md](docs/UI-PARITY.md) for web mobile UI parity rules, and [docs/RELEASE.md](docs/RELEASE.md) for signing, In-App Updates, and Play Store rollout.
+
+> **Public repository:** Never commit secrets, signing keystores, private tokens, or customer data. See [docs/PUBLIC-REPO-SAFETY.md](docs/PUBLIC-REPO-SAFETY.md).
