@@ -145,7 +145,7 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
 
     // One write, sent where the web's own action would run it: the op, the row it is about, and the
     // values the person typed. A refusal carries the web's sentence, so the phone repeats it.
-    fun send(write: Lane6AdminWrite, rowId: String?, values: Map<String, String>) {
+    fun send(write: Lane6AdminWrite, rowId: String?, rowVersion: String?, values: Map<String, String>) {
         if (sending) return
         sending = true
         actionError = 0
@@ -154,6 +154,9 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
             try {
                 val body = JSONObject().put("op", write.id)
                 if (rowId != null) body.put("rowId", rowId)
+                // The web's fence for a versioned write (a project's archive): the exact version the
+                // row was read at, sent back untouched.
+                if (rowVersion != null) body.put("rowVersion", rowVersion)
                 if (values.isNotEmpty()) body.put("values", JSONObject(values as Map<*, *>))
                 val response = api.write("/api/mobile/v1/admin/" + area.key + "/write", body.toString(),
                     java.util.UUID.randomUUID().toString())
@@ -231,7 +234,7 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
                     loaded.writes.filter { !it.onRow }.forEach { write ->
                         FiveSecondaryButton(lane6AdminWriteLabel(write), {
                             refused = null
-                            draft = Lane6AdminDraft(write, null, emptyMap())
+                            draft = Lane6AdminDraft(write, null, null, emptyMap())
                         }, tinted = true, enabled = !sending)
                     }
                 }
@@ -265,8 +268,8 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
             if (actionError != 0) FiveHrMessage(stringResource(actionError), MessageTone.Attention)
             writes.forEach { write ->
                 FiveHrGroupRow(lane6AdminWriteLabel(write), onClick = {
-                    if (write.fields.isEmpty()) send(write, row.id, emptyMap())
-                    else { refused = null; draft = Lane6AdminDraft(write, row.id, emptyMap()) }
+                    if (write.fields.isEmpty()) send(write, row.id, row.version, emptyMap())
+                    else { refused = null; draft = Lane6AdminDraft(write, row.id, row.version, emptyMap()) }
                 })
             }
         }
@@ -300,7 +303,7 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
                 !field.required || (values[field.name] ?: "").isNotBlank()
             }
             FivePrimaryButton(stringResource(R.string.lane6_admin_write_save), {
-                send(open.write, open.rowId, values)
+                send(open.write, open.rowId, open.rowVersion, values)
             }, enabled = ready,
                 disabledReason = stringResource(R.string.lane6_admin_write_hint),
                 status = if (sending) ButtonFeedbackStatus.Busy else ButtonFeedbackStatus.Idle)
@@ -402,7 +405,7 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
 
 /** One write in flight: which op, about which row (null for a page write), and the values so far. */
 private data class Lane6AdminDraft(
-    val write: Lane6AdminWrite, val rowId: String?, val values: Map<String, String>,
+    val write: Lane6AdminWrite, val rowId: String?, val rowVersion: String?, val values: Map<String, String>,
 )
 
 /**
@@ -428,6 +431,9 @@ private val LANE6_ADMIN_WRITE_LABELS: Map<String, Int> = mapOf(
     "task.complete" to R.string.lane6_admin_task_complete,
     "task.reopen" to R.string.lane6_admin_task_reopen,
     "task.archive" to R.string.lane6_admin_task_archive,
+    "project.create" to R.string.lane6_admin_project_new,
+    "project.status" to R.string.lane6_admin_project_status,
+    "project.archive" to R.string.lane6_admin_project_archive,
 )
 
 private val LANE6_ADMIN_WRITE_FIELD_LABELS: Map<String, Int> = mapOf(
@@ -438,6 +444,13 @@ private val LANE6_ADMIN_WRITE_FIELD_LABELS: Map<String, Int> = mapOf(
     "low" to R.string.lane6_admin_write_priority_low,
     "normal" to R.string.lane6_admin_write_priority_normal,
     "high" to R.string.lane6_admin_write_priority_high,
+    "name" to R.string.lane6_field_name,
+    "startDate" to R.string.lane6_admin_write_start_date,
+    "dueDate" to R.string.lane6_admin_write_due_date,
+    "status" to R.string.lane6_admin_write_status,
+    "active" to R.string.lane6_admin_project_active,
+    "on_hold" to R.string.lane6_admin_project_on_hold,
+    "done" to R.string.lane6_admin_project_done,
 )
 
 /** A required pick: the row says what was chosen, or asks, and never defaults. */

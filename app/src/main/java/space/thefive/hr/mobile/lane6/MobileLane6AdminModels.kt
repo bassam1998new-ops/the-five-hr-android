@@ -31,6 +31,11 @@ internal data class Lane6AdminRow(
      * a button that the write would then refuse.
      */
     val actions: List<String> = emptyList(),
+    /**
+     * The row's own raw version, for a write the web fences on it (a project's updated_at). The
+     * phone sends it back untouched; it is never displayed and never built from a clock.
+     */
+    val version: String? = null,
 ) {
     companion object {
         fun parse(row: JSONObject): Lane6AdminRow {
@@ -47,6 +52,8 @@ internal data class Lane6AdminRow(
                     else row.getString("detail").trim().take(400).ifBlank { null },
                 fieldKey = (if (row.isNull("key")) null else row.optString("key"))
                     ?: (if (row.isNull("fieldKey")) null else row.optString("fieldKey"))
+                    ?.trim()?.take(64)?.ifBlank { null },
+                version = (if (row.isNull("version")) null else row.optString("version"))
                     ?.trim()?.take(64)?.ifBlank { null },
                 actions = (row.optJSONArray("actions")?.let { list ->
                     (0 until minOf(list.length(), 8)).mapNotNull { index ->

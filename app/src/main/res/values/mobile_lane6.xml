@@ -296,4 +296,14 @@
     <string name="lane6_admin_write_priority_low">Low</string>
     <string name="lane6_admin_write_priority_normal">Normal</string>
     <string name="lane6_admin_write_priority_high">High</string>
+    <string name="lane6_admin_project_new">New project</string>
+    <string name="lane6_admin_project_status">Change status</string>
+    <string name="lane6_admin_project_archive">Archive</string>
+    <string name="lane6_admin_write_project_name">Project name</string>
+    <string name="lane6_admin_write_start_date">Start date</string>
+    <string name="lane6_admin_write_due_date">Due date</string>
+    <string name="lane6_admin_write_status">Status</string>
+    <string name="lane6_admin_project_active">Active</string>
+    <string name="lane6_admin_project_on_hold">On hold</string>
+    <string name="lane6_admin_project_done">Done</string>
 </resources>

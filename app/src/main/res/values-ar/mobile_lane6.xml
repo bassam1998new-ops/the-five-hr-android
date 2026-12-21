@@ -319,4 +319,14 @@
     <string name="lane6_admin_write_priority_low">منخفضة</string>
     <string name="lane6_admin_write_priority_normal">عادية</string>
     <string name="lane6_admin_write_priority_high">عالية</string>
+    <string name="lane6_admin_project_new">مشروع جديد</string>
+    <string name="lane6_admin_project_status">تغيير الحالة</string>
+    <string name="lane6_admin_project_archive">أرشفة</string>
+    <string name="lane6_admin_write_project_name">اسم المشروع</string>
+    <string name="lane6_admin_write_start_date">تاريخ البدء</string>
+    <string name="lane6_admin_write_due_date">تاريخ الاستحقاق</string>
+    <string name="lane6_admin_write_status">الحالة</string>
+    <string name="lane6_admin_project_active">نشط</string>
+    <string name="lane6_admin_project_on_hold">معلّق</string>
+    <string name="lane6_admin_project_done">منتهٍ</string>
 </resources>
