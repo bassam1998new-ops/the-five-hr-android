@@ -11,7 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import space.thefive.hr.mobile.lane6.lane6OpenWeb
+import space.thefive.hr.mobile.lane6OpenWeb
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType

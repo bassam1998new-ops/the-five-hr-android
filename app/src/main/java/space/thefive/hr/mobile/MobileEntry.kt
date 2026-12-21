@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import space.thefive.hr.BuildConfig
 import space.thefive.hr.R
-import space.thefive.hr.mobile.lane6.lane6OpenWeb
+import space.thefive.hr.mobile.lane6OpenWeb
 import space.thefive.hr.ui.components.*
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrTheme
