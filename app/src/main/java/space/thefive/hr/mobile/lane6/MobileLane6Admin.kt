@@ -93,6 +93,7 @@ private val LANE6_ADMIN_FIELD_LABELS: Map<String, Int> = mapOf(
     "max_payroll_employees" to R.string.lane6_field_max_payroll_employees,
     "max_face_locations" to R.string.lane6_field_max_face_locations,
     "max_api_keys" to R.string.lane6_field_max_api_keys,
+    "max_webhook_endpoints" to R.string.lane6_field_max_webhook_endpoints,
 )
 
 /** The row's own line, in the app's language when the server sent a slug the app knows. */

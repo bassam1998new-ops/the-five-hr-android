@@ -270,9 +270,10 @@
     <string name="lane6_field_usage">Usage</string>
 
     <!-- Dina limits, which are the plan's limits -->
-    <string name="lane6_field_max_employees">People allowed</string>
-    <string name="lane6_field_max_active_roles">Open roles allowed</string>
-    <string name="lane6_field_max_payroll_employees">People on payroll</string>
-    <string name="lane6_field_max_face_locations">Check-in places</string>
-    <string name="lane6_field_max_api_keys">Developer keys allowed</string>
+    <string name="lane6_field_max_employees">Employees</string>
+    <string name="lane6_field_max_active_roles">Active roles</string>
+    <string name="lane6_field_max_payroll_employees">Payroll employees</string>
+    <string name="lane6_field_max_face_locations">Face Check-In locations</string>
+    <string name="lane6_field_max_api_keys">API keys</string>
+    <string name="lane6_field_max_webhook_endpoints">Webhook endpoints</string>
 </resources>
