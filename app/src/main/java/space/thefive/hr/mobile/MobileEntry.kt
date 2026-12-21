@@ -779,7 +779,9 @@ private fun WebPortFrame(designWidthDp: Float, bg: androidx.compose.ui.graphics.
         val availH = maxHeight.value
         val widthFit = if (availW > 0f) availW / designWidthDp else 1f
         val h = measured.value
-        val fit = if (h > 0f) minOf(widthFit, availH / h) else widthFit
+        // 8dp of slack, so a phone with a slightly taller cutout still lands inside.
+        val heightFit = if (h > 0f) (availH - 8f) / h else widthFit
+        val fit = minOf(widthFit, heightFit)
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density * fit, d.fontScale)
         ) {
