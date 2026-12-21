@@ -296,6 +296,10 @@ internal fun <T : Any, R> Lane6LazyRows(
     scrollToEnd: Boolean = false,
     header: @Composable (T) -> Unit = {},
     footer: @Composable (T) -> Unit = {},
+    // A page whose own note already says why it is empty (Finance hides pay from someone who may
+    // open the page but not read pay) must not also draw "nothing to show" under it, because the
+    // two read as one message: that there is nothing there.
+    emptyExplainedBy: (T) -> Boolean = { false },
     row: @Composable (R) -> Unit,
 ) {
     var data by remember(loadKey) { mutableStateOf<T?>(null) }
@@ -351,8 +355,10 @@ internal fun <T : Any, R> Lane6LazyRows(
                 }
                 val list = rows(loaded)
                 if (list.isEmpty()) {
-                    item(key = "empty") {
-                        FiveHrStatePanel(StatePanelState.Empty, stringResource(empty))
+                    if (!emptyExplainedBy(loaded)) {
+                        item(key = "empty") {
+                            FiveHrStatePanel(StatePanelState.Empty, stringResource(empty))
+                        }
                     }
                 } else {
                     items(list, key = { rowKey(it) }) { one ->

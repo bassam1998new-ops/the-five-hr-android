@@ -276,4 +276,9 @@
     <string name="lane6_field_max_face_locations">Face Check-In locations</string>
     <string name="lane6_field_max_api_keys">API keys</string>
     <string name="lane6_field_max_webhook_endpoints">Webhook endpoints</string>
+
+    <!-- Finance -->
+    <string name="lane6_field_net_pay">Net pay</string>
+    <string name="lane6_field_employer_cost">Employer cost</string>
+    <string name="lane6_field_payslips">Payslips</string>
 </resources>

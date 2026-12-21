@@ -94,6 +94,10 @@ private val LANE6_ADMIN_FIELD_LABELS: Map<String, Int> = mapOf(
     "max_face_locations" to R.string.lane6_field_max_face_locations,
     "max_api_keys" to R.string.lane6_field_max_api_keys,
     "max_webhook_endpoints" to R.string.lane6_field_max_webhook_endpoints,
+    // Finance - labels only; the amounts arrive already formatted in the reader's language.
+    "net_pay" to R.string.lane6_field_net_pay,
+    "employer_cost" to R.string.lane6_field_employer_cost,
+    "payslips" to R.string.lane6_field_payslips,
 )
 
 /** The row's own line, in the app's language when the server sent a slug the app knows. */
@@ -139,6 +143,7 @@ internal fun Lane6AdminAreaScreen(api: Lane6Api, area: Lane6AdminAreaKey, onBack
         parse = { Lane6AdminArea.parse(it, api.workplace) },
         rows = { it.rows }, rowKey = { it.id },
         empty = R.string.lane6_admin_empty,
+        emptyExplainedBy = { it.note != null },
         header = { page ->
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (page.note != null) FiveHrMessage(page.note)

@@ -300,4 +300,8 @@
     <string name="lane6_field_max_face_locations">أماكن تسجيل الحضور بالوجه</string>
     <string name="lane6_field_max_api_keys">مفاتيح API</string>
     <string name="lane6_field_max_webhook_endpoints">نقاط Webhook</string>
+
+    <string name="lane6_field_net_pay">صافي الراتب</string>
+    <string name="lane6_field_employer_cost">تكلفة صاحب العمل</string>
+    <string name="lane6_field_payslips">قسائم الرواتب</string>
 </resources>
