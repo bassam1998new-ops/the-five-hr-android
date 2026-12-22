@@ -422,7 +422,7 @@ private fun PersonRowCard(
 private fun PersonStatusPill(status: String) {
     val normalized = status.trim().lowercase(Locale.US)
     val (bg, fg, labelRes) = when (normalized) {
-        "active" -> Triple(FiveHrPalette.DoneTint, FiveHrPalette.DoneInk, R.string.ppl_status_active)
+        "active" -> Triple(FiveHrPalette.DoneTint, FiveHrPalette.OkInk, R.string.ppl_status_active)
         "on_leave", "onleave" -> Triple(FiveHrPalette.AttentionTint, FiveHrPalette.AttentionInk, R.string.ppl_status_on_leave)
         else -> Triple(FiveHrPalette.OffFill, FiveHrPalette.OffText, R.string.ppl_status_inactive)
     }
