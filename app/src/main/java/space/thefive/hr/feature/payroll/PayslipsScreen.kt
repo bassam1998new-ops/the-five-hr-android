@@ -296,7 +296,7 @@ private fun PayslipRowCard(
 private fun PayslipStatusPill(status: String) {
     val normalized = status.trim().lowercase(Locale.US)
     val (bg, fg, labelRes) = when (normalized) {
-        "paid" -> Triple(FiveHrPalette.DoneTint, FiveHrPalette.DoneInk, R.string.ps_status_paid)
+        "paid" -> Triple(FiveHrPalette.DoneTint, FiveHrPalette.OkInk, R.string.ps_status_paid)
         "approved" -> Triple(FiveHrPalette.BrandTint, FiveHrPalette.BrandInk, R.string.ps_status_approved)
         else -> Triple(FiveHrPalette.OffFill, FiveHrPalette.OffText, R.string.ps_status_draft)
     }
