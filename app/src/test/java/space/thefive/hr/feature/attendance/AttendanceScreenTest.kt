@@ -91,7 +91,7 @@ class AttendanceScreenTest {
         composeRule.onNodeWithTag("att_title").assertIsDisplayed()
         composeRule.onNodeWithTag("att_summary_strip").assertIsDisplayed()
         composeRule.onNodeWithTag("att_day_2026-12-22").assertIsDisplayed()
-        composeRule.onNodeWithTag("att_correction_pending_2026-12-22").assertIsDisplayed()
+        composeRule.onNodeWithTag("att_correction_pending_2026-12-22", useUnmergedTree = true).assertIsDisplayed()
 
         composeRule.onNodeWithTag("att_checkin_cta").performScrollTo().performClick()
         composeRule.mainClock.advanceTimeBy(1_000)
