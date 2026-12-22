@@ -1,6 +1,7 @@
 package space.thefive.hr.feature.shell
 
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -11,6 +12,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -55,13 +57,18 @@ class ShellViewModelTest {
     @Test
     fun togglesLanguageAndPersistsToStore() = runTest(testDispatcher) {
         val prefs = FakeLocalePreferences(initialArabic = false)
-        val engine = MockEngine {
-            respond(
-                content = """{"ok":true,"data":{"status":"ok"},"request_id":"req-1"}""",
-                status = HttpStatusCode.OK,
-                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
-            )
-        }
+        val engine = MockEngine(
+            MockEngineConfig().apply {
+                dispatcher = testDispatcher
+                addHandler {
+                    respond(
+                        content = """{"ok":true,"data":{"status":"ok"},"request_id":"req-1"}""",
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                    )
+                }
+            },
+        )
         val client = ApiV1Client(
             baseUrl = "https://api.staging.thefive.space",
             tokenOwner = AuthTokenOwner(InMemoryRefreshTokenStore()),
@@ -76,10 +83,12 @@ class ShellViewModelTest {
             apiV1Url = "https://api.staging.thefive.space",
         )
 
+        advanceUntilIdle()
         assertFalse(vm.uiState.value.isArabic)
         assertTrue(vm.uiState.value.apiStatus is ShellApiStatus.Live)
 
         vm.toggleLanguage()
+        advanceUntilIdle()
 
         assertTrue(vm.uiState.value.isArabic)
         assertEquals("ar", prefs.currentLanguageTag())
@@ -89,9 +98,14 @@ class ShellViewModelTest {
     @Test
     fun handlesNetworkFailureGracefullyAsOffline() = runTest(testDispatcher) {
         val prefs = FakeLocalePreferences()
-        val engine = MockEngine {
-            throw IOException("offline")
-        }
+        val engine = MockEngine(
+            MockEngineConfig().apply {
+                dispatcher = testDispatcher
+                addHandler {
+                    throw IOException("offline")
+                }
+            },
+        )
         val client = ApiV1Client(
             baseUrl = "https://api.staging.thefive.space",
             tokenOwner = AuthTokenOwner(InMemoryRefreshTokenStore()),
@@ -106,6 +120,7 @@ class ShellViewModelTest {
             apiV1Url = "https://api.staging.thefive.space",
         )
 
+        advanceUntilIdle()
         val status = vm.uiState.value.apiStatus
         assertTrue(status is ShellApiStatus.Offline)
         assertEquals("req-off", (status as ShellApiStatus.Offline).requestId)

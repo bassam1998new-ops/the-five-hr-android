@@ -1,6 +1,9 @@
 package space.thefive.hr.app
 
 import android.content.res.Configuration
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -16,6 +19,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
@@ -70,17 +74,21 @@ class AppNavHostTest {
                 LocalLayoutDirection provides direction,
             ) {
                 TheFiveHrTheme(isRtlOverride = state.isArabic) {
-                    AppNavHost(
-                        shellState = state,
-                        onToggleLanguage = { state = state.copy(isArabic = !state.isArabic) },
-                        onRetryStatus = {},
-                        legacyContent = { arabic, _, section, _ ->
-                            Text(
-                                text = "legacy:$arabic:${section ?: "root"}",
-                                modifier = Modifier.testTag("legacy_stub"),
-                            )
-                        },
-                    )
+                    Surface(modifier = Modifier.fillMaxSize()) {
+                        AppNavHost(
+                            shellState = state,
+                            onToggleLanguage = { state = state.copy(isArabic = !state.isArabic) },
+                            onRetryStatus = {},
+                            legacyContent = { arabic, _, section, _ ->
+                                Box(modifier = Modifier.fillMaxSize()) {
+                                    Text(
+                                        text = "legacy:$arabic:${section ?: "root"}",
+                                        modifier = Modifier.testTag("legacy_stub"),
+                                    )
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -93,7 +101,9 @@ class AppNavHostTest {
         composeRule.onNodeWithTag("shell_title").assertIsDisplayed()
 
         // Navigates to Legacy route
-        composeRule.onNodeWithTag("shell_open_legacy").performClick()
+        composeRule.onNodeWithTag("shell_open_legacy").performScrollTo().performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("legacy_stub").assertIsDisplayed()
     }
 
@@ -102,24 +112,28 @@ class AppNavHostTest {
         var observedSection: String? = "unset"
         composeRule.setContent {
             TheFiveHrTheme(isRtlOverride = false) {
-                AppNavHost(
-                    shellState = ShellUiState(
-                        isArabic = false,
-                        isStagingBuild = true,
-                        apiV1Url = "https://api.staging.thefive.space",
-                        apiStatus = ShellApiStatus.Live("req-live"),
-                    ),
-                    onToggleLanguage = {},
-                    onRetryStatus = {},
-                    pushArea = "approvals",
-                    legacyContent = { _, _, section, _ ->
-                        observedSection = section
-                        Text(
-                            text = "legacy:${section ?: "root"}",
-                            modifier = Modifier.testTag("legacy_push_stub"),
-                        )
-                    },
-                )
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    AppNavHost(
+                        shellState = ShellUiState(
+                            isArabic = false,
+                            isStagingBuild = true,
+                            apiV1Url = "https://api.staging.thefive.space",
+                            apiStatus = ShellApiStatus.Live("req-live"),
+                        ),
+                        onToggleLanguage = {},
+                        onRetryStatus = {},
+                        pushArea = "approvals",
+                        legacyContent = { _, _, section, _ ->
+                            observedSection = section
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                Text(
+                                    text = "legacy:${section ?: "root"}",
+                                    modifier = Modifier.testTag("legacy_push_stub"),
+                                )
+                            }
+                        },
+                    )
+                }
             }
         }
 

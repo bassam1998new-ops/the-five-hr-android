@@ -1,11 +1,14 @@
 package space.thefive.hr.core.network
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNames
 
 /**
  * Standard `/v1` API envelope decoded across all standalone API calls.
- * Supports both `request_id` (snake_case top-level) and `meta.requestId` / `error.requestId`.
+ * Supports both canonical camelCase (`meta.requestId`, `error.requestId`,
+ * `error.fieldErrors`, `meta.serverTime`) and snake_case fallback fields.
  */
 @Serializable
 data class ApiEnvelope<T>(
@@ -20,21 +23,27 @@ data class ApiEnvelope<T>(
         requestId ?: meta?.requestId ?: error?.requestId ?: fallback
 }
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class ApiError(
     val code: String = "unknown_error",
     val message: String = "",
-    @SerialName("request_id")
+    @SerialName("requestId")
+    @JsonNames("request_id")
     val requestId: String? = null,
-    @SerialName("field_errors")
+    @SerialName("fieldErrors")
+    @JsonNames("field_errors")
     val fieldErrors: Map<String, String> = emptyMap(),
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class ApiMeta(
-    @SerialName("request_id")
+    @SerialName("requestId")
+    @JsonNames("request_id")
     val requestId: String? = null,
-    @SerialName("server_time")
+    @SerialName("serverTime")
+    @JsonNames("server_time")
     val serverTime: String? = null,
 )
 
@@ -50,6 +59,17 @@ data class SessionInfoData(
     val authenticated: Boolean = false,
     @SerialName("user_id")
     val userId: String? = null,
+    val email: String? = null,
+    @SerialName("session_id")
+    val sessionId: String? = null,
+    val aal: String? = null,
+    @SerialName("org_id")
+    val orgId: String? = null,
+    @SerialName("org_name")
+    val orgName: String? = null,
+    val lifecycle: String? = null,
+    @SerialName("person_id")
+    val personId: String? = null,
     @SerialName("workplace_id")
     val workplaceId: String? = null,
     val locale: String? = null,
