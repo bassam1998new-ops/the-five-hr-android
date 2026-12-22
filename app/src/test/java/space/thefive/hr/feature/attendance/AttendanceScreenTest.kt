@@ -29,7 +29,7 @@ import space.thefive.hr.ui.theme.TheFiveHrTheme
 import java.util.Locale
 
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "w411dp-h891dp")
 class AttendanceScreenTest {
 
     @get:Rule
@@ -90,8 +90,8 @@ class AttendanceScreenTest {
 
         composeRule.onNodeWithTag("att_title").assertIsDisplayed()
         composeRule.onNodeWithTag("att_summary_strip").assertIsDisplayed()
-        composeRule.onNodeWithTag("att_day_2026-12-22").assertIsDisplayed()
-        composeRule.onNodeWithTag("att_correction_pending_2026-12-22", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("att_day_2026-12-22").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("att_correction_pending_2026-12-22", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
 
         composeRule.onNodeWithTag("att_checkin_cta").performScrollTo().performClick()
         composeRule.mainClock.advanceTimeBy(1_000)
