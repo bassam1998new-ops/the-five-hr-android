@@ -1,9 +1,10 @@
 import java.util.Properties
 
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.plugin.compose")
-    id("com.google.gms.google-services")
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.google.services)
 }
 
 // One place owns the build number: version.properties at the repo root.
@@ -66,6 +67,7 @@ android {
             applicationIdSuffix = ".staging"
             versionNameSuffix = "-staging"
             buildConfigField("String", "FIVEHR_API_BASE_URL", "\"https://staging.thefive.space\"")
+            buildConfigField("String", "FIVEHR_API_V1_URL", "\"https://api.staging.thefive.space\"")
             buildConfigField("String", "FIVEHR_API_HOST", "\"staging.thefive.space\"")
             buildConfigField("String", "FIVEHR_AUTH_HOST", "\"supabase-staging.preview.thefive.space\"")
             buildConfigField("boolean", "FIVEHR_STAGING_BUILD", "true")
@@ -73,6 +75,7 @@ android {
         create("production") {
             dimension = "environment"
             buildConfigField("String", "FIVEHR_API_BASE_URL", "\"https://hr.thefive.space\"")
+            buildConfigField("String", "FIVEHR_API_V1_URL", "\"https://api.thefive.space\"")
             buildConfigField("String", "FIVEHR_API_HOST", "\"hr.thefive.space\"")
             buildConfigField("String", "FIVEHR_AUTH_HOST", "\"voszttqkdosyqqdfgvnu.supabase.co\"")
             buildConfigField("boolean", "FIVEHR_STAGING_BUILD", "false")
@@ -151,39 +154,67 @@ tasks.register("bumpVersion") {
 }
 
 dependencies {
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
-    implementation("io.github.jan-tennert.supabase:auth-kt:3.2.2")
-    implementation("io.ktor:ktor-client-okhttp:3.2.0")
-    testImplementation("junit:junit:4.13.2")
-    // Real org.json on the unit-test classpath so parsers can be tested without a device.
-    testImplementation("org.json:json:20240303")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
-    implementation("com.amplifyframework.ui:liveness:1.13.0")
-    implementation("com.amplifyframework:aws-auth-cognito:2.29.0")
-    implementation("com.google.mlkit:barcode-scanning:17.3.0")
-    implementation("androidx.camera:camera-core:1.7.0")
-    implementation("androidx.camera:camera-camera2:1.7.0")
-    implementation("androidx.camera:camera-lifecycle:1.7.0")
-    implementation("androidx.camera:camera-view:1.7.0")
-    implementation("com.google.android.gms:play-services-location:21.3.0")
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
+
+    // Auth, Networking & Serialization
+    implementation(libs.supabase.auth.kt)
+    implementation(libs.ktor.client.okhttp)
+    implementation(libs.ktor.client.content.negotiation)
+    implementation(libs.ktor.serialization.kotlinx.json)
+    implementation(libs.kotlinx.serialization.json)
+
+    // DI (Koin)
+    implementation(libs.koin.android)
+    implementation(libs.koin.androidx.compose)
+
+    // Local Settings Storage (DataStore Preferences; no Room in Slice 0)
+    implementation(libs.androidx.datastore.preferences)
+
+    // Navigation 3 & Lifecycle
+    implementation(libs.androidx.navigation3.runtime)
+    implementation(libs.androidx.navigation3.ui)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.navigation3)
+
+    // Hardware / Check-in / Push
+    implementation(libs.amplify.ui.liveness)
+    implementation(libs.amplify.aws.auth.cognito)
+    implementation(libs.mlkit.barcode.scanning)
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.play.services.location)
     // Push: FCM delivers; the Google Services plugin reads google-services.json at build time.
-    implementation("com.google.firebase:firebase-messaging:24.1.0")
-    implementation("androidx.core:core-ktx:1.13.1")
-    implementation(platform("androidx.compose:compose-bom:2025.12.00"))
-    implementation("androidx.activity:activity-compose:1.10.1")
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.foundation:foundation")
-    implementation("androidx.compose.material3:material3")
+    implementation(libs.firebase.messaging)
+
+    // AndroidX Core & Compose
+    implementation(libs.androidx.core.ktx)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.material3)
+
+    // Unit tests
+    testImplementation(libs.junit)
+    // Real org.json on the unit-test classpath so parsers can be tested without a device.
+    testImplementation(libs.org.json)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.ktor.client.mock)
+    testImplementation(libs.koin.test)
     // JVM screenshots: Robolectric renders the real Compose screens in the unit test task,
     // so how they look does not depend on an emulator booting.
-    testImplementation(platform("androidx.compose:compose-bom:2025.12.00"))
-    testImplementation("androidx.compose.ui:ui-test-junit4")
-    testImplementation("androidx.test.ext:junit:1.2.1")
-    testImplementation("org.robolectric:robolectric:4.14.1")
-    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.32.2")
-    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.32.2")
-    androidTestImplementation(platform("androidx.compose:compose-bom:2025.12.00"))
-    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
-    androidTestImplementation("androidx.test.ext:junit:1.2.1")
-    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

@@ -9,10 +9,11 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import space.thefive.hr.core.auth.RefreshTokenStore
 
 /** Only the rotating refresh credential is persisted. The access token stays
  * in memory. Android backup is disabled; no plaintext credential is logged. */
-internal class KeystoreRefreshStore(context: Context) : TokenStore {
+internal class KeystoreRefreshStore(context: Context) : TokenStore, RefreshTokenStore {
     private val prefs = context.getSharedPreferences("mobile_refresh_v1", Context.MODE_PRIVATE)
     private val alias = "fivehr.mobile.refresh.v1"
     private fun keystore() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

@@ -2,4 +2,22 @@
     <string name="app_name">The Five HR</string>
     <string name="foundation_status">&#x623;&#x633;&#x627;&#x633; Android</string>
     <string name="foundation_description">&#x646;&#x633;&#x62E;&#x629; &#x62A;&#x637;&#x648;&#x64A;&#x631; &#x645;&#x62D;&#x644;&#x64A;&#x629;. &#x644;&#x627; &#x62A;&#x648;&#x62C;&#x62F; &#x628;&#x64A;&#x627;&#x646;&#x627;&#x62A; &#x645;&#x62A;&#x635;&#x644;&#x629;.</string>
+
+    <!-- Clean Shell (Slice 0.5) -->
+    <string name="shell_eyebrow">الواجهة الأصلية لنظام أندرويد</string>
+    <string name="shell_title">مرحباً بك في ذا فايف HR</string>
+    <string name="shell_subtitle">بنية Kotlin وJetpack Compose وNavigation 3 وKoin وKtor وDataStore جاهزة لنقل الشاشات تدريجياً.</string>
+    <string name="shell_language_toggle">English</string>
+    <string name="shell_environment_label">البيئة</string>
+    <string name="shell_env_staging">تجريبية (Staging)</string>
+    <string name="shell_env_production">إنتاجية (Production)</string>
+    <string name="shell_api_label">عنوان API v1</string>
+    <string name="shell_status_label">حالة الاتصال</string>
+    <string name="shell_status_checking">جارٍ التحقق من API v1...</string>
+    <string name="shell_status_live">تم الاتصال بـ API v1</string>
+    <string name="shell_status_offline">وضع المعاينة دون اتصال (API v1 غير متاح حالياً)</string>
+    <string name="shell_status_refused">ردّ الخادم برمز %1$s</string>
+    <string name="shell_retry_status">إعادة الفحص</string>
+    <string name="shell_open_legacy">فتح مساحة العمل الحالية</string>
+    <string name="shell_back_to_shell">العودة إلى الرئيسية</string>
 </resources>

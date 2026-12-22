@@ -1,0 +1,123 @@
+package space.thefive.hr.core.network
+
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.HttpRequestData
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import space.thefive.hr.core.auth.AuthTokenOwner
+import space.thefive.hr.core.auth.InMemoryRefreshTokenStore
+
+class ApiV1ClientTest {
+
+    @Test
+    fun healthLiveSendsRequestIdAndLanguageWithoutAuthorization() = runTest {
+        var captured: HttpRequestData? = null
+        val engine = MockEngine { request ->
+            captured = request
+            respond(
+                content = """{"ok":true,"data":{"status":"ok","service":"api"},"request_id":"req-srv-1"}""",
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("secret-access", "secret-refresh", persistRefresh = false)
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "ar" },
+            appVersion = "1.0.0+1",
+            requestIdProvider = { "req-client-1" },
+            engine = engine,
+        )
+
+        val result = client.fetchHealthLive()
+        client.close()
+
+        assertTrue(result is ApiResult.Success)
+        val success = result as ApiResult.Success
+        assertEquals("ok", success.data.status)
+        assertEquals("req-srv-1", success.requestId)
+
+        val req = checkNotNull(captured)
+        assertEquals("https://api.staging.thefive.space/health/live", req.url.toString())
+        assertEquals("req-client-1", req.headers[ApiV1Client.HEADER_REQUEST_ID])
+        assertEquals("1.0.0+1", req.headers[ApiV1Client.HEADER_APP_VERSION])
+        assertEquals("ar", req.headers[HttpHeaders.AcceptLanguage])
+        assertNull(req.headers[HttpHeaders.Authorization])
+    }
+
+    @Test
+    fun sessionSendsBearerTokenAndDecodesSuccessEnvelope() = runTest {
+        var captured: HttpRequestData? = null
+        val engine = MockEngine { request ->
+            captured = request
+            respond(
+                content = """{"ok":true,"data":{"authenticated":true,"user_id":"u-1","workplace_id":"org-1","locale":"en"},"request_id":"req-2"}""",
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("access-token-abc", "refresh-token-xyz", persistRefresh = false)
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            requestIdProvider = { "req-2" },
+            engine = engine,
+        )
+
+        val result = client.fetchSession()
+        client.close()
+
+        assertTrue(result is ApiResult.Success)
+        val success = result as ApiResult.Success
+        assertTrue(success.data.authenticated)
+        assertEquals("u-1", success.data.userId)
+        assertEquals("org-1", success.data.workplaceId)
+
+        val req = checkNotNull(captured)
+        assertEquals("Bearer access-token-abc", req.headers[HttpHeaders.Authorization])
+        assertEquals("en", req.headers[HttpHeaders.AcceptLanguage])
+        assertEquals("req-2", req.headers[ApiV1Client.HEADER_REQUEST_ID])
+    }
+
+    @Test
+    fun decodesRefusalEnvelopeCleanly() = runTest {
+        val engine = MockEngine {
+            respond(
+                content = """{"ok":false,"error":{"code":"upgrade_required","message":"Please update the app"},"request_id":"req-426"}""",
+                status = HttpStatusCode.UpgradeRequired,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore())
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            requestIdProvider = { "req-client-426" },
+            engine = engine,
+        )
+
+        val result = client.fetchHealthLive()
+        client.close()
+
+        assertTrue(result is ApiResult.Failure)
+        val failure = result as ApiResult.Failure
+        assertEquals("upgrade_required", failure.code)
+        assertEquals("Please update the app", failure.message)
+        assertEquals("req-426", failure.requestId)
+        assertEquals(426, failure.statusCode)
+    }
+}

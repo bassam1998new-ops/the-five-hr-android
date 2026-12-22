@@ -3,9 +3,9 @@ package space.thefive.hr.mobile
 import java.net.URI
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import space.thefive.hr.BuildConfig
+import space.thefive.hr.core.auth.AuthTokenOwner
+import space.thefive.hr.core.auth.RefreshTokenStore
 
 /** The one API host and the one auth host a build may talk to, fixed at compile time.
  *
@@ -142,52 +142,57 @@ internal interface MeTransport {
         filename: String, mime: String, bytes: ByteArray): MobileHttpResult = error("upload_unavailable")
 }
 
-/** One mutex owns SDK refresh and persistent token rotation. A stale 401 can
- * reuse a newer session, but never restart a signed-out or switched identity. */
+/** One mutex owned by [AuthTokenOwner] serializes SDK refresh and persistent token rotation.
+ * A stale 401 can reuse a newer session, but never restart a signed-out or switched identity. */
 internal class MobileSession(
     private val auth: NativeAuth,
     private val store: TokenStore,
     private val transport: MeTransport,
+    private val tokenOwner: AuthTokenOwner = AuthTokenOwner(object : RefreshTokenStore {
+        override fun read(): String? = store.read()
+        override fun save(refresh: String) = store.save(refresh)
+        override fun clear() = store.clear()
+    }),
 ) {
-    private val lock = Mutex()
     private var tokens: SessionTokens? = null
     private var epoch = 0L
     private var persistent = false
     private var workplace: String? = null
     private var awaitingMfa = false
 
-    suspend fun signIn(email: String, password: String, remember: Boolean) = lock.withLock {
-        clearLocked()
+    suspend fun signIn(email: String, password: String, remember: Boolean) = tokenOwner.withRefreshLock { locked ->
+        clearLocked(locked)
         persistent = remember
         val next = try { auth.signIn(email, password) }
         catch (e: MfaRequired) { awaitingMfa = true; throw e }
-        try { install(next) } catch (e: Exception) { clearLocked(); throw e }
+        try { install(locked, next) } catch (e: Exception) { clearLocked(locked); throw e }
     }
 
     /** Finish a two-step sign-in. A wrong code throws and keeps the pending state. */
-    suspend fun submitMfa(code: String) = lock.withLock {
+    suspend fun submitMfa(code: String) = tokenOwner.withRefreshLock { locked ->
         require(mfaCodePattern.matches(code)) { "mfa_code_invalid" }
         val next = auth.verifyMfa(code)
-        try { install(next); awaitingMfa = false }
-        catch (e: Exception) { clearLocked(); throw e }
+        try { install(locked, next); awaitingMfa = false }
+        catch (e: Exception) { clearLocked(locked); throw e }
     }
 
     val mfaPending: Boolean get() = awaitingMfa
 
-    suspend fun restore(): Boolean = lock.withLock {
-        val saved = store.read() ?: return@withLock false
+    suspend fun restore(): Boolean = tokenOwner.withRefreshLock { locked ->
+        val saved = locked.readRefresh() ?: return@withRefreshLock false
         persistent = true
-        try { install(auth.refresh(saved)); true }
-        catch (e: Exception) { clearLocked(); throw e }
+        try { install(locked, auth.refresh(saved)); true }
+        catch (e: Exception) { clearLocked(locked); throw e }
     }
 
-    private fun install(next: SessionTokens) {
+    private fun install(locked: AuthTokenOwner.LockedTokenSession, next: SessionTokens) {
         require(next.access.isNotBlank() && next.refresh.isNotBlank())
-        if (persistent) store.save(next.refresh) else store.clear()
+        if (persistent) locked.saveRefresh(next.refresh) else locked.clearRefresh()
+        locked.setAccessToken(next.access)
         tokens = next
     }
 
-    suspend fun selectWorkspace(id: String) = lock.withLock {
+    suspend fun selectWorkspace(id: String) = tokenOwner.withRefreshLock {
         if (workplace != id) {
             epoch++
             workplace = id
@@ -268,11 +273,11 @@ internal class MobileSession(
     suspend fun dinaStream(text: String, chatId: String?, requestKey: String, locale: String,
         onEvent: (DinaEvent) -> Unit): Int {
         val body = dinaRequestBody(text, chatId, requestKey, locale)
-        val start = lock.withLock { Triple(tokens ?: error("signed_out"), epoch, workplace) }
+        val start = tokenOwner.withRefreshLock { Triple(tokens ?: error("signed_out"), epoch, workplace) }
         val status = transport.dinaStream(start.first.access, checkNotNull(start.third), body, onEvent)
-        lock.withLock {
+        tokenOwner.withRefreshLock { locked ->
             if (status == 426) UpdateGate.required = true
-            if (status == 401) clearLocked()
+            if (status == 401) clearLocked(locked)
         }
         return status
     }
@@ -379,50 +384,50 @@ internal class MobileSession(
     }
 
     private suspend fun readBytes(fetch: suspend (String, String?) -> MobileBytesResult): MobileBytesResult {
-        val start = lock.withLock { Triple(tokens ?: error("signed_out"), epoch, workplace) }
+        val start = tokenOwner.withRefreshLock { Triple(tokens ?: error("signed_out"), epoch, workplace) }
         val result = fetch(start.first.access, start.third)
         val final = if (result.status == 401) {
-            val fresh = lock.withLock {
+            val fresh = tokenOwner.withRefreshLock { locked ->
                 check(epoch == start.second && workplace == start.third)
                 val current = tokens ?: error("signed_out")
                 if (current !== start.first) current
-                else try { auth.refresh(current.refresh).also { install(it) } }
-                catch (e: Exception) { clearLocked(); throw e }
+                else try { auth.refresh(current.refresh).also { install(locked, it) } }
+                catch (e: Exception) { clearLocked(locked); throw e }
             }
             fetch(fresh.access, start.third)
         } else result
-        return lock.withLock {
+        return tokenOwner.withRefreshLock { locked ->
             check(epoch == start.second && workplace == start.third)
             // The server refused this build, not this person: stop at the update screen.
             if (final.status == 426) UpdateGate.required = true
-            if (final.status == 401) clearLocked()
+            if (final.status == 401) clearLocked(locked)
             final
         }
     }
 
     private suspend fun read(fetch: suspend (String, String?) -> MobileHttpResult): MobileHttpResult {
-        val start = lock.withLock { Triple(tokens ?: error("signed_out"), epoch, workplace) }
+        val start = tokenOwner.withRefreshLock { Triple(tokens ?: error("signed_out"), epoch, workplace) }
         val result = fetch(start.first.access, start.third)
         val final = if (result.status == 401) {
-            val fresh = lock.withLock {
+            val fresh = tokenOwner.withRefreshLock { locked ->
                 check(epoch == start.second && workplace == start.third)
                 val current = tokens ?: error("signed_out")
                 if (current !== start.first) current
-                else try { auth.refresh(current.refresh).also { install(it) } }
-                catch (e: Exception) { clearLocked(); throw e }
+                else try { auth.refresh(current.refresh).also { install(locked, it) } }
+                catch (e: Exception) { clearLocked(locked); throw e }
             }
             fetch(fresh.access, start.third)
         } else result
-        return lock.withLock {
+        return tokenOwner.withRefreshLock { locked ->
             check(epoch == start.second && workplace == start.third)
             // The server refused this build, not this person: stop at the update screen.
             if (final.status == 426) UpdateGate.required = true
-            if (final.status == 401) clearLocked()
+            if (final.status == 401) clearLocked(locked)
             final
         }
     }
 
-    suspend fun signOut(): Boolean = lock.withLock {
+    suspend fun signOut(): Boolean = tokenOwner.withRefreshLock { locked ->
         awaitingMfa = false
         val previous = tokens
         // Invalidate outstanding responses and remove persisted secrets BEFORE
@@ -431,9 +436,10 @@ internal class MobileSession(
         tokens = null
         workplace = null
         persistent = false
+        locked.setAccessToken(null)
         withContext(NonCancellable) {
             try {
-                store.clear()
+                locked.clearRefresh()
                 if (previous != null) auth.revoke(previous)
                 true
             } catch (_: Exception) {
@@ -442,12 +448,13 @@ internal class MobileSession(
         }
     }
 
-    private suspend fun clearLocked() {
+    private suspend fun clearLocked(locked: AuthTokenOwner.LockedTokenSession) {
         awaitingMfa = false
         epoch++
         tokens = null
         workplace = null
         persistent = false
-        try { store.clear() } finally { auth.clearLocal() }
+        locked.setAccessToken(null)
+        try { locked.clearRefresh() } finally { auth.clearLocal() }
     }
 }
