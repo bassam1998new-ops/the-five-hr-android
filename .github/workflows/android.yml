@@ -42,10 +42,14 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          # Match release-production.yml: JDK 21 compiles Kotlin cleanly and fast on CI runners.
+          java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
       - name: Build, unit tests, lint
-        run: ./gradlew --no-daemon assembleStagingDebug assembleStagingDebugAndroidTest testStagingDebugUnitTest lintStagingDebug
+        run: >-
+          ./gradlew --no-daemon --no-build-cache --stacktrace
+          -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+          assembleStagingDebug assembleStagingDebugAndroidTest testStagingDebugUnitTest lintStagingDebug
       - name: Upload reports on failure
         if: failure()
         uses: actions/upload-artifact@v4

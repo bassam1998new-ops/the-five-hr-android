@@ -102,8 +102,8 @@ internal fun Lane6AccountScreen(api: Lane6Api, onBack: () -> Unit, onSessionReje
                 // The app knows its own language. The account read does not carry one, and
                 // reading it from a payload that never has it is how an Arabic account ends up
                 // saying English.
-                val arabic = androidx.compose.ui.platform.LocalContext.current.resources
-                    .configuration.locales[0].language == "ar"
+                val arabic = androidx.compose.ui.platform.LocalConfiguration.current
+                    .locales[0].language == "ar"
                 Lane6NavRow(stringResource(R.string.lane6_account_language),
                     if (arabic) stringResource(R.string.lane6_account_arabic)
                     else stringResource(R.string.lane6_account_english), "settings", onClick = onLanguage)

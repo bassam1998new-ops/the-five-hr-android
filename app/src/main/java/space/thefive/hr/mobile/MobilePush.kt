@@ -140,7 +140,15 @@ internal object MobilePush {
             .setAutoCancel(true)
             .setContentIntent(pending)
             .build()
-        runCatching { NotificationManagerCompat.from(context).notify(requestCode, notification) }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) return
+        try {
+            NotificationManagerCompat.from(context).notify(requestCode, notification)
+        } catch (_: SecurityException) {
+            // Permission revoked between check and notify.
+        }
     }
 }
 

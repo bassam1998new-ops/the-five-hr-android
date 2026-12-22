@@ -2,4 +2,22 @@
     <string name="app_name">The Five HR</string>
     <string name="foundation_status">Android foundation</string>
     <string name="foundation_description">Local development build. No account or company data is connected.</string>
+
+    <!-- Clean Shell (Slice 0.5) -->
+    <string name="shell_eyebrow">NATIVE ANDROID SHELL</string>
+    <string name="shell_title">Welcome to The Five HR</string>
+    <string name="shell_subtitle">Clean Kotlin, Jetpack Compose, Navigation 3, Koin, Ktor, and DataStore shell ready for feature migration.</string>
+    <string name="shell_language_toggle">العربية</string>
+    <string name="shell_environment_label">Environment</string>
+    <string name="shell_env_staging">Staging</string>
+    <string name="shell_env_production">Production</string>
+    <string name="shell_api_label">API v1 endpoint</string>
+    <string name="shell_status_label">Connection status</string>
+    <string name="shell_status_checking">Checking API v1...</string>
+    <string name="shell_status_live">API v1 reachable</string>
+    <string name="shell_status_offline">Offline preview mode (API v1 not reachable yet)</string>
+    <string name="shell_status_refused">API v1 responded with %1$s</string>
+    <string name="shell_retry_status">Check again</string>
+    <string name="shell_open_legacy">Open existing workspace</string>
+    <string name="shell_back_to_shell">Back to shell</string>
 </resources>

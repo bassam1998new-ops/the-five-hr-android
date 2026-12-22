@@ -18,8 +18,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koin.core.context.GlobalContext
 import space.thefive.hr.BuildConfig
 import space.thefive.hr.R
+import space.thefive.hr.core.auth.AuthTokenOwner
 import space.thefive.hr.mobile.lane6OpenWeb
 import space.thefive.hr.ui.components.*
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
@@ -52,7 +54,15 @@ internal fun MobileEntry(arabic: Boolean, onLanguage: () -> Unit, initialArea: S
     }
     val scope = rememberCoroutineScope()
     val session = remember(context, config) {
-        config?.let { MobileSession(StagingAuth(it), KeystoreRefreshStore(context), StagingMeTransport(it)) }
+        val sharedOwner = GlobalContext.getOrNull()?.getOrNull<AuthTokenOwner>()
+        val keystoreStore = KeystoreRefreshStore(context)
+        config?.let {
+            if (sharedOwner != null) {
+                MobileSession(StagingAuth(it), keystoreStore, StagingMeTransport(it), sharedOwner)
+            } else {
+                MobileSession(StagingAuth(it), keystoreStore, StagingMeTransport(it))
+            }
+        }
     }
     var home by remember { mutableStateOf<VerifiedHome?>(null) }
     var email by remember { mutableStateOf("") }
