@@ -66,6 +66,7 @@ fun HomeScreen(
     onToggleLanguage: () -> Unit,
     onOpenNotifications: () -> Unit = {},
     onOpenLeave: () -> Unit = {},
+    onOpenPayslips: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val spacing = FiveHrTheme.spacing
@@ -230,6 +231,15 @@ fun HomeScreen(
                     onClick = {
                         showMoreSheet = false
                         onOpenLeave()
+                    },
+                )
+                HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                MoreSheetRow(
+                    label = stringResource(R.string.ps_more_row),
+                    testTag = "more_open_payslips",
+                    onClick = {
+                        showMoreSheet = false
+                        onOpenPayslips()
                     },
                 )
                 HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)

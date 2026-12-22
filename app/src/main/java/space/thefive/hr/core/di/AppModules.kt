@@ -23,6 +23,7 @@ import space.thefive.hr.feature.auth.AuthViewModel
 import space.thefive.hr.feature.home.HomeViewModel
 import space.thefive.hr.feature.leave.LeaveViewModel
 import space.thefive.hr.feature.notifications.NotificationsViewModel
+import space.thefive.hr.feature.payroll.PayslipsViewModel
 import space.thefive.hr.feature.profile.ProfileViewModel
 import space.thefive.hr.feature.security.SessionsViewModel
 import space.thefive.hr.feature.shell.ShellViewModel
@@ -123,5 +124,8 @@ val shellModule = module {
             apiClient = get(),
             undoController = get(),
         )
+    }
+    viewModel {
+        PayslipsViewModel(apiClient = get())
     }
 }
