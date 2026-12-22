@@ -12,7 +12,7 @@ import space.thefive.hr.mobile.MobilePush
  * `scripts/check-architecture.py` to import `space.thefive.hr.mobile.*`.
  *
  * Every legacy dependency required by the shell or startup wiring passes through here
- * until the corresponding `feature/*` slice replaces and deletes the legacy code.
+ * until the corresponding `feature/` slice replaces and deletes the legacy code.
  */
 internal object LegacyBridge {
     const val EXTRA_PUSH_AREA: String = MobilePush.EXTRA_AREA
