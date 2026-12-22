@@ -18,10 +18,15 @@
 ## Firebase Android API Key Restriction Checklist
 Because `google-services.json` lives in a public repo, the Firebase Android API key **must** be restricted in Google Cloud Console:
 1. Application restriction: **Android apps**.
-2. Allowed package names + SHA-1 certificate fingerprints:
-   - `space.thefive.hr.staging` (staging signing SHA-1)
-   - `space.thefive.hr` (upload key SHA-1 + Google Play App Signing SHA-1)
-3. API restriction: only the APIs required by FCM / Firebase Messaging.
+2. Allowed package names + SHA-1 certificate fingerprints for **both** package names (`space.thefive.hr.staging` and `space.thefive.hr`):
+   - **Play App Signing key SHA-1**
+   - **Upload key SHA-1**
+   - **Debug key SHA-1**
+3. API restriction — allow **only** these APIs (never Gemini API):
+   - `Firebase Installations API`
+   - `FCM Registration API`
+   - `Firebase Management API`
+   - `Cloud Logging API`
 
 ## Workflow Secret & Privacy Gate
 All PR and `staging` CI runs must fail immediately if any forbidden credential pattern (service-role key, secret key prefix, or GitHub token prefix) appears in tracked source files or committed configs. Scanner regexes should be assembled in the CI workflow so docs do not self-match.

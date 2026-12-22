@@ -25,8 +25,8 @@ Run the repository secret scan before pushing any commit (checks tracked files f
 ## Required Test Coverage by Change Type
 | Change | Required Tests |
 | --- | --- |
-| Networking / serialization / error handling | Unit tests for success/error envelopes, `401` single-flight refresh, `426` update gate, `429` `Retry-After`, and `Idempotency-Key` |
-| Auth / session / cache | Tests verifying MFA blocks `aal1`, sign-out/org-switch wipes Room/DataStore cache and Keystore token |
+| Networking / serialization / error handling | Unit tests for success/error envelopes, `401` single-flight refresh, `426` update gate, integer version codes (`minSupportedCode`, `recommendedCode`, `latestCode`), `429` `Retry-After`, and `Idempotency-Key` |
+| Auth / session / cache | Tests verifying MFA blocks `aal1`, `core/auth` is the single refresh token owner, sign-out/org-switch wipes DataStore preferences and Keystore token |
 | Telemetry / observability | Tests proving PII scrubber drops tokens, passwords, emails, national IDs, salaries, and biometrics |
 | Any UI screen | Compose UI / screenshot tests in **both EN (LTR) and AR (RTL)** at phone widths (`360–412dp`) plus rotation survival |
 | Hardware flows (Camera, QR, Face Liveness, GPS, Push) | Real Android device test against `https://api.staging.thefive.space` |
