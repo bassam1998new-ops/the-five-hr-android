@@ -182,4 +182,17 @@
     <string name="sessions_sign_out_all_cta">تسجيل الخروج من الأجهزة الأخرى</string>
     <string name="sessions_confirm_title">تسجيل الخروج من الأجهزة الأخرى؟</string>
     <string name="sessions_confirm_body">سيؤدي هذا إلى إنهاء جميع الجلسات الأخرى فوراً مع إبقاء هذا الجهاز نشطاً.</string>
+
+    <!-- Slice 2.5: Notifications Inbox & Push Deep Links -->
+    <string name="notif_title">الإشعارات</string>
+    <string name="notif_filter_all">الكل</string>
+    <string name="notif_filter_unread">غير المقروءة</string>
+    <string name="notif_mark_all_read">تحديد الكل كمقروء</string>
+    <string name="notif_marked_all_toast">تم تحديد جميع الإشعارات كمقروءة</string>
+    <string name="notif_empty_all">لا توجد إشعارات بعد.</string>
+    <string name="notif_empty_unread">لا توجد إشعارات غير مقروءة.</string>
+    <string name="notif_error_title">تعذر تحميل الإشعارات</string>
+    <string name="notif_unread_badge">%1$d غير مقروءة</string>
+    <string name="notif_open_notifications">الإشعارات</string>
+    <string name="notif_more_row">الإشعارات</string>
 </resources>

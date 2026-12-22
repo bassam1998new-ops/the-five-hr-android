@@ -350,4 +350,110 @@ class ApiV1ClientTest {
         assertEquals("https://api.staging.thefive.space/v1/sessions/sess-99", req.url.toString())
         assertEquals("Bearer acc-sess", req.headers[HttpHeaders.Authorization])
     }
+
+    @Test
+    fun fetchNotificationsSendsFilterQueryAndDecodesSnakeAndCamelCase() = runTest {
+        var captured: HttpRequestData? = null
+        val engine = MockEngine { request ->
+            captured = request
+            respond(
+                content = """
+                    {
+                      "ok": true,
+                      "data": {
+                        "items": [
+                          {
+                            "id": "n-1",
+                            "type": "approval",
+                            "title": "New request",
+                            "body": "Waiting",
+                            "read_at": null,
+                            "created_at": "2026-12-22T09:00:00Z",
+                            "target_id": "req-9",
+                            "target_section": "requests"
+                          }
+                        ],
+                        "unread_count": 3
+                      },
+                      "meta": { "requestId": "req-notif-1" }
+                    }
+                """.trimIndent(),
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-notif", "ref-notif", persistRefresh = false)
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            requestIdProvider = { "req-notif-client" },
+            engine = engine,
+        )
+
+        val result = client.fetchNotifications(filter = "unread")
+        client.close()
+
+        assertTrue(result is ApiResult.Success)
+        val data = (result as ApiResult.Success).data
+        assertEquals(3, data.unreadCount)
+        assertEquals(1, data.items.size)
+        assertEquals("req-9", data.items.first().targetId)
+        assertEquals("requests", data.items.first().targetSection)
+        assertTrue(data.items.first().isUnread)
+
+        val req = checkNotNull(captured)
+        assertEquals(HttpMethod.Get, req.method)
+        assertEquals("https://api.staging.thefive.space/v1/notifications?filter=unread", req.url.toString())
+        assertEquals("Bearer acc-notif", req.headers[HttpHeaders.Authorization])
+    }
+
+    @Test
+    fun registerPushTokenUsesPutEnvelopeWithBearerAndIdempotencyKey() = runTest {
+        var captured: HttpRequestData? = null
+        val engine = MockEngine { request ->
+            captured = request
+            respond(
+                content = """{"ok":true,"data":{"registered":true,"device_id":"dev-1"},"meta":{"requestId":"req-push-1"}}""",
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-push", "ref-push", persistRefresh = false)
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "ar" },
+            requestIdProvider = { "req-push-client" },
+            engine = engine,
+        )
+
+        val result = client.registerPushToken(
+            request = RegisterPushTokenRequest(
+                deviceId = "dev-1",
+                platform = "android",
+                appId = "space.thefive.hr",
+                fcmToken = "fcm-token-test",
+                appVersionCode = 12,
+                locale = "ar",
+            ),
+            idempotencyKey = "idem-push-1",
+        )
+        client.close()
+
+        assertTrue(result is ApiResult.Success)
+        val success = result as ApiResult.Success
+        assertTrue(success.data.registered)
+        assertEquals("dev-1", success.data.deviceId)
+
+        val req = checkNotNull(captured)
+        assertEquals(HttpMethod.Put, req.method)
+        assertEquals("https://api.staging.thefive.space/v1/push/tokens", req.url.toString())
+        assertEquals("Bearer acc-push", req.headers[HttpHeaders.Authorization])
+        assertEquals("idem-push-1", req.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY])
+    }
 }

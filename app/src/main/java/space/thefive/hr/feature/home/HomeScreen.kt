@@ -64,6 +64,7 @@ fun HomeScreen(
     onOpenRequests: () -> Unit,
     onOpenLegacy: () -> Unit,
     onToggleLanguage: () -> Unit,
+    onOpenNotifications: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val spacing = FiveHrTheme.spacing
@@ -118,6 +119,7 @@ fun HomeScreen(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(FiveHrPalette.AttentionTint)
+                                .clickable(onClick = onOpenNotifications)
                                 .padding(horizontal = spacing.Space2, vertical = spacing.Space1)
                                 .testTag("home_unread_badge"),
                         ) {
@@ -125,6 +127,19 @@ fun HomeScreen(
                                 text = stringResource(R.string.home_unread_count, unreadCount),
                                 style = textStyles.smallBold,
                                 color = FiveHrPalette.AttentionInk,
+                            )
+                        }
+                    } else {
+                        TextButton(
+                            onClick = onOpenNotifications,
+                            modifier = Modifier
+                                .heightIn(min = spacing.MinTouchTarget)
+                                .testTag("home_notifications_button"),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.notif_open_notifications),
+                                style = textStyles.buttonLabelDense,
+                                color = FiveHrPalette.Brand,
                             )
                         }
                     }
@@ -196,6 +211,15 @@ fun HomeScreen(
                     onClick = {
                         showMoreSheet = false
                         onOpenSessions()
+                    },
+                )
+                HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                MoreSheetRow(
+                    label = stringResource(R.string.notif_more_row),
+                    testTag = "more_open_notifications",
+                    onClick = {
+                        showMoreSheet = false
+                        onOpenNotifications()
                     },
                 )
                 HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)

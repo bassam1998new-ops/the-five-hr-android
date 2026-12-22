@@ -9,6 +9,9 @@ import space.thefive.hr.core.auth.AuthTokenOwner
 import space.thefive.hr.core.auth.InMemoryRefreshTokenStore
 import space.thefive.hr.core.auth.RefreshTokenStore
 import space.thefive.hr.core.network.ApiV1Client
+import space.thefive.hr.core.push.DataStoreDeviceIdStore
+import space.thefive.hr.core.push.DeviceIdStore
+import space.thefive.hr.core.push.PushTokenRegistrar
 import space.thefive.hr.core.settings.DataStoreLocalePreferences
 import space.thefive.hr.core.settings.DataStoreUpdateBannerPreferences
 import space.thefive.hr.core.settings.LocalePreferencesStore
@@ -17,6 +20,7 @@ import space.thefive.hr.core.settings.localePreferencesDataStore
 import space.thefive.hr.core.ui.UndoController
 import space.thefive.hr.feature.auth.AuthViewModel
 import space.thefive.hr.feature.home.HomeViewModel
+import space.thefive.hr.feature.notifications.NotificationsViewModel
 import space.thefive.hr.feature.profile.ProfileViewModel
 import space.thefive.hr.feature.security.SessionsViewModel
 import space.thefive.hr.feature.shell.ShellViewModel
@@ -55,6 +59,16 @@ val coreModule = module {
     single {
         UndoController()
     }
+    single<DeviceIdStore> {
+        DataStoreDeviceIdStore(androidContext().localePreferencesDataStore)
+    }
+    single {
+        PushTokenRegistrar(
+            apiClient = get(),
+            deviceIdStore = get(),
+            localePreferences = get(),
+        )
+    }
 }
 
 /**
@@ -86,6 +100,12 @@ val shellModule = module {
     }
     viewModel {
         SessionsViewModel(
+            apiClient = get(),
+            undoController = get(),
+        )
+    }
+    viewModel {
+        NotificationsViewModel(
             apiClient = get(),
             undoController = get(),
         )
