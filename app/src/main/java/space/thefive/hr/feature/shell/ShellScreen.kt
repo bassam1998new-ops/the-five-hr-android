@@ -50,6 +50,7 @@ fun ShellScreen(
     onToggleLanguage: () -> Unit,
     onRetryStatus: () -> Unit,
     onOpenLegacy: () -> Unit,
+    onOpenHome: () -> Unit = {},
     onOpenSignIn: () -> Unit = {},
     onOpenAccountDeletion: () -> Unit = {},
     onOpenUpdateUrl: (String) -> Unit = {},
@@ -160,6 +161,26 @@ fun ShellScreen(
         }
 
         Spacer(modifier = Modifier.weight(1f, fill = true))
+
+        // Slice 2 main mobile shell entry
+        OutlinedButton(
+            onClick = onOpenHome,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = spacing.ButtonHeightForm)
+                .testTag("shell_open_home"),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, FiveHrPalette.Brand),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = FiveHrPalette.BrandTint,
+                contentColor = FiveHrPalette.Brand,
+            ),
+        ) {
+            Text(
+                text = stringResource(R.string.shell_open_home),
+                style = textStyles.buttonLabel,
+            )
+        }
 
         // Auth entry actions (Slice 1)
         OutlinedButton(

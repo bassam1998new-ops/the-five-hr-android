@@ -25,9 +25,14 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 import space.thefive.hr.app.AppNavHost
 import space.thefive.hr.app.LegacyBridge
+import space.thefive.hr.core.ui.UndoController
 import space.thefive.hr.feature.auth.AuthViewModel
+import space.thefive.hr.feature.home.HomeViewModel
+import space.thefive.hr.feature.profile.ProfileViewModel
+import space.thefive.hr.feature.security.SessionsViewModel
 import space.thefive.hr.feature.shell.ShellViewModel
 import space.thefive.hr.telemetry.Telemetry
 import space.thefive.hr.ui.components.LocalFiveHrDirection
@@ -100,6 +105,10 @@ internal fun FoundationScreen(pushArea: String? = null, onPushConsumed: () -> Un
 
     val shellViewModel: ShellViewModel = koinViewModel()
     val authViewModel: AuthViewModel = koinViewModel()
+    val homeViewModel: HomeViewModel = koinViewModel()
+    val profileViewModel: ProfileViewModel = koinViewModel()
+    val sessionsViewModel: SessionsViewModel = koinViewModel()
+    val undoController: UndoController = koinInject()
     val shellState by shellViewModel.uiState.collectAsStateWithLifecycle()
     val arabic = shellState.isArabic
     val localized = remember(context, config, arabic) {
@@ -135,6 +144,10 @@ internal fun FoundationScreen(pushArea: String? = null, onPushConsumed: () -> Un
                     },
                     onDismissUpdate = shellViewModel::dismissRecommendedUpdate,
                     authViewModel = authViewModel,
+                    homeViewModel = homeViewModel,
+                    profileViewModel = profileViewModel,
+                    sessionsViewModel = sessionsViewModel,
+                    undoController = undoController,
                 )
             }
         }

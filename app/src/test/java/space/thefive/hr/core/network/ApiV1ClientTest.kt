@@ -257,4 +257,97 @@ class ApiV1ClientTest {
         assertEquals("Bearer acc-del", req.headers[HttpHeaders.Authorization])
         assertEquals("idem-delete-1", req.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY])
     }
+
+    @Test
+    fun fetchHomeSendsBearerAndDecodesDashboardCamelCaseAndSnakeCase() = runTest {
+        var captured: HttpRequestData? = null
+        val engine = MockEngine { request ->
+            captured = request
+            respond(
+                content = """
+                    {
+                      "ok": true,
+                      "data": {
+                        "today_attendance": { "status": "checked_in", "check_in_time": "09:02" },
+                        "weekSummary": { "daysPresent": 3, "daysExpected": 5, "totalMinutes": 1440 },
+                        "pendingApprovalsCount": 2,
+                        "unread_notifications_count": 4,
+                        "recentActivity": [
+                          { "id": "a-1", "title": "Checked in", "status": "present" }
+                        ],
+                        "viewer": { "displayName": "Nadia" }
+                      },
+                      "meta": { "requestId": "req-home-1" }
+                    }
+                """.trimIndent(),
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-home", "ref-home", persistRefresh = false)
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            requestIdProvider = { "req-home-client" },
+            engine = engine,
+        )
+
+        val result = client.fetchHome()
+        client.close()
+
+        assertTrue(result is ApiResult.Success)
+        val data = (result as ApiResult.Success).data
+        assertEquals("checked_in", data.todayAttendance?.status)
+        assertEquals("09:02", data.todayAttendance?.checkInTime)
+        assertEquals(3, data.weekSummary?.daysPresent)
+        assertEquals(5, data.weekSummary?.daysExpected)
+        assertEquals(2, data.pendingApprovalsCount)
+        assertEquals(4, data.unreadNotificationsCount)
+        assertEquals(1, data.recentActivity.size)
+        assertEquals("Nadia", data.viewer?.displayName)
+
+        val req = checkNotNull(captured)
+        assertEquals(HttpMethod.Get, req.method)
+        assertEquals("https://api.staging.thefive.space/v1/home", req.url.toString())
+        assertEquals("Bearer acc-home", req.headers[HttpHeaders.Authorization])
+    }
+
+    @Test
+    fun revokeSessionUsesDeleteMethodWithBearerToken() = runTest {
+        var captured: HttpRequestData? = null
+        val engine = MockEngine { request ->
+            captured = request
+            respond(
+                content = """{"ok":true,"data":{"revoked":true,"sessionId":"sess-99"},"meta":{"requestId":"req-rev-1"}}""",
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-sess", "ref-sess", persistRefresh = false)
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            requestIdProvider = { "req-rev-client" },
+            engine = engine,
+        )
+
+        val result = client.revokeSession("sess-99")
+        client.close()
+
+        assertTrue(result is ApiResult.Success)
+        val success = result as ApiResult.Success
+        assertTrue(success.data.revoked)
+        assertEquals("sess-99", success.data.sessionId)
+
+        val req = checkNotNull(captured)
+        assertEquals(HttpMethod.Delete, req.method)
+        assertEquals("https://api.staging.thefive.space/v1/sessions/sess-99", req.url.toString())
+        assertEquals("Bearer acc-sess", req.headers[HttpHeaders.Authorization])
+    }
 }
