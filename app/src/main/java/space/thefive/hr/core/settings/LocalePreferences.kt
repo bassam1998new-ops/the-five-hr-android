@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -55,5 +56,38 @@ class DataStoreLocalePreferences(
 
     companion object {
         val KEY_IS_ARABIC = booleanPreferencesKey("is_arabic")
+    }
+}
+
+/**
+ * Abstraction for persisted recommended-update banner dismissal state.
+ * Shares the app's existing Preferences DataStore instance so no duplicate store is created.
+ */
+interface UpdateBannerPreferencesStore {
+    val dismissedRecommendedCode: Flow<Int?>
+    suspend fun dismissRecommendedCode(code: Int)
+}
+
+/**
+ * Jetpack DataStore Preferences implementation of [UpdateBannerPreferencesStore].
+ */
+class DataStoreUpdateBannerPreferences(
+    private val dataStore: DataStore<Preferences>,
+) : UpdateBannerPreferencesStore {
+
+    override val dismissedRecommendedCode: Flow<Int?> = dataStore.data
+        .catch { cause ->
+            if (cause is IOException) emit(emptyPreferences()) else throw cause
+        }
+        .map { prefs -> prefs[KEY_DISMISSED_RECOMMENDED_CODE] }
+
+    override suspend fun dismissRecommendedCode(code: Int) {
+        dataStore.edit { prefs ->
+            prefs[KEY_DISMISSED_RECOMMENDED_CODE] = code
+        }
+    }
+
+    companion object {
+        val KEY_DISMISSED_RECOMMENDED_CODE = intPreferencesKey("dismissed_recommended_code")
     }
 }

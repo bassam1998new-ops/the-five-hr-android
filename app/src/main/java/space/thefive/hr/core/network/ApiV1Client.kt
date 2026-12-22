@@ -16,6 +16,7 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import space.thefive.hr.BuildConfig
 import space.thefive.hr.core.auth.AuthTokenOwner
+import space.thefive.hr.core.config.RemoteAppConfig
 import java.io.Closeable
 import java.util.UUID
 
@@ -25,6 +26,7 @@ import java.util.UUID
  * Standard headers attached per request:
  * - `X-Request-Id` (fresh UUID per call)
  * - `X-App-Version` (`<versionName>+<versionCode>`)
+ * - `X-App-Version-Code` (`<versionCode>`)
  * - `Accept-Language` (`ar` or `en`)
  * - `Authorization: Bearer <token>` when authenticated and endpoint requires auth
  */
@@ -33,6 +35,7 @@ class ApiV1Client(
     private val tokenOwner: AuthTokenOwner,
     private val languageProvider: suspend () -> String = { "en" },
     private val appVersion: String = "${BuildConfig.VERSION_NAME}+${BuildConfig.VERSION_CODE}",
+    private val appVersionCode: Int = BuildConfig.VERSION_CODE,
     private val requestIdProvider: () -> String = { UUID.randomUUID().toString() },
     engine: HttpClientEngine = OkHttp.create(),
 ) : Closeable {
@@ -64,6 +67,14 @@ class ApiV1Client(
             includeAuth = false,
         )
 
+    /** Public app gate and maintenance config; omits `Authorization`. */
+    suspend fun fetchAppConfig(platform: String = "android"): ApiResult<RemoteAppConfig> =
+        getEnvelope(
+            path = "/v1/config?platform=$platform",
+            serializer = RemoteAppConfig.serializer(),
+            includeAuth = false,
+        )
+
     /** Authenticated session summary probe against `/v1/session`. */
     suspend fun fetchSession(): ApiResult<SessionInfoData> =
         getEnvelope(
@@ -86,6 +97,7 @@ class ApiV1Client(
             httpClient.get("$normalizedBaseUrl$path") {
                 header(HEADER_REQUEST_ID, requestId)
                 header(HEADER_APP_VERSION, appVersion)
+                header(HEADER_APP_VERSION_CODE, appVersionCode.toString())
                 header(HttpHeaders.AcceptLanguage, language)
                 header(HttpHeaders.Accept, "application/json")
                 if (!bearer.isNullOrBlank()) {
@@ -145,5 +157,6 @@ class ApiV1Client(
     companion object {
         const val HEADER_REQUEST_ID = "X-Request-Id"
         const val HEADER_APP_VERSION = "X-App-Version"
+        const val HEADER_APP_VERSION_CODE = "X-App-Version-Code"
     }
 }

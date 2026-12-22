@@ -7,9 +7,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import space.thefive.hr.BuildConfig
+import space.thefive.hr.core.config.AppGateDecision
+import space.thefive.hr.core.config.RemoteAppConfig
+import space.thefive.hr.core.config.evaluateAppGate
 import space.thefive.hr.core.network.ApiResult
 import space.thefive.hr.core.network.ApiV1Client
 import space.thefive.hr.core.settings.LocalePreferencesStore
+import space.thefive.hr.core.settings.UpdateBannerPreferencesStore
 
 sealed interface ShellApiStatus {
     data object Checking : ShellApiStatus
@@ -23,11 +28,14 @@ data class ShellUiState(
     val isStagingBuild: Boolean = true,
     val apiV1Url: String = "",
     val apiStatus: ShellApiStatus = ShellApiStatus.Checking,
+    val gateDecision: AppGateDecision = AppGateDecision.Allowed,
+    val remoteConfig: RemoteAppConfig? = null,
 )
 
 /**
  * State holder for the Slice 0.5 clean Android shell landing screen.
- * Survives rotation via [ViewModel] and persists language selection in DataStore.
+ * Survives rotation via [ViewModel], persists language selection in DataStore,
+ * and evaluates `/v1/config` update/maintenance gates.
  */
 class ShellViewModel(
     private val localePreferences: LocalePreferencesStore,
@@ -35,7 +43,11 @@ class ShellViewModel(
     isStagingBuild: Boolean,
     apiV1Url: String,
     autoCheckApiOnStart: Boolean = true,
+    private val updateBannerPreferences: UpdateBannerPreferencesStore? = null,
+    private val currentVersionCode: Int = BuildConfig.VERSION_CODE,
 ) : ViewModel() {
+
+    private var dismissedRecommendedCode: Int? = null
 
     private val _uiState = MutableStateFlow(
         ShellUiState(
@@ -50,7 +62,20 @@ class ShellViewModel(
     init {
         viewModelScope.launch {
             localePreferences.isArabic.collect { arabic ->
-                _uiState.update { it.copy(isArabic = arabic) }
+                _uiState.update { state ->
+                    val next = state.copy(isArabic = arabic)
+                    next.copy(gateDecision = recomputeGateDecision(next))
+                }
+            }
+        }
+        if (updateBannerPreferences != null) {
+            viewModelScope.launch {
+                updateBannerPreferences.dismissedRecommendedCode.collect { code ->
+                    dismissedRecommendedCode = code
+                    _uiState.update { state ->
+                        state.copy(gateDecision = recomputeGateDecision(state))
+                    }
+                }
             }
         }
         if (autoCheckApiOnStart) {
@@ -60,9 +85,22 @@ class ShellViewModel(
 
     fun toggleLanguage() {
         val nextArabic = !_uiState.value.isArabic
-        _uiState.update { it.copy(isArabic = nextArabic) }
+        _uiState.update { state ->
+            val next = state.copy(isArabic = nextArabic)
+            next.copy(gateDecision = recomputeGateDecision(next))
+        }
         viewModelScope.launch {
             localePreferences.setArabic(nextArabic)
+        }
+    }
+
+    fun dismissRecommendedUpdate(code: Int) {
+        dismissedRecommendedCode = code
+        _uiState.update { state ->
+            state.copy(gateDecision = recomputeGateDecision(state))
+        }
+        viewModelScope.launch {
+            updateBannerPreferences?.dismissRecommendedCode(code)
         }
     }
 
@@ -83,5 +121,37 @@ class ShellViewModel(
             }
             _uiState.update { it.copy(apiStatus = status) }
         }
+        viewModelScope.launch {
+            when (val configResult = apiClient.fetchAppConfig()) {
+                is ApiResult.Success -> {
+                    _uiState.update { state ->
+                        val next = state.copy(remoteConfig = configResult.data)
+                        next.copy(gateDecision = recomputeGateDecision(next))
+                    }
+                }
+                is ApiResult.Failure,
+                is ApiResult.NetworkError,
+                -> {
+                    // Fail-open so staging stays usable when /v1/config is offline or not deployed.
+                    _uiState.update { state ->
+                        state.copy(
+                            remoteConfig = null,
+                            gateDecision = AppGateDecision.Allowed,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun recomputeGateDecision(state: ShellUiState): AppGateDecision {
+        val config = state.remoteConfig ?: return AppGateDecision.Allowed
+        return evaluateAppGate(
+            currentVersionCode = currentVersionCode,
+            config = config,
+            isArabic = state.isArabic,
+            isStagingBuild = state.isStagingBuild,
+            dismissedRecommendedCode = dismissedRecommendedCode,
+        )
     }
 }

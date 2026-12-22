@@ -6,6 +6,9 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
+import space.thefive.hr.core.config.AppGateDecision
+import space.thefive.hr.feature.gate.ForceUpdateGateScreen
+import space.thefive.hr.feature.gate.MaintenanceGateScreen
 import space.thefive.hr.feature.shell.ShellScreen
 import space.thefive.hr.feature.shell.ShellUiState
 
@@ -21,6 +24,8 @@ fun AppNavHost(
     pushArea: String? = null,
     onPushConsumed: () -> Unit = {},
     initialRoute: NavRoute = NavRoute.ShellHome,
+    onOpenUpdateUrl: (String) -> Unit = {},
+    onDismissUpdate: (Int) -> Unit = {},
     legacyContent: @Composable (
         arabic: Boolean,
         onToggleLanguage: () -> Unit,
@@ -35,6 +40,30 @@ fun AppNavHost(
         )
     },
 ) {
+    when (val gate = shellState.gateDecision) {
+        is AppGateDecision.Maintenance -> {
+            MaintenanceGateScreen(
+                title = gate.title,
+                body = gate.body,
+                onRetry = onRetryStatus,
+                onToggleLanguage = onToggleLanguage,
+            )
+            return
+        }
+        is AppGateDecision.ForceUpdate -> {
+            ForceUpdateGateScreen(
+                latestName = gate.latestName,
+                isStagingBuild = gate.isStagingBuild,
+                onOpenUpdate = { onOpenUpdateUrl(gate.updateUrl) },
+                onToggleLanguage = onToggleLanguage,
+            )
+            return
+        }
+        is AppGateDecision.RecommendedUpdate,
+        AppGateDecision.Allowed,
+        -> Unit
+    }
+
     val backStack = rememberNavBackStack(initialRoute)
 
     // Deep-link push notification taps directly into the single Legacy(section) bridge route.
@@ -63,6 +92,8 @@ fun AppNavHost(
                     onOpenLegacy = {
                         backStack.add(NavRoute.Legacy(section = null))
                     },
+                    onOpenUpdateUrl = onOpenUpdateUrl,
+                    onDismissUpdate = onDismissUpdate,
                 )
             }
             entry<NavRoute.Legacy> { key ->

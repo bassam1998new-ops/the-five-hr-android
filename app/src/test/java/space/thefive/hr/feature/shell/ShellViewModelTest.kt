@@ -24,8 +24,10 @@ import org.junit.Before
 import org.junit.Test
 import space.thefive.hr.core.auth.AuthTokenOwner
 import space.thefive.hr.core.auth.InMemoryRefreshTokenStore
+import space.thefive.hr.core.config.AppGateDecision
 import space.thefive.hr.core.network.ApiV1Client
 import space.thefive.hr.core.settings.LocalePreferencesStore
+import space.thefive.hr.core.settings.UpdateBannerPreferencesStore
 import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -41,6 +43,14 @@ class ShellViewModelTest {
         }
         override suspend fun clear() {
             flow.value = false
+        }
+    }
+
+    private class FakeUpdateBannerPreferences(initialCode: Int? = null) : UpdateBannerPreferencesStore {
+        private val flow = MutableStateFlow(initialCode)
+        override val dismissedRecommendedCode: Flow<Int?> = flow
+        override suspend fun dismissRecommendedCode(code: Int) {
+            flow.value = code
         }
     }
 
@@ -60,12 +70,20 @@ class ShellViewModelTest {
         val engine = MockEngine(
             MockEngineConfig().apply {
                 dispatcher = testDispatcher
-                addHandler {
-                    respond(
-                        content = """{"ok":true,"data":{"status":"ok"},"request_id":"req-1"}""",
-                        status = HttpStatusCode.OK,
-                        headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
-                    )
+                addHandler { request ->
+                    if (request.url.encodedPath == "/v1/config") {
+                        respond(
+                            content = """{"ok":true,"data":{"platform":"android","minSupportedCode":1,"recommendedCode":1,"latestCode":1,"latestName":"1.0.0","updateUrl":"","maintenanceEnabled":false},"request_id":"req-cfg"}""",
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    } else {
+                        respond(
+                            content = """{"ok":true,"data":{"status":"ok"},"request_id":"req-1"}""",
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    }
                 }
             },
         )
@@ -81,11 +99,13 @@ class ShellViewModelTest {
             apiClient = client,
             isStagingBuild = true,
             apiV1Url = "https://api.staging.thefive.space",
+            currentVersionCode = 1,
         )
 
         advanceUntilIdle()
         assertFalse(vm.uiState.value.isArabic)
         assertTrue(vm.uiState.value.apiStatus is ShellApiStatus.Live)
+        assertEquals(AppGateDecision.Allowed, vm.uiState.value.gateDecision)
 
         vm.toggleLanguage()
         advanceUntilIdle()
@@ -96,7 +116,7 @@ class ShellViewModelTest {
     }
 
     @Test
-    fun handlesNetworkFailureGracefullyAsOffline() = runTest(testDispatcher) {
+    fun handlesNetworkFailureGracefullyAsOfflineAndFailsOpen() = runTest(testDispatcher) {
         val prefs = FakeLocalePreferences()
         val engine = MockEngine(
             MockEngineConfig().apply {
@@ -118,12 +138,171 @@ class ShellViewModelTest {
             apiClient = client,
             isStagingBuild = true,
             apiV1Url = "https://api.staging.thefive.space",
+            currentVersionCode = 1,
         )
 
         advanceUntilIdle()
         val status = vm.uiState.value.apiStatus
         assertTrue(status is ShellApiStatus.Offline)
         assertEquals("req-off", (status as ShellApiStatus.Offline).requestId)
+        assertEquals(AppGateDecision.Allowed, vm.uiState.value.gateDecision)
+        client.close()
+    }
+
+    @Test
+    fun evaluatesForceUpdateGateFromConfig() = runTest(testDispatcher) {
+        val prefs = FakeLocalePreferences()
+        val engine = MockEngine(
+            MockEngineConfig().apply {
+                dispatcher = testDispatcher
+                addHandler { request ->
+                    if (request.url.encodedPath == "/v1/config") {
+                        respond(
+                            content = """{"ok":true,"data":{"platform":"android","minSupportedCode":10,"recommendedCode":12,"latestCode":12,"latestName":"1.2.0","updateUrl":"https://staging.example.com/app.apk","maintenanceEnabled":false},"request_id":"req-cfg"}""",
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    } else {
+                        respond(
+                            content = """{"ok":true,"data":{"status":"ok"},"request_id":"req-live"}""",
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    }
+                }
+            },
+        )
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = AuthTokenOwner(InMemoryRefreshTokenStore()),
+            engine = engine,
+        )
+
+        val vm = ShellViewModel(
+            localePreferences = prefs,
+            apiClient = client,
+            isStagingBuild = true,
+            apiV1Url = "https://api.staging.thefive.space",
+            currentVersionCode = 5,
+        )
+
+        advanceUntilIdle()
+        assertEquals(
+            AppGateDecision.ForceUpdate(
+                latestName = "1.2.0",
+                updateUrl = "https://staging.example.com/app.apk",
+                isStagingBuild = true,
+            ),
+            vm.uiState.value.gateDecision,
+        )
+        client.close()
+    }
+
+    @Test
+    fun evaluatesMaintenanceAndSwitchesCopyLiveOnLanguageToggle() = runTest(testDispatcher) {
+        val prefs = FakeLocalePreferences(initialArabic = false)
+        val engine = MockEngine(
+            MockEngineConfig().apply {
+                dispatcher = testDispatcher
+                addHandler { request ->
+                    if (request.url.encodedPath == "/v1/config") {
+                        respond(
+                            content = """{"ok":true,"data":{"platform":"android","maintenanceEnabled":true,"maintenanceTitleEn":"Updating","maintenanceTitleAr":"تحديث","maintenanceBodyEn":"Try soon","maintenanceBodyAr":"حاول قريباً"},"request_id":"req-cfg"}""",
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    } else {
+                        respond(
+                            content = """{"ok":true,"data":{"status":"ok"},"request_id":"req-live"}""",
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    }
+                }
+            },
+        )
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = AuthTokenOwner(InMemoryRefreshTokenStore()),
+            engine = engine,
+        )
+
+        val vm = ShellViewModel(
+            localePreferences = prefs,
+            apiClient = client,
+            isStagingBuild = true,
+            apiV1Url = "https://api.staging.thefive.space",
+            currentVersionCode = 5,
+        )
+
+        advanceUntilIdle()
+        assertEquals(
+            AppGateDecision.Maintenance(title = "Updating", body = "Try soon"),
+            vm.uiState.value.gateDecision,
+        )
+
+        vm.toggleLanguage()
+        advanceUntilIdle()
+        assertEquals(
+            AppGateDecision.Maintenance(title = "تحديث", body = "حاول قريباً"),
+            vm.uiState.value.gateDecision,
+        )
+        client.close()
+    }
+
+    @Test
+    fun evaluatesRecommendedUpdateAndPersistsDismissal() = runTest(testDispatcher) {
+        val prefs = FakeLocalePreferences()
+        val bannerPrefs = FakeUpdateBannerPreferences()
+        val engine = MockEngine(
+            MockEngineConfig().apply {
+                dispatcher = testDispatcher
+                addHandler { request ->
+                    if (request.url.encodedPath == "/v1/config") {
+                        respond(
+                            content = """{"ok":true,"data":{"platform":"android","minSupportedCode":3,"recommendedCode":10,"latestCode":12,"latestName":"1.2.0","updateUrl":"https://play.google.com/store/apps/details?id=space.thefive.hr","maintenanceEnabled":false},"request_id":"req-cfg"}""",
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    } else {
+                        respond(
+                            content = """{"ok":true,"data":{"status":"ok"},"request_id":"req-live"}""",
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    }
+                }
+            },
+        )
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = AuthTokenOwner(InMemoryRefreshTokenStore()),
+            engine = engine,
+        )
+
+        val vm = ShellViewModel(
+            localePreferences = prefs,
+            apiClient = client,
+            isStagingBuild = false,
+            apiV1Url = "https://api.staging.thefive.space",
+            updateBannerPreferences = bannerPrefs,
+            currentVersionCode = 5,
+        )
+
+        advanceUntilIdle()
+        assertEquals(
+            AppGateDecision.RecommendedUpdate(
+                latestCode = 12,
+                latestName = "1.2.0",
+                updateUrl = "https://play.google.com/store/apps/details?id=space.thefive.hr",
+                isStagingBuild = false,
+            ),
+            vm.uiState.value.gateDecision,
+        )
+
+        vm.dismissRecommendedUpdate(12)
+        advanceUntilIdle()
+        assertEquals(AppGateDecision.Allowed, vm.uiState.value.gateDecision)
         client.close()
     }
 }
