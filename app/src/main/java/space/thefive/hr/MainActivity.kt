@@ -32,6 +32,7 @@ import space.thefive.hr.core.ui.UndoController
 import space.thefive.hr.feature.attendance.AttendanceViewModel
 import space.thefive.hr.feature.auth.AuthViewModel
 import space.thefive.hr.feature.home.HomeViewModel
+import space.thefive.hr.feature.leave.LeaveViewModel
 import space.thefive.hr.feature.notifications.NotificationsViewModel
 import space.thefive.hr.feature.profile.ProfileViewModel
 import space.thefive.hr.feature.security.SessionsViewModel
@@ -140,6 +141,7 @@ internal fun FoundationScreen(
     val sessionsViewModel: SessionsViewModel = koinViewModel()
     val notificationsViewModel: NotificationsViewModel = koinViewModel()
     val attendanceViewModel: AttendanceViewModel = koinViewModel()
+    val leaveViewModel: LeaveViewModel = koinViewModel()
     val undoController: UndoController = koinInject()
     val shellState by shellViewModel.uiState.collectAsStateWithLifecycle()
     val arabic = shellState.isArabic
@@ -183,6 +185,7 @@ internal fun FoundationScreen(
                     sessionsViewModel = sessionsViewModel,
                     notificationsViewModel = notificationsViewModel,
                     attendanceViewModel = attendanceViewModel,
+                    leaveViewModel = leaveViewModel,
                     undoController = undoController,
                 )
             }

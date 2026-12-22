@@ -33,6 +33,9 @@ import space.thefive.hr.feature.gate.MaintenanceGateScreen
 import space.thefive.hr.feature.home.HomeScreen
 import space.thefive.hr.feature.home.HomeUiState
 import space.thefive.hr.feature.home.HomeViewModel
+import space.thefive.hr.feature.leave.LeaveScreen
+import space.thefive.hr.feature.leave.LeaveUiState
+import space.thefive.hr.feature.leave.LeaveViewModel
 import space.thefive.hr.feature.notifications.NotificationsScreen
 import space.thefive.hr.feature.notifications.NotificationsUiState
 import space.thefive.hr.feature.notifications.NotificationsViewModel
@@ -67,6 +70,7 @@ fun AppNavHost(
     sessionsViewModel: SessionsViewModel? = null,
     notificationsViewModel: NotificationsViewModel? = null,
     attendanceViewModel: AttendanceViewModel? = null,
+    leaveViewModel: LeaveViewModel? = null,
     undoController: UndoController? = null,
     legacyContent: @Composable (
         arabic: Boolean,
@@ -131,7 +135,14 @@ fun AppNavHost(
     // Deep-link push notification taps directly into Legacy(section) or Notifications.
     LaunchedEffect(pushArea, pushId, pushType) {
         if (!pushArea.isNullOrBlank()) {
-            val target = NavRoute.Legacy(section = pushArea)
+            val target: NavRoute = if (pushArea.equals("leave", ignoreCase = true) ||
+                pushArea.equals("leaves", ignoreCase = true)
+            ) {
+                leaveViewModel?.loadLeave()
+                NavRoute.Leave
+            } else {
+                NavRoute.Legacy(section = pushArea)
+            }
             if (backStack.lastOrNull() != target) {
                 backStack.add(target)
             }
@@ -141,7 +152,14 @@ fun AppNavHost(
                     notificationsViewModel?.loadNotifications()
                     NavRoute.Notifications
                 }
-                is PushTarget.Legacy -> NavRoute.Legacy(section = routed.section)
+                is PushTarget.Legacy -> {
+                    if (routed.section.equals("leave", ignoreCase = true)) {
+                        leaveViewModel?.loadLeave()
+                        NavRoute.Leave
+                    } else {
+                        NavRoute.Legacy(section = routed.section)
+                    }
+                }
             }
             if (backStack.lastOrNull() != target) {
                 backStack.add(target)
@@ -215,6 +233,10 @@ fun AppNavHost(
                             notificationsViewModel?.loadNotifications()
                             backStack.add(NavRoute.Notifications)
                         },
+                        onOpenLeave = {
+                            leaveViewModel?.loadLeave()
+                            backStack.add(NavRoute.Leave)
+                        },
                     )
                 }
                 entry<NavRoute.Profile> {
@@ -279,7 +301,12 @@ fun AppNavHost(
                         when (pending) {
                             PushTarget.Notifications -> Unit
                             is PushTarget.Legacy -> {
-                                val dest = NavRoute.Legacy(section = pending.section)
+                                val dest: NavRoute = if (pending.section.equals("leave", ignoreCase = true)) {
+                                    leaveViewModel?.loadLeave()
+                                    NavRoute.Leave
+                                } else {
+                                    NavRoute.Legacy(section = pending.section)
+                                }
                                 if (backStack.lastOrNull() != dest) {
                                     backStack.add(dest)
                                 }
@@ -332,6 +359,44 @@ fun AppNavHost(
                         onCorrectionTimeChanged = { attendanceViewModel?.onCorrectionTimeChanged(it) },
                         onCorrectionReasonChanged = { attendanceViewModel?.onCorrectionReasonChanged(it) },
                         onSubmitCorrection = { attendanceViewModel?.submitCorrection() },
+                    )
+                }
+                entry<NavRoute.Leave> {
+                    val leaveState = if (leaveViewModel != null) {
+                        val collected by leaveViewModel.uiState.collectAsStateWithLifecycle()
+                        collected
+                    } else {
+                        LeaveUiState(isLoading = false)
+                    }
+                    LeaveScreen(
+                        state = leaveState,
+                        onBack = {
+                            if (backStack.size > 1) {
+                                backStack.removeAt(backStack.lastIndex)
+                            } else {
+                                backStack.add(NavRoute.Home)
+                            }
+                        },
+                        onRetry = { leaveViewModel?.loadLeave() },
+                        onSelectScope = { leaveViewModel?.selectScope(it) },
+                        onSelectStatusFilter = { leaveViewModel?.selectStatusFilter(it) },
+                        onOpenRequestDialog = { leaveViewModel?.openRequestDialog() },
+                        onDismissRequestDialog = { leaveViewModel?.dismissRequestDialog() },
+                        onFormTypeChanged = { leaveViewModel?.onFormTypeChanged(it) },
+                        onFormFromDateChanged = { leaveViewModel?.onFormFromDateChanged(it) },
+                        onFormToDateChanged = { leaveViewModel?.onFormToDateChanged(it) },
+                        onFormReasonChanged = { leaveViewModel?.onFormReasonChanged(it) },
+                        onSubmitLeaveRequest = { leaveViewModel?.submitLeaveRequest() },
+                        onRequestClick = { leaveViewModel?.openRequestDetail(it) },
+                        onDismissRequestDetail = { leaveViewModel?.dismissRequestDetail() },
+                        onCancelLeaveRequest = { leaveViewModel?.cancelLeaveRequest(it) },
+                        onOpenDecisionSheet = { leaveViewModel?.openDecisionSheet(it) },
+                        onDismissDecisionSheet = { leaveViewModel?.dismissDecisionSheet() },
+                        onDecisionNoteChanged = { leaveViewModel?.onDecisionNoteChanged(it) },
+                        onSubmitDecision = { id, decision -> leaveViewModel?.submitDecision(id, decision) },
+                        onOpenRequestAccessDialog = { leaveViewModel?.openRequestAccessDialog() },
+                        onDismissRequestAccessDialog = { leaveViewModel?.dismissRequestAccessDialog() },
+                        onSubmitAccessRequest = { leaveViewModel?.submitTeamAccessRequest(it) },
                     )
                 }
                 entry<NavRoute.SignIn> {

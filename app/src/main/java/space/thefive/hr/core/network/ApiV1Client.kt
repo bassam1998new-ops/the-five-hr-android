@@ -403,6 +403,83 @@ class ApiV1Client(
             idempotencyKey = idempotencyKey,
         )
 
+    /** Authenticated list of available leave types against `/v1/leave/types`. */
+    suspend fun fetchLeaveTypes(): ApiResult<LeaveTypesResponse> =
+        getEnvelope(
+            path = "/v1/leave/types",
+            serializer = LeaveTypesResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated employee leave balances against `/v1/leave/balances`. */
+    suspend fun fetchLeaveBalances(): ApiResult<LeaveBalancesResponse> =
+        getEnvelope(
+            path = "/v1/leave/balances",
+            serializer = LeaveBalancesResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated live server workdays preview against `/v1/leave/workdays`. */
+    suspend fun fetchLeaveWorkdays(from: String, to: String): ApiResult<LeaveWorkdaysPreviewResponse> =
+        getEnvelope(
+            path = "/v1/leave/workdays?from=$from&to=$to",
+            serializer = LeaveWorkdaysPreviewResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated leave requests query against `/v1/leave/requests?scope=me|team`. */
+    suspend fun fetchLeaveRequests(scope: String = "me"): ApiResult<LeaveRequestsResponse> {
+        val safeScope = if (scope.equals("team", ignoreCase = true)) "team" else "me"
+        return getEnvelope(
+            path = "/v1/leave/requests?scope=$safeScope",
+            serializer = LeaveRequestsResponse.serializer(),
+            includeAuth = true,
+        )
+    }
+
+    /** Authenticated leave request submission against `/v1/leave/requests`. */
+    suspend fun createLeaveRequest(
+        request: CreateLeaveRequestBody,
+        idempotencyKey: String? = null,
+    ): ApiResult<CreateLeaveRequestResponse> =
+        postEnvelope(
+            path = "/v1/leave/requests",
+            requestBody = request,
+            requestSerializer = CreateLeaveRequestBody.serializer(),
+            responseSerializer = CreateLeaveRequestResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated leave request cancellation against `/v1/leave/requests/{id}/cancel`. */
+    suspend fun cancelLeaveRequest(
+        requestId: String,
+        idempotencyKey: String? = null,
+    ): ApiResult<CancelLeaveRequestResponse> =
+        postEnvelope(
+            path = "/v1/leave/requests/$requestId/cancel",
+            requestBody = null,
+            requestSerializer = null,
+            responseSerializer = CancelLeaveRequestResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated HR or manager decision against `/v1/leave/requests/{id}/decision`. */
+    suspend fun decideLeaveRequest(
+        requestId: String,
+        request: LeaveDecisionBody,
+        idempotencyKey: String? = null,
+    ): ApiResult<LeaveDecisionResponse> =
+        postEnvelope(
+            path = "/v1/leave/requests/$requestId/decision",
+            requestBody = request,
+            requestSerializer = LeaveDecisionBody.serializer(),
+            responseSerializer = LeaveDecisionResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
     private suspend fun <T> getEnvelope(
         path: String,
         serializer: KSerializer<T>,
