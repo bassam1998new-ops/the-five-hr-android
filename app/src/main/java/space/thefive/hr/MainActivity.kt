@@ -31,6 +31,7 @@ import space.thefive.hr.app.LegacyBridge
 import space.thefive.hr.core.ui.UndoController
 import space.thefive.hr.feature.auth.AuthViewModel
 import space.thefive.hr.feature.home.HomeViewModel
+import space.thefive.hr.feature.notifications.NotificationsViewModel
 import space.thefive.hr.feature.profile.ProfileViewModel
 import space.thefive.hr.feature.security.SessionsViewModel
 import space.thefive.hr.feature.shell.ShellViewModel
@@ -44,11 +45,19 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     /** Where a tapped notification asked to land, until the app has acted on it. */
     private var pushArea by mutableStateOf<String?>(null)
+    private var pushId by mutableStateOf<String?>(null)
+    private var pushType by mutableStateOf<String?>(null)
+
+    private fun capturePushExtras(targetIntent: Intent?) {
+        pushArea = targetIntent?.getStringExtra(LegacyBridge.EXTRA_PUSH_AREA)
+        pushId = targetIntent?.getStringExtra(EXTRA_PUSH_ID)
+        pushType = targetIntent?.getStringExtra(EXTRA_PUSH_TYPE)
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        pushArea = intent.getStringExtra(LegacyBridge.EXTRA_PUSH_AREA)
+        capturePushExtras(intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,13 +75,33 @@ class MainActivity : ComponentActivity() {
                 android.graphics.Color.TRANSPARENT,
             ),
         )
-        pushArea = intent?.getStringExtra(LegacyBridge.EXTRA_PUSH_AREA)
-        setContent { FoundationScreen(pushArea) { pushArea = null } }
+        capturePushExtras(intent)
+        setContent {
+            FoundationScreen(
+                pushArea = pushArea,
+                pushId = pushId,
+                pushType = pushType,
+            ) {
+                pushArea = null
+                pushId = null
+                pushType = null
+            }
+        }
+    }
+
+    companion object {
+        const val EXTRA_PUSH_ID = "id"
+        const val EXTRA_PUSH_TYPE = "type"
     }
 }
 
 @Composable
-internal fun FoundationScreen(pushArea: String? = null, onPushConsumed: () -> Unit = {}) {
+internal fun FoundationScreen(
+    pushArea: String? = null,
+    pushId: String? = null,
+    pushType: String? = null,
+    onPushConsumed: () -> Unit = {},
+) {
     val context = LocalContext.current
     val config = LocalConfiguration.current
 
@@ -108,6 +137,7 @@ internal fun FoundationScreen(pushArea: String? = null, onPushConsumed: () -> Un
     val homeViewModel: HomeViewModel = koinViewModel()
     val profileViewModel: ProfileViewModel = koinViewModel()
     val sessionsViewModel: SessionsViewModel = koinViewModel()
+    val notificationsViewModel: NotificationsViewModel = koinViewModel()
     val undoController: UndoController = koinInject()
     val shellState by shellViewModel.uiState.collectAsStateWithLifecycle()
     val arabic = shellState.isArabic
@@ -134,6 +164,8 @@ internal fun FoundationScreen(pushArea: String? = null, onPushConsumed: () -> Un
                     onToggleLanguage = shellViewModel::toggleLanguage,
                     onRetryStatus = shellViewModel::checkApiStatus,
                     pushArea = pushArea,
+                    pushId = pushId,
+                    pushType = pushType,
                     onPushConsumed = onPushConsumed,
                     onOpenUpdateUrl = { url ->
                         if (url.startsWith("https://")) {
@@ -147,6 +179,7 @@ internal fun FoundationScreen(pushArea: String? = null, onPushConsumed: () -> Un
                     homeViewModel = homeViewModel,
                     profileViewModel = profileViewModel,
                     sessionsViewModel = sessionsViewModel,
+                    notificationsViewModel = notificationsViewModel,
                     undoController = undoController,
                 )
             }

@@ -13,6 +13,8 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import space.thefive.hr.core.config.AppGateDecision
+import space.thefive.hr.core.push.DeepLinkRouter
+import space.thefive.hr.core.push.PushTarget
 import space.thefive.hr.core.ui.UndoController
 import space.thefive.hr.core.ui.UndoToastHost
 import space.thefive.hr.feature.auth.AccountDeletionScreen
@@ -28,6 +30,9 @@ import space.thefive.hr.feature.gate.MaintenanceGateScreen
 import space.thefive.hr.feature.home.HomeScreen
 import space.thefive.hr.feature.home.HomeUiState
 import space.thefive.hr.feature.home.HomeViewModel
+import space.thefive.hr.feature.notifications.NotificationsScreen
+import space.thefive.hr.feature.notifications.NotificationsUiState
+import space.thefive.hr.feature.notifications.NotificationsViewModel
 import space.thefive.hr.feature.profile.ProfileScreen
 import space.thefive.hr.feature.profile.ProfileUiState
 import space.thefive.hr.feature.profile.ProfileViewModel
@@ -47,6 +52,8 @@ fun AppNavHost(
     onToggleLanguage: () -> Unit,
     onRetryStatus: () -> Unit,
     pushArea: String? = null,
+    pushId: String? = null,
+    pushType: String? = null,
     onPushConsumed: () -> Unit = {},
     initialRoute: NavRoute = NavRoute.ShellHome,
     onOpenUpdateUrl: (String) -> Unit = {},
@@ -55,6 +62,7 @@ fun AppNavHost(
     homeViewModel: HomeViewModel? = null,
     profileViewModel: ProfileViewModel? = null,
     sessionsViewModel: SessionsViewModel? = null,
+    notificationsViewModel: NotificationsViewModel? = null,
     undoController: UndoController? = null,
     legacyContent: @Composable (
         arabic: Boolean,
@@ -116,13 +124,25 @@ fun AppNavHost(
         authViewModel?.consumeDestination()
     }
 
-    // Deep-link push notification taps directly into the single Legacy(section) bridge route.
-    LaunchedEffect(pushArea) {
+    // Deep-link push notification taps directly into Legacy(section) or Notifications.
+    LaunchedEffect(pushArea, pushId, pushType) {
         if (!pushArea.isNullOrBlank()) {
             val target = NavRoute.Legacy(section = pushArea)
             if (backStack.lastOrNull() != target) {
                 backStack.add(target)
             }
+        } else if (!pushType.isNullOrBlank() || !pushId.isNullOrBlank()) {
+            val target: NavRoute = when (val routed = DeepLinkRouter.route(id = pushId, type = pushType)) {
+                PushTarget.Notifications -> {
+                    notificationsViewModel?.loadNotifications()
+                    NavRoute.Notifications
+                }
+                is PushTarget.Legacy -> NavRoute.Legacy(section = routed.section)
+            }
+            if (backStack.lastOrNull() != target) {
+                backStack.add(target)
+            }
+            onPushConsumed()
         }
     }
 
@@ -186,6 +206,10 @@ fun AppNavHost(
                             backStack.add(NavRoute.Legacy(section = null))
                         },
                         onToggleLanguage = onToggleLanguage,
+                        onOpenNotifications = {
+                            notificationsViewModel?.loadNotifications()
+                            backStack.add(NavRoute.Notifications)
+                        },
                     )
                 }
                 entry<NavRoute.Profile> {
@@ -236,6 +260,41 @@ fun AppNavHost(
                         onRequestSignOutAll = { sessionsViewModel?.requestSignOutAllConfirmation() },
                         onDismissSignOutAll = { sessionsViewModel?.dismissSignOutAllConfirmation() },
                         onConfirmSignOutAll = { sessionsViewModel?.signOutAllOtherSessions() },
+                    )
+                }
+                entry<NavRoute.Notifications> {
+                    val notificationsState = if (notificationsViewModel != null) {
+                        val collected by notificationsViewModel.uiState.collectAsStateWithLifecycle()
+                        collected
+                    } else {
+                        NotificationsUiState(isLoading = false)
+                    }
+                    LaunchedEffect(notificationsState.pendingTarget) {
+                        val pending = notificationsState.pendingTarget ?: return@LaunchedEffect
+                        when (pending) {
+                            PushTarget.Notifications -> Unit
+                            is PushTarget.Legacy -> {
+                                val dest = NavRoute.Legacy(section = pending.section)
+                                if (backStack.lastOrNull() != dest) {
+                                    backStack.add(dest)
+                                }
+                            }
+                        }
+                        notificationsViewModel?.consumeTarget()
+                    }
+                    NotificationsScreen(
+                        state = notificationsState,
+                        onBack = {
+                            if (backStack.size > 1) {
+                                backStack.removeAt(backStack.lastIndex)
+                            } else {
+                                backStack.add(NavRoute.Home)
+                            }
+                        },
+                        onRetry = { notificationsViewModel?.loadNotifications() },
+                        onSelectFilter = { notificationsViewModel?.selectFilter(it) },
+                        onNotificationClick = { notificationsViewModel?.onNotificationClicked(it) },
+                        onMarkAllRead = { notificationsViewModel?.markAllRead() },
                     )
                 }
                 entry<NavRoute.SignIn> {

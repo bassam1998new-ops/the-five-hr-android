@@ -182,4 +182,17 @@
     <string name="sessions_sign_out_all_cta">Sign out other devices</string>
     <string name="sessions_confirm_title">Sign out other devices?</string>
     <string name="sessions_confirm_body">This will immediately sign out every other device while keeping this device active.</string>
+
+    <!-- Slice 2.5: Notifications Inbox & Push Deep Links -->
+    <string name="notif_title">Notifications</string>
+    <string name="notif_filter_all">All</string>
+    <string name="notif_filter_unread">Unread</string>
+    <string name="notif_mark_all_read">Mark all read</string>
+    <string name="notif_marked_all_toast">All notifications marked as read</string>
+    <string name="notif_empty_all">No notifications yet.</string>
+    <string name="notif_empty_unread">You are all caught up.</string>
+    <string name="notif_error_title">Could not load notifications</string>
+    <string name="notif_unread_badge">%1$d unread</string>
+    <string name="notif_open_notifications">Notifications</string>
+    <string name="notif_more_row">Notifications</string>
 </resources>

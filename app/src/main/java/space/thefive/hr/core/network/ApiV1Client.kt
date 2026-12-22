@@ -10,6 +10,7 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
@@ -276,6 +277,65 @@ class ApiV1Client(
             idempotencyKey = idempotencyKey,
         )
 
+    /** Authenticated notifications inbox query against `/v1/notifications`. */
+    suspend fun fetchNotifications(filter: String = "all"): ApiResult<NotificationsResponse> {
+        val safeFilter = if (filter.equals("unread", ignoreCase = true)) "unread" else "all"
+        return getEnvelope(
+            path = "/v1/notifications?filter=$safeFilter",
+            serializer = NotificationsResponse.serializer(),
+            includeAuth = true,
+        )
+    }
+
+    /** Authenticated mark-one notification read against `/v1/notifications/read`. */
+    suspend fun markNotificationRead(
+        id: String,
+        idempotencyKey: String? = null,
+    ): ApiResult<MarkNotificationReadResponse> =
+        postEnvelope(
+            path = "/v1/notifications/read",
+            requestBody = MarkNotificationReadRequest(id = id),
+            requestSerializer = MarkNotificationReadRequest.serializer(),
+            responseSerializer = MarkNotificationReadResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated mark-all notifications read against `/v1/notifications/read`. */
+    suspend fun markAllNotificationsRead(
+        idempotencyKey: String? = null,
+    ): ApiResult<MarkNotificationReadResponse> =
+        postEnvelope(
+            path = "/v1/notifications/read",
+            requestBody = MarkNotificationReadRequest(all = true),
+            requestSerializer = MarkNotificationReadRequest.serializer(),
+            responseSerializer = MarkNotificationReadResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated FCM push token registration against `/v1/push/tokens`. */
+    suspend fun registerPushToken(
+        request: RegisterPushTokenRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<RegisterPushTokenResponse> =
+        putEnvelope(
+            path = "/v1/push/tokens",
+            requestBody = request,
+            requestSerializer = RegisterPushTokenRequest.serializer(),
+            responseSerializer = RegisterPushTokenResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated removal of a registered device push token against `/v1/push/tokens/{deviceId}`. */
+    suspend fun deletePushToken(deviceId: String): ApiResult<DeletePushTokenResponse> =
+        deleteEnvelope(
+            path = "/v1/push/tokens/$deviceId",
+            responseSerializer = DeletePushTokenResponse.serializer(),
+            includeAuth = true,
+        )
+
     private suspend fun <T> getEnvelope(
         path: String,
         serializer: KSerializer<T>,
@@ -366,6 +426,47 @@ class ApiV1Client(
 
         val response: HttpResponse = try {
             httpClient.patch("$normalizedBaseUrl$path") {
+                header(HEADER_REQUEST_ID, requestId)
+                header(HEADER_APP_VERSION, appVersion)
+                header(HEADER_APP_VERSION_CODE, appVersionCode.toString())
+                header(HttpHeaders.AcceptLanguage, language)
+                header(HttpHeaders.Accept, "application/json")
+                if (!bearer.isNullOrBlank()) {
+                    header(HttpHeaders.Authorization, "Bearer $bearer")
+                }
+                if (!idempotencyKey.isNullOrBlank()) {
+                    header(HEADER_IDEMPOTENCY_KEY, idempotencyKey)
+                }
+                contentType(ContentType.Application.Json)
+                setBody(json.encodeToString(requestSerializer, requestBody))
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            return ApiResult.NetworkError(
+                message = t.message ?: "network_error",
+                requestId = requestId,
+                cause = t,
+            )
+        }
+
+        return decodeEnvelope(response, responseSerializer, requestId)
+    }
+
+    private suspend fun <Req, Res> putEnvelope(
+        path: String,
+        requestBody: Req,
+        requestSerializer: KSerializer<Req>,
+        responseSerializer: KSerializer<Res>,
+        includeAuth: Boolean,
+        idempotencyKey: String? = null,
+    ): ApiResult<Res> {
+        val requestId = requestIdProvider()
+        val language = resolveLanguage()
+        val bearer = if (includeAuth) tokenOwner.accessToken() else null
+
+        val response: HttpResponse = try {
+            httpClient.put("$normalizedBaseUrl$path") {
                 header(HEADER_REQUEST_ID, requestId)
                 header(HEADER_APP_VERSION, appVersion)
                 header(HEADER_APP_VERSION_CODE, appVersionCode.toString())
