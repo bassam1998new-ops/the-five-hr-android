@@ -27,6 +27,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import space.thefive.hr.core.config.AppGateDecision
 import space.thefive.hr.feature.shell.ShellApiStatus
 import space.thefive.hr.feature.shell.ShellUiState
 import space.thefive.hr.ui.components.LocalFiveHrDirection
@@ -139,5 +140,112 @@ class AppNavHostTest {
 
         composeRule.onNodeWithTag("legacy_push_stub").assertIsDisplayed()
         assertEquals("approvals", observedSection)
+    }
+
+    @Test
+    fun maintenanceGateBlocksShellAndLegacyEvenWithPushArea() {
+        composeRule.setContent {
+            TheFiveHrTheme(isRtlOverride = false) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    AppNavHost(
+                        shellState = ShellUiState(
+                            isArabic = false,
+                            isStagingBuild = true,
+                            apiV1Url = "https://api.staging.thefive.space",
+                            apiStatus = ShellApiStatus.Live("req-live"),
+                            gateDecision = AppGateDecision.Maintenance(
+                                title = "System maintenance",
+                                body = "Please retry shortly.",
+                            ),
+                        ),
+                        onToggleLanguage = {},
+                        onRetryStatus = {},
+                        pushArea = "approvals",
+                        legacyContent = { _, _, _, _ ->
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                Text(
+                                    text = "legacy",
+                                    modifier = Modifier.testTag("legacy_blocked_stub"),
+                                )
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("gate_maintenance_title").assertIsDisplayed()
+        composeRule.onNodeWithTag("shell_title").assertDoesNotExist()
+        composeRule.onNodeWithTag("legacy_blocked_stub").assertDoesNotExist()
+    }
+
+    @Test
+    fun forceUpdateGateBlocksShellAndLegacy() {
+        composeRule.setContent {
+            TheFiveHrTheme(isRtlOverride = false) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    AppNavHost(
+                        shellState = ShellUiState(
+                            isArabic = false,
+                            isStagingBuild = true,
+                            apiV1Url = "https://api.staging.thefive.space",
+                            apiStatus = ShellApiStatus.Live("req-live"),
+                            gateDecision = AppGateDecision.ForceUpdate(
+                                latestName = "2.0.0",
+                                updateUrl = "https://staging.example.com/latest.apk",
+                                isStagingBuild = true,
+                            ),
+                        ),
+                        onToggleLanguage = {},
+                        onRetryStatus = {},
+                        legacyContent = { _, _, _, _ ->
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                Text(
+                                    text = "legacy",
+                                    modifier = Modifier.testTag("legacy_blocked_stub"),
+                                )
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("gate_force_update_title").assertIsDisplayed()
+        composeRule.onNodeWithTag("shell_title").assertDoesNotExist()
+        composeRule.onNodeWithTag("legacy_blocked_stub").assertDoesNotExist()
+    }
+
+    @Test
+    fun recommendedUpdateBannerRendersOnShellHomeAndCanDismiss() {
+        var dismissedCode: Int? = null
+        composeRule.setContent {
+            TheFiveHrTheme(isRtlOverride = false) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    AppNavHost(
+                        shellState = ShellUiState(
+                            isArabic = false,
+                            isStagingBuild = false,
+                            apiV1Url = "https://api.thefive.space",
+                            apiStatus = ShellApiStatus.Live("req-live"),
+                            gateDecision = AppGateDecision.RecommendedUpdate(
+                                latestCode = 42,
+                                latestName = "1.4.2",
+                                updateUrl = "https://play.google.com/store/apps/details?id=space.thefive.hr",
+                                isStagingBuild = false,
+                            ),
+                        ),
+                        onToggleLanguage = {},
+                        onRetryStatus = {},
+                        onDismissUpdate = { dismissedCode = it },
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("shell_title").assertIsDisplayed()
+        composeRule.onNodeWithTag("gate_recommended_banner").assertIsDisplayed()
+        composeRule.onNodeWithTag("gate_recommended_dismiss").performScrollTo().performClick()
+        assertEquals(42, dismissedCode)
     }
 }

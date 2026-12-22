@@ -20,4 +20,18 @@
     <string name="shell_retry_status">إعادة الفحص</string>
     <string name="shell_open_legacy">فتح مساحة العمل الحالية</string>
     <string name="shell_back_to_shell">العودة إلى الرئيسية</string>
+
+    <!-- App Config Gate & Update Prompts -->
+    <string name="gate_maintenance_default_title">صيانة مجدولة</string>
+    <string name="gate_maintenance_default_body">تطبيق ذا فايف HR غير متاح مؤقتاً أثناء إجراء التحديثات. يرجى المحاولة مجدداً بعد قليل.</string>
+    <string name="gate_retry_button">إعادة المحاولة</string>
+    <string name="gate_force_update_title">تحديث مطلوب</string>
+    <string name="gate_force_update_body_staging">هذه النسخة التجريبية قديمة. يرجى تنزيل أحدث نسخة تجريبية (%1$s) للمتابعة.</string>
+    <string name="gate_force_update_body_prod">يرجى تحديث تطبيق ذا فايف HR إلى الإصدار %1$s عبر Google Play للمتابعة.</string>
+    <string name="gate_update_cta_staging">تنزيل النسخة التجريبية</string>
+    <string name="gate_update_cta_prod">التحديث عبر Google Play</string>
+    <string name="gate_recommended_title">يتوفر تحديث</string>
+    <string name="gate_recommended_body_staging">تتوفر نسخة تجريبية أحدث (%1$s) للتنزيل.</string>
+    <string name="gate_recommended_body_prod">يتوفر الإصدار %1$s عبر Google Play مع تحسينات وإصلاحات.</string>
+    <string name="gate_recommended_dismiss">لاحقاً</string>
 </resources>

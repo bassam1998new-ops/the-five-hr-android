@@ -20,4 +20,18 @@
     <string name="shell_retry_status">Check again</string>
     <string name="shell_open_legacy">Open existing workspace</string>
     <string name="shell_back_to_shell">Back to shell</string>
+
+    <!-- App Config Gate & Update Prompts -->
+    <string name="gate_maintenance_default_title">Scheduled maintenance</string>
+    <string name="gate_maintenance_default_body">The Five HR is temporarily unavailable while we perform updates. Please try again shortly.</string>
+    <string name="gate_retry_button">Try again</string>
+    <string name="gate_force_update_title">Update required</string>
+    <string name="gate_force_update_body_staging">This staging build is out of date. Please download the latest staging build (%1$s) to continue.</string>
+    <string name="gate_force_update_body_prod">Please update The Five HR to version %1$s on Google Play to continue.</string>
+    <string name="gate_update_cta_staging">Download staging build</string>
+    <string name="gate_update_cta_prod">Update on Google Play</string>
+    <string name="gate_recommended_title">Update available</string>
+    <string name="gate_recommended_body_staging">A newer staging build (%1$s) is available to download.</string>
+    <string name="gate_recommended_body_prod">Version %1$s is available on Google Play with improvements and fixes.</string>
+    <string name="gate_recommended_dismiss">Not now</string>
 </resources>

@@ -57,6 +57,69 @@ class ApiV1ClientTest {
     }
 
     @Test
+    fun appConfigSendsVersionCodeHeaderAndDecodesCamelCaseIgnoringUnknownFields() = runTest {
+        var captured: HttpRequestData? = null
+        val engine = MockEngine { request ->
+            captured = request
+            respond(
+                content = """
+                    {
+                      "ok": true,
+                      "data": {
+                        "platform": "android",
+                        "minSupportedCode": 12,
+                        "recommendedCode": 18,
+                        "latestCode": 20,
+                        "latestName": "1.2.0",
+                        "updateUrl": "https://staging.example.com/builds/latest.apk",
+                        "maintenanceEnabled": false,
+                        "maintenanceTitleEn": "Maintenance",
+                        "maintenanceTitleAr": "صيانة",
+                        "maintenanceBodyEn": "Soon",
+                        "maintenanceBodyAr": "قريباً",
+                        "featureFlags": { "newShell": true }
+                      },
+                      "meta": { "requestId": "req-cfg-srv" }
+                    }
+                """.trimIndent(),
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("secret-access", "secret-refresh", persistRefresh = false)
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            appVersion = "1.0.0+7",
+            appVersionCode = 7,
+            requestIdProvider = { "req-cfg-client" },
+            engine = engine,
+        )
+
+        val result = client.fetchAppConfig()
+        client.close()
+
+        assertTrue(result is ApiResult.Success)
+        val success = result as ApiResult.Success
+        assertEquals("req-cfg-srv", success.requestId)
+        assertEquals("android", success.data.platform)
+        assertEquals(12, success.data.minSupportedCode)
+        assertEquals(18, success.data.recommendedCode)
+        assertEquals(20, success.data.latestCode)
+        assertEquals("1.2.0", success.data.latestName)
+        assertEquals("https://staging.example.com/builds/latest.apk", success.data.updateUrl)
+        assertEquals(false, success.data.maintenanceEnabled)
+
+        val req = checkNotNull(captured)
+        assertEquals("https://api.staging.thefive.space/v1/config?platform=android", req.url.toString())
+        assertEquals("7", req.headers[ApiV1Client.HEADER_APP_VERSION_CODE])
+        assertNull(req.headers[HttpHeaders.Authorization])
+    }
+
+    @Test
     fun sessionSendsBearerTokenAndDecodesSuccessEnvelope() = runTest {
         var captured: HttpRequestData? = null
         val engine = MockEngine { request ->

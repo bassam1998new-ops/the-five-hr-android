@@ -34,6 +34,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import space.thefive.hr.R
+import space.thefive.hr.core.config.AppGateDecision
+import space.thefive.hr.feature.gate.RecommendedUpdateBanner
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -48,6 +50,8 @@ fun ShellScreen(
     onToggleLanguage: () -> Unit,
     onRetryStatus: () -> Unit,
     onOpenLegacy: () -> Unit,
+    onOpenUpdateUrl: (String) -> Unit = {},
+    onDismissUpdate: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val spacing = FiveHrTheme.spacing
@@ -110,6 +114,16 @@ fun ShellScreen(
                 text = stringResource(R.string.shell_subtitle),
                 style = textStyles.body,
                 color = FiveHrPalette.TextQuiet,
+            )
+        }
+
+        val recommended = state.gateDecision as? AppGateDecision.RecommendedUpdate
+        if (recommended != null) {
+            RecommendedUpdateBanner(
+                latestName = recommended.latestName,
+                isStagingBuild = recommended.isStagingBuild,
+                onOpenUpdate = { onOpenUpdateUrl(recommended.updateUrl) },
+                onDismiss = { onDismissUpdate(recommended.latestCode) },
             )
         }
 

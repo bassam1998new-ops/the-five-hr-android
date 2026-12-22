@@ -9,7 +9,9 @@ import space.thefive.hr.core.auth.InMemoryRefreshTokenStore
 import space.thefive.hr.core.auth.RefreshTokenStore
 import space.thefive.hr.core.network.ApiV1Client
 import space.thefive.hr.core.settings.DataStoreLocalePreferences
+import space.thefive.hr.core.settings.DataStoreUpdateBannerPreferences
 import space.thefive.hr.core.settings.LocalePreferencesStore
+import space.thefive.hr.core.settings.UpdateBannerPreferencesStore
 import space.thefive.hr.core.settings.localePreferencesDataStore
 import space.thefive.hr.feature.shell.ShellViewModel
 
@@ -20,6 +22,9 @@ import space.thefive.hr.feature.shell.ShellViewModel
 val coreModule = module {
     single<LocalePreferencesStore> {
         DataStoreLocalePreferences(androidContext().localePreferencesDataStore)
+    }
+    single<UpdateBannerPreferencesStore> {
+        DataStoreUpdateBannerPreferences(androidContext().localePreferencesDataStore)
     }
     single<RefreshTokenStore> {
         InMemoryRefreshTokenStore()
@@ -47,6 +52,8 @@ val shellModule = module {
             apiClient = get(),
             isStagingBuild = BuildConfig.FIVEHR_STAGING_BUILD,
             apiV1Url = BuildConfig.FIVEHR_API_V1_URL,
+            updateBannerPreferences = get(),
+            currentVersionCode = BuildConfig.VERSION_CODE,
         )
     }
 }

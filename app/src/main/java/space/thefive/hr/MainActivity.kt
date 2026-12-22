@@ -2,6 +2,7 @@ package space.thefive.hr
 
 import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -123,6 +124,14 @@ internal fun FoundationScreen(pushArea: String? = null, onPushConsumed: () -> Un
                     onRetryStatus = shellViewModel::checkApiStatus,
                     pushArea = pushArea,
                     onPushConsumed = onPushConsumed,
+                    onOpenUpdateUrl = { url ->
+                        if (url.startsWith("https://")) {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            }
+                        }
+                    },
+                    onDismissUpdate = shellViewModel::dismissRecommendedUpdate,
                 )
             }
         }
