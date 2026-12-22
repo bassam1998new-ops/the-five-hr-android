@@ -5,7 +5,7 @@ invariants:
     domain: security
     severity: critical
     status: partial
-    evidence: docs/PUBLIC-REPO-SAFETY.md; .github/workflows/web-check.yml removed and CI secret/privacy scanner hardened in .github/workflows/android.yml (PAT revocation and Firebase SHA-1 restriction remain pending owner browser action).
+    evidence: docs/PUBLIC-REPO-SAFETY.md; .github/workflows/web-check.yml removed and CI secret/privacy scanner hardened in .github/workflows/android.yml (now runs automatically on PRs to staging). Still partial until PAT revocation, Firebase API key restriction, secret scanning, push protection, and branch protection are enabled.
     enforced_by: Secret scan gate in .github/workflows/android.yml and PR review checklist.
 
   - id: ANDROID-SEC-002
@@ -25,12 +25,20 @@ invariants:
     enforced_by: BuildConfig flavor configuration and host validation in session/network layer.
 
   - id: ANDROID-ARCH-001
-    statement: New code uses Koin, Jetpack Navigation Compose, ViewModel/StateFlow, Ktor Client, and kotlinx.serialization; no new HttpURLConnection, manual JSONObject parsing, or MobileEntry boolean switches.
+    statement: New code uses a single :app module with gradle/libs.versions.toml, Koin, Navigation 3 (self-owned deep links), ViewModel/StateFlow, Ktor Client, kotlinx.serialization, and DataStore (no Room in Slice 0); core/auth is the sole refresh token owner; no new HttpURLConnection, manual JSONObject parsing, or MobileEntry boolean switches.
     domain: architecture
     severity: high
     status: proposed
     evidence: architecture/SYSTEM.md
-    enforced_by: Code review and future static checks during clean rebuild slices.
+    enforced_by: Code review and static checks in scripts/check-architecture.py during clean rebuild slices.
+
+  - id: ANDROID-ARCH-002
+    statement: New code under app/, core/, and feature/ must not import space.thefive.hr.mobile. except inside the single legacy bridge file (LegacyBridge.kt or LegacyRoute.kt).
+    domain: architecture
+    severity: high
+    status: proposed
+    evidence: architecture/SYSTEM.md; scripts/check-architecture.py
+    enforced_by: check_legacy_imports() in scripts/check-architecture.py run by .github/workflows/android.yml.
 
   - id: ANDROID-UX-001
     statement: Every screen matches web mobile UI (Settings V85 or frozen entry board) in EN LTR and AR RTL at 360-412dp, including shared Request Access dialog and 4-class Undo-first contract.
@@ -41,7 +49,7 @@ invariants:
     enforced_by: Compose UI/screenshot tests and EN/AR staging device verification in PRs.
 
   - id: ANDROID-PLAY-001
-    statement: Billing is strictly view-only in-app with no external payment checkout buttons or links.
+    statement: Billing is strictly view-only in-app with a plain-text note about managing payments on the web, no direct links to any payment page, and pay links removed from invoice PDFs.
     domain: play-policy
     severity: critical
     status: proposed
@@ -49,7 +57,7 @@ invariants:
     enforced_by: PR safety checklist and Play Console pre-launch review.
 
   - id: ANDROID-PLAY-002
-    statement: In-app Account Deletion remains reachable even on a suspended workspace.
+    statement: Account Deletion is available both in-app and via a web page that works without the app; both work when a workspace is suspended and state what is kept by law (e.g., payroll records).
     domain: play-policy
     severity: critical
     status: partial

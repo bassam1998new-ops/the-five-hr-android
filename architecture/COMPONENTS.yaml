@@ -50,7 +50,7 @@ components:
     paths:
       - app/src/main/java/space/thefive/hr/mobile/MobilePush.kt
       - app/src/main/java/space/thefive/hr/mobile/MobilePushService.kt
-    notes: Handles FCM registration, notification channels, and incoming push messages; deep-link routing migrates to core-navigation.
+    notes: Handles FCM registration, notification channels, and incoming push messages (id and type payloads only — zero names, amounts, or leave reasons on the lock screen); deep-link routing migrates to Navigation 3 in core-navigation.
 
   - id: legacy-mobile-deprecated
     name: Legacy Mobile Layer (Deprecated)
@@ -76,23 +76,23 @@ components:
     domain: auth
     status: proposed
     paths: []
-    notes: Supabase Auth, MFA/AAL enforcement, single-flight Mutex refresh, KeystoreRefreshStore integration, and logout/workspace-switch cleanup.
+    notes: Sole owner of session refresh tokens (legacy mobile/ client asks core/auth for its token and never refreshes independently). Supabase Auth, MFA/AAL enforcement, single-flight Mutex refresh, KeystoreRefreshStore integration, and logout/workspace-switch cleanup.
 
   - id: core-navigation
-    name: Navigation Compose Core
+    name: Navigation 3 Core
     type: core
     domain: navigation
     status: proposed
     paths: []
-    notes: Type-safe Jetpack Navigation Compose routes, shell navigation chrome, and FCM notification deep links.
+    notes: Type-safe Navigation 3 routes (stable since November 2025), single Legacy(section) route for migrating screens, shell navigation chrome, and self-owned FCM/app-link deep-link handling.
 
   - id: core-cache
-    name: Local Cache Core
+    name: Local Settings Store Core
     type: core
     domain: storage
     status: proposed
     paths: []
-    notes: DataStore preferences and lightweight Room cache cleared completely on sign-out or workspace switch.
+    notes: DataStore preferences (language & settings) cleared on sign-out or workspace switch. Room is intentionally omitted from Slice 0 until offline storage is actually needed.
 
   - id: core-updates
     name: App Updates & Maintenance Core
@@ -100,7 +100,7 @@ components:
     domain: release
     status: proposed
     paths: []
-    notes: Startup /v1/config gate, HTTP 426 handling, Google Play In-App Updates (Flexible/Immediate), and staging APK update banner.
+    notes: Startup /v1/config gate using integer codes (minSupportedCode, recommendedCode, latestCode), HTTP 426 handling, Google Play In-App Updates (Flexible/Immediate; min_supported_code drives forced updates), and normal download link for manually installed staging builds.
 
   - id: core-telemetry
     name: Observability & Scrubbing Core
@@ -108,7 +108,7 @@ components:
     domain: observability
     status: proposed
     paths: []
-    notes: Sentry EU, scrubbed PostHog analytics, X-Request-Id breadcrumbs, fail-closed PII scrubbing, and runtime opt-out.
+    notes: Sentry EU (fail release job if R8 mapping upload fails), PostHog EU (no session recording, no autocapture, declared honestly in Play Data Safety), X-Request-Id breadcrumbs, fail-closed PII scrubbing, and runtime opt-out.
 
   # Target feature modules (not yet built)
   - id: feature-auth
@@ -175,29 +175,13 @@ components:
     paths: []
     notes: Live SSE chat, cancel, history, memory/knowledge, automations, and artifacts.
 
-  - id: feature-teams
-    name: Teams Feature
-    type: feature
-    domain: teams
-    status: proposed
-    paths: []
-    notes: Channels, messaging, and 10-second audited delete/Undo restore countdown.
-
   - id: feature-hiring
     name: Hiring Feature
     type: feature
     domain: hiring
     status: proposed
     paths: []
-    notes: Roles, candidates, interviews, hiring links, and archive.
-
-  - id: feature-workplace
-    name: Workplace Feature
-    type: feature
-    domain: workplace
-    status: proposed
-    paths: []
-    notes: Directory, floor view, search, and setup.
+    notes: Roles, candidates, interviews, hiring links, and archive. (Teams Chat and old Workplace are moved/cut from the Android rebuild; Notifications/Push and Hiring stay.)
 
   - id: feature-notifications
     name: Notifications Feature
@@ -221,7 +205,7 @@ components:
     domain: billing
     status: proposed
     paths: []
-    notes: Google Play compliant view-only Plan, Usage & Invoices screen with no external checkout buttons or links.
+    notes: Google Play compliant view-only Plan, Usage & Invoices screen with plain-text note about managing payments on the web (no direct payment links, and pay links removed from invoice PDFs).
 
   - id: feature-account
     name: Account Feature
@@ -229,4 +213,4 @@ components:
     domain: account
     status: proposed
     paths: []
-    notes: Profile, EN/AR language switch, security/sessions, and in-app account deletion reachable even when suspended.
+    notes: Profile, EN/AR language switch, security/sessions, and account deletion (in-app and web page working without the app; both work when suspended and state what is kept by law, e.g., payroll records). Company switcher is deferred.

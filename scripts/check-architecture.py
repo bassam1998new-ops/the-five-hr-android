@@ -137,6 +137,34 @@ def check_catalog_yaml(
         )
 
 
+ALLOWED_LEGACY_BRIDGE_FILENAMES = {"LegacyBridge.kt", "LegacyRoute.kt"}
+LEGACY_IMPORT_PREFIX = "import space.thefive.hr.mobile."
+NEW_CODE_ROOTS = (
+    "app/src/main/java/space/thefive/hr/app",
+    "app/src/main/java/space/thefive/hr/core",
+    "app/src/main/java/space/thefive/hr/feature",
+)
+
+
+def check_legacy_imports(errors: list[str]) -> None:
+    """Prevent new app/core/feature code from importing deprecated mobile/ classes."""
+    for rel_root in NEW_CODE_ROOTS:
+        base = ROOT / rel_root
+        if not base.is_dir():
+            continue
+        for kt_file in sorted(base.rglob("*.kt")):
+            if kt_file.name in ALLOWED_LEGACY_BRIDGE_FILENAMES:
+                continue
+            text = kt_file.read_text(encoding="utf-8")
+            for lineno, line in enumerate(text.splitlines(), start=1):
+                if line.lstrip().startswith(LEGACY_IMPORT_PREFIX):
+                    rel_path = kt_file.relative_to(ROOT)
+                    errors.append(
+                        f"Forbidden legacy import in {rel_path}:{lineno}: "
+                        f"{line.strip()} (only allowed in LegacyBridge.kt or LegacyRoute.kt)"
+                    )
+
+
 def main() -> int:
     errors: list[str] = []
     check_required_files(errors)
@@ -153,6 +181,7 @@ def main() -> int:
         VALID_INVARIANT_STATUSES,
         errors,
     )
+    check_legacy_imports(errors)
 
     if errors:
         print("Architecture & documentation check FAILED:")

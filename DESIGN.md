@@ -24,7 +24,7 @@ Every meaningful write confirms itself with a persistent toast/snackbar and clas
 | `delayed-commit` | Write is queued briefly | Undo cancels the queued write |
 | `irreversible` | Sends, payroll approve/pay, deletions, external calls | **Confirm dialog before; no Undo after** (toast says so) |
 
-**Team Chat exception:** Confirm message deletion first, then show an inline **10-second audited Undo/Restore** countdown beside the affected message (restore preserves replies and never re-sends notifications).
+> **Scope note:** Teams Chat and old Workplace are moved/cut from the Android rebuild; Notifications/Push and Hiring stay. Company switcher is deferred (profiles hold one company today).
 
 ## Shared Denied / Request Access Pattern
 When a user lacks permission for a screen or action:
@@ -38,8 +38,8 @@ When a user lacks permission for a screen or action:
 
 ## Play-Safe Billing UX
 - Show a polished, **view-only** **Plan, Usage & Invoices** screen (current plan, active seats, Dina usage, renewal date, invoice history).
-- Display a calm note: *"Workspace owners manage plan changes and payments on the web."*
-- **Do not** add external payment checkout buttons or links inside the app.
+- Display a calm plain-text note: *"Workspace owners manage plan changes and payments on the web."*
+- **Do not** add external payment checkout buttons or direct links to any payment page inside the app, and remove any pay link inside invoice PDFs.
 
 ## What Every UI PR Must Include
 - Side-by-side EN (LTR) and AR (RTL) screenshots at `360–412dp`.

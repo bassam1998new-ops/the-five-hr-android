@@ -1,7 +1,9 @@
 name: Android checks
-# Paused on 2026-12-19 at the owner's request: checks now run locally before merge.
-# The file is kept intact. To switch CI back on, restore the triggers below.
+# PR checks run automatically on every PR to staging (build, secret scan, architecture check, unit tests, lint).
+# The emulator job runs only on manual workflow_dispatch so PR checks stay fast and clean.
 on:
+  pull_request:
+    branches: [staging]
   workflow_dispatch:
 permissions:
   contents: read
@@ -51,6 +53,7 @@ jobs:
           name: reports
           path: app/build/reports
   emulator:
+    if: github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 45
