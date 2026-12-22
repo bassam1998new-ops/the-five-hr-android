@@ -480,6 +480,32 @@ class ApiV1Client(
             idempotencyKey = idempotencyKey,
         )
 
+    /** Authenticated employee payslips list against `/v1/payslips/me`. */
+    suspend fun fetchMyPayslips(year: Int? = null): ApiResult<PayslipsListResponse> {
+        val path = if (year != null) "/v1/payslips/me?year=$year" else "/v1/payslips/me"
+        return getEnvelope(
+            path = path,
+            serializer = PayslipsListResponse.serializer(),
+            includeAuth = true,
+        )
+    }
+
+    /** Authenticated employee payslip breakdown against `/v1/payslips/me/{id}`. */
+    suspend fun fetchMyPayslipDetail(payslipId: String): ApiResult<PayslipDetailResponse> =
+        getEnvelope(
+            path = "/v1/payslips/me/$payslipId",
+            serializer = PayslipDetailResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated short-lived signed PDF URL against `/v1/payslips/me/{id}/pdf`. */
+    suspend fun fetchMyPayslipPdfUrl(payslipId: String): ApiResult<PayslipPdfUrlResponse> =
+        getEnvelope(
+            path = "/v1/payslips/me/$payslipId/pdf",
+            serializer = PayslipPdfUrlResponse.serializer(),
+            includeAuth = true,
+        )
+
     private suspend fun <T> getEnvelope(
         path: String,
         serializer: KSerializer<T>,

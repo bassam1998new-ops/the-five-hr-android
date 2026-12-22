@@ -34,6 +34,7 @@ import space.thefive.hr.feature.auth.AuthViewModel
 import space.thefive.hr.feature.home.HomeViewModel
 import space.thefive.hr.feature.leave.LeaveViewModel
 import space.thefive.hr.feature.notifications.NotificationsViewModel
+import space.thefive.hr.feature.payroll.PayslipsViewModel
 import space.thefive.hr.feature.profile.ProfileViewModel
 import space.thefive.hr.feature.security.SessionsViewModel
 import space.thefive.hr.feature.shell.ShellViewModel
@@ -142,6 +143,7 @@ internal fun FoundationScreen(
     val notificationsViewModel: NotificationsViewModel = koinViewModel()
     val attendanceViewModel: AttendanceViewModel = koinViewModel()
     val leaveViewModel: LeaveViewModel = koinViewModel()
+    val payslipsViewModel: PayslipsViewModel = koinViewModel()
     val undoController: UndoController = koinInject()
     val shellState by shellViewModel.uiState.collectAsStateWithLifecycle()
     val arabic = shellState.isArabic
@@ -178,6 +180,13 @@ internal fun FoundationScreen(
                             }
                         }
                     },
+                    onOpenPdfUrl = { url ->
+                        if (url.startsWith("https://", ignoreCase = true)) {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            }
+                        }
+                    },
                     onDismissUpdate = shellViewModel::dismissRecommendedUpdate,
                     authViewModel = authViewModel,
                     homeViewModel = homeViewModel,
@@ -186,6 +195,7 @@ internal fun FoundationScreen(
                     notificationsViewModel = notificationsViewModel,
                     attendanceViewModel = attendanceViewModel,
                     leaveViewModel = leaveViewModel,
+                    payslipsViewModel = payslipsViewModel,
                     undoController = undoController,
                 )
             }

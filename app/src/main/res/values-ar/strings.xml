@@ -295,4 +295,35 @@
     <string name="lv_rejected_toast">تم رفض طلب الإجازة</string>
     <string name="lv_self_approval_blocked">لا يمكنك الموافقة على طلب إجازتك الخاص أو رفضه.</string>
     <string name="lv_more_row">الإجازات</string>
+
+    <!-- Slice 5A: My Payslips -->
+    <string name="ps_title">كشوف الراتب</string>
+    <string name="ps_back">رجوع</string>
+    <string name="ps_close">إغلاق</string>
+    <string name="ps_retry">إعادة المحاولة</string>
+    <string name="ps_loading">جارٍ تحميل كشوف الراتب…</string>
+    <string name="ps_detail_loading">جارٍ تحميل التفاصيل…</string>
+    <string name="ps_error_title">تعذر تحميل كشوف الراتب</string>
+    <string name="ps_empty_title">لا توجد كشوف راتب بعد</string>
+    <string name="ps_empty_body">لم تصدر أي كشوف راتب لعام %1$d.</string>
+    <string name="ps_denied_title">مطلوب ربط ملف الموظف</string>
+    <string name="ps_denied_body">اطلب من المسؤول ربط ملفك الوظيفي لعرض كشوف الراتب.</string>
+    <string name="ps_request_access_cta">طلب صلاحية</string>
+    <string name="ps_status_paid">مدفوع</string>
+    <string name="ps_status_approved">معتمد</string>
+    <string name="ps_status_draft">مسودة</string>
+    <string name="ps_pdf_available_badge">PDF متاح</string>
+    <string name="ps_detail_title">كشف راتب %1$s</string>
+    <string name="ps_paid_on">تاريخ الدفع: %1$s</string>
+    <string name="ps_gross_label">إجمالي الراتب</string>
+    <string name="ps_deductions_label">الاستقطاعات</string>
+    <string name="ps_net_label">صافي الراتب</string>
+    <string name="ps_earnings_heading">المستحقات</string>
+    <string name="ps_deductions_heading">الاستقطاعات</string>
+    <string name="ps_notes_heading">ملاحظات</string>
+    <string name="ps_view_pdf_cta">عرض PDF</string>
+    <string name="ps_pdf_loading">جارٍ فتح PDF…</string>
+    <string name="ps_pdf_unavailable">لا يوجد ملف PDF مرفق بهذا الكشف.</string>
+    <string name="ps_pdf_error_generic">تعذر فتح ملف PDF لكشف الراتب.</string>
+    <string name="ps_more_row">كشوف الراتب</string>
 </resources>

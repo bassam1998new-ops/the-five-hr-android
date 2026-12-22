@@ -295,4 +295,35 @@
     <string name="lv_rejected_toast">Leave request rejected</string>
     <string name="lv_self_approval_blocked">You cannot approve or reject your own leave request.</string>
     <string name="lv_more_row">Leave</string>
+
+    <!-- Slice 5A: My Payslips -->
+    <string name="ps_title">My payslips</string>
+    <string name="ps_back">Back</string>
+    <string name="ps_close">Close</string>
+    <string name="ps_retry">Try again</string>
+    <string name="ps_loading">Loading payslips…</string>
+    <string name="ps_detail_loading">Loading breakdown…</string>
+    <string name="ps_error_title">Could not load payslips</string>
+    <string name="ps_empty_title">No payslips yet</string>
+    <string name="ps_empty_body">No payslips were issued for %1$d.</string>
+    <string name="ps_denied_title">Payslips access required</string>
+    <string name="ps_denied_body">Ask an administrator to link your employee profile to view your payslips.</string>
+    <string name="ps_request_access_cta">Request access</string>
+    <string name="ps_status_paid">Paid</string>
+    <string name="ps_status_approved">Approved</string>
+    <string name="ps_status_draft">Draft</string>
+    <string name="ps_pdf_available_badge">PDF available</string>
+    <string name="ps_detail_title">Payslip %1$s</string>
+    <string name="ps_paid_on">Paid on %1$s</string>
+    <string name="ps_gross_label">Gross pay</string>
+    <string name="ps_deductions_label">Deductions</string>
+    <string name="ps_net_label">Net pay</string>
+    <string name="ps_earnings_heading">Earnings</string>
+    <string name="ps_deductions_heading">Deductions</string>
+    <string name="ps_notes_heading">Notes</string>
+    <string name="ps_view_pdf_cta">View PDF</string>
+    <string name="ps_pdf_loading">Opening PDF…</string>
+    <string name="ps_pdf_unavailable">No PDF is attached to this payslip.</string>
+    <string name="ps_pdf_error_generic">Could not open the payslip PDF.</string>
+    <string name="ps_more_row">Payslips</string>
 </resources>

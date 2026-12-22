@@ -39,6 +39,9 @@ import space.thefive.hr.feature.leave.LeaveViewModel
 import space.thefive.hr.feature.notifications.NotificationsScreen
 import space.thefive.hr.feature.notifications.NotificationsUiState
 import space.thefive.hr.feature.notifications.NotificationsViewModel
+import space.thefive.hr.feature.payroll.PayslipsScreen
+import space.thefive.hr.feature.payroll.PayslipsUiState
+import space.thefive.hr.feature.payroll.PayslipsViewModel
 import space.thefive.hr.feature.profile.ProfileScreen
 import space.thefive.hr.feature.profile.ProfileUiState
 import space.thefive.hr.feature.profile.ProfileViewModel
@@ -63,6 +66,7 @@ fun AppNavHost(
     onPushConsumed: () -> Unit = {},
     initialRoute: NavRoute = NavRoute.ShellHome,
     onOpenUpdateUrl: (String) -> Unit = {},
+    onOpenPdfUrl: (String) -> Unit = onOpenUpdateUrl,
     onDismissUpdate: (Int) -> Unit = {},
     authViewModel: AuthViewModel? = null,
     homeViewModel: HomeViewModel? = null,
@@ -71,6 +75,7 @@ fun AppNavHost(
     notificationsViewModel: NotificationsViewModel? = null,
     attendanceViewModel: AttendanceViewModel? = null,
     leaveViewModel: LeaveViewModel? = null,
+    payslipsViewModel: PayslipsViewModel? = null,
     undoController: UndoController? = null,
     legacyContent: @Composable (
         arabic: Boolean,
@@ -135,13 +140,19 @@ fun AppNavHost(
     // Deep-link push notification taps directly into Legacy(section) or Notifications.
     LaunchedEffect(pushArea, pushId, pushType) {
         if (!pushArea.isNullOrBlank()) {
-            val target: NavRoute = if (pushArea.equals("leave", ignoreCase = true) ||
-                pushArea.equals("leaves", ignoreCase = true)
-            ) {
-                leaveViewModel?.loadLeave()
-                NavRoute.Leave
-            } else {
-                NavRoute.Legacy(section = pushArea)
+            val target: NavRoute = when {
+                pushArea.equals("leave", ignoreCase = true) ||
+                    pushArea.equals("leaves", ignoreCase = true) -> {
+                    leaveViewModel?.loadLeave()
+                    NavRoute.Leave
+                }
+                pushArea.equals("payslip", ignoreCase = true) ||
+                    pushArea.equals("payslips", ignoreCase = true) ||
+                    pushArea.equals("payroll", ignoreCase = true) -> {
+                    payslipsViewModel?.loadPayslips()
+                    NavRoute.Payslips
+                }
+                else -> NavRoute.Legacy(section = pushArea)
             }
             if (backStack.lastOrNull() != target) {
                 backStack.add(target)
@@ -153,11 +164,17 @@ fun AppNavHost(
                     NavRoute.Notifications
                 }
                 is PushTarget.Legacy -> {
-                    if (routed.section.equals("leave", ignoreCase = true)) {
-                        leaveViewModel?.loadLeave()
-                        NavRoute.Leave
-                    } else {
-                        NavRoute.Legacy(section = routed.section)
+                    when {
+                        routed.section.equals("leave", ignoreCase = true) -> {
+                            leaveViewModel?.loadLeave()
+                            NavRoute.Leave
+                        }
+                        routed.section.equals("payslips", ignoreCase = true) ||
+                            routed.section.equals("payroll", ignoreCase = true) -> {
+                            payslipsViewModel?.loadPayslips()
+                            NavRoute.Payslips
+                        }
+                        else -> NavRoute.Legacy(section = routed.section)
                     }
                 }
             }
@@ -237,6 +254,10 @@ fun AppNavHost(
                             leaveViewModel?.loadLeave()
                             backStack.add(NavRoute.Leave)
                         },
+                        onOpenPayslips = {
+                            payslipsViewModel?.loadPayslips()
+                            backStack.add(NavRoute.Payslips)
+                        },
                     )
                 }
                 entry<NavRoute.Profile> {
@@ -301,11 +322,17 @@ fun AppNavHost(
                         when (pending) {
                             PushTarget.Notifications -> Unit
                             is PushTarget.Legacy -> {
-                                val dest: NavRoute = if (pending.section.equals("leave", ignoreCase = true)) {
-                                    leaveViewModel?.loadLeave()
-                                    NavRoute.Leave
-                                } else {
-                                    NavRoute.Legacy(section = pending.section)
+                                val dest: NavRoute = when {
+                                    pending.section.equals("leave", ignoreCase = true) -> {
+                                        leaveViewModel?.loadLeave()
+                                        NavRoute.Leave
+                                    }
+                                    pending.section.equals("payslips", ignoreCase = true) ||
+                                        pending.section.equals("payroll", ignoreCase = true) -> {
+                                        payslipsViewModel?.loadPayslips()
+                                        NavRoute.Payslips
+                                    }
+                                    else -> NavRoute.Legacy(section = pending.section)
                                 }
                                 if (backStack.lastOrNull() != dest) {
                                     backStack.add(dest)
@@ -397,6 +424,34 @@ fun AppNavHost(
                         onOpenRequestAccessDialog = { leaveViewModel?.openRequestAccessDialog() },
                         onDismissRequestAccessDialog = { leaveViewModel?.dismissRequestAccessDialog() },
                         onSubmitAccessRequest = { leaveViewModel?.submitTeamAccessRequest(it) },
+                    )
+                }
+                entry<NavRoute.Payslips> {
+                    val payslipsState = if (payslipsViewModel != null) {
+                        val collected by payslipsViewModel.uiState.collectAsStateWithLifecycle()
+                        collected
+                    } else {
+                        PayslipsUiState(isLoading = false)
+                    }
+                    PayslipsScreen(
+                        state = payslipsState,
+                        onBack = {
+                            if (backStack.size > 1) {
+                                backStack.removeAt(backStack.lastIndex)
+                            } else {
+                                backStack.add(NavRoute.Home)
+                            }
+                        },
+                        onRetry = { payslipsViewModel?.loadPayslips() },
+                        onSelectYear = { payslipsViewModel?.selectYear(it) },
+                        onPayslipClick = { payslipsViewModel?.openPayslipDetail(it) },
+                        onDismissDetail = { payslipsViewModel?.dismissPayslipDetail() },
+                        onRequestPdf = { payslipsViewModel?.requestPdfUrl(it) },
+                        onOpenPdfUrl = onOpenPdfUrl,
+                        onPdfUrlConsumed = { payslipsViewModel?.consumePendingPdfUrl() },
+                        onOpenRequestAccessDialog = { payslipsViewModel?.openRequestAccessDialog() },
+                        onDismissRequestAccessDialog = { payslipsViewModel?.dismissRequestAccessDialog() },
+                        onSubmitAccessRequest = { payslipsViewModel?.submitAccessRequest(it) },
                     )
                 }
                 entry<NavRoute.SignIn> {

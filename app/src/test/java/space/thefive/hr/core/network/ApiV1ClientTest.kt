@@ -654,4 +654,72 @@ class ApiV1ClientTest {
         assertEquals("idem-lv-cancel", capturedIdempotency["POST /v1/leave/requests/lr-2/cancel"])
         assertEquals("idem-lv-decide", capturedIdempotency["POST /v1/leave/requests/lr-1/decision"])
     }
+
+    @Test
+    fun payslipsEndpointsUseExpectedPathsAndDecodeMinorUnits() = runTest {
+        val seenPaths = mutableListOf<String>()
+        val engine = MockEngine { request ->
+            val pathWithQuery = request.url.encodedPath + if (request.url.encodedQuery.isNotBlank()) {
+                "?${request.url.encodedQuery}"
+            } else {
+                ""
+            }
+            seenPaths += pathWithQuery
+            val (status, body) = when (pathWithQuery) {
+                "/v1/payslips/me?year=2026" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"year":2026,"years":[2026,2025],"items":[{"id":"ps-1","period":"2026-11","currency":"SAR","gross_minor":1500000,"deductions_minor":250050,"net_minor":1249950,"status":"paid","paid_at":"2026-11-28","has_pdf":true}]}}"""
+                "/v1/payslips/me/ps-1" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"id":"ps-1","period":"2026-11","currency":"SAR","gross_minor":1500000,"deductions_minor":250050,"net_minor":1249950,"status":"paid","has_pdf":true,"earnings":[{"code":"basic","label":"Basic Salary","label_ar":"الراتب الأساسي","amount_minor":1500000}],"deductions":[{"code":"gosi","label":"Social Insurance","label_ar":"التأمينات الاجتماعية","amount_minor":250050}]}}"""
+                "/v1/payslips/me/ps-1/pdf" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"signed_url":"https://storage.example.test/signed/ps-1.pdf","expires_in_seconds":120}}"""
+                "/v1/payslips/me/ps-nopdf/pdf" -> HttpStatusCode.NotFound to
+                    """{"ok":false,"error":{"code":"pdf_not_found","message":"No PDF attached"}}"""
+                else -> HttpStatusCode.NotFound to """{"ok":false,"error":{"code":"not_found","message":"nope"}}"""
+            }
+            respond(
+                content = body,
+                status = status,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-ps", "ref-ps", persistRefresh = false)
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            engine = engine,
+        )
+
+        val list = client.fetchMyPayslips(year = 2026)
+        val detail = client.fetchMyPayslipDetail("ps-1")
+        val pdf = client.fetchMyPayslipPdfUrl("ps-1")
+        val pdfMissing = client.fetchMyPayslipPdfUrl("ps-nopdf")
+        client.close()
+
+        assertTrue(list is ApiResult.Success)
+        val firstItem = (list as ApiResult.Success).data.items.first()
+        assertEquals(1249950L, firstItem.netMinor)
+        assertEquals("SAR 12,499.50", formatMinorUnits(firstItem.netMinor, firstItem.currency))
+        assertTrue(firstItem.hasPdf)
+
+        assertTrue(detail is ApiResult.Success)
+        val detailData = (detail as ApiResult.Success).data
+        assertEquals(1, detailData.earnings.size)
+        assertEquals(1, detailData.deductions.size)
+        assertEquals("الراتب الأساسي", detailData.earnings.first().labelAr)
+
+        assertTrue(pdf is ApiResult.Success && pdf.data.url.startsWith("https://"))
+        assertTrue(pdfMissing is ApiResult.Failure && pdfMissing.statusCode == 404)
+        assertEquals(
+            listOf(
+                "/v1/payslips/me?year=2026",
+                "/v1/payslips/me/ps-1",
+                "/v1/payslips/me/ps-1/pdf",
+                "/v1/payslips/me/ps-nopdf/pdf",
+            ),
+            seenPaths,
+        )
+    }
 }
