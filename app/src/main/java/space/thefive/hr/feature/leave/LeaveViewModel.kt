@@ -595,7 +595,7 @@ class LeaveViewModel(
             _uiState.update { it.copy(isSubmittingAccessRequest = true) }
             val result = apiClient.createAccessRequest(
                 request = CreateAccessRequestBody(
-                    section = "leave_team",
+                    sectionKey = "leave_team",
                     reason = reason.takeIf { it.isNotBlank() },
                 ),
                 idempotencyKey = UUID.randomUUID().toString(),
