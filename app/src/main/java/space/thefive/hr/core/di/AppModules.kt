@@ -18,6 +18,7 @@ import space.thefive.hr.core.settings.LocalePreferencesStore
 import space.thefive.hr.core.settings.UpdateBannerPreferencesStore
 import space.thefive.hr.core.settings.localePreferencesDataStore
 import space.thefive.hr.core.ui.UndoController
+import space.thefive.hr.feature.attendance.AttendanceViewModel
 import space.thefive.hr.feature.auth.AuthViewModel
 import space.thefive.hr.feature.home.HomeViewModel
 import space.thefive.hr.feature.notifications.NotificationsViewModel
@@ -106,6 +107,12 @@ val shellModule = module {
     }
     viewModel {
         NotificationsViewModel(
+            apiClient = get(),
+            undoController = get(),
+        )
+    }
+    viewModel {
+        AttendanceViewModel(
             apiClient = get(),
             undoController = get(),
         )

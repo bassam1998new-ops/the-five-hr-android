@@ -456,4 +456,127 @@ class ApiV1ClientTest {
         assertEquals("Bearer acc-push", req.headers[HttpHeaders.Authorization])
         assertEquals("idem-push-1", req.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY])
     }
+
+    @Test
+    fun fetchAttendanceMonthSendsMonthQueryAndDecodesSnakeAndCamelCase() = runTest {
+        var captured: HttpRequestData? = null
+        val engine = MockEngine { request ->
+            captured = request
+            respond(
+                content = """
+                    {
+                      "ok": true,
+                      "data": {
+                        "month": "2026-12",
+                        "summary": {
+                          "present_days": 10,
+                          "lateDays": 1,
+                          "absent_days": 0,
+                          "leave_days": 2,
+                          "total_minutes": 4800
+                        },
+                        "days": [
+                          {
+                            "date": "2026-12-22",
+                            "status": "present",
+                            "check_in_time": "09:04",
+                            "checkOutTime": "17:30",
+                            "worked_minutes": 506,
+                            "correction_pending": true
+                          }
+                        ]
+                      },
+                      "meta": { "requestId": "req-att-month" }
+                    }
+                """.trimIndent(),
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-att", "ref-att", persistRefresh = false)
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            requestIdProvider = { "req-att-client" },
+            engine = engine,
+        )
+
+        val result = client.fetchAttendanceMonth("2026-12")
+        client.close()
+
+        assertTrue(result is ApiResult.Success)
+        val data = (result as ApiResult.Success).data
+        assertEquals("2026-12", data.month)
+        assertEquals(10, data.summary.presentDays)
+        assertEquals(1, data.summary.lateDays)
+        assertEquals(4800, data.summary.totalMinutes)
+        assertEquals(1, data.days.size)
+        assertTrue(data.days.first().correctionPending)
+
+        val req = checkNotNull(captured)
+        assertEquals(HttpMethod.Get, req.method)
+        assertEquals("https://api.staging.thefive.space/v1/attendance/month?month=2026-12", req.url.toString())
+        assertEquals("Bearer acc-att", req.headers[HttpHeaders.Authorization])
+    }
+
+    @Test
+    fun commitCheckinAttemptSendsBearerAndIdempotencyKeyHeader() = runTest {
+        var captured: HttpRequestData? = null
+        val engine = MockEngine { request ->
+            captured = request
+            respond(
+                content = """
+                    {
+                      "ok": true,
+                      "data": {
+                        "attempt_id": "att-100",
+                        "event_id": "ev-200",
+                        "action": "check_in",
+                        "status": "recorded",
+                        "recorded_at": "09:01",
+                        "counted": true
+                      },
+                      "meta": { "requestId": "req-att-commit" }
+                    }
+                """.trimIndent(),
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-att", "ref-att", persistRefresh = false)
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "ar" },
+            requestIdProvider = { "req-att-commit-client" },
+            engine = engine,
+        )
+
+        val result = client.commitCheckinAttempt(
+            attemptId = "att-100",
+            request = CommitCheckinAttemptRequest(
+                livenessPassed = true,
+                consentGranted = true,
+            ),
+            idempotencyKey = "idem-commit-100",
+        )
+        client.close()
+
+        assertTrue(result is ApiResult.Success)
+        val data = (result as ApiResult.Success).data
+        assertEquals("att-100", data.attemptId)
+        assertEquals("ev-200", data.eventId)
+        assertTrue(data.counted)
+
+        val req = checkNotNull(captured)
+        assertEquals(HttpMethod.Post, req.method)
+        assertEquals("https://api.staging.thefive.space/v1/attendance/check-in/attempts/att-100/commit", req.url.toString())
+        assertEquals("Bearer acc-att", req.headers[HttpHeaders.Authorization])
+        assertEquals("idem-commit-100", req.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY])
+    }
 }

@@ -17,6 +17,9 @@ import space.thefive.hr.core.push.DeepLinkRouter
 import space.thefive.hr.core.push.PushTarget
 import space.thefive.hr.core.ui.UndoController
 import space.thefive.hr.core.ui.UndoToastHost
+import space.thefive.hr.feature.attendance.AttendanceScreen
+import space.thefive.hr.feature.attendance.AttendanceUiState
+import space.thefive.hr.feature.attendance.AttendanceViewModel
 import space.thefive.hr.feature.auth.AccountDeletionScreen
 import space.thefive.hr.feature.auth.AuthDestination
 import space.thefive.hr.feature.auth.AuthUiState
@@ -63,6 +66,7 @@ fun AppNavHost(
     profileViewModel: ProfileViewModel? = null,
     sessionsViewModel: SessionsViewModel? = null,
     notificationsViewModel: NotificationsViewModel? = null,
+    attendanceViewModel: AttendanceViewModel? = null,
     undoController: UndoController? = null,
     legacyContent: @Composable (
         arabic: Boolean,
@@ -197,7 +201,8 @@ fun AppNavHost(
                             backStack.add(NavRoute.Sessions)
                         },
                         onOpenAttendance = {
-                            backStack.add(NavRoute.Legacy(section = "attendance"))
+                            attendanceViewModel?.loadAttendance()
+                            backStack.add(NavRoute.Attendance)
                         },
                         onOpenRequests = {
                             backStack.add(NavRoute.Legacy(section = "requests"))
@@ -295,6 +300,38 @@ fun AppNavHost(
                         onSelectFilter = { notificationsViewModel?.selectFilter(it) },
                         onNotificationClick = { notificationsViewModel?.onNotificationClicked(it) },
                         onMarkAllRead = { notificationsViewModel?.markAllRead() },
+                    )
+                }
+                entry<NavRoute.Attendance> {
+                    val attendanceState = if (attendanceViewModel != null) {
+                        val collected by attendanceViewModel.uiState.collectAsStateWithLifecycle()
+                        collected
+                    } else {
+                        AttendanceUiState(isLoading = false)
+                    }
+                    AttendanceScreen(
+                        state = attendanceState,
+                        onBack = {
+                            if (backStack.size > 1) {
+                                backStack.removeAt(backStack.lastIndex)
+                            } else {
+                                backStack.add(NavRoute.Home)
+                            }
+                        },
+                        onRetry = { attendanceViewModel?.loadAttendance() },
+                        onStartCheckin = { action -> attendanceViewModel?.startCheckinAttempt(action = action) },
+                        onCommitCheckin = { attendanceViewModel?.commitCheckinAttempt() },
+                        onRefuseBiometricConsent = { attendanceViewModel?.recordBiometricConsentRefusal() },
+                        onCancelAttempt = { attendanceViewModel?.cancelActiveAttempt() },
+                        onDayClick = { date -> attendanceViewModel?.loadDayDetail(date) },
+                        onDismissDayDetail = { attendanceViewModel?.dismissDayDetail() },
+                        onOpenCorrectionDialog = { date -> attendanceViewModel?.openCorrectionDialog(date) },
+                        onDismissCorrectionDialog = { attendanceViewModel?.dismissCorrectionDialog() },
+                        onCorrectionDateChanged = { attendanceViewModel?.onCorrectionDateChanged(it) },
+                        onCorrectionTypeChanged = { attendanceViewModel?.onCorrectionTypeChanged(it) },
+                        onCorrectionTimeChanged = { attendanceViewModel?.onCorrectionTimeChanged(it) },
+                        onCorrectionReasonChanged = { attendanceViewModel?.onCorrectionReasonChanged(it) },
+                        onSubmitCorrection = { attendanceViewModel?.submitCorrection() },
                     )
                 }
                 entry<NavRoute.SignIn> {
