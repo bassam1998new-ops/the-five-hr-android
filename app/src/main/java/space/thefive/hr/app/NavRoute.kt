@@ -49,5 +49,11 @@ sealed interface NavRoute : NavKey {
     data object Payslips : NavRoute
 
     @Serializable
+    data object People : NavRoute
+
+    @Serializable
+    data object Documents : NavRoute
+
+    @Serializable
     data class Legacy(val section: String? = null) : NavRoute
 }

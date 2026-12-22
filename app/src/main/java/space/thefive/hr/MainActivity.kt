@@ -35,6 +35,7 @@ import space.thefive.hr.feature.home.HomeViewModel
 import space.thefive.hr.feature.leave.LeaveViewModel
 import space.thefive.hr.feature.notifications.NotificationsViewModel
 import space.thefive.hr.feature.payroll.PayslipsViewModel
+import space.thefive.hr.feature.people.PeopleDocumentsViewModel
 import space.thefive.hr.feature.profile.ProfileViewModel
 import space.thefive.hr.feature.security.SessionsViewModel
 import space.thefive.hr.feature.shell.ShellViewModel
@@ -144,6 +145,7 @@ internal fun FoundationScreen(
     val attendanceViewModel: AttendanceViewModel = koinViewModel()
     val leaveViewModel: LeaveViewModel = koinViewModel()
     val payslipsViewModel: PayslipsViewModel = koinViewModel()
+    val peopleDocumentsViewModel: PeopleDocumentsViewModel = koinViewModel()
     val undoController: UndoController = koinInject()
     val shellState by shellViewModel.uiState.collectAsStateWithLifecycle()
     val arabic = shellState.isArabic
@@ -196,6 +198,7 @@ internal fun FoundationScreen(
                     attendanceViewModel = attendanceViewModel,
                     leaveViewModel = leaveViewModel,
                     payslipsViewModel = payslipsViewModel,
+                    peopleDocumentsViewModel = peopleDocumentsViewModel,
                     undoController = undoController,
                 )
             }

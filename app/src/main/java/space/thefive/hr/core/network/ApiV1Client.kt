@@ -506,6 +506,93 @@ class ApiV1Client(
             includeAuth = true,
         )
 
+    /** Authenticated employee directory query against `/v1/people`. */
+    suspend fun fetchPeople(
+        query: String? = null,
+        status: String? = null,
+    ): ApiResult<PeopleListResponse> {
+        val params = buildList {
+            if (!query.isNullOrBlank()) {
+                add("q=${java.net.URLEncoder.encode(query.trim(), Charsets.UTF_8.name())}")
+            }
+            if (!status.isNullOrBlank()) {
+                add("status=${java.net.URLEncoder.encode(status.trim(), Charsets.UTF_8.name())}")
+            }
+        }
+        val path = if (params.isEmpty()) "/v1/people" else "/v1/people?${params.joinToString("&")}"
+        return getEnvelope(
+            path = path,
+            serializer = PeopleListResponse.serializer(),
+            includeAuth = true,
+        )
+    }
+
+    /** Authenticated employee record detail against `/v1/people/{id}`. */
+    suspend fun fetchPersonDetail(personId: String): ApiResult<PersonDetail> =
+        getEnvelope(
+            path = "/v1/people/$personId",
+            serializer = PersonDetail.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated HR employee update against `/v1/people/{id}` with idempotency key. */
+    suspend fun updatePerson(
+        personId: String,
+        request: UpdatePersonRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<PersonDetail> =
+        patchEnvelope(
+            path = "/v1/people/$personId",
+            requestBody = request,
+            requestSerializer = UpdatePersonRequest.serializer(),
+            responseSerializer = PersonDetail.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated documents query against `/v1/documents`. */
+    suspend fun fetchDocuments(
+        scope: String? = null,
+        employeeId: String? = null,
+    ): ApiResult<DocumentsListResponse> {
+        val params = buildList {
+            if (!scope.isNullOrBlank()) {
+                add("scope=${java.net.URLEncoder.encode(scope.trim(), Charsets.UTF_8.name())}")
+            }
+            if (!employeeId.isNullOrBlank()) {
+                add("employeeId=${java.net.URLEncoder.encode(employeeId.trim(), Charsets.UTF_8.name())}")
+            }
+        }
+        val path = if (params.isEmpty()) "/v1/documents" else "/v1/documents?${params.joinToString("&")}"
+        return getEnvelope(
+            path = path,
+            serializer = DocumentsListResponse.serializer(),
+            includeAuth = true,
+        )
+    }
+
+    /** Authenticated document registration after signed upload against `/v1/documents`. */
+    suspend fun registerDocument(
+        request: RegisterDocumentRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<DocumentItem> =
+        postEnvelope(
+            path = "/v1/documents",
+            requestBody = request,
+            requestSerializer = RegisterDocumentRequest.serializer(),
+            responseSerializer = DocumentItem.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated short-lived signed download URL against `/v1/documents/{id}/download`. */
+    suspend fun fetchDocumentDownloadUrl(documentId: String): ApiResult<DocumentDownloadResponse> =
+        getEnvelope(
+            path = "/v1/documents/$documentId/download",
+            serializer = DocumentDownloadResponse.serializer(),
+            includeAuth = true,
+        )
+
     private suspend fun <T> getEnvelope(
         path: String,
         serializer: KSerializer<T>,

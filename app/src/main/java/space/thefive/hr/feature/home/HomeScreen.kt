@@ -67,6 +67,7 @@ fun HomeScreen(
     onOpenNotifications: () -> Unit = {},
     onOpenLeave: () -> Unit = {},
     onOpenPayslips: () -> Unit = {},
+    onOpenPeople: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val spacing = FiveHrTheme.spacing
@@ -240,6 +241,15 @@ fun HomeScreen(
                     onClick = {
                         showMoreSheet = false
                         onOpenPayslips()
+                    },
+                )
+                HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                MoreSheetRow(
+                    label = stringResource(R.string.ppl_more_row),
+                    testTag = "more_open_people",
+                    onClick = {
+                        showMoreSheet = false
+                        onOpenPeople()
                     },
                 )
                 HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
