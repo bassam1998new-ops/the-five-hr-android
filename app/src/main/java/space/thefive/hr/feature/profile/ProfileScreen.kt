@@ -99,7 +99,7 @@ fun ProfileScreen(
                     )
                 }
                 Text(
-                    text = stringResource(R.string.profile_title),
+                    text = stringResource(R.string.s2_profile_title),
                     style = textStyles.sectionTitle,
                     color = FiveHrPalette.Ink,
                     modifier = Modifier.testTag("profile_title"),

@@ -160,7 +160,7 @@
     <string name="home_more_language">تغيير اللغة</string>
 
     <!-- Profile -->
-    <string name="profile_title">ملفي الشخصي</string>
+    <string name="s2_profile_title">ملفي الشخصي</string>
     <string name="profile_change_photo">تغيير الصورة</string>
     <string name="profile_avatar_upload_hint">سيتم تفعيل رفع الصورة الموقّع عند تهيئة التخزين.</string>
     <string name="profile_role_label">الدور</string>

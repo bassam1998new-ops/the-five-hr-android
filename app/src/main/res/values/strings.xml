@@ -160,7 +160,7 @@
     <string name="home_more_language">Switch language</string>
 
     <!-- Profile -->
-    <string name="profile_title">My profile</string>
+    <string name="s2_profile_title">My profile</string>
     <string name="profile_change_photo">Change photo</string>
     <string name="profile_avatar_upload_hint">Signed photo upload connects when storage is configured.</string>
     <string name="profile_role_label">Role</string>
