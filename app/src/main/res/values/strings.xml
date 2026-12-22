@@ -34,4 +34,89 @@
     <string name="gate_recommended_body_staging">A newer staging build (%1$s) is available to download.</string>
     <string name="gate_recommended_body_prod">Version %1$s is available on Google Play with improvements and fixes.</string>
     <string name="gate_recommended_dismiss">Not now</string>
+
+    <!-- Shell Entry Actions (Slice 1) -->
+    <string name="shell_open_sign_in">Sign in</string>
+    <string name="shell_open_account_deletion">Delete account</string>
+
+    <!-- Auth Entry (Slice 1) -->
+    <string name="auth_sign_in_title">Sign in</string>
+    <string name="auth_sign_in_subtitle">Use your work email and password to continue.</string>
+    <string name="auth_email_label">Work email</string>
+    <string name="auth_email_placeholder">you@company.com</string>
+    <string name="auth_password_label">Password</string>
+    <string name="auth_password_hint">Use at least 8 characters.</string>
+    <string name="auth_show_password">Show password</string>
+    <string name="auth_hide_password">Hide password</string>
+    <string name="auth_show_short">Show</string>
+    <string name="auth_hide_short">Hide</string>
+    <string name="auth_keep_signed_in">Keep me signed in</string>
+    <string name="auth_forgot_password">Forgot password?</string>
+    <string name="auth_sign_in_cta">Sign in</string>
+    <string name="auth_create_company_account">Create a company account</string>
+    <string name="auth_back_to_sign_in">Back to sign in</string>
+    <string name="auth_sign_out">Sign out</string>
+    <string name="auth_back">Back</string>
+
+    <!-- Password Reset -->
+    <string name="auth_reset_title">Reset your password</string>
+    <string name="auth_reset_subtitle">Enter your work email and we will send a password reset link.</string>
+    <string name="auth_reset_cta">Send reset link</string>
+    <string name="auth_reset_sent">If an account matches that email, a reset link has been sent.</string>
+
+    <!-- Sign Up -->
+    <string name="auth_sign_up_title">Create a company account</string>
+    <string name="auth_sign_up_subtitle">Set up your company workspace on The Five HR.</string>
+    <string name="auth_full_name_label">Full name</string>
+    <string name="auth_company_name_label">Company name</string>
+    <string name="auth_sign_up_terms_label">I agree to the Terms of Service and Privacy Policy.</string>
+    <string name="auth_sign_up_cta">Create account</string>
+    <string name="auth_sign_up_verification_sent">We sent a verification link to %1$s. Confirm your email to sign in.</string>
+
+    <!-- MFA -->
+    <string name="auth_mfa_title">Two-factor verification</string>
+    <string name="auth_mfa_subtitle">Enter the 6-digit code from your authenticator app.</string>
+    <string name="auth_mfa_code_label">6-digit code</string>
+    <string name="auth_mfa_verify_cta">Verify code</string>
+
+    <!-- Terms -->
+    <string name="auth_terms_title">Updated Terms</string>
+    <string name="auth_terms_subtitle">Please review and accept Terms version %1$s to continue.</string>
+    <string name="auth_terms_summary_heading">What changed</string>
+    <string name="auth_terms_summary_body">Our updated Terms explain how your company workspace handles payroll, attendance, biometric consent, and legally retained records.</string>
+    <string name="auth_terms_accept_cta">Accept and continue</string>
+
+    <!-- Account Deletion -->
+    <string name="auth_delete_title">Delete account</string>
+    <string name="auth_delete_subtitle">This removes your sign-in access permanently. Review what is removed and what is kept by law.</string>
+    <string name="auth_delete_suspended_notice">This workspace is suspended. You can still delete your account from this screen.</string>
+    <string name="auth_delete_removes_heading">What is removed</string>
+    <string name="auth_delete_keeps_heading">What is legally kept</string>
+    <string name="auth_delete_removes_fallback_1">Your login access and active sessions</string>
+    <string name="auth_delete_removes_fallback_2">Personal notification preferences and device tokens</string>
+    <string name="auth_delete_keeps_fallback_1">Payroll runs, payslips, attendance, and leave history</string>
+    <string name="auth_delete_keeps_fallback_2">Signed company documents and audit trail records</string>
+    <string name="auth_delete_blocked_founder">Your account cannot be deleted while you are the workspace Founder. Transfer ownership first or contact support.</string>
+    <string name="auth_delete_blocked_last_admin">Your account cannot be deleted while you are the last administrator. Assign another administrator first.</string>
+    <string name="auth_delete_blocked_last_member">Your account cannot be deleted while you are the last member of this workspace.</string>
+    <string name="auth_delete_blocked_generic">Account deletion is currently unavailable for this account.</string>
+    <string name="auth_delete_confirm_label">Type %1$s to confirm</string>
+    <string name="auth_delete_cta">Permanently delete account</string>
+
+    <!-- Calm Auth Errors -->
+    <string name="auth_error_invalid_email">Enter a valid work email address.</string>
+    <string name="auth_error_password_required">Enter your password.</string>
+    <string name="auth_error_password_short">Password must be at least 8 characters.</string>
+    <string name="auth_error_full_name_required">Enter your full name.</string>
+    <string name="auth_error_company_required">Enter your company name.</string>
+    <string name="auth_error_terms_unchecked">Accept the Terms to create your account.</string>
+    <string name="auth_error_invalid_credentials">Email or password did not match. Check both and try again.</string>
+    <string name="auth_error_account_disabled">This account is disabled. Please contact your company HR or Owner.</string>
+    <string name="auth_error_email_unconfirmed">Please confirm your email address before signing in.</string>
+    <string name="auth_error_email_in_use">An account with this email already exists. Try signing in instead.</string>
+    <string name="auth_error_mfa_no_factor">No verification method was found for this account.</string>
+    <string name="auth_error_mfa_code_length">Enter the full 6-digit verification code.</string>
+    <string name="auth_error_mfa_invalid">That code did not match. Check your authenticator app and try again.</string>
+    <string name="auth_error_network">We could not reach The Five HR. Check your connection and try again.</string>
+    <string name="auth_error_generic">Something went wrong. Please try again.</string>
 </resources>

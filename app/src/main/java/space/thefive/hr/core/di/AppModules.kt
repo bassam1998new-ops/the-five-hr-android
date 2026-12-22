@@ -4,6 +4,7 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 import space.thefive.hr.BuildConfig
+import space.thefive.hr.core.auth.AuthRepository
 import space.thefive.hr.core.auth.AuthTokenOwner
 import space.thefive.hr.core.auth.InMemoryRefreshTokenStore
 import space.thefive.hr.core.auth.RefreshTokenStore
@@ -13,6 +14,7 @@ import space.thefive.hr.core.settings.DataStoreUpdateBannerPreferences
 import space.thefive.hr.core.settings.LocalePreferencesStore
 import space.thefive.hr.core.settings.UpdateBannerPreferencesStore
 import space.thefive.hr.core.settings.localePreferencesDataStore
+import space.thefive.hr.feature.auth.AuthViewModel
 import space.thefive.hr.feature.shell.ShellViewModel
 
 /**
@@ -40,10 +42,16 @@ val coreModule = module {
             languageProvider = { localePrefs.currentLanguageTag() },
         )
     }
+    single {
+        AuthRepository(
+            apiClient = get(),
+            tokenOwner = get(),
+        )
+    }
 }
 
 /**
- * Slice 0.5 clean shell feature bindings.
+ * Slice 0.5 clean shell and Slice 1 auth feature bindings.
  */
 val shellModule = module {
     viewModel {
@@ -55,5 +63,8 @@ val shellModule = module {
             updateBannerPreferences = get(),
             currentVersionCode = BuildConfig.VERSION_CODE,
         )
+    }
+    viewModel {
+        AuthViewModel(authRepository = get())
     }
 }

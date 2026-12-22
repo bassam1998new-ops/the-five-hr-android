@@ -50,6 +50,8 @@ fun ShellScreen(
     onToggleLanguage: () -> Unit,
     onRetryStatus: () -> Unit,
     onOpenLegacy: () -> Unit,
+    onOpenSignIn: () -> Unit = {},
+    onOpenAccountDeletion: () -> Unit = {},
     onOpenUpdateUrl: (String) -> Unit = {},
     onDismissUpdate: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -158,6 +160,40 @@ fun ShellScreen(
         }
 
         Spacer(modifier = Modifier.weight(1f, fill = true))
+
+        // Auth entry actions (Slice 1)
+        OutlinedButton(
+            onClick = onOpenSignIn,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = spacing.ButtonHeightForm)
+                .testTag("shell_open_sign_in"),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, FiveHrPalette.LineStrong),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = FiveHrPalette.Surface,
+                contentColor = FiveHrPalette.Ink,
+            ),
+        ) {
+            Text(
+                text = stringResource(R.string.shell_open_sign_in),
+                style = textStyles.buttonLabel,
+            )
+        }
+
+        TextButton(
+            onClick = onOpenAccountDeletion,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = spacing.MinTouchTarget)
+                .testTag("shell_open_account_deletion"),
+        ) {
+            Text(
+                text = stringResource(R.string.shell_open_account_deletion),
+                style = textStyles.buttonLabelDense,
+                color = FiveHrPalette.Failed,
+            )
+        }
 
         // Primary CTA: bridge to existing legacy workspace
         Button(

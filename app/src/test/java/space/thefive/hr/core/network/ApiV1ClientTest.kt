@@ -5,6 +5,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
@@ -182,5 +183,78 @@ class ApiV1ClientTest {
         assertEquals("Please update the app", failure.message)
         assertEquals("req-426", failure.requestId)
         assertEquals(426, failure.statusCode)
+    }
+
+    @Test
+    fun signInPostsJsonWithoutAuthorizationAndDecodesTokens() = runTest {
+        var captured: HttpRequestData? = null
+        val engine = MockEngine { request ->
+            captured = request
+            respond(
+                content = """{"ok":true,"data":{"accessToken":"acc-1","refreshToken":"ref-1","expiresIn":3600,"userId":"u-1","email":"owner@example.com"},"meta":{"requestId":"req-signin"}}""",
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore())
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            requestIdProvider = { "req-signin-client" },
+            engine = engine,
+        )
+
+        val result = client.signIn(SignInRequest(email = "owner@example.com", password = "Password123!"))
+        client.close()
+
+        assertTrue(result is ApiResult.Success)
+        val success = result as ApiResult.Success
+        assertEquals("acc-1", success.data.accessToken)
+        assertEquals("ref-1", success.data.refreshToken)
+        assertEquals("req-signin", success.requestId)
+
+        val req = checkNotNull(captured)
+        assertEquals(HttpMethod.Post, req.method)
+        assertEquals("https://api.staging.thefive.space/v1/auth/sign-in", req.url.toString())
+        assertNull(req.headers[HttpHeaders.Authorization])
+    }
+
+    @Test
+    fun confirmAccountDeletionSendsBearerAndIdempotencyKeyHeader() = runTest {
+        var captured: HttpRequestData? = null
+        val engine = MockEngine { request ->
+            captured = request
+            respond(
+                content = """{"ok":true,"data":{"deleted":true,"removes":["login"],"keeps":["payroll"]},"meta":{"requestId":"req-del"}}""",
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-del", "ref-del", persistRefresh = false)
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            requestIdProvider = { "req-del-client" },
+            engine = engine,
+        )
+
+        val result = client.confirmAccountDeletion(
+            request = AccountDeletionConfirmRequest(confirm = "DELETE"),
+            idempotencyKey = "idem-delete-1",
+        )
+        client.close()
+
+        assertTrue(result is ApiResult.Success)
+        val success = result as ApiResult.Success
+        assertTrue(success.data.deleted)
+
+        val req = checkNotNull(captured)
+        assertEquals(HttpMethod.Post, req.method)
+        assertEquals("https://api.staging.thefive.space/v1/account/deletion/confirm", req.url.toString())
+        assertEquals("Bearer acc-del", req.headers[HttpHeaders.Authorization])
+        assertEquals("idem-delete-1", req.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY])
     }
 }

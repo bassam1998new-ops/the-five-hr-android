@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.androidx.compose.koinViewModel
 import space.thefive.hr.app.AppNavHost
 import space.thefive.hr.app.LegacyBridge
+import space.thefive.hr.feature.auth.AuthViewModel
 import space.thefive.hr.feature.shell.ShellViewModel
 import space.thefive.hr.telemetry.Telemetry
 import space.thefive.hr.ui.components.LocalFiveHrDirection
@@ -98,6 +99,7 @@ internal fun FoundationScreen(pushArea: String? = null, onPushConsumed: () -> Un
     }
 
     val shellViewModel: ShellViewModel = koinViewModel()
+    val authViewModel: AuthViewModel = koinViewModel()
     val shellState by shellViewModel.uiState.collectAsStateWithLifecycle()
     val arabic = shellState.isArabic
     val localized = remember(context, config, arabic) {
@@ -132,6 +134,7 @@ internal fun FoundationScreen(pushArea: String? = null, onPushConsumed: () -> Un
                         }
                     },
                     onDismissUpdate = shellViewModel::dismissRecommendedUpdate,
+                    authViewModel = authViewModel,
                 )
             }
         }

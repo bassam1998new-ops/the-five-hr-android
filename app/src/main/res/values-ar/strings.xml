@@ -34,4 +34,89 @@
     <string name="gate_recommended_body_staging">تتوفر نسخة تجريبية أحدث (%1$s) للتنزيل.</string>
     <string name="gate_recommended_body_prod">يتوفر الإصدار %1$s عبر Google Play مع تحسينات وإصلاحات.</string>
     <string name="gate_recommended_dismiss">لاحقاً</string>
+
+    <!-- Shell Entry Actions (Slice 1) -->
+    <string name="shell_open_sign_in">تسجيل الدخول</string>
+    <string name="shell_open_account_deletion">حذف الحساب</string>
+
+    <!-- Auth Entry (Slice 1) -->
+    <string name="auth_sign_in_title">تسجيل الدخول</string>
+    <string name="auth_sign_in_subtitle">استخدم بريد العمل وكلمة المرور للمتابعة.</string>
+    <string name="auth_email_label">البريد الإلكتروني للعمل</string>
+    <string name="auth_email_placeholder">you@company.com</string>
+    <string name="auth_password_label">كلمة المرور</string>
+    <string name="auth_password_hint">استخدم 8 أحرف على الأقل.</string>
+    <string name="auth_show_password">إظهار كلمة المرور</string>
+    <string name="auth_hide_password">إخفاء كلمة المرور</string>
+    <string name="auth_show_short">إظهار</string>
+    <string name="auth_hide_short">إخفاء</string>
+    <string name="auth_keep_signed_in">إبقائي مسجل الدخول</string>
+    <string name="auth_forgot_password">نسيت كلمة المرور؟</string>
+    <string name="auth_sign_in_cta">تسجيل الدخول</string>
+    <string name="auth_create_company_account">إنشاء حساب شركة</string>
+    <string name="auth_back_to_sign_in">العودة إلى تسجيل الدخول</string>
+    <string name="auth_sign_out">تسجيل الخروج</string>
+    <string name="auth_back">رجوع</string>
+
+    <!-- Password Reset -->
+    <string name="auth_reset_title">إعادة تعيين كلمة المرور</string>
+    <string name="auth_reset_subtitle">أدخل بريد العمل الإلكتروني وسنرسل لك رابط إعادة التعيين.</string>
+    <string name="auth_reset_cta">إرسال رابط إعادة التعيين</string>
+    <string name="auth_reset_sent">إذا كان هناك حساب مرتبط بهذا البريد، فقد تم إرسال رابط إعادة التعيين.</string>
+
+    <!-- Sign Up -->
+    <string name="auth_sign_up_title">إنشاء حساب شركة</string>
+    <string name="auth_sign_up_subtitle">أنشئ مساحة عمل شركتك على ذا فايف HR.</string>
+    <string name="auth_full_name_label">الاسم الكامل</string>
+    <string name="auth_company_name_label">اسم الشركة</string>
+    <string name="auth_sign_up_terms_label">أوافق على شروط الخدمة وسياسة الخصوصية.</string>
+    <string name="auth_sign_up_cta">إنشاء الحساب</string>
+    <string name="auth_sign_up_verification_sent">أرسلنا رابط تحقق إلى %1$s. يرجى تأكيد بريدك الإلكتروني لتسجيل الدخول.</string>
+
+    <!-- MFA -->
+    <string name="auth_mfa_title">التحقق بخطوتين</string>
+    <string name="auth_mfa_subtitle">أدخل الرمز المكون من 6 أرقام من تطبيق المصادقة.</string>
+    <string name="auth_mfa_code_label">رمز من 6 أرقام</string>
+    <string name="auth_mfa_verify_cta">تحقق من الرمز</string>
+
+    <!-- Terms -->
+    <string name="auth_terms_title">الشروط المحدثة</string>
+    <string name="auth_terms_subtitle">يرجى مراجعة وقبول الإصدار %1$s من الشروط للمتابعة.</string>
+    <string name="auth_terms_summary_heading">ما الذي تغير</string>
+    <string name="auth_terms_summary_body">توضح الشروط المحدثة كيفية التعامل مع الرواتب والحضور والموافقة البيومترية والسجلات المحتفظ بها قانونياً.</string>
+    <string name="auth_terms_accept_cta">موافقة ومتابعة</string>
+
+    <!-- Account Deletion -->
+    <string name="auth_delete_title">حذف الحساب</string>
+    <string name="auth_delete_subtitle">يؤدي هذا إلى إزالة صلاحية دخولك نهائياً. راجع ما سيتم حذفه وما سيُحتفظ به قانونياً.</string>
+    <string name="auth_delete_suspended_notice">مساحة العمل هذه موقوفة. لا يزال بإمكانك حذف حسابك من هذه الشاشة.</string>
+    <string name="auth_delete_removes_heading">ما سيتم حذفه</string>
+    <string name="auth_delete_keeps_heading">ما سيُحتفظ به قانونياً</string>
+    <string name="auth_delete_removes_fallback_1">صلاحية تسجيل الدخول والجلسات النشطة</string>
+    <string name="auth_delete_removes_fallback_2">تفضيلات الإشعارات ورموز الأجهزة</string>
+    <string name="auth_delete_keeps_fallback_1">مسيرات الرواتب وكشوف الراتب وسجلات الحضور والإجازات</string>
+    <string name="auth_delete_keeps_fallback_2">مستندات الشركة الموقعة وسجلات التدقيق</string>
+    <string name="auth_delete_blocked_founder">لا يمكن حذف حسابك بينما أنت المؤسس لهذه المساحة. انقل الملكية أولاً أو تواصل مع الدعم.</string>
+    <string name="auth_delete_blocked_last_admin">لا يمكن حذف حسابك بينما أنت آخر مسؤول. عيّن مسؤولاً آخر أولاً.</string>
+    <string name="auth_delete_blocked_last_member">لا يمكن حذف حسابك بينما أنت آخر عضو في مساحة العمل.</string>
+    <string name="auth_delete_blocked_generic">حذف الحساب غير متاح حالياً لهذا الحساب.</string>
+    <string name="auth_delete_confirm_label">اكتب %1$s للتأكيد</string>
+    <string name="auth_delete_cta">حذف الحساب نهائياً</string>
+
+    <!-- Calm Auth Errors -->
+    <string name="auth_error_invalid_email">أدخل بريداً إلكترونياً صالحاً للعمل.</string>
+    <string name="auth_error_password_required">أدخل كلمة المرور.</string>
+    <string name="auth_error_password_short">يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.</string>
+    <string name="auth_error_full_name_required">أدخل الاسم الكامل.</string>
+    <string name="auth_error_company_required">أدخل اسم الشركة.</string>
+    <string name="auth_error_terms_unchecked">يرجى الموافقة على الشروط لإنشاء الحساب.</string>
+    <string name="auth_error_invalid_credentials">البريد الإلكتروني أو كلمة المرور غير صحيحة. تأكد منهما وحاول مرة أخرى.</string>
+    <string name="auth_error_account_disabled">تم تعطيل هذا الحساب. يرجى التواصل مع الموارد البشرية أو مالك الشركة.</string>
+    <string name="auth_error_email_unconfirmed">يرجى تأكيد بريدك الإلكتروني قبل تسجيل الدخول.</string>
+    <string name="auth_error_email_in_use">يوجد حساب بهذا البريد الإلكتروني بالفعل. جرّب تسجيل الدخول بدلاً من ذلك.</string>
+    <string name="auth_error_mfa_no_factor">لم يتم العثور على وسيلة تحقق لهذا الحساب.</string>
+    <string name="auth_error_mfa_code_length">أدخل رمز التحقق المكون من 6 أرقام كاملاً.</string>
+    <string name="auth_error_mfa_invalid">الرمز غير صحيح. تحقق من تطبيق المصادقة وحاول مرة أخرى.</string>
+    <string name="auth_error_network">تعذر الاتصال بخادم ذا فايف HR. تحقق من الاتصال وحاول مرة أخرى.</string>
+    <string name="auth_error_generic">حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى.</string>
 </resources>

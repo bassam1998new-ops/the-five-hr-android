@@ -1,0 +1,111 @@
+package space.thefive.hr.feature.auth
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import space.thefive.hr.R
+import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
+import space.thefive.hr.ui.theme.FiveHrPalette
+import space.thefive.hr.ui.theme.FiveHrTheme
+
+/**
+ * Terms acceptance gate screen shown when `/v1/session` returns `terms_required`.
+ */
+@Composable
+fun TermsAcceptScreen(
+    state: TermsAcceptUiState,
+    onAccept: () -> Unit,
+    onSignOut: () -> Unit,
+    onToggleLanguage: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val spacing = FiveHrTheme.spacing
+    val textStyles = FiveHrTheme.textStyles
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(FiveHrPalette.Page)
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = spacing.PageEdgePhone, vertical = spacing.Space4),
+            verticalArrangement = Arrangement.spacedBy(spacing.CardGapPhone),
+        ) {
+            AuthTopBar(onToggleLanguage = onToggleLanguage)
+
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.Space2)) {
+                Text(
+                    text = stringResource(R.string.auth_terms_title),
+                    style = textStyles.screenTitle,
+                    color = FiveHrPalette.Ink,
+                    modifier = Modifier.testTag("terms_title"),
+                )
+                Text(
+                    text = stringResource(R.string.auth_terms_subtitle, state.version),
+                    style = textStyles.body,
+                    color = FiveHrPalette.TextQuiet,
+                )
+            }
+
+            if (state.errorResId != null) {
+                AuthMessageBanner(
+                    text = stringResource(state.errorResId),
+                    tone = AuthBannerTone.Failed,
+                    assertive = true,
+                    modifier = Modifier.testTag("terms_error"),
+                )
+            }
+
+            AuthCard {
+                Text(
+                    text = stringResource(R.string.auth_terms_summary_heading),
+                    style = textStyles.itemTitle,
+                    color = FiveHrPalette.Ink,
+                )
+                Text(
+                    text = stringResource(R.string.auth_terms_summary_body),
+                    style = textStyles.body,
+                    color = FiveHrPalette.Text,
+                )
+
+                AuthPrimaryButton(
+                    text = stringResource(R.string.auth_terms_accept_cta),
+                    onClick = onAccept,
+                    busy = state.busy,
+                    modifier = Modifier.testTag("terms_accept_button"),
+                )
+
+                AuthSecondaryButton(
+                    text = stringResource(R.string.auth_sign_out),
+                    onClick = onSignOut,
+                    enabled = !state.busy,
+                    modifier = Modifier.testTag("terms_sign_out_button"),
+                )
+            }
+        }
+    }
+}

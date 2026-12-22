@@ -1,0 +1,308 @@
+package space.thefive.hr.feature.auth
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import space.thefive.hr.R
+import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
+import space.thefive.hr.ui.theme.FiveHrPalette
+import space.thefive.hr.ui.theme.FiveHrTheme
+
+/**
+ * Frozen entry Sign-In screen following `design/screens/01-sign-in.md`.
+ * Light-only Settings V85 tokens, EN (LTR) + AR (RTL), >= 48dp touch targets, `imePadding()`.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SignInScreen(
+    state: SignInUiState,
+    onEmailChanged: (String) -> Unit,
+    onPasswordChanged: (String) -> Unit,
+    onKeepSignedInChanged: (Boolean) -> Unit,
+    onSubmit: () -> Unit,
+    onToggleLanguage: () -> Unit,
+    onOpenForgotPassword: () -> Unit,
+    onCloseForgotPassword: () -> Unit,
+    onResetEmailChanged: (String) -> Unit,
+    onSubmitPasswordReset: () -> Unit,
+    onOpenSignUp: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val spacing = FiveHrTheme.spacing
+    val textStyles = FiveHrTheme.textStyles
+    var passwordVisible by remember { mutableStateOf(false) }
+
+    val showPasswordLabel = stringResource(R.string.auth_show_password)
+    val hidePasswordLabel = stringResource(R.string.auth_hide_password)
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(FiveHrPalette.Page)
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = spacing.PageEdgePhone, vertical = spacing.Space4),
+            verticalArrangement = Arrangement.spacedBy(spacing.CardGapPhone),
+        ) {
+            AuthTopBar(onToggleLanguage = onToggleLanguage)
+
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.Space2)) {
+                Text(
+                    text = stringResource(R.string.auth_sign_in_title),
+                    style = textStyles.screenTitle,
+                    color = FiveHrPalette.Ink,
+                    modifier = Modifier.testTag("sign_in_title"),
+                )
+                Text(
+                    text = stringResource(R.string.auth_sign_in_subtitle),
+                    style = textStyles.body,
+                    color = FiveHrPalette.TextQuiet,
+                )
+            }
+
+            if (state.errorResId != null) {
+                AuthMessageBanner(
+                    text = stringResource(state.errorResId),
+                    tone = AuthBannerTone.Failed,
+                    assertive = true,
+                    modifier = Modifier.testTag("sign_in_error"),
+                )
+            }
+
+            AuthCard {
+                AuthLabeledTextField(
+                    label = stringResource(R.string.auth_email_label),
+                    value = state.email,
+                    onValueChange = onEmailChanged,
+                    enabled = !state.busy,
+                    forceLtrText = true,
+                    placeholder = stringResource(R.string.auth_email_placeholder),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Email,
+                        imeAction = ImeAction.Next,
+                    ),
+                    fieldTestTag = "sign_in_email",
+                )
+
+                AuthLabeledTextField(
+                    label = stringResource(R.string.auth_password_label),
+                    value = state.password,
+                    onValueChange = onPasswordChanged,
+                    enabled = !state.busy,
+                    forceLtrText = true,
+                    visualTransformation = if (passwordVisible) {
+                        VisualTransformation.None
+                    } else {
+                        PasswordVisualTransformation()
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { onSubmit() }),
+                    fieldTestTag = "sign_in_password",
+                    trailingIcon = {
+                        val toggleLabel = if (passwordVisible) hidePasswordLabel else showPasswordLabel
+                        TextButton(
+                            onClick = { passwordVisible = !passwordVisible },
+                            modifier = Modifier
+                                .heightIn(min = spacing.MinTouchTarget)
+                                .semantics { contentDescription = toggleLabel }
+                                .testTag("sign_in_password_toggle"),
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (passwordVisible) R.string.auth_hide_short else R.string.auth_show_short,
+                                ),
+                                style = textStyles.buttonLabelDense,
+                                color = FiveHrPalette.Brand,
+                            )
+                        }
+                    },
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .heightIn(min = spacing.MinTouchTarget)
+                            .clickable(enabled = !state.busy) {
+                                onKeepSignedInChanged(!state.keepSignedIn)
+                            }
+                            .padding(end = spacing.Space2),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = state.keepSignedIn,
+                            onCheckedChange = onKeepSignedInChanged,
+                            enabled = !state.busy,
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = FiveHrPalette.Brand,
+                                uncheckedColor = FiveHrPalette.LineStrong,
+                            ),
+                        )
+                        Text(
+                            text = stringResource(R.string.auth_keep_signed_in),
+                            style = textStyles.small,
+                            color = FiveHrPalette.Text,
+                        )
+                    }
+
+                    TextButton(
+                        onClick = onOpenForgotPassword,
+                        enabled = !state.busy,
+                        modifier = Modifier
+                            .heightIn(min = spacing.MinTouchTarget)
+                            .testTag("sign_in_forgot_button"),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.auth_forgot_password),
+                            style = textStyles.smallBold,
+                            color = FiveHrPalette.Brand,
+                        )
+                    }
+                }
+
+                AuthPrimaryButton(
+                    text = stringResource(R.string.auth_sign_in_cta),
+                    onClick = onSubmit,
+                    busy = state.busy,
+                    modifier = Modifier.testTag("sign_in_submit"),
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = spacing.MinTouchTarget),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(
+                    onClick = onOpenSignUp,
+                    modifier = Modifier
+                        .heightIn(min = spacing.MinTouchTarget)
+                        .testTag("sign_in_open_sign_up"),
+                ) {
+                    Text(
+                        text = stringResource(R.string.auth_create_company_account),
+                        style = textStyles.buttonLabelDense,
+                        color = FiveHrPalette.Brand,
+                    )
+                }
+            }
+        }
+    }
+
+    if (state.forgotSheetOpen) {
+        ModalBottomSheet(
+            onDismissRequest = onCloseForgotPassword,
+            containerColor = FiveHrPalette.Surface,
+            modifier = Modifier.testTag("forgot_password_sheet"),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .padding(horizontal = spacing.Space5, vertical = spacing.Space4),
+                verticalArrangement = Arrangement.spacedBy(spacing.Space4),
+            ) {
+                Text(
+                    text = stringResource(R.string.auth_reset_title),
+                    style = textStyles.sectionTitle,
+                    color = FiveHrPalette.Ink,
+                )
+                Text(
+                    text = stringResource(R.string.auth_reset_subtitle),
+                    style = textStyles.body,
+                    color = FiveHrPalette.TextQuiet,
+                )
+
+                if (state.resetErrorResId != null) {
+                    AuthMessageBanner(
+                        text = stringResource(state.resetErrorResId),
+                        tone = AuthBannerTone.Failed,
+                        assertive = true,
+                    )
+                }
+
+                if (state.resetSent) {
+                    AuthMessageBanner(
+                        text = stringResource(R.string.auth_reset_sent),
+                        tone = AuthBannerTone.Done,
+                        modifier = Modifier.testTag("reset_sent_banner"),
+                    )
+                }
+
+                AuthLabeledTextField(
+                    label = stringResource(R.string.auth_email_label),
+                    value = state.resetEmail,
+                    onValueChange = onResetEmailChanged,
+                    enabled = !state.resetBusy,
+                    forceLtrText = true,
+                    placeholder = stringResource(R.string.auth_email_placeholder),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Email,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { onSubmitPasswordReset() }),
+                    fieldTestTag = "reset_email_field",
+                )
+
+                AuthPrimaryButton(
+                    text = stringResource(R.string.auth_reset_cta),
+                    onClick = onSubmitPasswordReset,
+                    busy = state.resetBusy,
+                    modifier = Modifier.testTag("reset_submit_button"),
+                )
+            }
+        }
+    }
+}
