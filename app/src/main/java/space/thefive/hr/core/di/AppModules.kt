@@ -21,6 +21,7 @@ import space.thefive.hr.core.ui.UndoController
 import space.thefive.hr.feature.attendance.AttendanceViewModel
 import space.thefive.hr.feature.auth.AuthViewModel
 import space.thefive.hr.feature.home.HomeViewModel
+import space.thefive.hr.feature.leave.LeaveViewModel
 import space.thefive.hr.feature.notifications.NotificationsViewModel
 import space.thefive.hr.feature.profile.ProfileViewModel
 import space.thefive.hr.feature.security.SessionsViewModel
@@ -113,6 +114,12 @@ val shellModule = module {
     }
     viewModel {
         AttendanceViewModel(
+            apiClient = get(),
+            undoController = get(),
+        )
+    }
+    viewModel {
+        LeaveViewModel(
             apiClient = get(),
             undoController = get(),
         )

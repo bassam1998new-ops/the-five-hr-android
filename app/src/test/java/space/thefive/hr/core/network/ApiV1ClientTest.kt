@@ -579,4 +579,79 @@ class ApiV1ClientTest {
         assertEquals("Bearer acc-att", req.headers[HttpHeaders.Authorization])
         assertEquals("idem-commit-100", req.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY])
     }
+
+    @Test
+    fun leaveEndpointsDecodeSnakeCaseAndSendIdempotencyKey() = runTest {
+        val capturedPaths = mutableListOf<String>()
+        val capturedIdempotency = mutableMapOf<String, String?>()
+        val engine = MockEngine { request ->
+            val path = request.url.encodedPath
+            capturedPaths += "${request.method.value} $path"
+            capturedIdempotency["${request.method.value} $path"] = request.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY]
+            val body = when {
+                request.method == HttpMethod.Get && path == "/v1/leave/types" ->
+                    """{"ok":true,"data":{"items":[{"id":"lt-1","code":"annual","name":"Annual Leave","name_ar":"إجازة سنوية","paid":true}]}}"""
+                request.method == HttpMethod.Get && path == "/v1/leave/balances" ->
+                    """{"ok":true,"data":{"year":2026,"items":[{"leave_type_id":"lt-1","leave_type_code":"annual","leave_type_name":"Annual Leave","entitled_days":21,"used_days":4,"pending_days":2,"remaining_days":15}]}}"""
+                request.method == HttpMethod.Get && path == "/v1/leave/workdays" ->
+                    """{"ok":true,"data":{"from":"2026-12-20","to":"2026-12-24","workdays":5,"calendar_days":5,"weekend_days":0,"holiday_days":0}}"""
+                request.method == HttpMethod.Get && path == "/v1/leave/requests" ->
+                    """{"ok":true,"data":{"scope":"team","can_review_team":true,"items":[{"id":"lr-1","leave_type_id":"lt-1","leave_type_name":"Annual Leave","employee_name":"Sara","from_date":"2026-12-20","to_date":"2026-12-22","workdays":3,"status":"pending","is_own":false}]}}"""
+                request.method == HttpMethod.Post && path == "/v1/leave/requests" ->
+                    """{"ok":true,"data":{"id":"lr-2","status":"pending","leave_type_id":"lt-1","from_date":"2026-12-27","to_date":"2026-12-28","workdays":2}}"""
+                request.method == HttpMethod.Post && path == "/v1/leave/requests/lr-2/cancel" ->
+                    """{"ok":true,"data":{"id":"lr-2","status":"cancelled"}}"""
+                request.method == HttpMethod.Post && path == "/v1/leave/requests/lr-1/decision" ->
+                    """{"ok":true,"data":{"id":"lr-1","status":"approved","decision":"approve","decision_note":"Enjoy"}}"""
+                else -> """{"ok":false,"error":{"code":"not_found","message":"nope"}}"""
+            }
+            respond(
+                content = body,
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-lv", "ref-lv", persistRefresh = false)
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            engine = engine,
+        )
+
+        val types = client.fetchLeaveTypes()
+        val balances = client.fetchLeaveBalances()
+        val workdays = client.fetchLeaveWorkdays("2026-12-20", "2026-12-24")
+        val requests = client.fetchLeaveRequests(scope = "team")
+        val created = client.createLeaveRequest(
+            request = CreateLeaveRequestBody(
+                leaveTypeId = "lt-1",
+                fromDate = "2026-12-27",
+                toDate = "2026-12-28",
+                reason = "Family",
+            ),
+            idempotencyKey = "idem-lv-create",
+        )
+        val cancelled = client.cancelLeaveRequest("lr-2", idempotencyKey = "idem-lv-cancel")
+        val decided = client.decideLeaveRequest(
+            requestId = "lr-1",
+            request = LeaveDecisionBody(decision = "approve", note = "Enjoy"),
+            idempotencyKey = "idem-lv-decide",
+        )
+        client.close()
+
+        assertTrue(types is ApiResult.Success && types.data.items.first().nameAr == "إجازة سنوية")
+        assertTrue(balances is ApiResult.Success && balances.data.items.first().remainingDays == 15.0)
+        assertTrue(workdays is ApiResult.Success && workdays.data.workdays == 5.0)
+        assertTrue(requests is ApiResult.Success && requests.data.canReviewTeam == true)
+        assertTrue(created is ApiResult.Success && created.data.id == "lr-2")
+        assertTrue(cancelled is ApiResult.Success && cancelled.data.status == "cancelled")
+        assertTrue(decided is ApiResult.Success && decided.data.status == "approved")
+
+        assertEquals("idem-lv-create", capturedIdempotency["POST /v1/leave/requests"])
+        assertEquals("idem-lv-cancel", capturedIdempotency["POST /v1/leave/requests/lr-2/cancel"])
+        assertEquals("idem-lv-decide", capturedIdempotency["POST /v1/leave/requests/lr-1/decision"])
+    }
 }

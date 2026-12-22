@@ -65,6 +65,7 @@ fun HomeScreen(
     onOpenLegacy: () -> Unit,
     onToggleLanguage: () -> Unit,
     onOpenNotifications: () -> Unit = {},
+    onOpenLeave: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val spacing = FiveHrTheme.spacing
@@ -220,6 +221,15 @@ fun HomeScreen(
                     onClick = {
                         showMoreSheet = false
                         onOpenNotifications()
+                    },
+                )
+                HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                MoreSheetRow(
+                    label = stringResource(R.string.lv_more_row),
+                    testTag = "more_open_leave",
+                    onClick = {
+                        showMoreSheet = false
+                        onOpenLeave()
                     },
                 )
                 HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
