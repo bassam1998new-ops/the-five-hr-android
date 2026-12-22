@@ -7,9 +7,13 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.KSerializer
@@ -83,14 +87,119 @@ class ApiV1Client(
             includeAuth = true,
         )
 
+    /** Public email + password sign-in against `/v1/auth/sign-in`. */
+    suspend fun signIn(request: SignInRequest): ApiResult<SignInResponse> =
+        postEnvelope(
+            path = "/v1/auth/sign-in",
+            requestBody = request,
+            requestSerializer = SignInRequest.serializer(),
+            responseSerializer = SignInResponse.serializer(),
+            includeAuth = false,
+        )
+
+    /** Public rotating refresh-token exchange against `/v1/auth/refresh`. */
+    suspend fun refreshToken(request: RefreshRequest): ApiResult<RefreshResponse> =
+        postEnvelope(
+            path = "/v1/auth/refresh",
+            requestBody = request,
+            requestSerializer = RefreshRequest.serializer(),
+            responseSerializer = RefreshResponse.serializer(),
+            includeAuth = false,
+        )
+
+    /** Authenticated sign-out against `/v1/auth/sign-out`. */
+    suspend fun signOut(): ApiResult<SignOutResponse> =
+        postEnvelope(
+            path = "/v1/auth/sign-out",
+            requestBody = null,
+            requestSerializer = null,
+            responseSerializer = SignOutResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Public company account creation against `/v1/auth/sign-up`. */
+    suspend fun signUp(
+        request: SignUpRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<SignUpResponse> =
+        postEnvelope(
+            path = "/v1/auth/sign-up",
+            requestBody = request,
+            requestSerializer = SignUpRequest.serializer(),
+            responseSerializer = SignUpResponse.serializer(),
+            includeAuth = false,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Public password reset request against `/v1/auth/password-reset`. */
+    suspend fun requestPasswordReset(
+        request: PasswordResetRequest,
+    ): ApiResult<PasswordResetResponse> =
+        postEnvelope(
+            path = "/v1/auth/password-reset",
+            requestBody = request,
+            requestSerializer = PasswordResetRequest.serializer(),
+            responseSerializer = PasswordResetResponse.serializer(),
+            includeAuth = false,
+        )
+
+    /** Authenticated list of enrolled MFA factors against `/v1/auth/mfa/factors`. */
+    suspend fun listMfaFactors(): ApiResult<MfaFactorsResponse> =
+        getEnvelope(
+            path = "/v1/auth/mfa/factors",
+            serializer = MfaFactorsResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated 6-digit MFA verification against `/v1/auth/mfa/verify`. */
+    suspend fun verifyMfa(request: MfaVerifyRequest): ApiResult<MfaVerifyResponse> =
+        postEnvelope(
+            path = "/v1/auth/mfa/verify",
+            requestBody = request,
+            requestSerializer = MfaVerifyRequest.serializer(),
+            responseSerializer = MfaVerifyResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated acceptance of updated Terms against `/v1/terms/accept`. */
+    suspend fun acceptTerms(request: TermsAcceptRequest): ApiResult<TermsAcceptResponse> =
+        postEnvelope(
+            path = "/v1/terms/accept",
+            requestBody = request,
+            requestSerializer = TermsAcceptRequest.serializer(),
+            responseSerializer = TermsAcceptResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated account deletion eligibility and disclosure against `/v1/account/deletion`. */
+    suspend fun fetchAccountDeletionState(): ApiResult<AccountDeletionState> =
+        getEnvelope(
+            path = "/v1/account/deletion",
+            serializer = AccountDeletionState.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated irreversible account deletion confirmation against `/v1/account/deletion/confirm`. */
+    suspend fun confirmAccountDeletion(
+        request: AccountDeletionConfirmRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<AccountDeletionConfirmResponse> =
+        postEnvelope(
+            path = "/v1/account/deletion/confirm",
+            requestBody = request,
+            requestSerializer = AccountDeletionConfirmRequest.serializer(),
+            responseSerializer = AccountDeletionConfirmResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
     private suspend fun <T> getEnvelope(
         path: String,
         serializer: KSerializer<T>,
         includeAuth: Boolean,
     ): ApiResult<T> {
         val requestId = requestIdProvider()
-        val language = runCatching { languageProvider() }.getOrDefault("en")
-            .takeIf { it == "ar" || it == "en" } ?: "en"
+        val language = resolveLanguage()
         val bearer = if (includeAuth) tokenOwner.accessToken() else null
 
         val response: HttpResponse = try {
@@ -114,6 +223,61 @@ class ApiV1Client(
             )
         }
 
+        return decodeEnvelope(response, serializer, requestId)
+    }
+
+    private suspend fun <Req, Res> postEnvelope(
+        path: String,
+        requestBody: Req?,
+        requestSerializer: KSerializer<Req>?,
+        responseSerializer: KSerializer<Res>,
+        includeAuth: Boolean,
+        idempotencyKey: String? = null,
+    ): ApiResult<Res> {
+        val requestId = requestIdProvider()
+        val language = resolveLanguage()
+        val bearer = if (includeAuth) tokenOwner.accessToken() else null
+
+        val response: HttpResponse = try {
+            httpClient.post("$normalizedBaseUrl$path") {
+                header(HEADER_REQUEST_ID, requestId)
+                header(HEADER_APP_VERSION, appVersion)
+                header(HEADER_APP_VERSION_CODE, appVersionCode.toString())
+                header(HttpHeaders.AcceptLanguage, language)
+                header(HttpHeaders.Accept, "application/json")
+                if (!bearer.isNullOrBlank()) {
+                    header(HttpHeaders.Authorization, "Bearer $bearer")
+                }
+                if (!idempotencyKey.isNullOrBlank()) {
+                    header(HEADER_IDEMPOTENCY_KEY, idempotencyKey)
+                }
+                if (requestBody != null && requestSerializer != null) {
+                    contentType(ContentType.Application.Json)
+                    setBody(json.encodeToString(requestSerializer, requestBody))
+                }
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            return ApiResult.NetworkError(
+                message = t.message ?: "network_error",
+                requestId = requestId,
+                cause = t,
+            )
+        }
+
+        return decodeEnvelope(response, responseSerializer, requestId)
+    }
+
+    private suspend fun resolveLanguage(): String =
+        runCatching { languageProvider() }.getOrDefault("en")
+            .takeIf { it == "ar" || it == "en" } ?: "en"
+
+    private suspend fun <T> decodeEnvelope(
+        response: HttpResponse,
+        serializer: KSerializer<T>,
+        requestId: String,
+    ): ApiResult<T> {
         val statusCode = response.status.value
         val bodyText = runCatching { response.bodyAsText() }.getOrDefault("")
         val envelopeSerializer = ApiEnvelope.serializer(serializer)
@@ -158,5 +322,6 @@ class ApiV1Client(
         const val HEADER_REQUEST_ID = "X-Request-Id"
         const val HEADER_APP_VERSION = "X-App-Version"
         const val HEADER_APP_VERSION_CODE = "X-App-Version-Code"
+        const val HEADER_IDEMPOTENCY_KEY = "Idempotency-Key"
     }
 }
