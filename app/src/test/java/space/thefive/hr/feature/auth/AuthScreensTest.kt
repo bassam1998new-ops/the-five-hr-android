@@ -116,7 +116,7 @@ class AuthScreensTest {
             }
         }
         composeRule.onNodeWithTag("sign_up_title").assertIsDisplayed()
-        composeRule.onNodeWithTag("sign_up_terms_checkbox").assertIsDisplayed()
+        composeRule.onNodeWithTag("sign_up_terms_checkbox").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("sign_up_submit").performScrollTo().assertIsDisplayed()
     }
 
