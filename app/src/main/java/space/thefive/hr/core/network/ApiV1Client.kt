@@ -336,6 +336,73 @@ class ApiV1Client(
             includeAuth = true,
         )
 
+    /** Authenticated employee monthly attendance summary and day log against `/v1/attendance/month`. */
+    suspend fun fetchAttendanceMonth(month: String): ApiResult<AttendanceMonthResponse> =
+        getEnvelope(
+            path = "/v1/attendance/month?month=$month",
+            serializer = AttendanceMonthResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated employee single-day attendance detail against `/v1/attendance/day`. */
+    suspend fun fetchAttendanceDay(date: String): ApiResult<AttendanceDayDetailResponse> =
+        getEnvelope(
+            path = "/v1/attendance/day?date=$date",
+            serializer = AttendanceDayDetailResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated check-in or check-out attempt creation against `/v1/attendance/check-in/attempts`. */
+    suspend fun createCheckinAttempt(
+        request: CreateCheckinAttemptRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<CreateCheckinAttemptResponse> =
+        postEnvelope(
+            path = "/v1/attendance/check-in/attempts",
+            requestBody = request,
+            requestSerializer = CreateCheckinAttemptRequest.serializer(),
+            responseSerializer = CreateCheckinAttemptResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated commit of an open check-in attempt against `/v1/attendance/check-in/attempts/{attemptId}/commit`. */
+    suspend fun commitCheckinAttempt(
+        attemptId: String,
+        request: CommitCheckinAttemptRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<CommitCheckinAttemptResponse> =
+        postEnvelope(
+            path = "/v1/attendance/check-in/attempts/$attemptId/commit",
+            requestBody = request,
+            requestSerializer = CommitCheckinAttemptRequest.serializer(),
+            responseSerializer = CommitCheckinAttemptResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated list of the employee's own attendance correction requests. */
+    suspend fun fetchMyCorrections(): ApiResult<AttendanceCorrectionsResponse> =
+        getEnvelope(
+            path = "/v1/attendance/corrections/mine",
+            serializer = AttendanceCorrectionsResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated creation of an employee attendance correction request. */
+    suspend fun createCorrection(
+        request: CreateCorrectionRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<CreateCorrectionResponse> =
+        postEnvelope(
+            path = "/v1/attendance/corrections",
+            requestBody = request,
+            requestSerializer = CreateCorrectionRequest.serializer(),
+            responseSerializer = CreateCorrectionResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
     private suspend fun <T> getEnvelope(
         path: String,
         serializer: KSerializer<T>,

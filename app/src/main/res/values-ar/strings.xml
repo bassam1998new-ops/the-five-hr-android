@@ -195,4 +195,47 @@
     <string name="notif_unread_badge">%1$d غير مقروءة</string>
     <string name="notif_open_notifications">الإشعارات</string>
     <string name="notif_more_row">الإشعارات</string>
+
+    <!-- Slice 3A: Employee Attendance & Check-In -->
+    <string name="att_title">الحضور</string>
+    <string name="att_back">رجوع</string>
+    <string name="att_close">إغلاق</string>
+    <string name="att_retry">إعادة المحاولة</string>
+    <string name="att_loading">جارٍ تحميل الحضور…</string>
+    <string name="att_error_title">تعذر تحميل الحضور</string>
+    <string name="att_today_heading">اليوم</string>
+    <string name="att_check_in_cta">تسجيل الحضور</string>
+    <string name="att_check_out_cta">تسجيل الانصراف</string>
+    <string name="att_commit_checkin_cta">تأكيد تسجيل الحضور</string>
+    <string name="att_refuse_consent_cta">رفض الموافقة البيومترية</string>
+    <string name="att_liveness_required_title">مطلوب التحقق من الحيوية</string>
+    <string name="att_liveness_required_body">أكمل التحقق من حيوية الوجه على هذه الشاشة البيضاء بموافقتك قبل التأكيد.</string>
+    <string name="att_attempt_ready_title">تسجيل الحضور جاهز</string>
+    <string name="att_attempt_ready_body">راجع وأكد لتسجيل حضورك.</string>
+    <string name="att_biometric_consent_refused">الموافقة البيومترية مطلوبة للتحقق وتسجيل الحضور. يمكنك تقديم طلب تصحيح بدلاً من ذلك.</string>
+    <string name="att_geofence_outside_area">يبدو أنك خارج نطاق موقع العمل المعتمد. اقترب من الموقع أو قدّم طلب تصحيح.</string>
+    <string name="att_commit_counted">تم تسجيل الحضور واحتسابه.</string>
+    <string name="att_pending_hr_review">بانتظار مراجعة الموارد البشرية (غير محتسب بعد)</string>
+    <string name="att_summary_present">حضور</string>
+    <string name="att_summary_late">تأخير</string>
+    <string name="att_summary_absent">غياب</string>
+    <string name="att_summary_leave">إجازة</string>
+    <string name="att_summary_total_time">ساعات العمل</string>
+    <string name="att_daily_log_heading">السجل اليومي</string>
+    <string name="att_empty_month">لا توجد سجلات حضور لهذا الشهر بعد.</string>
+    <string name="att_correction_pending_badge">تصحيح قيد المراجعة</string>
+    <string name="att_day_detail_title">تفاصيل اليوم</string>
+    <string name="att_status_label">الحالة</string>
+    <string name="att_no_events">لا توجد حركات تسجيل لهذا اليوم.</string>
+    <string name="att_request_correction_cta">طلب تصحيح</string>
+    <string name="att_corrections_heading">طلبات التصحيح</string>
+    <string name="att_correction_dialog_title">طلب تصحيح حضور</string>
+    <string name="att_correction_date_label">التاريخ (YYYY-MM-DD)</string>
+    <string name="att_correction_time_label">الوقت المطلوب (HH:MM)</string>
+    <string name="att_correction_reason_label">السبب</string>
+    <string name="att_type_check_in">حضور</string>
+    <string name="att_type_check_out">انصراف</string>
+    <string name="att_type_both">كلاهما</string>
+    <string name="att_correction_validation_error">يرجى إدخال التاريخ والوقت والسبب.</string>
+    <string name="att_submit_correction_cta">إرسال</string>
 </resources>

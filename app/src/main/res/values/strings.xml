@@ -195,4 +195,47 @@
     <string name="notif_unread_badge">%1$d unread</string>
     <string name="notif_open_notifications">Notifications</string>
     <string name="notif_more_row">Notifications</string>
+
+    <!-- Slice 3A: Employee Attendance & Check-In -->
+    <string name="att_title">Attendance</string>
+    <string name="att_back">Back</string>
+    <string name="att_close">Close</string>
+    <string name="att_retry">Try again</string>
+    <string name="att_loading">Loading attendance…</string>
+    <string name="att_error_title">Could not load attendance</string>
+    <string name="att_today_heading">Today</string>
+    <string name="att_check_in_cta">Check in</string>
+    <string name="att_check_out_cta">Check out</string>
+    <string name="att_commit_checkin_cta">Confirm check-in</string>
+    <string name="att_refuse_consent_cta">Decline biometric consent</string>
+    <string name="att_liveness_required_title">Liveness verification required</string>
+    <string name="att_liveness_required_body">Complete face liveness verification on this white screen with your consent before committing.</string>
+    <string name="att_attempt_ready_title">Check-in ready</string>
+    <string name="att_attempt_ready_body">Review and confirm to record your attendance.</string>
+    <string name="att_biometric_consent_refused">Biometric consent is required to verify and record this check-in. You can submit a correction request instead.</string>
+    <string name="att_geofence_outside_area">You appear to be outside the approved work location. Move closer or submit a correction request.</string>
+    <string name="att_commit_counted">Attendance recorded and counted.</string>
+    <string name="att_pending_hr_review">Pending HR review (not counted yet)</string>
+    <string name="att_summary_present">Present</string>
+    <string name="att_summary_late">Late</string>
+    <string name="att_summary_absent">Absent</string>
+    <string name="att_summary_leave">Leave</string>
+    <string name="att_summary_total_time">Hours worked</string>
+    <string name="att_daily_log_heading">Daily log</string>
+    <string name="att_empty_month">No attendance records for this month yet.</string>
+    <string name="att_correction_pending_badge">Correction pending</string>
+    <string name="att_day_detail_title">Day details</string>
+    <string name="att_status_label">Status</string>
+    <string name="att_no_events">No check-in events recorded for this day.</string>
+    <string name="att_request_correction_cta">Request correction</string>
+    <string name="att_corrections_heading">Correction requests</string>
+    <string name="att_correction_dialog_title">Request attendance correction</string>
+    <string name="att_correction_date_label">Date (YYYY-MM-DD)</string>
+    <string name="att_correction_time_label">Requested time (HH:MM)</string>
+    <string name="att_correction_reason_label">Reason</string>
+    <string name="att_type_check_in">Check in</string>
+    <string name="att_type_check_out">Check out</string>
+    <string name="att_type_both">Both</string>
+    <string name="att_correction_validation_error">Please fill in date, time, and reason.</string>
+    <string name="att_submit_correction_cta">Submit</string>
 </resources>
