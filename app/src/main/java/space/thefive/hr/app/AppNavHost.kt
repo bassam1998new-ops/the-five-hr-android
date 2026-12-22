@@ -1,14 +1,20 @@
 package space.thefive.hr.app
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import space.thefive.hr.core.config.AppGateDecision
+import space.thefive.hr.core.ui.UndoController
+import space.thefive.hr.core.ui.UndoToastHost
 import space.thefive.hr.feature.auth.AccountDeletionScreen
 import space.thefive.hr.feature.auth.AuthDestination
 import space.thefive.hr.feature.auth.AuthUiState
@@ -19,6 +25,15 @@ import space.thefive.hr.feature.auth.SignUpScreen
 import space.thefive.hr.feature.auth.TermsAcceptScreen
 import space.thefive.hr.feature.gate.ForceUpdateGateScreen
 import space.thefive.hr.feature.gate.MaintenanceGateScreen
+import space.thefive.hr.feature.home.HomeScreen
+import space.thefive.hr.feature.home.HomeUiState
+import space.thefive.hr.feature.home.HomeViewModel
+import space.thefive.hr.feature.profile.ProfileScreen
+import space.thefive.hr.feature.profile.ProfileUiState
+import space.thefive.hr.feature.profile.ProfileViewModel
+import space.thefive.hr.feature.security.SessionsScreen
+import space.thefive.hr.feature.security.SessionsUiState
+import space.thefive.hr.feature.security.SessionsViewModel
 import space.thefive.hr.feature.shell.ShellScreen
 import space.thefive.hr.feature.shell.ShellUiState
 
@@ -37,6 +52,10 @@ fun AppNavHost(
     onOpenUpdateUrl: (String) -> Unit = {},
     onDismissUpdate: (Int) -> Unit = {},
     authViewModel: AuthViewModel? = null,
+    homeViewModel: HomeViewModel? = null,
+    profileViewModel: ProfileViewModel? = null,
+    sessionsViewModel: SessionsViewModel? = null,
+    undoController: UndoController? = null,
     legacyContent: @Composable (
         arabic: Boolean,
         onToggleLanguage: () -> Unit,
@@ -107,107 +126,199 @@ fun AppNavHost(
         }
     }
 
-    NavDisplay(
-        backStack = backStack,
-        onBack = {
-            if (backStack.size > 1) {
-                backStack.removeAt(backStack.lastIndex)
-            }
-        },
-        entryProvider = entryProvider<NavKey> {
-            entry<NavRoute.ShellHome> {
-                ShellScreen(
-                    state = shellState,
-                    onToggleLanguage = onToggleLanguage,
-                    onRetryStatus = onRetryStatus,
-                    onOpenLegacy = {
-                        backStack.add(NavRoute.Legacy(section = null))
-                    },
-                    onOpenSignIn = {
-                        backStack.add(NavRoute.SignIn)
-                    },
-                    onOpenAccountDeletion = {
-                        authViewModel?.loadAccountDeletionState()
-                        backStack.add(NavRoute.AccountDeletion)
-                    },
-                    onOpenUpdateUrl = onOpenUpdateUrl,
-                    onDismissUpdate = onDismissUpdate,
-                )
-            }
-            entry<NavRoute.SignIn> {
-                SignInScreen(
-                    state = authState.signIn,
-                    onEmailChanged = { authViewModel?.onSignInEmailChanged(it) },
-                    onPasswordChanged = { authViewModel?.onSignInPasswordChanged(it) },
-                    onKeepSignedInChanged = { authViewModel?.onKeepSignedInChanged(it) },
-                    onSubmit = { authViewModel?.submitSignIn() },
-                    onToggleLanguage = onToggleLanguage,
-                    onOpenForgotPassword = { authViewModel?.openForgotPasswordSheet() },
-                    onCloseForgotPassword = { authViewModel?.closeForgotPasswordSheet() },
-                    onResetEmailChanged = { authViewModel?.onResetEmailChanged(it) },
-                    onSubmitPasswordReset = { authViewModel?.submitPasswordReset() },
-                    onOpenSignUp = { backStack.add(NavRoute.SignUp) },
-                )
-            }
-            entry<NavRoute.SignUp> {
-                SignUpScreen(
-                    state = authState.signUp,
-                    onFullNameChanged = { authViewModel?.onSignUpFullNameChanged(it) },
-                    onCompanyNameChanged = { authViewModel?.onSignUpCompanyNameChanged(it) },
-                    onEmailChanged = { authViewModel?.onSignUpEmailChanged(it) },
-                    onPasswordChanged = { authViewModel?.onSignUpPasswordChanged(it) },
-                    onTermsAcceptedChanged = { authViewModel?.onSignUpTermsAcceptedChanged(it) },
-                    onSubmit = { authViewModel?.submitSignUp() },
-                    onBackToSignIn = {
-                        if (backStack.size > 1) {
-                            backStack.removeAt(backStack.lastIndex)
-                        } else {
+    Box(modifier = Modifier.fillMaxSize()) {
+        NavDisplay(
+            backStack = backStack,
+            onBack = {
+                if (backStack.size > 1) {
+                    backStack.removeAt(backStack.lastIndex)
+                }
+            },
+            entryProvider = entryProvider<NavKey> {
+                entry<NavRoute.ShellHome> {
+                    ShellScreen(
+                        state = shellState,
+                        onToggleLanguage = onToggleLanguage,
+                        onRetryStatus = onRetryStatus,
+                        onOpenLegacy = {
+                            backStack.add(NavRoute.Legacy(section = null))
+                        },
+                        onOpenHome = {
+                            homeViewModel?.loadHome()
+                            backStack.add(NavRoute.Home)
+                        },
+                        onOpenSignIn = {
                             backStack.add(NavRoute.SignIn)
-                        }
-                    },
-                    onToggleLanguage = onToggleLanguage,
-                )
-            }
-            entry<NavRoute.MfaChallenge> {
-                MfaChallengeScreen(
-                    state = authState.mfa,
-                    onCodeChanged = { authViewModel?.onMfaCodeChanged(it) },
-                    onVerify = { authViewModel?.submitMfaCode() },
-                    onSignOut = { authViewModel?.signOut() },
-                    onToggleLanguage = onToggleLanguage,
-                )
-            }
-            entry<NavRoute.TermsAccept> {
-                TermsAcceptScreen(
-                    state = authState.terms,
-                    onAccept = { authViewModel?.submitTermsAcceptance() },
-                    onSignOut = { authViewModel?.signOut() },
-                    onToggleLanguage = onToggleLanguage,
-                )
-            }
-            entry<NavRoute.AccountDeletion> {
-                AccountDeletionScreen(
-                    state = authState.accountDeletion,
-                    onConfirmTextChanged = { authViewModel?.onAccountDeletionConfirmChanged(it) },
-                    onConfirmDelete = { authViewModel?.confirmAccountDeletion() },
-                    onBack = {
-                        if (backStack.size > 1) {
-                            backStack.removeAt(backStack.lastIndex)
-                        } else {
-                            backStack.add(NavRoute.ShellHome)
-                        }
-                    },
-                    onToggleLanguage = onToggleLanguage,
-                )
-            }
-            entry<NavRoute.Legacy> { key ->
-                legacyContent(
-                    shellState.isArabic,
-                    onToggleLanguage,
-                    key.section ?: pushArea,
-                    onPushConsumed,
-                )
-            }
-        },
-    )
+                        },
+                        onOpenAccountDeletion = {
+                            authViewModel?.loadAccountDeletionState()
+                            backStack.add(NavRoute.AccountDeletion)
+                        },
+                        onOpenUpdateUrl = onOpenUpdateUrl,
+                        onDismissUpdate = onDismissUpdate,
+                    )
+                }
+                entry<NavRoute.Home> {
+                    val homeState = if (homeViewModel != null) {
+                        val collected by homeViewModel.uiState.collectAsStateWithLifecycle()
+                        collected
+                    } else {
+                        HomeUiState.Empty()
+                    }
+                    HomeScreen(
+                        state = homeState,
+                        onRetry = { homeViewModel?.loadHome() },
+                        onOpenProfile = {
+                            profileViewModel?.loadProfile()
+                            backStack.add(NavRoute.Profile)
+                        },
+                        onOpenSessions = {
+                            sessionsViewModel?.loadSessions()
+                            backStack.add(NavRoute.Sessions)
+                        },
+                        onOpenAttendance = {
+                            backStack.add(NavRoute.Legacy(section = "attendance"))
+                        },
+                        onOpenRequests = {
+                            backStack.add(NavRoute.Legacy(section = "requests"))
+                        },
+                        onOpenLegacy = {
+                            backStack.add(NavRoute.Legacy(section = null))
+                        },
+                        onToggleLanguage = onToggleLanguage,
+                    )
+                }
+                entry<NavRoute.Profile> {
+                    val profileState = if (profileViewModel != null) {
+                        val collected by profileViewModel.uiState.collectAsStateWithLifecycle()
+                        collected
+                    } else {
+                        ProfileUiState(isLoading = false)
+                    }
+                    ProfileScreen(
+                        state = profileState,
+                        onBack = {
+                            if (backStack.size > 1) {
+                                backStack.removeAt(backStack.lastIndex)
+                            } else {
+                                backStack.add(NavRoute.Home)
+                            }
+                        },
+                        onRetry = { profileViewModel?.loadProfile() },
+                        onPhoneChanged = { profileViewModel?.onPhoneChanged(it) },
+                        onEmergencyNameChanged = { profileViewModel?.onEmergencyNameChanged(it) },
+                        onEmergencyPhoneChanged = { profileViewModel?.onEmergencyPhoneChanged(it) },
+                        onSave = { profileViewModel?.saveProfile() },
+                        onToggleLanguage = {
+                            profileViewModel?.toggleLanguage() ?: onToggleLanguage()
+                        },
+                        onAvatarUploadClicked = { profileViewModel?.onAvatarUploadClicked() },
+                    )
+                }
+                entry<NavRoute.Sessions> {
+                    val sessionsState = if (sessionsViewModel != null) {
+                        val collected by sessionsViewModel.uiState.collectAsStateWithLifecycle()
+                        collected
+                    } else {
+                        SessionsUiState(isLoading = false)
+                    }
+                    SessionsScreen(
+                        state = sessionsState,
+                        onBack = {
+                            if (backStack.size > 1) {
+                                backStack.removeAt(backStack.lastIndex)
+                            } else {
+                                backStack.add(NavRoute.Home)
+                            }
+                        },
+                        onRetry = { sessionsViewModel?.loadSessions() },
+                        onRevokeSession = { sessionsViewModel?.revokeSession(it) },
+                        onRequestSignOutAll = { sessionsViewModel?.requestSignOutAllConfirmation() },
+                        onDismissSignOutAll = { sessionsViewModel?.dismissSignOutAllConfirmation() },
+                        onConfirmSignOutAll = { sessionsViewModel?.signOutAllOtherSessions() },
+                    )
+                }
+                entry<NavRoute.SignIn> {
+                    SignInScreen(
+                        state = authState.signIn,
+                        onEmailChanged = { authViewModel?.onSignInEmailChanged(it) },
+                        onPasswordChanged = { authViewModel?.onSignInPasswordChanged(it) },
+                        onKeepSignedInChanged = { authViewModel?.onKeepSignedInChanged(it) },
+                        onSubmit = { authViewModel?.submitSignIn() },
+                        onToggleLanguage = onToggleLanguage,
+                        onOpenForgotPassword = { authViewModel?.openForgotPasswordSheet() },
+                        onCloseForgotPassword = { authViewModel?.closeForgotPasswordSheet() },
+                        onResetEmailChanged = { authViewModel?.onResetEmailChanged(it) },
+                        onSubmitPasswordReset = { authViewModel?.submitPasswordReset() },
+                        onOpenSignUp = { backStack.add(NavRoute.SignUp) },
+                    )
+                }
+                entry<NavRoute.SignUp> {
+                    SignUpScreen(
+                        state = authState.signUp,
+                        onFullNameChanged = { authViewModel?.onSignUpFullNameChanged(it) },
+                        onCompanyNameChanged = { authViewModel?.onSignUpCompanyNameChanged(it) },
+                        onEmailChanged = { authViewModel?.onSignUpEmailChanged(it) },
+                        onPasswordChanged = { authViewModel?.onSignUpPasswordChanged(it) },
+                        onTermsAcceptedChanged = { authViewModel?.onSignUpTermsAcceptedChanged(it) },
+                        onSubmit = { authViewModel?.submitSignUp() },
+                        onBackToSignIn = {
+                            if (backStack.size > 1) {
+                                backStack.removeAt(backStack.lastIndex)
+                            } else {
+                                backStack.add(NavRoute.SignIn)
+                            }
+                        },
+                        onToggleLanguage = onToggleLanguage,
+                    )
+                }
+                entry<NavRoute.MfaChallenge> {
+                    MfaChallengeScreen(
+                        state = authState.mfa,
+                        onCodeChanged = { authViewModel?.onMfaCodeChanged(it) },
+                        onVerify = { authViewModel?.submitMfaCode() },
+                        onSignOut = { authViewModel?.signOut() },
+                        onToggleLanguage = onToggleLanguage,
+                    )
+                }
+                entry<NavRoute.TermsAccept> {
+                    TermsAcceptScreen(
+                        state = authState.terms,
+                        onAccept = { authViewModel?.submitTermsAcceptance() },
+                        onSignOut = { authViewModel?.signOut() },
+                        onToggleLanguage = onToggleLanguage,
+                    )
+                }
+                entry<NavRoute.AccountDeletion> {
+                    AccountDeletionScreen(
+                        state = authState.accountDeletion,
+                        onConfirmTextChanged = { authViewModel?.onAccountDeletionConfirmChanged(it) },
+                        onConfirmDelete = { authViewModel?.confirmAccountDeletion() },
+                        onBack = {
+                            if (backStack.size > 1) {
+                                backStack.removeAt(backStack.lastIndex)
+                            } else {
+                                backStack.add(NavRoute.ShellHome)
+                            }
+                        },
+                        onToggleLanguage = onToggleLanguage,
+                    )
+                }
+                entry<NavRoute.Legacy> { key ->
+                    legacyContent(
+                        shellState.isArabic,
+                        onToggleLanguage,
+                        key.section ?: pushArea,
+                        onPushConsumed,
+                    )
+                }
+            },
+        )
+        if (undoController != null) {
+            UndoToastHost(
+                controller = undoController,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+    }
 }

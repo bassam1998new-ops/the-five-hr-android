@@ -119,4 +119,67 @@
     <string name="auth_error_mfa_invalid">الرمز غير صحيح. تحقق من تطبيق المصادقة وحاول مرة أخرى.</string>
     <string name="auth_error_network">تعذر الاتصال بخادم ذا فايف HR. تحقق من الاتصال وحاول مرة أخرى.</string>
     <string name="auth_error_generic">حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى.</string>
+
+    <!-- Slice 2: Shell Home, Shared Primitives, Profile, Sessions -->
+    <string name="shell_open_home">فتح الرئيسية</string>
+    <string name="undo_action">تراجع</string>
+    <string name="undo_dismiss">إغلاق</string>
+    <string name="request_access_title">طلب صلاحية</string>
+    <string name="request_access_section_body">ليس لديك صلاحية لفتح %1$s حالياً.</string>
+    <string name="request_access_grantor_count">يمكن لـ %1$d مسؤول منحك الصلاحية.</string>
+    <string name="request_access_no_grantors">لا يوجد مسؤولون متاحون حالياً لمنح صلاحية هذا القسم.</string>
+    <string name="request_access_pending_badge">بانتظار الموافقة</string>
+    <string name="request_access_reason_label">السبب (اختياري)</string>
+    <string name="request_access_reason_placeholder">اشرح باختصار سبب حاجتك للصلاحية</string>
+    <string name="request_access_send">إرسال الطلب</string>
+    <string name="request_access_close">إغلاق</string>
+
+    <!-- Home Dashboard -->
+    <string name="home_greeting_default">مرحباً بعودتك</string>
+    <string name="home_greeting_named">مرحباً، %1$s</string>
+    <string name="home_today_attendance_title">حضور اليوم</string>
+    <string name="home_not_checked_in">لم يتم تسجيل الحضور</string>
+    <string name="home_checked_in_at">تم التسجيل الساعة %1$s</string>
+    <string name="home_check_in_cta">تسجيل الحضور</string>
+    <string name="home_week_days_label">أيام الحضور هذا الأسبوع</string>
+    <string name="home_pending_approvals_label">طلبات بانتظار المراجعة</string>
+    <string name="home_unread_count">%1$d غير مقروءة</string>
+    <string name="home_activity_heading">آخر الأنشطة</string>
+    <string name="home_activity_empty">لا توجد أنشطة حديثة بعد.</string>
+    <string name="home_loading">جارٍ التحميل…</string>
+    <string name="home_empty_title">لا توجد بيانات بعد</string>
+    <string name="home_empty_body">سجّل حضورك أو أكمل الإعداد لعرض ملخص يومك.</string>
+    <string name="home_error_title">تعذر تحميل البيانات</string>
+    <string name="home_tab_home">الرئيسية</string>
+    <string name="home_tab_attendance">الحضور</string>
+    <string name="home_tab_requests">الطلبات</string>
+    <string name="home_tab_more">المزيد</string>
+    <string name="home_more_title">المزيد</string>
+    <string name="home_more_profile">ملفي الشخصي</string>
+    <string name="home_more_sessions">الأمان والجلسات</string>
+    <string name="home_more_language">تغيير اللغة</string>
+
+    <!-- Profile -->
+    <string name="s2_profile_title">ملفي الشخصي</string>
+    <string name="profile_change_photo">تغيير الصورة</string>
+    <string name="profile_avatar_upload_hint">سيتم تفعيل رفع الصورة الموقّع عند تهيئة التخزين.</string>
+    <string name="profile_role_label">الدور</string>
+    <string name="profile_department_label">القسم</string>
+    <string name="profile_managed_by_hr">يُدار من قِبل الموارد البشرية</string>
+    <string name="profile_editable_heading">البيانات الشخصية</string>
+    <string name="profile_phone_label">رقم الهاتف</string>
+    <string name="profile_emergency_name_label">اسم جهة اتصال الطوارئ</string>
+    <string name="profile_emergency_phone_label">هاتف جهة اتصال الطوارئ</string>
+    <string name="profile_save_cta">حفظ التغييرات</string>
+
+    <!-- Sessions & Security -->
+    <string name="sessions_title">الجلسات النشطة</string>
+    <string name="sessions_subtitle">راجع الأجهزة المسجّلة في حسابك وألغِ أي جهاز لا تعرفه.</string>
+    <string name="sessions_empty">لا توجد جلسات نشطة.</string>
+    <string name="sessions_unknown_device">جهاز غير معروف</string>
+    <string name="sessions_current_badge">الجهاز الحالي</string>
+    <string name="sessions_revoke_cta">إلغاء</string>
+    <string name="sessions_sign_out_all_cta">تسجيل الخروج من الأجهزة الأخرى</string>
+    <string name="sessions_confirm_title">تسجيل الخروج من الأجهزة الأخرى؟</string>
+    <string name="sessions_confirm_body">سيؤدي هذا إلى إنهاء جميع الجلسات الأخرى فوراً مع إبقاء هذا الجهاز نشطاً.</string>
 </resources>

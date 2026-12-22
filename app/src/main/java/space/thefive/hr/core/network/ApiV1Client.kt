@@ -5,8 +5,10 @@ import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -193,6 +195,87 @@ class ApiV1Client(
             idempotencyKey = idempotencyKey,
         )
 
+    /** Authenticated home dashboard summary against `/v1/home`. */
+    suspend fun fetchHome(): ApiResult<HomeDashboardData> =
+        getEnvelope(
+            path = "/v1/home",
+            serializer = HomeDashboardData.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated user profile read against `/v1/profile`. */
+    suspend fun fetchProfile(): ApiResult<ProfileData> =
+        getEnvelope(
+            path = "/v1/profile",
+            serializer = ProfileData.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated profile edit against `/v1/profile`. */
+    suspend fun updateProfile(
+        request: ProfileUpdateRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<ProfileData> =
+        patchEnvelope(
+            path = "/v1/profile",
+            requestBody = request,
+            requestSerializer = ProfileUpdateRequest.serializer(),
+            responseSerializer = ProfileData.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated active sessions list against `/v1/sessions`. */
+    suspend fun fetchSessions(): ApiResult<SessionsListResponse> =
+        getEnvelope(
+            path = "/v1/sessions",
+            serializer = SessionsListResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated revoke of a non-current session against `/v1/sessions/{sessionId}`. */
+    suspend fun revokeSession(sessionId: String): ApiResult<RevokeSessionResponse> =
+        deleteEnvelope(
+            path = "/v1/sessions/$sessionId",
+            responseSerializer = RevokeSessionResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated revoke of all other active sessions against `/v1/sessions/sign-out-all`. */
+    suspend fun signOutAllOtherSessions(
+        idempotencyKey: String? = null,
+    ): ApiResult<SignOutAllResponse> =
+        postEnvelope(
+            path = "/v1/sessions/sign-out-all",
+            requestBody = null,
+            requestSerializer = null,
+            responseSerializer = SignOutAllResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated list of pending access requests against `/v1/access-requests/pending`. */
+    suspend fun fetchPendingAccessRequests(): ApiResult<AccessRequestsPendingResponse> =
+        getEnvelope(
+            path = "/v1/access-requests/pending",
+            serializer = AccessRequestsPendingResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated access request submission against `/v1/access-requests`. */
+    suspend fun createAccessRequest(
+        request: CreateAccessRequestBody,
+        idempotencyKey: String? = null,
+    ): ApiResult<CreateAccessRequestResponse> =
+        postEnvelope(
+            path = "/v1/access-requests",
+            requestBody = request,
+            requestSerializer = CreateAccessRequestBody.serializer(),
+            responseSerializer = CreateAccessRequestResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
     private suspend fun <T> getEnvelope(
         path: String,
         serializer: KSerializer<T>,
@@ -254,6 +337,84 @@ class ApiV1Client(
                 if (requestBody != null && requestSerializer != null) {
                     contentType(ContentType.Application.Json)
                     setBody(json.encodeToString(requestSerializer, requestBody))
+                }
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            return ApiResult.NetworkError(
+                message = t.message ?: "network_error",
+                requestId = requestId,
+                cause = t,
+            )
+        }
+
+        return decodeEnvelope(response, responseSerializer, requestId)
+    }
+
+    private suspend fun <Req, Res> patchEnvelope(
+        path: String,
+        requestBody: Req,
+        requestSerializer: KSerializer<Req>,
+        responseSerializer: KSerializer<Res>,
+        includeAuth: Boolean,
+        idempotencyKey: String? = null,
+    ): ApiResult<Res> {
+        val requestId = requestIdProvider()
+        val language = resolveLanguage()
+        val bearer = if (includeAuth) tokenOwner.accessToken() else null
+
+        val response: HttpResponse = try {
+            httpClient.patch("$normalizedBaseUrl$path") {
+                header(HEADER_REQUEST_ID, requestId)
+                header(HEADER_APP_VERSION, appVersion)
+                header(HEADER_APP_VERSION_CODE, appVersionCode.toString())
+                header(HttpHeaders.AcceptLanguage, language)
+                header(HttpHeaders.Accept, "application/json")
+                if (!bearer.isNullOrBlank()) {
+                    header(HttpHeaders.Authorization, "Bearer $bearer")
+                }
+                if (!idempotencyKey.isNullOrBlank()) {
+                    header(HEADER_IDEMPOTENCY_KEY, idempotencyKey)
+                }
+                contentType(ContentType.Application.Json)
+                setBody(json.encodeToString(requestSerializer, requestBody))
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            return ApiResult.NetworkError(
+                message = t.message ?: "network_error",
+                requestId = requestId,
+                cause = t,
+            )
+        }
+
+        return decodeEnvelope(response, responseSerializer, requestId)
+    }
+
+    private suspend fun <Res> deleteEnvelope(
+        path: String,
+        responseSerializer: KSerializer<Res>,
+        includeAuth: Boolean,
+        idempotencyKey: String? = null,
+    ): ApiResult<Res> {
+        val requestId = requestIdProvider()
+        val language = resolveLanguage()
+        val bearer = if (includeAuth) tokenOwner.accessToken() else null
+
+        val response: HttpResponse = try {
+            httpClient.delete("$normalizedBaseUrl$path") {
+                header(HEADER_REQUEST_ID, requestId)
+                header(HEADER_APP_VERSION, appVersion)
+                header(HEADER_APP_VERSION_CODE, appVersionCode.toString())
+                header(HttpHeaders.AcceptLanguage, language)
+                header(HttpHeaders.Accept, "application/json")
+                if (!bearer.isNullOrBlank()) {
+                    header(HttpHeaders.Authorization, "Bearer $bearer")
+                }
+                if (!idempotencyKey.isNullOrBlank()) {
+                    header(HEADER_IDEMPOTENCY_KEY, idempotencyKey)
                 }
             }
         } catch (ce: CancellationException) {

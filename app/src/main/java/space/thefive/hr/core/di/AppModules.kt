@@ -14,7 +14,11 @@ import space.thefive.hr.core.settings.DataStoreUpdateBannerPreferences
 import space.thefive.hr.core.settings.LocalePreferencesStore
 import space.thefive.hr.core.settings.UpdateBannerPreferencesStore
 import space.thefive.hr.core.settings.localePreferencesDataStore
+import space.thefive.hr.core.ui.UndoController
 import space.thefive.hr.feature.auth.AuthViewModel
+import space.thefive.hr.feature.home.HomeViewModel
+import space.thefive.hr.feature.profile.ProfileViewModel
+import space.thefive.hr.feature.security.SessionsViewModel
 import space.thefive.hr.feature.shell.ShellViewModel
 
 /**
@@ -48,10 +52,13 @@ val coreModule = module {
             tokenOwner = get(),
         )
     }
+    single {
+        UndoController()
+    }
 }
 
 /**
- * Slice 0.5 clean shell and Slice 1 auth feature bindings.
+ * Slice 0.5 clean shell, Slice 1 auth, and Slice 2 home/profile/security feature bindings.
  */
 val shellModule = module {
     viewModel {
@@ -66,5 +73,21 @@ val shellModule = module {
     }
     viewModel {
         AuthViewModel(authRepository = get())
+    }
+    viewModel {
+        HomeViewModel(apiClient = get())
+    }
+    viewModel {
+        ProfileViewModel(
+            apiClient = get(),
+            localePreferences = get(),
+            undoController = get(),
+        )
+    }
+    viewModel {
+        SessionsViewModel(
+            apiClient = get(),
+            undoController = get(),
+        )
     }
 }

@@ -119,4 +119,67 @@
     <string name="auth_error_mfa_invalid">That code did not match. Check your authenticator app and try again.</string>
     <string name="auth_error_network">We could not reach The Five HR. Check your connection and try again.</string>
     <string name="auth_error_generic">Something went wrong. Please try again.</string>
+
+    <!-- Slice 2: Shell Home, Shared Primitives, Profile, Sessions -->
+    <string name="shell_open_home">Open Home</string>
+    <string name="undo_action">Undo</string>
+    <string name="undo_dismiss">Dismiss</string>
+    <string name="request_access_title">Request access</string>
+    <string name="request_access_section_body">You do not have permission to open %1$s yet.</string>
+    <string name="request_access_grantor_count">%1$d approver(s) can grant access.</string>
+    <string name="request_access_no_grantors">No approvers are currently available to grant access to this section.</string>
+    <string name="request_access_pending_badge">Pending approval</string>
+    <string name="request_access_reason_label">Reason (optional)</string>
+    <string name="request_access_reason_placeholder">Briefly explain why you need access</string>
+    <string name="request_access_send">Send request</string>
+    <string name="request_access_close">Close</string>
+
+    <!-- Home Dashboard -->
+    <string name="home_greeting_default">Welcome back</string>
+    <string name="home_greeting_named">Hello, %1$s</string>
+    <string name="home_today_attendance_title">Today\'s attendance</string>
+    <string name="home_not_checked_in">Not checked in</string>
+    <string name="home_checked_in_at">Checked in at %1$s</string>
+    <string name="home_check_in_cta">Check in</string>
+    <string name="home_week_days_label">Days present this week</string>
+    <string name="home_pending_approvals_label">Pending approvals</string>
+    <string name="home_unread_count">%1$d unread</string>
+    <string name="home_activity_heading">Recent activity</string>
+    <string name="home_activity_empty">No recent activity yet.</string>
+    <string name="home_loading">Loading…</string>
+    <string name="home_empty_title">Nothing here yet</string>
+    <string name="home_empty_body">Check in or complete your setup to see your daily summary.</string>
+    <string name="home_error_title">Could not load data</string>
+    <string name="home_tab_home">Home</string>
+    <string name="home_tab_attendance">Attendance</string>
+    <string name="home_tab_requests">Requests</string>
+    <string name="home_tab_more">More</string>
+    <string name="home_more_title">More</string>
+    <string name="home_more_profile">My profile</string>
+    <string name="home_more_sessions">Security &amp; sessions</string>
+    <string name="home_more_language">Switch language</string>
+
+    <!-- Profile -->
+    <string name="s2_profile_title">My profile</string>
+    <string name="profile_change_photo">Change photo</string>
+    <string name="profile_avatar_upload_hint">Signed photo upload connects when storage is configured.</string>
+    <string name="profile_role_label">Role</string>
+    <string name="profile_department_label">Department</string>
+    <string name="profile_managed_by_hr">Managed by HR</string>
+    <string name="profile_editable_heading">Personal details</string>
+    <string name="profile_phone_label">Phone number</string>
+    <string name="profile_emergency_name_label">Emergency contact name</string>
+    <string name="profile_emergency_phone_label">Emergency contact phone</string>
+    <string name="profile_save_cta">Save changes</string>
+
+    <!-- Sessions & Security -->
+    <string name="sessions_title">Active sessions</string>
+    <string name="sessions_subtitle">Review devices signed into your account and revoke any you do not recognize.</string>
+    <string name="sessions_empty">No active sessions found.</string>
+    <string name="sessions_unknown_device">Unknown device</string>
+    <string name="sessions_current_badge">Current device</string>
+    <string name="sessions_revoke_cta">Revoke</string>
+    <string name="sessions_sign_out_all_cta">Sign out other devices</string>
+    <string name="sessions_confirm_title">Sign out other devices?</string>
+    <string name="sessions_confirm_body">This will immediately sign out every other device while keeping this device active.</string>
 </resources>

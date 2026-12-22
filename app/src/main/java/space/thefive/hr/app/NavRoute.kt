@@ -28,5 +28,14 @@ sealed interface NavRoute : NavKey {
     data object AccountDeletion : NavRoute
 
     @Serializable
+    data object Home : NavRoute
+
+    @Serializable
+    data object Profile : NavRoute
+
+    @Serializable
+    data object Sessions : NavRoute
+
+    @Serializable
     data class Legacy(val section: String? = null) : NavRoute
 }
