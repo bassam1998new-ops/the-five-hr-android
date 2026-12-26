@@ -51,6 +51,14 @@ jobs:
           -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
           -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
           assembleStagingDebug assembleStagingDebugAndroidTest testStagingDebugUnitTest lintStagingDebug
+      - name: Upload staging debug APKs for emulator
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-debug-apks
+          path: app/build/outputs/apk
+          retention-days: 1
+          if-no-files-found: error
       - name: Upload reports on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -72,12 +80,11 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - uses: actions/setup-java@v4
+      - name: Download staging debug APKs
+        uses: actions/download-artifact@v4
         with:
-          distribution: temurin
-          # Match build job and release-production.yml: JDK 21.
-          java-version: "21"
-      - uses: gradle/actions/setup-gradle@v4
+          name: staging-debug-apks
+          path: app/build/outputs/apk
       - name: Instrumented tests (${{ matrix.locale }})
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -94,7 +101,7 @@ jobs:
           # failing assertion fails the job instead of hiding behind a backgrounded run.
           script: >-
             set -e;
-            ./gradlew --no-daemon assembleStagingDebug assembleStagingDebugAndroidTest;
+            ls -l app/build/outputs/apk/staging/debug/app-staging-debug.apk app/build/outputs/apk/androidTest/staging/debug/app-staging-debug-androidTest.apk;
             adb -s emulator-5554 install -r -t app/build/outputs/apk/staging/debug/app-staging-debug.apk;
             adb -s emulator-5554 install -r -t app/build/outputs/apk/androidTest/staging/debug/app-staging-debug-androidTest.apk;
             COMPONENT=$(adb -s emulator-5554 shell pm list instrumentation | tr -d '\r' | awk '/space.thefive.hr/ {sub(/^instrumentation:/,"",$1); print $1}' | head -1);
@@ -102,6 +109,8 @@ jobs:
             adb -s emulator-5554 shell rm -rf /sdcard/Download/fivehr && adb -s emulator-5554 shell mkdir -p /sdcard/Download/fivehr;
             adb -s emulator-5554 shell am instrument -w -e class space.thefive.hr.FoundationTest,space.thefive.hr.ScreenGalleryEmulatorTest -e uiLocale ${{ matrix.locale }} "$COMPONENT" > /tmp/instrument-${{ matrix.locale }}.txt 2>&1 || true;
             cat /tmp/instrument-${{ matrix.locale }}.txt;
+            mkdir -p instrument-logs-${{ matrix.locale }};
+            cp /tmp/instrument-${{ matrix.locale }}.txt instrument-logs-${{ matrix.locale }}/instrument-${{ matrix.locale }}.txt;
             ! grep -q "FAILURES" /tmp/instrument-${{ matrix.locale }}.txt;
             grep -q "OK (" /tmp/instrument-${{ matrix.locale }}.txt;
             mkdir -p shots-${{ matrix.locale }};
@@ -120,6 +129,7 @@ jobs:
         with:
           name: instrumented-${{ matrix.locale }}
           path: |
+            instrument-logs-${{ matrix.locale }}
             app/build/reports/androidTests
             app/build/outputs/androidTest-results
             app/build/outputs/connected_android_test_additional_output
