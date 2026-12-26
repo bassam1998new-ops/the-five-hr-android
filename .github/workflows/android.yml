@@ -99,7 +99,8 @@ jobs:
             adb -s emulator-5554 install -r -t app/build/outputs/apk/androidTest/staging/debug/app-staging-debug-androidTest.apk;
             COMPONENT=$(adb -s emulator-5554 shell pm list instrumentation | tr -d '\r' | awk '/space.thefive.hr/ {sub(/^instrumentation:/,"",$1); print $1}' | head -1);
             echo "runner: $COMPONENT";
-            adb -s emulator-5554 shell am instrument -w -e class space.thefive.hr.FoundationTest -e uiLocale ${{ matrix.locale }} "$COMPONENT" > /tmp/instrument-${{ matrix.locale }}.txt 2>&1 || true;
+            adb -s emulator-5554 shell rm -rf /sdcard/Download/fivehr && adb -s emulator-5554 shell mkdir -p /sdcard/Download/fivehr;
+            adb -s emulator-5554 shell am instrument -w -e class space.thefive.hr.FoundationTest,space.thefive.hr.ScreenGalleryEmulatorTest -e uiLocale ${{ matrix.locale }} "$COMPONENT" > /tmp/instrument-${{ matrix.locale }}.txt 2>&1 || true;
             cat /tmp/instrument-${{ matrix.locale }}.txt;
             ! grep -q "FAILURES" /tmp/instrument-${{ matrix.locale }}.txt;
             grep -q "OK (" /tmp/instrument-${{ matrix.locale }}.txt;
@@ -112,7 +113,7 @@ jobs:
         with:
           name: screenshots-${{ matrix.locale }}
           path: shots-${{ matrix.locale }}
-          if-no-files-found: warn
+          if-no-files-found: error
       - name: Upload instrumentation results
         if: always()
         uses: actions/upload-artifact@v4
