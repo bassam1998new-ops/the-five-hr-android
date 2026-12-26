@@ -48,6 +48,9 @@ import space.thefive.hr.feature.auth.MfaChallengeScreen
 import space.thefive.hr.feature.auth.SignInScreen
 import space.thefive.hr.feature.auth.SignUpScreen
 import space.thefive.hr.feature.auth.TermsAcceptScreen
+import space.thefive.hr.feature.dina.DinaScreen
+import space.thefive.hr.feature.dina.DinaUiState
+import space.thefive.hr.feature.dina.DinaViewModel
 import space.thefive.hr.feature.gate.ForceUpdateGateScreen
 import space.thefive.hr.feature.gate.MaintenanceGateScreen
 import space.thefive.hr.feature.home.HomeScreen
@@ -91,6 +94,7 @@ data class AppNavDependencies(
     val payslipsViewModel: (() -> PayslipsViewModel)? = null,
     val peopleDocumentsViewModel: (() -> PeopleDocumentsViewModel)? = null,
     val approvalsViewModel: (() -> ApprovalsViewModel)? = null,
+    val dinaViewModel: (() -> DinaViewModel)? = null,
 )
 
 /**
@@ -334,6 +338,9 @@ fun AppNavHost(
                             },
                             onOpenPeople = {
                                 backStack.add(NavRoute.People)
+                            },
+                            onOpenDina = {
+                                backStack.add(NavRoute.Dina)
                             },
                             onOpenAccountDeletion = {
                                 authViewModel?.loadAccountDeletionState()
@@ -726,6 +733,61 @@ fun AppNavHost(
                             onSubmitAccessRequest = { approvalsViewModel?.submitAccessRequest(it) },
                         )
                     }
+                    entry<NavRoute.Dina> {
+                        val dinaViewModel = resolveEntryViewModel(dependencies.dinaViewModel)
+                        val dinaState = if (dinaViewModel != null) {
+                            val collected by dinaViewModel.uiState.collectAsStateWithLifecycle()
+                            collected
+                        } else {
+                            DinaUiState()
+                        }
+                        val savedToastLabel = fiveHrStringResource(R.string.dina_chat_saved_toast)
+                        val resetToastLabel = fiveHrStringResource(R.string.dina_chat_reset_toast)
+                        DinaScreen(
+                            state = dinaState,
+                            onBack = {
+                                if (backStack.size > 1) {
+                                    backStack.removeAt(backStack.lastIndex)
+                                } else {
+                                    backStack.add(NavRoute.Home)
+                                }
+                            },
+                            onInputChanged = { dinaViewModel?.onInputChanged(it) },
+                            onSendMessage = { overrideText -> dinaViewModel?.sendMessage(overrideText) },
+                            onStopStreaming = { dinaViewModel?.stopStreaming() },
+                            onConfirmProposal = { proposal ->
+                                dinaViewModel?.confirmProposal(
+                                    proposal = proposal,
+                                    savedMessage = savedToastLabel,
+                                )
+                            },
+                            onDeclineProposal = { proposal ->
+                                dinaViewModel?.declineProposal(
+                                    proposal = proposal,
+                                    savedMessage = savedToastLabel,
+                                )
+                            },
+                            onOpenHistory = { dinaViewModel?.openHistory() },
+                            onDismissHistory = { dinaViewModel?.dismissHistory() },
+                            onSelectThread = { dinaViewModel?.selectThread(it) },
+                            onNewChat = { dinaViewModel?.startNewChat() },
+                            onOpenSettings = { dinaViewModel?.openSettings() },
+                            onDismissSettings = { dinaViewModel?.dismissSettings() },
+                            onUpdateLanguage = { dinaViewModel?.updatePreferenceLanguage(it) },
+                            onToggleTypingSound = { dinaViewModel?.toggleTypingSound(it) },
+                            onToggleSendVibration = { dinaViewModel?.toggleSendVibration(it) },
+                            onToggleMemoryEnabled = { dinaViewModel?.toggleMemoryEnabled(it) },
+                            onDeleteMemory = { dinaViewModel?.deleteMemory(it) },
+                            onRequestResetPreferences = { dinaViewModel?.requestResetPreferences() },
+                            onDismissResetPreferences = { dinaViewModel?.dismissResetPreferences() },
+                            onConfirmResetPreferences = {
+                                dinaViewModel?.confirmResetPreferences(savedMessage = resetToastLabel)
+                            },
+                            onOpenRequestAccessDialog = { dinaViewModel?.openRequestAccessDialog() },
+                            onDismissRequestAccessDialog = { dinaViewModel?.dismissRequestAccessDialog() },
+                            onSubmitAccessRequest = { dinaViewModel?.submitAccessRequest(it) },
+                        )
+                    }
                     entry<NavRoute.SignIn> {
                         SignInScreen(
                             state = authState.signIn,
@@ -848,6 +910,7 @@ private fun PushTarget.toNavRoute(): NavRoute = when (this) {
     PushTarget.People -> NavRoute.People
     PushTarget.Documents -> NavRoute.Documents
     PushTarget.Approvals -> NavRoute.Approvals
+    PushTarget.Dina -> NavRoute.Dina
     is PushTarget.Legacy -> NavRoute.Legacy(section = section)
 }
 
@@ -859,5 +922,6 @@ private fun legacyAreaToPushTarget(area: String): PushTarget = when (area.trim()
     "documents", "document" -> PushTarget.Documents
     "notifications", "notification" -> PushTarget.Notifications
     "approval", "approvals", "access_request", "request", "requests" -> PushTarget.Approvals
+    "dina", "assistant" -> PushTarget.Dina
     else -> PushTarget.Legacy(section = area)
 }

@@ -1333,4 +1333,84 @@ class ApiV1ClientTest {
         assertEquals("idem-appr-decide", capturedIdempotency["POST /v1/approvals/dina/prop%201/decision"])
         assertEquals("idem-appr-check", capturedIdempotency["POST /v1/approvals/payroll/pay-9/check"])
     }
+
+    @Test
+    fun dinaEndpointsEncodeSegmentsAndSendIdempotencyKey() = runTest {
+        val capturedIdempotency = mutableMapOf<String, String?>()
+        val engine = MockEngine { request ->
+            val key = "${request.method.value} ${request.url.encodedPath}"
+            capturedIdempotency[key] = request.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY]
+            val (status, body) = when (key) {
+                "GET /v1/dina/threads" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"threads":[{"id":"chat 1","title":"Leave check","updated_at":"Today","message_count":3}]}}"""
+                "GET /v1/dina/threads/chat%201" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"chat_id":"chat 1","title":"Leave check","messages":[{"id":"m-1","role":"user","text":"Hi"}]}}"""
+                "POST /v1/dina/runs/run%201/cancel" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"cancelled":true,"run_id":"run 1"}}"""
+                "GET /v1/dina/preferences" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"language":"en","typing_sound":true,"send_vibration":false,"memory_enabled":true,"credits_used":10,"credits_limit":200,"memories":[{"id":"mem 1","content":"Prefers EN"}],"permissions":["leave.read"],"version":4}}"""
+                "PATCH /v1/dina/preferences" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"language":"ar","typing_sound":true,"send_vibration":true,"memory_enabled":true,"credits_used":10,"credits_limit":200,"memories":[],"permissions":[],"version":5}}"""
+                "DELETE /v1/dina/memories/mem%201" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"cancelled":true}}"""
+                "POST /v1/dina/preferences/reset" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"language":"auto","typing_sound":false,"send_vibration":false,"memory_enabled":true,"credits_used":10,"credits_limit":200,"memories":[],"permissions":[],"version":6}}"""
+                else -> HttpStatusCode.NotFound to """{"ok":false,"error":{"code":"not_found","message":"nope"}}"""
+            }
+            respond(
+                content = body,
+                status = status,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-dina", "ref-dina", persistRefresh = false)
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            engine = engine,
+        )
+
+        val threads = client.fetchDinaThreads()
+        val detail = client.fetchDinaThread("chat 1")
+        val cancelled = client.cancelDinaRun("run 1", idempotencyKey = "idem-dina-cancel")
+        val prefs = client.fetchDinaPreferences()
+        val updated = client.updateDinaPreferences(
+            request = UpdateDinaPreferencesRequest(language = "ar", sendVibration = true, expectedVersion = 4),
+            idempotencyKey = "idem-dina-patch",
+        )
+        val deletedMem = client.deleteDinaMemory("mem 1")
+        val reset = client.resetDinaPreferences(idempotencyKey = "idem-dina-reset")
+
+        assertThrows(IllegalArgumentException::class.java) {
+            kotlinx.coroutines.runBlocking {
+                client.fetchDinaThread("../bad")
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            kotlinx.coroutines.runBlocking {
+                client.cancelDinaRun("   ")
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            kotlinx.coroutines.runBlocking {
+                client.deleteDinaMemory("mem/1")
+            }
+        }
+        client.close()
+
+        assertTrue(threads is ApiResult.Success && threads.data.threads.first().id == "chat 1")
+        assertTrue(detail is ApiResult.Success && detail.data.chatId == "chat 1")
+        assertTrue(cancelled is ApiResult.Success && cancelled.data.cancelled)
+        assertTrue(prefs is ApiResult.Success && prefs.data.version == 4)
+        assertTrue(updated is ApiResult.Success && updated.data.version == 5)
+        assertTrue(deletedMem is ApiResult.Success && deletedMem.data.cancelled)
+        assertTrue(reset is ApiResult.Success && reset.data.version == 6)
+
+        assertEquals("idem-dina-cancel", capturedIdempotency["POST /v1/dina/runs/run%201/cancel"])
+        assertEquals("idem-dina-patch", capturedIdempotency["PATCH /v1/dina/preferences"])
+        assertEquals("idem-dina-reset", capturedIdempotency["POST /v1/dina/preferences/reset"])
+    }
 }

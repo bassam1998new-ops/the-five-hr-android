@@ -686,6 +686,85 @@ class ApiV1Client(
         )
     }
 
+    /** Authenticated list of Dina chat threads against `/v1/dina/threads`. */
+    suspend fun fetchDinaThreads(): ApiResult<DinaThreadsResponse> =
+        getEnvelope(
+            path = "/v1/dina/threads",
+            serializer = DinaThreadsResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated single Dina chat thread detail against `/v1/dina/threads/{chatId}`. */
+    suspend fun fetchDinaThread(chatId: String): ApiResult<DinaThreadDetailResponse> {
+        val encodedChatId = encodePathSegment(chatId, "chatId")
+        return getEnvelope(
+            path = "/v1/dina/threads/$encodedChatId",
+            serializer = DinaThreadDetailResponse.serializer(),
+            includeAuth = true,
+        )
+    }
+
+    /** Authenticated best-effort cancellation of an active Dina run against `/v1/dina/runs/{runId}/cancel`. */
+    suspend fun cancelDinaRun(
+        runId: String,
+        idempotencyKey: String? = null,
+    ): ApiResult<DinaCancelResponse> {
+        val encodedRunId = encodePathSegment(runId, "runId")
+        return postEnvelope(
+            path = "/v1/dina/runs/$encodedRunId/cancel",
+            requestBody = null as Unit?,
+            requestSerializer = null,
+            responseSerializer = DinaCancelResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+    }
+
+    /** Authenticated Dina user preferences, saved memories, permissions & usage against `/v1/dina/preferences`. */
+    suspend fun fetchDinaPreferences(): ApiResult<DinaPreferencesData> =
+        getEnvelope(
+            path = "/v1/dina/preferences",
+            serializer = DinaPreferencesData.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated Dina preferences update with compare-and-set version against `/v1/dina/preferences`. */
+    suspend fun updateDinaPreferences(
+        request: UpdateDinaPreferencesRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<DinaPreferencesData> =
+        patchEnvelope(
+            path = "/v1/dina/preferences",
+            requestBody = request,
+            requestSerializer = UpdateDinaPreferencesRequest.serializer(),
+            responseSerializer = DinaPreferencesData.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated deletion of a saved Dina memory against `/v1/dina/memories/{memoryId}`. */
+    suspend fun deleteDinaMemory(memoryId: String): ApiResult<DinaCancelResponse> {
+        val encodedMemoryId = encodePathSegment(memoryId, "memoryId")
+        return deleteEnvelope(
+            path = "/v1/dina/memories/$encodedMemoryId",
+            responseSerializer = DinaCancelResponse.serializer(),
+            includeAuth = true,
+        )
+    }
+
+    /** Authenticated reset of Dina user preferences to defaults against `/v1/dina/preferences/reset`. */
+    suspend fun resetDinaPreferences(
+        idempotencyKey: String? = null,
+    ): ApiResult<DinaPreferencesData> =
+        postEnvelope(
+            path = "/v1/dina/preferences/reset",
+            requestBody = null as Unit?,
+            requestSerializer = null,
+            responseSerializer = DinaPreferencesData.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
     private fun encodePathSegment(raw: String, fieldName: String): String {
         val trimmed = raw.trim()
         require(

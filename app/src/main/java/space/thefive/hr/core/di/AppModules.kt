@@ -13,6 +13,7 @@ import space.thefive.hr.core.auth.InMemoryRefreshTokenStore
 import space.thefive.hr.core.auth.RefreshTokenStore
 import space.thefive.hr.core.config.UpgradeRequiredSignal
 import space.thefive.hr.core.network.ApiV1Client
+import space.thefive.hr.core.network.DinaSseClient
 import space.thefive.hr.core.network.SignedUploadClient
 import space.thefive.hr.core.push.DataStoreDeviceIdStore
 import space.thefive.hr.core.push.DeviceIdStore
@@ -26,6 +27,7 @@ import space.thefive.hr.core.ui.UndoController
 import space.thefive.hr.feature.approvals.ApprovalsViewModel
 import space.thefive.hr.feature.attendance.AttendanceViewModel
 import space.thefive.hr.feature.auth.AuthViewModel
+import space.thefive.hr.feature.dina.DinaViewModel
 import space.thefive.hr.feature.home.HomeViewModel
 import space.thefive.hr.feature.leave.LeaveViewModel
 import space.thefive.hr.feature.notifications.NotificationsViewModel
@@ -61,6 +63,16 @@ val coreModule = module {
         ApiV1Client(
             baseUrl = BuildConfig.FIVEHR_API_V1_URL,
             tokenOwner = get(),
+            languageProvider = { localePrefs.currentLanguageTag() },
+            upgradeRequiredSignal = get(),
+        )
+    }
+    single {
+        val localePrefs: LocalePreferencesStore = get()
+        DinaSseClient(
+            baseUrl = BuildConfig.FIVEHR_API_V1_URL,
+            tokenOwner = get(),
+            apiClient = get(),
             languageProvider = { localePrefs.currentLanguageTag() },
             upgradeRequiredSignal = get(),
         )
@@ -175,6 +187,14 @@ val shellModule = module {
     viewModel {
         ApprovalsViewModel(
             apiClient = get(),
+            undoController = get(),
+        )
+    }
+    viewModel {
+        DinaViewModel(
+            apiClient = get(),
+            dinaSseClient = get(),
+            localePreferences = get(),
             undoController = get(),
         )
     }

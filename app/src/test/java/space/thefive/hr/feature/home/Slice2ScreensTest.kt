@@ -256,9 +256,34 @@ class Slice2ScreensTest {
         composeRule.onNodeWithTag("tab_more").performClick()
         composeRule.mainClock.advanceTimeBy(1_000)
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("more_open_dina").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("more_open_account_deletion").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("more_sign_out").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("more_open_diagnostics").performScrollTo().assertIsDisplayed().performClick()
         assertTrue(openedDiagnostics)
+    }
+
+    @Test
+    fun homeMoreSheetOpensDinaInEnglish() {
+        var openedDina = false
+        renderLocalized(arabic = false) {
+            HomeScreen(
+                state = HomeUiState.Empty(displayName = "Nadia"),
+                onRetry = {},
+                onOpenProfile = {},
+                onOpenSessions = {},
+                onOpenAttendance = {},
+                onOpenRequests = {},
+                onOpenLegacy = {},
+                onToggleLanguage = {},
+                onOpenDina = { openedDina = true },
+            )
+        }
+
+        composeRule.onNodeWithTag("tab_more").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("more_open_dina").performScrollTo().assertIsDisplayed().performClick()
+        assertTrue(openedDina)
     }
 }
