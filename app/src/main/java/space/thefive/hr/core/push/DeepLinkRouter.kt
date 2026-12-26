@@ -6,6 +6,11 @@ package space.thefive.hr.core.push
  */
 sealed interface PushTarget {
     data object Notifications : PushTarget
+    data object Attendance : PushTarget
+    data object Leave : PushTarget
+    data object Payslips : PushTarget
+    data object People : PushTarget
+    data object Documents : PushTarget
     data class Legacy(val section: String) : PushTarget
 }
 
@@ -20,14 +25,24 @@ object DeepLinkRouter {
             return PushTarget.Notifications
         }
         return when (normalizedType) {
+            "attendance", "check_in", "check_out", "shift" ->
+                PushTarget.Attendance
+            "leave", "leaves" ->
+                PushTarget.Leave
+            "payslip", "payslips", "payroll" ->
+                PushTarget.Payslips
+            "people", "directory", "employee", "employees" ->
+                PushTarget.People
+            "document", "documents" ->
+                PushTarget.Documents
             "approval", "approvals", "access_request", "request", "requests" ->
                 PushTarget.Legacy(section = "requests")
-            "leave", "leaves" ->
-                PushTarget.Legacy(section = "leave")
-            "attendance", "check_in", "check_out", "shift" ->
-                PushTarget.Legacy(section = "attendance")
-            "payslip", "payslips", "payroll" ->
-                PushTarget.Legacy(section = "payslips")
+            "dina", "assistant" ->
+                PushTarget.Legacy(section = "dina")
+            "hiring", "candidate", "candidates", "interview", "interviews" ->
+                PushTarget.Legacy(section = "hiring")
+            "company", "settings", "tasks", "calendar", "reports" ->
+                PushTarget.Legacy(section = "company")
             "notification", "notifications", "announcement" ->
                 PushTarget.Notifications
             else -> PushTarget.Notifications

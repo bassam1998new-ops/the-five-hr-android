@@ -10,6 +10,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 sealed interface NavRoute : NavKey {
     @Serializable
+    data object Launch : NavRoute
+
+    @Serializable
     data object ShellHome : NavRoute
 
     @Serializable

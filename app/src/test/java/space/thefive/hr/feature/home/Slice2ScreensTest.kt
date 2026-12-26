@@ -199,4 +199,66 @@ class Slice2ScreensTest {
         composeRule.onNodeWithTag("session_revoke_other-2").performScrollTo().performClick()
         assertTrue(revokedId == "other-2")
     }
+
+    @Test
+    fun homeMoreSheetShowsSignOutAndAccountDeletionInEnglishAndArabic() {
+        var signedOut = false
+        var openedAccountDeletion = false
+        renderLocalized(arabic = false) {
+            HomeScreen(
+                state = HomeUiState.Empty(displayName = "Nadia"),
+                onRetry = {},
+                onOpenProfile = {},
+                onOpenSessions = {},
+                onOpenAttendance = {},
+                onOpenRequests = {},
+                onOpenLegacy = {},
+                onToggleLanguage = {},
+                onOpenAccountDeletion = { openedAccountDeletion = true },
+                onSignOut = { signedOut = true },
+                onOpenDiagnostics = null,
+            )
+        }
+
+        composeRule.onNodeWithTag("tab_more").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("more_open_diagnostics").assertDoesNotExist()
+        composeRule.onNodeWithTag("more_open_account_deletion").performScrollTo().assertIsDisplayed().performClick()
+        assertTrue(openedAccountDeletion)
+
+        composeRule.onNodeWithTag("tab_more").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("more_sign_out").performScrollTo().assertIsDisplayed().performClick()
+        assertTrue(signedOut)
+    }
+
+    @Test
+    fun homeMoreSheetShowsSignOutAccountDeletionAndDiagnosticsInArabicRtl() {
+        var openedDiagnostics = false
+        renderLocalized(arabic = true) {
+            HomeScreen(
+                state = HomeUiState.Empty(displayName = "عمر"),
+                onRetry = {},
+                onOpenProfile = {},
+                onOpenSessions = {},
+                onOpenAttendance = {},
+                onOpenRequests = {},
+                onOpenLegacy = {},
+                onToggleLanguage = {},
+                onOpenAccountDeletion = {},
+                onSignOut = {},
+                onOpenDiagnostics = { openedDiagnostics = true },
+            )
+        }
+
+        composeRule.onNodeWithTag("tab_more").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("more_open_account_deletion").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("more_sign_out").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("more_open_diagnostics").performScrollTo().assertIsDisplayed().performClick()
+        assertTrue(openedDiagnostics)
+    }
 }

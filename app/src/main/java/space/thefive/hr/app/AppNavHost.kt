@@ -1,17 +1,33 @@
 package space.thefive.hr.app
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import kotlinx.coroutines.flow.Flow
+import org.koin.androidx.compose.koinViewModel
+import org.koin.core.context.GlobalContext
 import space.thefive.hr.core.config.AppGateDecision
 import space.thefive.hr.core.push.DeepLinkRouter
 import space.thefive.hr.core.push.PushTarget
@@ -54,10 +70,49 @@ import space.thefive.hr.feature.security.SessionsUiState
 import space.thefive.hr.feature.security.SessionsViewModel
 import space.thefive.hr.feature.shell.ShellScreen
 import space.thefive.hr.feature.shell.ShellUiState
+import space.thefive.hr.ui.theme.FiveHrPalette
+
+/**
+ * Optional per-route ViewModel factories used by tests when overriding Koin-resolved
+ * route-scoped ViewModels inside [AppNavHost].
+ */
+data class AppNavDependencies(
+    val homeViewModel: (() -> HomeViewModel)? = null,
+    val profileViewModel: (() -> ProfileViewModel)? = null,
+    val sessionsViewModel: (() -> SessionsViewModel)? = null,
+    val notificationsViewModel: (() -> NotificationsViewModel)? = null,
+    val attendanceViewModel: (() -> AttendanceViewModel)? = null,
+    val leaveViewModel: (() -> LeaveViewModel)? = null,
+    val payslipsViewModel: (() -> PayslipsViewModel)? = null,
+    val peopleDocumentsViewModel: (() -> PeopleDocumentsViewModel)? = null,
+)
+
+/**
+ * Activity-retained [ViewModelStoreOwner] hosting Navigation 3's entry ViewModelStores
+ * for the current authenticated session. Resetting it on sign-out or session expiry clears
+ * all route-scoped ViewModels immediately so zero HR data leaks across users.
+ */
+internal class SessionViewModelStoreOwner : ViewModel(), ViewModelStoreOwner {
+    private var store = ViewModelStore()
+
+    override val viewModelStore: ViewModelStore
+        get() = store
+
+    fun resetSessionStore() {
+        store.clear()
+        store = ViewModelStore()
+    }
+
+    override fun onCleared() {
+        store.clear()
+    }
+}
 
 /**
  * Root Navigation 3 host backed by [rememberNavBackStack] so route state survives
- * rotation and process death. Delegates legacy rendering to [LegacyBridge].
+ * rotation and process death. Route-scoped ViewModels are resolved lazily per `NavEntry`
+ * using Navigation 3's [rememberViewModelStoreNavEntryDecorator] and cleared on pop or
+ * session boundary reset.
  */
 @Composable
 fun AppNavHost(
@@ -73,14 +128,8 @@ fun AppNavHost(
     onOpenPdfUrl: (String) -> Unit = onOpenUpdateUrl,
     onDismissUpdate: (Int) -> Unit = {},
     authViewModel: AuthViewModel? = null,
-    homeViewModel: HomeViewModel? = null,
-    profileViewModel: ProfileViewModel? = null,
-    sessionsViewModel: SessionsViewModel? = null,
-    notificationsViewModel: NotificationsViewModel? = null,
-    attendanceViewModel: AttendanceViewModel? = null,
-    leaveViewModel: LeaveViewModel? = null,
-    payslipsViewModel: PayslipsViewModel? = null,
-    peopleDocumentsViewModel: PeopleDocumentsViewModel? = null,
+    sessionExpiredEvents: Flow<Unit>? = authViewModel?.sessionExpiredEvents,
+    dependencies: AppNavDependencies = AppNavDependencies(),
     undoController: UndoController? = null,
     legacyContent: @Composable (
         arabic: Boolean,
@@ -121,6 +170,9 @@ fun AppNavHost(
     }
 
     val backStack = rememberNavBackStack(initialRoute)
+    val sessionStoreOwner: SessionViewModelStoreOwner = viewModel { SessionViewModelStoreOwner() }
+    var sessionEpoch by rememberSaveable { mutableIntStateOf(0) }
+
     val authState = if (authViewModel != null) {
         val collected by authViewModel.uiState.collectAsStateWithLifecycle()
         collected
@@ -128,81 +180,54 @@ fun AppNavHost(
         AuthUiState()
     }
 
+    if (sessionExpiredEvents != null) {
+        LaunchedEffect(sessionExpiredEvents) {
+            sessionExpiredEvents.collect {
+                sessionStoreOwner.resetSessionStore()
+                sessionEpoch += 1
+                backStack.clear()
+                backStack.add(NavRoute.SignIn)
+                authViewModel?.onSessionExpired()
+                onPushConsumed()
+            }
+        }
+    }
+
     LaunchedEffect(authState.nextDestination) {
         val dest = authState.nextDestination ?: return@LaunchedEffect
         val target: NavRoute = when (dest) {
+            AuthDestination.Home -> NavRoute.Home
             AuthDestination.ShellHome -> NavRoute.ShellHome
             AuthDestination.MfaChallenge -> NavRoute.MfaChallenge
             AuthDestination.TermsAccept -> NavRoute.TermsAccept
             AuthDestination.AccountDeletion -> NavRoute.AccountDeletion
             AuthDestination.SignIn -> NavRoute.SignIn
         }
+        if (dest == AuthDestination.SignIn) {
+            sessionStoreOwner.resetSessionStore()
+            sessionEpoch += 1
+        }
         backStack.clear()
         backStack.add(target)
         authViewModel?.consumeDestination()
     }
 
-    // Deep-link push notification taps directly into Legacy(section) or Notifications.
-    LaunchedEffect(pushArea, pushId, pushType) {
+    val currentTopRoute = backStack.lastOrNull()
+    val canHandlePush = currentTopRoute != null && !isAuthOrLaunchRoute(currentTopRoute)
+
+    // Deep-link push notification taps directly into native routes or Legacy(section) once past auth.
+    LaunchedEffect(pushArea, pushId, pushType, canHandlePush) {
+        if (!canHandlePush) return@LaunchedEffect
         if (!pushArea.isNullOrBlank()) {
-            val target: NavRoute = when {
-                pushArea.equals("leave", ignoreCase = true) ||
-                    pushArea.equals("leaves", ignoreCase = true) -> {
-                    leaveViewModel?.loadLeave()
-                    NavRoute.Leave
-                }
-                pushArea.equals("payslip", ignoreCase = true) ||
-                    pushArea.equals("payslips", ignoreCase = true) ||
-                    pushArea.equals("payroll", ignoreCase = true) -> {
-                    payslipsViewModel?.loadPayslips()
-                    NavRoute.Payslips
-                }
-                pushArea.equals("people", ignoreCase = true) ||
-                    pushArea.equals("directory", ignoreCase = true) -> {
-                    peopleDocumentsViewModel?.selectTab(PeopleDocumentsTab.Directory)
-                    NavRoute.People
-                }
-                pushArea.equals("documents", ignoreCase = true) ||
-                    pushArea.equals("document", ignoreCase = true) -> {
-                    peopleDocumentsViewModel?.selectTab(PeopleDocumentsTab.Documents)
-                    NavRoute.Documents
-                }
-                else -> NavRoute.Legacy(section = pushArea)
-            }
+            val target = legacyAreaToPushTarget(pushArea).toNavRoute()
             if (backStack.lastOrNull() != target) {
                 backStack.add(target)
             }
-        } else if (!pushType.isNullOrBlank() || !pushId.isNullOrBlank()) {
-            val target: NavRoute = when (val routed = DeepLinkRouter.route(id = pushId, type = pushType)) {
-                PushTarget.Notifications -> {
-                    notificationsViewModel?.loadNotifications()
-                    NavRoute.Notifications
-                }
-                is PushTarget.Legacy -> {
-                    when {
-                        routed.section.equals("leave", ignoreCase = true) -> {
-                            leaveViewModel?.loadLeave()
-                            NavRoute.Leave
-                        }
-                        routed.section.equals("payslips", ignoreCase = true) ||
-                            routed.section.equals("payroll", ignoreCase = true) -> {
-                            payslipsViewModel?.loadPayslips()
-                            NavRoute.Payslips
-                        }
-                        routed.section.equals("people", ignoreCase = true) ||
-                            routed.section.equals("directory", ignoreCase = true) -> {
-                            peopleDocumentsViewModel?.selectTab(PeopleDocumentsTab.Directory)
-                            NavRoute.People
-                        }
-                        routed.section.equals("documents", ignoreCase = true) ||
-                            routed.section.equals("document", ignoreCase = true) -> {
-                            peopleDocumentsViewModel?.selectTab(PeopleDocumentsTab.Documents)
-                            NavRoute.Documents
-                        }
-                        else -> NavRoute.Legacy(section = routed.section)
-                    }
-                }
+            if (target !is NavRoute.Legacy) {
+                onPushConsumed()
             }
+        } else if (!pushType.isNullOrBlank() || !pushId.isNullOrBlank()) {
+            val target = DeepLinkRouter.route(id = pushId, type = pushType).toNavRoute()
             if (backStack.lastOrNull() != target) {
                 backStack.add(target)
             }
@@ -211,441 +236,524 @@ fun AppNavHost(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        NavDisplay(
-            backStack = backStack,
-            onBack = {
-                if (backStack.size > 1) {
-                    backStack.removeAt(backStack.lastIndex)
-                }
-            },
-            entryProvider = entryProvider<NavKey> {
-                entry<NavRoute.ShellHome> {
-                    ShellScreen(
-                        state = shellState,
-                        onToggleLanguage = onToggleLanguage,
-                        onRetryStatus = onRetryStatus,
-                        onOpenLegacy = {
-                            backStack.add(NavRoute.Legacy(section = null))
-                        },
-                        onOpenHome = {
-                            homeViewModel?.loadHome()
-                            backStack.add(NavRoute.Home)
-                        },
-                        onOpenSignIn = {
-                            backStack.add(NavRoute.SignIn)
-                        },
-                        onOpenAccountDeletion = {
-                            authViewModel?.loadAccountDeletionState()
-                            backStack.add(NavRoute.AccountDeletion)
-                        },
-                        onOpenUpdateUrl = onOpenUpdateUrl,
-                        onDismissUpdate = onDismissUpdate,
-                    )
-                }
-                entry<NavRoute.Home> {
-                    val homeState = if (homeViewModel != null) {
-                        val collected by homeViewModel.uiState.collectAsStateWithLifecycle()
-                        collected
-                    } else {
-                        HomeUiState.Empty()
+        key(sessionEpoch) {
+            NavDisplay(
+                backStack = backStack,
+                onBack = {
+                    if (backStack.size > 1) {
+                        backStack.removeAt(backStack.lastIndex)
                     }
-                    HomeScreen(
-                        state = homeState,
-                        onRetry = { homeViewModel?.loadHome() },
-                        onOpenProfile = {
-                            profileViewModel?.loadProfile()
-                            backStack.add(NavRoute.Profile)
-                        },
-                        onOpenSessions = {
-                            sessionsViewModel?.loadSessions()
-                            backStack.add(NavRoute.Sessions)
-                        },
-                        onOpenAttendance = {
-                            attendanceViewModel?.loadAttendance()
-                            backStack.add(NavRoute.Attendance)
-                        },
-                        onOpenRequests = {
-                            backStack.add(NavRoute.Legacy(section = "requests"))
-                        },
-                        onOpenLegacy = {
-                            backStack.add(NavRoute.Legacy(section = null))
-                        },
-                        onToggleLanguage = onToggleLanguage,
-                        onOpenNotifications = {
-                            notificationsViewModel?.loadNotifications()
-                            backStack.add(NavRoute.Notifications)
-                        },
-                        onOpenLeave = {
-                            leaveViewModel?.loadLeave()
-                            backStack.add(NavRoute.Leave)
-                        },
-                        onOpenPayslips = {
-                            payslipsViewModel?.loadPayslips()
-                            backStack.add(NavRoute.Payslips)
-                        },
-                        onOpenPeople = {
-                            peopleDocumentsViewModel?.selectTab(PeopleDocumentsTab.Directory)
-                            backStack.add(NavRoute.People)
-                        },
-                    )
-                }
-                entry<NavRoute.Profile> {
-                    val profileState = if (profileViewModel != null) {
-                        val collected by profileViewModel.uiState.collectAsStateWithLifecycle()
-                        collected
-                    } else {
-                        ProfileUiState(isLoading = false)
+                },
+                entryDecorators = listOf(
+                    rememberSaveableStateHolderNavEntryDecorator(),
+                    rememberViewModelStoreNavEntryDecorator(viewModelStoreOwner = sessionStoreOwner),
+                ),
+                entryProvider = entryProvider<NavKey> {
+                    entry<NavRoute.Launch> {
+                        LaunchedEffect(Unit) {
+                            authViewModel?.bootstrapSession()
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(FiveHrPalette.Page)
+                                .testTag("launch_loading"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator(color = FiveHrPalette.Brand)
+                        }
                     }
-                    ProfileScreen(
-                        state = profileState,
-                        onBack = {
-                            if (backStack.size > 1) {
-                                backStack.removeAt(backStack.lastIndex)
-                            } else {
+                    entry<NavRoute.ShellHome> {
+                        ShellScreen(
+                            state = shellState,
+                            onToggleLanguage = onToggleLanguage,
+                            onRetryStatus = onRetryStatus,
+                            onOpenLegacy = {
+                                backStack.add(NavRoute.Legacy(section = null))
+                            },
+                            onOpenHome = {
                                 backStack.add(NavRoute.Home)
-                            }
-                        },
-                        onRetry = { profileViewModel?.loadProfile() },
-                        onPhoneChanged = { profileViewModel?.onPhoneChanged(it) },
-                        onEmergencyNameChanged = { profileViewModel?.onEmergencyNameChanged(it) },
-                        onEmergencyPhoneChanged = { profileViewModel?.onEmergencyPhoneChanged(it) },
-                        onSave = { profileViewModel?.saveProfile() },
-                        onToggleLanguage = {
-                            profileViewModel?.toggleLanguage() ?: onToggleLanguage()
-                        },
-                        onAvatarUploadClicked = { profileViewModel?.onAvatarUploadClicked() },
-                    )
-                }
-                entry<NavRoute.Sessions> {
-                    val sessionsState = if (sessionsViewModel != null) {
-                        val collected by sessionsViewModel.uiState.collectAsStateWithLifecycle()
-                        collected
-                    } else {
-                        SessionsUiState(isLoading = false)
+                            },
+                            onOpenSignIn = {
+                                backStack.add(NavRoute.SignIn)
+                            },
+                            onOpenAccountDeletion = {
+                                authViewModel?.loadAccountDeletionState()
+                                backStack.add(NavRoute.AccountDeletion)
+                            },
+                            onOpenUpdateUrl = onOpenUpdateUrl,
+                            onDismissUpdate = onDismissUpdate,
+                        )
                     }
-                    SessionsScreen(
-                        state = sessionsState,
-                        onBack = {
-                            if (backStack.size > 1) {
-                                backStack.removeAt(backStack.lastIndex)
+                    entry<NavRoute.Home> {
+                        val homeViewModel = resolveEntryViewModel(dependencies.homeViewModel)
+                        LaunchedEffect(homeViewModel) {
+                            if (homeViewModel != null && homeViewModel.uiState.value is HomeUiState.Loading) {
+                                homeViewModel.loadHome()
+                            }
+                        }
+                        val homeState = if (homeViewModel != null) {
+                            val collected by homeViewModel.uiState.collectAsStateWithLifecycle()
+                            collected
+                        } else {
+                            HomeUiState.Empty()
+                        }
+                        HomeScreen(
+                            state = homeState,
+                            onRetry = { homeViewModel?.loadHome() },
+                            onOpenProfile = {
+                                backStack.add(NavRoute.Profile)
+                            },
+                            onOpenSessions = {
+                                backStack.add(NavRoute.Sessions)
+                            },
+                            onOpenAttendance = {
+                                backStack.add(NavRoute.Attendance)
+                            },
+                            onOpenRequests = {
+                                backStack.add(NavRoute.Legacy(section = "requests"))
+                            },
+                            onOpenLegacy = {
+                                backStack.add(NavRoute.Legacy(section = null))
+                            },
+                            onToggleLanguage = onToggleLanguage,
+                            onOpenNotifications = {
+                                backStack.add(NavRoute.Notifications)
+                            },
+                            onOpenLeave = {
+                                backStack.add(NavRoute.Leave)
+                            },
+                            onOpenPayslips = {
+                                backStack.add(NavRoute.Payslips)
+                            },
+                            onOpenPeople = {
+                                backStack.add(NavRoute.People)
+                            },
+                            onOpenAccountDeletion = {
+                                authViewModel?.loadAccountDeletionState()
+                                backStack.add(NavRoute.AccountDeletion)
+                            },
+                            onSignOut = {
+                                authViewModel?.signOut()
+                            },
+                            onOpenDiagnostics = if (shellState.isStagingBuild) {
+                                { backStack.add(NavRoute.ShellHome) }
                             } else {
-                                backStack.add(NavRoute.Home)
-                            }
-                        },
-                        onRetry = { sessionsViewModel?.loadSessions() },
-                        onRevokeSession = { sessionsViewModel?.revokeSession(it) },
-                        onRequestSignOutAll = { sessionsViewModel?.requestSignOutAllConfirmation() },
-                        onDismissSignOutAll = { sessionsViewModel?.dismissSignOutAllConfirmation() },
-                        onConfirmSignOutAll = { sessionsViewModel?.signOutAllOtherSessions() },
-                    )
-                }
-                entry<NavRoute.Notifications> {
-                    val notificationsState = if (notificationsViewModel != null) {
-                        val collected by notificationsViewModel.uiState.collectAsStateWithLifecycle()
-                        collected
-                    } else {
-                        NotificationsUiState(isLoading = false)
+                                null
+                            },
+                        )
                     }
-                    LaunchedEffect(notificationsState.pendingTarget) {
-                        val pending = notificationsState.pendingTarget ?: return@LaunchedEffect
-                        when (pending) {
-                            PushTarget.Notifications -> Unit
-                            is PushTarget.Legacy -> {
-                                val dest: NavRoute = when {
-                                    pending.section.equals("leave", ignoreCase = true) -> {
-                                        leaveViewModel?.loadLeave()
-                                        NavRoute.Leave
-                                    }
-                                    pending.section.equals("payslips", ignoreCase = true) ||
-                                        pending.section.equals("payroll", ignoreCase = true) -> {
-                                        payslipsViewModel?.loadPayslips()
-                                        NavRoute.Payslips
-                                    }
-                                    pending.section.equals("people", ignoreCase = true) ||
-                                        pending.section.equals("directory", ignoreCase = true) -> {
-                                        peopleDocumentsViewModel?.selectTab(PeopleDocumentsTab.Directory)
-                                        NavRoute.People
-                                    }
-                                    pending.section.equals("documents", ignoreCase = true) ||
-                                        pending.section.equals("document", ignoreCase = true) -> {
-                                        peopleDocumentsViewModel?.selectTab(PeopleDocumentsTab.Documents)
-                                        NavRoute.Documents
-                                    }
-                                    else -> NavRoute.Legacy(section = pending.section)
+                    entry<NavRoute.Profile> {
+                        val profileViewModel = resolveEntryViewModel(dependencies.profileViewModel)
+                        LaunchedEffect(profileViewModel) {
+                            if (profileViewModel != null &&
+                                profileViewModel.uiState.value.isLoading &&
+                                profileViewModel.uiState.value.profile == null
+                            ) {
+                                profileViewModel.loadProfile()
+                            }
+                        }
+                        val profileState = if (profileViewModel != null) {
+                            val collected by profileViewModel.uiState.collectAsStateWithLifecycle()
+                            collected
+                        } else {
+                            ProfileUiState(isLoading = false)
+                        }
+                        ProfileScreen(
+                            state = profileState,
+                            onBack = {
+                                if (backStack.size > 1) {
+                                    backStack.removeAt(backStack.lastIndex)
+                                } else {
+                                    backStack.add(NavRoute.Home)
                                 }
+                            },
+                            onRetry = { profileViewModel?.loadProfile() },
+                            onPhoneChanged = { profileViewModel?.onPhoneChanged(it) },
+                            onEmergencyNameChanged = { profileViewModel?.onEmergencyNameChanged(it) },
+                            onEmergencyPhoneChanged = { profileViewModel?.onEmergencyPhoneChanged(it) },
+                            onSave = { profileViewModel?.saveProfile() },
+                            onToggleLanguage = {
+                                profileViewModel?.toggleLanguage() ?: onToggleLanguage()
+                            },
+                            onAvatarUploadClicked = { profileViewModel?.onAvatarUploadClicked() },
+                        )
+                    }
+                    entry<NavRoute.Sessions> {
+                        val sessionsViewModel = resolveEntryViewModel(dependencies.sessionsViewModel)
+                        LaunchedEffect(sessionsViewModel) {
+                            if (sessionsViewModel != null &&
+                                sessionsViewModel.uiState.value.isLoading &&
+                                sessionsViewModel.uiState.value.sessions.isEmpty()
+                            ) {
+                                sessionsViewModel.loadSessions()
+                            }
+                        }
+                        val sessionsState = if (sessionsViewModel != null) {
+                            val collected by sessionsViewModel.uiState.collectAsStateWithLifecycle()
+                            collected
+                        } else {
+                            SessionsUiState(isLoading = false)
+                        }
+                        SessionsScreen(
+                            state = sessionsState,
+                            onBack = {
+                                if (backStack.size > 1) {
+                                    backStack.removeAt(backStack.lastIndex)
+                                } else {
+                                    backStack.add(NavRoute.Home)
+                                }
+                            },
+                            onRetry = { sessionsViewModel?.loadSessions() },
+                            onRevokeSession = { sessionsViewModel?.revokeSession(it) },
+                            onRequestSignOutAll = { sessionsViewModel?.requestSignOutAllConfirmation() },
+                            onDismissSignOutAll = { sessionsViewModel?.dismissSignOutAllConfirmation() },
+                            onConfirmSignOutAll = { sessionsViewModel?.signOutAllOtherSessions() },
+                        )
+                    }
+                    entry<NavRoute.Notifications> {
+                        val notificationsViewModel = resolveEntryViewModel(dependencies.notificationsViewModel)
+                        LaunchedEffect(notificationsViewModel) {
+                            if (notificationsViewModel != null &&
+                                notificationsViewModel.uiState.value.isLoading &&
+                                notificationsViewModel.uiState.value.items.isEmpty()
+                            ) {
+                                notificationsViewModel.loadNotifications()
+                            }
+                        }
+                        val notificationsState = if (notificationsViewModel != null) {
+                            val collected by notificationsViewModel.uiState.collectAsStateWithLifecycle()
+                            collected
+                        } else {
+                            NotificationsUiState(isLoading = false)
+                        }
+                        LaunchedEffect(notificationsState.pendingTarget) {
+                            val pending = notificationsState.pendingTarget ?: return@LaunchedEffect
+                            if (pending !is PushTarget.Notifications) {
+                                val dest = pending.toNavRoute()
                                 if (backStack.lastOrNull() != dest) {
                                     backStack.add(dest)
                                 }
                             }
+                            notificationsViewModel?.consumeTarget()
                         }
-                        notificationsViewModel?.consumeTarget()
-                    }
-                    NotificationsScreen(
-                        state = notificationsState,
-                        onBack = {
-                            if (backStack.size > 1) {
-                                backStack.removeAt(backStack.lastIndex)
-                            } else {
-                                backStack.add(NavRoute.Home)
-                            }
-                        },
-                        onRetry = { notificationsViewModel?.loadNotifications() },
-                        onSelectFilter = { notificationsViewModel?.selectFilter(it) },
-                        onNotificationClick = { notificationsViewModel?.onNotificationClicked(it) },
-                        onMarkAllRead = { notificationsViewModel?.markAllRead() },
-                    )
-                }
-                entry<NavRoute.Attendance> {
-                    val attendanceState = if (attendanceViewModel != null) {
-                        val collected by attendanceViewModel.uiState.collectAsStateWithLifecycle()
-                        collected
-                    } else {
-                        AttendanceUiState(isLoading = false)
-                    }
-                    AttendanceScreen(
-                        state = attendanceState,
-                        onBack = {
-                            if (backStack.size > 1) {
-                                backStack.removeAt(backStack.lastIndex)
-                            } else {
-                                backStack.add(NavRoute.Home)
-                            }
-                        },
-                        onRetry = { attendanceViewModel?.loadAttendance() },
-                        onStartCheckin = { action -> attendanceViewModel?.startCheckinAttempt(action = action) },
-                        onCommitCheckin = { attendanceViewModel?.commitCheckinAttempt() },
-                        onRefuseBiometricConsent = { attendanceViewModel?.recordBiometricConsentRefusal() },
-                        onCancelAttempt = { attendanceViewModel?.cancelActiveAttempt() },
-                        onDayClick = { date -> attendanceViewModel?.loadDayDetail(date) },
-                        onDismissDayDetail = { attendanceViewModel?.dismissDayDetail() },
-                        onOpenCorrectionDialog = { date -> attendanceViewModel?.openCorrectionDialog(date) },
-                        onDismissCorrectionDialog = { attendanceViewModel?.dismissCorrectionDialog() },
-                        onCorrectionDateChanged = { attendanceViewModel?.onCorrectionDateChanged(it) },
-                        onCorrectionTypeChanged = { attendanceViewModel?.onCorrectionTypeChanged(it) },
-                        onCorrectionTimeChanged = { attendanceViewModel?.onCorrectionTimeChanged(it) },
-                        onCorrectionReasonChanged = { attendanceViewModel?.onCorrectionReasonChanged(it) },
-                        onSubmitCorrection = { attendanceViewModel?.submitCorrection() },
-                    )
-                }
-                entry<NavRoute.Leave> {
-                    val leaveState = if (leaveViewModel != null) {
-                        val collected by leaveViewModel.uiState.collectAsStateWithLifecycle()
-                        collected
-                    } else {
-                        LeaveUiState(isLoading = false)
-                    }
-                    LeaveScreen(
-                        state = leaveState,
-                        onBack = {
-                            if (backStack.size > 1) {
-                                backStack.removeAt(backStack.lastIndex)
-                            } else {
-                                backStack.add(NavRoute.Home)
-                            }
-                        },
-                        onRetry = { leaveViewModel?.loadLeave() },
-                        onSelectScope = { leaveViewModel?.selectScope(it) },
-                        onSelectStatusFilter = { leaveViewModel?.selectStatusFilter(it) },
-                        onOpenRequestDialog = { leaveViewModel?.openRequestDialog() },
-                        onDismissRequestDialog = { leaveViewModel?.dismissRequestDialog() },
-                        onFormTypeChanged = { leaveViewModel?.onFormTypeChanged(it) },
-                        onFormFromDateChanged = { leaveViewModel?.onFormFromDateChanged(it) },
-                        onFormToDateChanged = { leaveViewModel?.onFormToDateChanged(it) },
-                        onFormReasonChanged = { leaveViewModel?.onFormReasonChanged(it) },
-                        onSubmitLeaveRequest = { leaveViewModel?.submitLeaveRequest() },
-                        onRequestClick = { leaveViewModel?.openRequestDetail(it) },
-                        onDismissRequestDetail = { leaveViewModel?.dismissRequestDetail() },
-                        onCancelLeaveRequest = { leaveViewModel?.cancelLeaveRequest(it) },
-                        onOpenDecisionSheet = { leaveViewModel?.openDecisionSheet(it) },
-                        onDismissDecisionSheet = { leaveViewModel?.dismissDecisionSheet() },
-                        onDecisionNoteChanged = { leaveViewModel?.onDecisionNoteChanged(it) },
-                        onSubmitDecision = { id, decision -> leaveViewModel?.submitDecision(id, decision) },
-                        onOpenRequestAccessDialog = { leaveViewModel?.openRequestAccessDialog() },
-                        onDismissRequestAccessDialog = { leaveViewModel?.dismissRequestAccessDialog() },
-                        onSubmitAccessRequest = { leaveViewModel?.submitTeamAccessRequest(it) },
-                    )
-                }
-                entry<NavRoute.Payslips> {
-                    val payslipsState = if (payslipsViewModel != null) {
-                        val collected by payslipsViewModel.uiState.collectAsStateWithLifecycle()
-                        collected
-                    } else {
-                        PayslipsUiState(isLoading = false)
-                    }
-                    PayslipsScreen(
-                        state = payslipsState,
-                        onBack = {
-                            if (backStack.size > 1) {
-                                backStack.removeAt(backStack.lastIndex)
-                            } else {
-                                backStack.add(NavRoute.Home)
-                            }
-                        },
-                        onRetry = { payslipsViewModel?.loadPayslips() },
-                        onSelectYear = { payslipsViewModel?.selectYear(it) },
-                        onPayslipClick = { payslipsViewModel?.openPayslipDetail(it) },
-                        onDismissDetail = { payslipsViewModel?.dismissPayslipDetail() },
-                        onRequestPdf = { payslipsViewModel?.requestPdfUrl(it) },
-                        onOpenPdfUrl = onOpenPdfUrl,
-                        onPdfUrlConsumed = { payslipsViewModel?.consumePendingPdfUrl() },
-                        onOpenRequestAccessDialog = { payslipsViewModel?.openRequestAccessDialog() },
-                        onDismissRequestAccessDialog = { payslipsViewModel?.dismissRequestAccessDialog() },
-                        onSubmitAccessRequest = { payslipsViewModel?.submitAccessRequest(it) },
-                    )
-                }
-                entry<NavRoute.People> {
-                    val peopleState = if (peopleDocumentsViewModel != null) {
-                        val collected by peopleDocumentsViewModel.uiState.collectAsStateWithLifecycle()
-                        collected
-                    } else {
-                        PeopleDocumentsUiState(isLoading = false)
-                    }
-                    PeopleDocumentsScreen(
-                        state = peopleState,
-                        onBack = {
-                            if (backStack.size > 1) {
-                                backStack.removeAt(backStack.lastIndex)
-                            } else {
-                                backStack.add(NavRoute.Home)
-                            }
-                        },
-                        onRetry = { peopleDocumentsViewModel?.retry() },
-                        onSelectTab = { peopleDocumentsViewModel?.selectTab(it) },
-                        onSearchQueryChanged = { peopleDocumentsViewModel?.onSearchQueryChanged(it) },
-                        onSubmitSearch = { peopleDocumentsViewModel?.submitSearch() },
-                        onPersonClick = { peopleDocumentsViewModel?.openPersonDetail(it) },
-                        onDismissDetail = { peopleDocumentsViewModel?.dismissPersonDetail() },
-                        onOpenEditSheet = { peopleDocumentsViewModel?.openEditSheet() },
-                        onDismissEditSheet = { peopleDocumentsViewModel?.dismissEditSheet() },
-                        onEditFullNameChanged = { peopleDocumentsViewModel?.onEditFullNameChanged(it) },
-                        onEditJobTitleChanged = { peopleDocumentsViewModel?.onEditJobTitleChanged(it) },
-                        onEditDepartmentChanged = { peopleDocumentsViewModel?.onEditDepartmentChanged(it) },
-                        onEditPhoneChanged = { peopleDocumentsViewModel?.onEditPhoneChanged(it) },
-                        onSavePersonEdits = { peopleDocumentsViewModel?.savePersonEdits() },
-                        onRequestDownload = { peopleDocumentsViewModel?.requestDocumentDownload(it) },
-                        onOpenDownloadUrl = onOpenPdfUrl,
-                        onDownloadUrlConsumed = { peopleDocumentsViewModel?.consumePendingDownloadUrl() },
-                        onOpenRequestAccessDialog = { peopleDocumentsViewModel?.openRequestAccessDialog() },
-                        onDismissRequestAccessDialog = { peopleDocumentsViewModel?.dismissRequestAccessDialog() },
-                        onSubmitAccessRequest = { peopleDocumentsViewModel?.submitAccessRequest(it) },
-                    )
-                }
-                entry<NavRoute.Documents> {
-                    val peopleState = if (peopleDocumentsViewModel != null) {
-                        val collected by peopleDocumentsViewModel.uiState.collectAsStateWithLifecycle()
-                        collected
-                    } else {
-                        PeopleDocumentsUiState(
-                            activeTab = PeopleDocumentsTab.Documents,
-                            isLoading = false,
+                        NotificationsScreen(
+                            state = notificationsState,
+                            onBack = {
+                                if (backStack.size > 1) {
+                                    backStack.removeAt(backStack.lastIndex)
+                                } else {
+                                    backStack.add(NavRoute.Home)
+                                }
+                            },
+                            onRetry = { notificationsViewModel?.loadNotifications() },
+                            onSelectFilter = { notificationsViewModel?.selectFilter(it) },
+                            onNotificationClick = { notificationsViewModel?.onNotificationClicked(it) },
+                            onMarkAllRead = { notificationsViewModel?.markAllRead() },
                         )
                     }
-                    PeopleDocumentsScreen(
-                        state = peopleState,
-                        onBack = {
-                            if (backStack.size > 1) {
-                                backStack.removeAt(backStack.lastIndex)
-                            } else {
-                                backStack.add(NavRoute.Home)
+                    entry<NavRoute.Attendance> {
+                        val attendanceViewModel = resolveEntryViewModel(dependencies.attendanceViewModel)
+                        LaunchedEffect(attendanceViewModel) {
+                            if (attendanceViewModel != null &&
+                                attendanceViewModel.uiState.value.isLoading &&
+                                attendanceViewModel.uiState.value.summary == null
+                            ) {
+                                attendanceViewModel.loadAttendance()
                             }
-                        },
-                        onRetry = { peopleDocumentsViewModel?.retry() },
-                        onSelectTab = { peopleDocumentsViewModel?.selectTab(it) },
-                        onSearchQueryChanged = { peopleDocumentsViewModel?.onSearchQueryChanged(it) },
-                        onSubmitSearch = { peopleDocumentsViewModel?.submitSearch() },
-                        onPersonClick = { peopleDocumentsViewModel?.openPersonDetail(it) },
-                        onDismissDetail = { peopleDocumentsViewModel?.dismissPersonDetail() },
-                        onOpenEditSheet = { peopleDocumentsViewModel?.openEditSheet() },
-                        onDismissEditSheet = { peopleDocumentsViewModel?.dismissEditSheet() },
-                        onEditFullNameChanged = { peopleDocumentsViewModel?.onEditFullNameChanged(it) },
-                        onEditJobTitleChanged = { peopleDocumentsViewModel?.onEditJobTitleChanged(it) },
-                        onEditDepartmentChanged = { peopleDocumentsViewModel?.onEditDepartmentChanged(it) },
-                        onEditPhoneChanged = { peopleDocumentsViewModel?.onEditPhoneChanged(it) },
-                        onSavePersonEdits = { peopleDocumentsViewModel?.savePersonEdits() },
-                        onRequestDownload = { peopleDocumentsViewModel?.requestDocumentDownload(it) },
-                        onOpenDownloadUrl = onOpenPdfUrl,
-                        onDownloadUrlConsumed = { peopleDocumentsViewModel?.consumePendingDownloadUrl() },
-                        onOpenRequestAccessDialog = { peopleDocumentsViewModel?.openRequestAccessDialog() },
-                        onDismissRequestAccessDialog = { peopleDocumentsViewModel?.dismissRequestAccessDialog() },
-                        onSubmitAccessRequest = { peopleDocumentsViewModel?.submitAccessRequest(it) },
-                    )
-                }
-                entry<NavRoute.SignIn> {
-                    SignInScreen(
-                        state = authState.signIn,
-                        onEmailChanged = { authViewModel?.onSignInEmailChanged(it) },
-                        onPasswordChanged = { authViewModel?.onSignInPasswordChanged(it) },
-                        onKeepSignedInChanged = { authViewModel?.onKeepSignedInChanged(it) },
-                        onSubmit = { authViewModel?.submitSignIn() },
-                        onToggleLanguage = onToggleLanguage,
-                        onOpenForgotPassword = { authViewModel?.openForgotPasswordSheet() },
-                        onCloseForgotPassword = { authViewModel?.closeForgotPasswordSheet() },
-                        onResetEmailChanged = { authViewModel?.onResetEmailChanged(it) },
-                        onSubmitPasswordReset = { authViewModel?.submitPasswordReset() },
-                        onOpenSignUp = { backStack.add(NavRoute.SignUp) },
-                    )
-                }
-                entry<NavRoute.SignUp> {
-                    SignUpScreen(
-                        state = authState.signUp,
-                        onFullNameChanged = { authViewModel?.onSignUpFullNameChanged(it) },
-                        onCompanyNameChanged = { authViewModel?.onSignUpCompanyNameChanged(it) },
-                        onEmailChanged = { authViewModel?.onSignUpEmailChanged(it) },
-                        onPasswordChanged = { authViewModel?.onSignUpPasswordChanged(it) },
-                        onTermsAcceptedChanged = { authViewModel?.onSignUpTermsAcceptedChanged(it) },
-                        onSubmit = { authViewModel?.submitSignUp() },
-                        onBackToSignIn = {
-                            if (backStack.size > 1) {
-                                backStack.removeAt(backStack.lastIndex)
-                            } else {
-                                backStack.add(NavRoute.SignIn)
+                        }
+                        val attendanceState = if (attendanceViewModel != null) {
+                            val collected by attendanceViewModel.uiState.collectAsStateWithLifecycle()
+                            collected
+                        } else {
+                            AttendanceUiState(isLoading = false)
+                        }
+                        AttendanceScreen(
+                            state = attendanceState,
+                            onBack = {
+                                if (backStack.size > 1) {
+                                    backStack.removeAt(backStack.lastIndex)
+                                } else {
+                                    backStack.add(NavRoute.Home)
+                                }
+                            },
+                            onRetry = { attendanceViewModel?.loadAttendance() },
+                            onStartCheckin = { action -> attendanceViewModel?.startCheckinAttempt(action = action) },
+                            onCommitCheckin = { attendanceViewModel?.commitCheckinAttempt() },
+                            onRefuseBiometricConsent = { attendanceViewModel?.recordBiometricConsentRefusal() },
+                            onCancelAttempt = { attendanceViewModel?.cancelActiveAttempt() },
+                            onDayClick = { date -> attendanceViewModel?.loadDayDetail(date) },
+                            onDismissDayDetail = { attendanceViewModel?.dismissDayDetail() },
+                            onOpenCorrectionDialog = { date -> attendanceViewModel?.openCorrectionDialog(date) },
+                            onDismissCorrectionDialog = { attendanceViewModel?.dismissCorrectionDialog() },
+                            onCorrectionDateChanged = { attendanceViewModel?.onCorrectionDateChanged(it) },
+                            onCorrectionTypeChanged = { attendanceViewModel?.onCorrectionTypeChanged(it) },
+                            onCorrectionTimeChanged = { attendanceViewModel?.onCorrectionTimeChanged(it) },
+                            onCorrectionReasonChanged = { attendanceViewModel?.onCorrectionReasonChanged(it) },
+                            onSubmitCorrection = { attendanceViewModel?.submitCorrection() },
+                        )
+                    }
+                    entry<NavRoute.Leave> {
+                        val leaveViewModel = resolveEntryViewModel(dependencies.leaveViewModel)
+                        LaunchedEffect(leaveViewModel) {
+                            if (leaveViewModel != null &&
+                                leaveViewModel.uiState.value.isLoading &&
+                                leaveViewModel.uiState.value.types.isEmpty() &&
+                                leaveViewModel.uiState.value.balances.isEmpty()
+                            ) {
+                                leaveViewModel.loadLeave()
                             }
-                        },
-                        onToggleLanguage = onToggleLanguage,
-                    )
-                }
-                entry<NavRoute.MfaChallenge> {
-                    MfaChallengeScreen(
-                        state = authState.mfa,
-                        onCodeChanged = { authViewModel?.onMfaCodeChanged(it) },
-                        onVerify = { authViewModel?.submitMfaCode() },
-                        onSignOut = { authViewModel?.signOut() },
-                        onToggleLanguage = onToggleLanguage,
-                    )
-                }
-                entry<NavRoute.TermsAccept> {
-                    TermsAcceptScreen(
-                        state = authState.terms,
-                        onAccept = { authViewModel?.submitTermsAcceptance() },
-                        onSignOut = { authViewModel?.signOut() },
-                        onToggleLanguage = onToggleLanguage,
-                    )
-                }
-                entry<NavRoute.AccountDeletion> {
-                    AccountDeletionScreen(
-                        state = authState.accountDeletion,
-                        onConfirmTextChanged = { authViewModel?.onAccountDeletionConfirmChanged(it) },
-                        onConfirmDelete = { authViewModel?.confirmAccountDeletion() },
-                        onBack = {
-                            if (backStack.size > 1) {
-                                backStack.removeAt(backStack.lastIndex)
-                            } else {
-                                backStack.add(NavRoute.ShellHome)
+                        }
+                        val leaveState = if (leaveViewModel != null) {
+                            val collected by leaveViewModel.uiState.collectAsStateWithLifecycle()
+                            collected
+                        } else {
+                            LeaveUiState(isLoading = false)
+                        }
+                        LeaveScreen(
+                            state = leaveState,
+                            onBack = {
+                                if (backStack.size > 1) {
+                                    backStack.removeAt(backStack.lastIndex)
+                                } else {
+                                    backStack.add(NavRoute.Home)
+                                }
+                            },
+                            onRetry = { leaveViewModel?.loadLeave() },
+                            onSelectScope = { leaveViewModel?.selectScope(it) },
+                            onSelectStatusFilter = { leaveViewModel?.selectStatusFilter(it) },
+                            onOpenRequestDialog = { leaveViewModel?.openRequestDialog() },
+                            onDismissRequestDialog = { leaveViewModel?.dismissRequestDialog() },
+                            onFormTypeChanged = { leaveViewModel?.onFormTypeChanged(it) },
+                            onFormFromDateChanged = { leaveViewModel?.onFormFromDateChanged(it) },
+                            onFormToDateChanged = { leaveViewModel?.onFormToDateChanged(it) },
+                            onFormReasonChanged = { leaveViewModel?.onFormReasonChanged(it) },
+                            onSubmitLeaveRequest = { leaveViewModel?.submitLeaveRequest() },
+                            onRequestClick = { leaveViewModel?.openRequestDetail(it) },
+                            onDismissRequestDetail = { leaveViewModel?.dismissRequestDetail() },
+                            onCancelLeaveRequest = { leaveViewModel?.cancelLeaveRequest(it) },
+                            onOpenDecisionSheet = { leaveViewModel?.openDecisionSheet(it) },
+                            onDismissDecisionSheet = { leaveViewModel?.dismissDecisionSheet() },
+                            onDecisionNoteChanged = { leaveViewModel?.onDecisionNoteChanged(it) },
+                            onSubmitDecision = { id, decision -> leaveViewModel?.submitDecision(id, decision) },
+                            onOpenRequestAccessDialog = { leaveViewModel?.openRequestAccessDialog() },
+                            onDismissRequestAccessDialog = { leaveViewModel?.dismissRequestAccessDialog() },
+                            onSubmitAccessRequest = { leaveViewModel?.submitTeamAccessRequest(it) },
+                        )
+                    }
+                    entry<NavRoute.Payslips> {
+                        val payslipsViewModel = resolveEntryViewModel(dependencies.payslipsViewModel)
+                        LaunchedEffect(payslipsViewModel) {
+                            if (payslipsViewModel != null &&
+                                payslipsViewModel.uiState.value.isLoading &&
+                                payslipsViewModel.uiState.value.payslips.isEmpty()
+                            ) {
+                                payslipsViewModel.loadPayslips()
                             }
-                        },
-                        onToggleLanguage = onToggleLanguage,
-                    )
-                }
-                entry<NavRoute.Legacy> { key ->
-                    legacyContent(
-                        shellState.isArabic,
-                        onToggleLanguage,
-                        key.section ?: pushArea,
-                        onPushConsumed,
-                    )
-                }
-            },
-        )
+                        }
+                        val payslipsState = if (payslipsViewModel != null) {
+                            val collected by payslipsViewModel.uiState.collectAsStateWithLifecycle()
+                            collected
+                        } else {
+                            PayslipsUiState(isLoading = false)
+                        }
+                        PayslipsScreen(
+                            state = payslipsState,
+                            onBack = {
+                                if (backStack.size > 1) {
+                                    backStack.removeAt(backStack.lastIndex)
+                                } else {
+                                    backStack.add(NavRoute.Home)
+                                }
+                            },
+                            onRetry = { payslipsViewModel?.loadPayslips() },
+                            onSelectYear = { payslipsViewModel?.selectYear(it) },
+                            onPayslipClick = { payslipsViewModel?.openPayslipDetail(it) },
+                            onDismissDetail = { payslipsViewModel?.dismissPayslipDetail() },
+                            onRequestPdf = { payslipsViewModel?.requestPdfUrl(it) },
+                            onOpenPdfUrl = onOpenPdfUrl,
+                            onPdfUrlConsumed = { payslipsViewModel?.consumePendingPdfUrl() },
+                            onOpenRequestAccessDialog = { payslipsViewModel?.openRequestAccessDialog() },
+                            onDismissRequestAccessDialog = { payslipsViewModel?.dismissRequestAccessDialog() },
+                            onSubmitAccessRequest = { payslipsViewModel?.submitAccessRequest(it) },
+                        )
+                    }
+                    entry<NavRoute.People> {
+                        val peopleDocumentsViewModel = resolveEntryViewModel(dependencies.peopleDocumentsViewModel)
+                        LaunchedEffect(peopleDocumentsViewModel) {
+                            if (peopleDocumentsViewModel != null &&
+                                peopleDocumentsViewModel.uiState.value.isLoading &&
+                                peopleDocumentsViewModel.uiState.value.people.isEmpty()
+                            ) {
+                                peopleDocumentsViewModel.selectTab(PeopleDocumentsTab.Directory)
+                            }
+                        }
+                        val peopleState = if (peopleDocumentsViewModel != null) {
+                            val collected by peopleDocumentsViewModel.uiState.collectAsStateWithLifecycle()
+                            collected
+                        } else {
+                            PeopleDocumentsUiState(isLoading = false)
+                        }
+                        PeopleDocumentsScreen(
+                            state = peopleState,
+                            onBack = {
+                                if (backStack.size > 1) {
+                                    backStack.removeAt(backStack.lastIndex)
+                                } else {
+                                    backStack.add(NavRoute.Home)
+                                }
+                            },
+                            onRetry = { peopleDocumentsViewModel?.retry() },
+                            onSelectTab = { peopleDocumentsViewModel?.selectTab(it) },
+                            onSearchQueryChanged = { peopleDocumentsViewModel?.onSearchQueryChanged(it) },
+                            onSubmitSearch = { peopleDocumentsViewModel?.submitSearch() },
+                            onPersonClick = { peopleDocumentsViewModel?.openPersonDetail(it) },
+                            onDismissDetail = { peopleDocumentsViewModel?.dismissPersonDetail() },
+                            onOpenEditSheet = { peopleDocumentsViewModel?.openEditSheet() },
+                            onDismissEditSheet = { peopleDocumentsViewModel?.dismissEditSheet() },
+                            onEditFullNameChanged = { peopleDocumentsViewModel?.onEditFullNameChanged(it) },
+                            onEditJobTitleChanged = { peopleDocumentsViewModel?.onEditJobTitleChanged(it) },
+                            onEditDepartmentChanged = { peopleDocumentsViewModel?.onEditDepartmentChanged(it) },
+                            onEditPhoneChanged = { peopleDocumentsViewModel?.onEditPhoneChanged(it) },
+                            onSavePersonEdits = { peopleDocumentsViewModel?.savePersonEdits() },
+                            onRequestDownload = { peopleDocumentsViewModel?.requestDocumentDownload(it) },
+                            onOpenDownloadUrl = onOpenPdfUrl,
+                            onDownloadUrlConsumed = { peopleDocumentsViewModel?.consumePendingDownloadUrl() },
+                            onOpenRequestAccessDialog = { peopleDocumentsViewModel?.openRequestAccessDialog() },
+                            onDismissRequestAccessDialog = { peopleDocumentsViewModel?.dismissRequestAccessDialog() },
+                            onSubmitAccessRequest = { peopleDocumentsViewModel?.submitAccessRequest(it) },
+                        )
+                    }
+                    entry<NavRoute.Documents> {
+                        val peopleDocumentsViewModel = resolveEntryViewModel(dependencies.peopleDocumentsViewModel)
+                        LaunchedEffect(peopleDocumentsViewModel) {
+                            if (peopleDocumentsViewModel != null &&
+                                (peopleDocumentsViewModel.uiState.value.activeTab != PeopleDocumentsTab.Documents ||
+                                    (peopleDocumentsViewModel.uiState.value.isLoading &&
+                                        peopleDocumentsViewModel.uiState.value.documents.isEmpty()))
+                            ) {
+                                peopleDocumentsViewModel.selectTab(PeopleDocumentsTab.Documents)
+                            }
+                        }
+                        val peopleState = if (peopleDocumentsViewModel != null) {
+                            val collected by peopleDocumentsViewModel.uiState.collectAsStateWithLifecycle()
+                            collected
+                        } else {
+                            PeopleDocumentsUiState(
+                                activeTab = PeopleDocumentsTab.Documents,
+                                isLoading = false,
+                            )
+                        }
+                        PeopleDocumentsScreen(
+                            state = peopleState,
+                            onBack = {
+                                if (backStack.size > 1) {
+                                    backStack.removeAt(backStack.lastIndex)
+                                } else {
+                                    backStack.add(NavRoute.Home)
+                                }
+                            },
+                            onRetry = { peopleDocumentsViewModel?.retry() },
+                            onSelectTab = { peopleDocumentsViewModel?.selectTab(it) },
+                            onSearchQueryChanged = { peopleDocumentsViewModel?.onSearchQueryChanged(it) },
+                            onSubmitSearch = { peopleDocumentsViewModel?.submitSearch() },
+                            onPersonClick = { peopleDocumentsViewModel?.openPersonDetail(it) },
+                            onDismissDetail = { peopleDocumentsViewModel?.dismissPersonDetail() },
+                            onOpenEditSheet = { peopleDocumentsViewModel?.openEditSheet() },
+                            onDismissEditSheet = { peopleDocumentsViewModel?.dismissEditSheet() },
+                            onEditFullNameChanged = { peopleDocumentsViewModel?.onEditFullNameChanged(it) },
+                            onEditJobTitleChanged = { peopleDocumentsViewModel?.onEditJobTitleChanged(it) },
+                            onEditDepartmentChanged = { peopleDocumentsViewModel?.onEditDepartmentChanged(it) },
+                            onEditPhoneChanged = { peopleDocumentsViewModel?.onEditPhoneChanged(it) },
+                            onSavePersonEdits = { peopleDocumentsViewModel?.savePersonEdits() },
+                            onRequestDownload = { peopleDocumentsViewModel?.requestDocumentDownload(it) },
+                            onOpenDownloadUrl = onOpenPdfUrl,
+                            onDownloadUrlConsumed = { peopleDocumentsViewModel?.consumePendingDownloadUrl() },
+                            onOpenRequestAccessDialog = { peopleDocumentsViewModel?.openRequestAccessDialog() },
+                            onDismissRequestAccessDialog = { peopleDocumentsViewModel?.dismissRequestAccessDialog() },
+                            onSubmitAccessRequest = { peopleDocumentsViewModel?.submitAccessRequest(it) },
+                        )
+                    }
+                    entry<NavRoute.SignIn> {
+                        SignInScreen(
+                            state = authState.signIn,
+                            onEmailChanged = { authViewModel?.onSignInEmailChanged(it) },
+                            onPasswordChanged = { authViewModel?.onSignInPasswordChanged(it) },
+                            onKeepSignedInChanged = { authViewModel?.onKeepSignedInChanged(it) },
+                            onSubmit = { authViewModel?.submitSignIn() },
+                            onToggleLanguage = onToggleLanguage,
+                            onOpenForgotPassword = { authViewModel?.openForgotPasswordSheet() },
+                            onCloseForgotPassword = { authViewModel?.closeForgotPasswordSheet() },
+                            onResetEmailChanged = { authViewModel?.onResetEmailChanged(it) },
+                            onSubmitPasswordReset = { authViewModel?.submitPasswordReset() },
+                            onOpenSignUp = { backStack.add(NavRoute.SignUp) },
+                        )
+                    }
+                    entry<NavRoute.SignUp> {
+                        SignUpScreen(
+                            state = authState.signUp,
+                            onFullNameChanged = { authViewModel?.onSignUpFullNameChanged(it) },
+                            onCompanyNameChanged = { authViewModel?.onSignUpCompanyNameChanged(it) },
+                            onEmailChanged = { authViewModel?.onSignUpEmailChanged(it) },
+                            onPasswordChanged = { authViewModel?.onSignUpPasswordChanged(it) },
+                            onTermsAcceptedChanged = { authViewModel?.onSignUpTermsAcceptedChanged(it) },
+                            onSubmit = { authViewModel?.submitSignUp() },
+                            onBackToSignIn = {
+                                if (backStack.size > 1) {
+                                    backStack.removeAt(backStack.lastIndex)
+                                } else {
+                                    backStack.add(NavRoute.SignIn)
+                                }
+                            },
+                            onToggleLanguage = onToggleLanguage,
+                        )
+                    }
+                    entry<NavRoute.MfaChallenge> {
+                        MfaChallengeScreen(
+                            state = authState.mfa,
+                            onCodeChanged = { authViewModel?.onMfaCodeChanged(it) },
+                            onVerify = { authViewModel?.submitMfaCode() },
+                            onSignOut = { authViewModel?.signOut() },
+                            onToggleLanguage = onToggleLanguage,
+                        )
+                    }
+                    entry<NavRoute.TermsAccept> {
+                        TermsAcceptScreen(
+                            state = authState.terms,
+                            onAccept = { authViewModel?.submitTermsAcceptance() },
+                            onSignOut = { authViewModel?.signOut() },
+                            onToggleLanguage = onToggleLanguage,
+                        )
+                    }
+                    entry<NavRoute.AccountDeletion> {
+                        AccountDeletionScreen(
+                            state = authState.accountDeletion,
+                            onConfirmTextChanged = { authViewModel?.onAccountDeletionConfirmChanged(it) },
+                            onConfirmDelete = { authViewModel?.confirmAccountDeletion() },
+                            onBack = {
+                                if (backStack.size > 1) {
+                                    backStack.removeAt(backStack.lastIndex)
+                                } else if (authViewModel != null) {
+                                    authViewModel.signOut()
+                                } else {
+                                    backStack.clear()
+                                    backStack.add(NavRoute.SignIn)
+                                }
+                            },
+                            onToggleLanguage = onToggleLanguage,
+                        )
+                    }
+                    entry<NavRoute.Legacy> { key ->
+                        legacyContent(
+                            shellState.isArabic,
+                            onToggleLanguage,
+                            key.section ?: pushArea,
+                            onPushConsumed,
+                        )
+                    }
+                },
+            )
+        }
         if (undoController != null) {
             UndoToastHost(
                 controller = undoController,
@@ -653,4 +761,49 @@ fun AppNavHost(
             )
         }
     }
+}
+
+@Composable
+private inline fun <reified VM : ViewModel> resolveEntryViewModel(
+    noinline overrideFactory: (() -> VM)?,
+): VM? {
+    if (overrideFactory != null) {
+        return viewModel { overrideFactory() }
+    }
+    return if (GlobalContext.getOrNull() != null) {
+        koinViewModel<VM>()
+    } else {
+        null
+    }
+}
+
+private fun isAuthOrLaunchRoute(route: NavKey): Boolean = when (route) {
+    NavRoute.Launch,
+    NavRoute.SignIn,
+    NavRoute.SignUp,
+    NavRoute.MfaChallenge,
+    NavRoute.TermsAccept,
+    NavRoute.AccountDeletion,
+    -> true
+    else -> false
+}
+
+private fun PushTarget.toNavRoute(): NavRoute = when (this) {
+    PushTarget.Notifications -> NavRoute.Notifications
+    PushTarget.Attendance -> NavRoute.Attendance
+    PushTarget.Leave -> NavRoute.Leave
+    PushTarget.Payslips -> NavRoute.Payslips
+    PushTarget.People -> NavRoute.People
+    PushTarget.Documents -> NavRoute.Documents
+    is PushTarget.Legacy -> NavRoute.Legacy(section = section)
+}
+
+private fun legacyAreaToPushTarget(area: String): PushTarget = when (area.trim().lowercase()) {
+    "leave", "leaves" -> PushTarget.Leave
+    "payslip", "payslips", "payroll" -> PushTarget.Payslips
+    "attendance" -> PushTarget.Attendance
+    "people", "directory" -> PushTarget.People
+    "documents", "document" -> PushTarget.Documents
+    "notifications", "notification" -> PushTarget.Notifications
+    else -> PushTarget.Legacy(section = area)
 }

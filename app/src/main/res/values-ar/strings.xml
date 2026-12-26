@@ -158,6 +158,9 @@
     <string name="home_more_profile">ملفي الشخصي</string>
     <string name="home_more_sessions">الأمان والجلسات</string>
     <string name="home_more_language">تغيير اللغة</string>
+    <string name="home_more_diagnostics">تشخيصات الواجهة</string>
+    <string name="home_more_account_deletion">حذف الحساب</string>
+    <string name="home_more_sign_out">تسجيل الخروج</string>
 
     <!-- Profile -->
     <string name="s2_profile_title">ملفي الشخصي</string>

@@ -28,16 +28,9 @@ import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import space.thefive.hr.app.AppNavHost
 import space.thefive.hr.app.LegacyBridge
+import space.thefive.hr.app.NavRoute
 import space.thefive.hr.core.ui.UndoController
-import space.thefive.hr.feature.attendance.AttendanceViewModel
 import space.thefive.hr.feature.auth.AuthViewModel
-import space.thefive.hr.feature.home.HomeViewModel
-import space.thefive.hr.feature.leave.LeaveViewModel
-import space.thefive.hr.feature.notifications.NotificationsViewModel
-import space.thefive.hr.feature.payroll.PayslipsViewModel
-import space.thefive.hr.feature.people.PeopleDocumentsViewModel
-import space.thefive.hr.feature.profile.ProfileViewModel
-import space.thefive.hr.feature.security.SessionsViewModel
 import space.thefive.hr.feature.shell.ShellViewModel
 import space.thefive.hr.telemetry.Telemetry
 import space.thefive.hr.ui.components.LocalFiveHrDirection
@@ -138,14 +131,6 @@ internal fun FoundationScreen(
 
     val shellViewModel: ShellViewModel = koinViewModel()
     val authViewModel: AuthViewModel = koinViewModel()
-    val homeViewModel: HomeViewModel = koinViewModel()
-    val profileViewModel: ProfileViewModel = koinViewModel()
-    val sessionsViewModel: SessionsViewModel = koinViewModel()
-    val notificationsViewModel: NotificationsViewModel = koinViewModel()
-    val attendanceViewModel: AttendanceViewModel = koinViewModel()
-    val leaveViewModel: LeaveViewModel = koinViewModel()
-    val payslipsViewModel: PayslipsViewModel = koinViewModel()
-    val peopleDocumentsViewModel: PeopleDocumentsViewModel = koinViewModel()
     val undoController: UndoController = koinInject()
     val shellState by shellViewModel.uiState.collectAsStateWithLifecycle()
     val arabic = shellState.isArabic
@@ -175,6 +160,7 @@ internal fun FoundationScreen(
                     pushId = pushId,
                     pushType = pushType,
                     onPushConsumed = onPushConsumed,
+                    initialRoute = NavRoute.Launch,
                     onOpenUpdateUrl = { url ->
                         if (url.startsWith("https://")) {
                             runCatching {
@@ -191,14 +177,6 @@ internal fun FoundationScreen(
                     },
                     onDismissUpdate = shellViewModel::dismissRecommendedUpdate,
                     authViewModel = authViewModel,
-                    homeViewModel = homeViewModel,
-                    profileViewModel = profileViewModel,
-                    sessionsViewModel = sessionsViewModel,
-                    notificationsViewModel = notificationsViewModel,
-                    attendanceViewModel = attendanceViewModel,
-                    leaveViewModel = leaveViewModel,
-                    payslipsViewModel = payslipsViewModel,
-                    peopleDocumentsViewModel = peopleDocumentsViewModel,
                     undoController = undoController,
                 )
             }

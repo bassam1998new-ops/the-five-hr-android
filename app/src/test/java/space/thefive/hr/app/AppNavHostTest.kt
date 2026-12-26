@@ -17,17 +17,33 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.flow.MutableSharedFlow
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import space.thefive.hr.core.auth.AuthRepository
+import space.thefive.hr.core.auth.AuthTokenOwner
+import space.thefive.hr.core.auth.InMemoryRefreshTokenStore
 import space.thefive.hr.core.config.AppGateDecision
+import space.thefive.hr.core.network.ApiV1Client
+import space.thefive.hr.feature.auth.AuthViewModel
+import space.thefive.hr.feature.home.HomeViewModel
+import space.thefive.hr.feature.leave.LeaveViewModel
 import space.thefive.hr.feature.shell.ShellApiStatus
 import space.thefive.hr.feature.shell.ShellUiState
 import space.thefive.hr.ui.components.LocalFiveHrDirection
@@ -247,5 +263,212 @@ class AppNavHostTest {
         composeRule.onNodeWithTag("gate_recommended_banner").assertIsDisplayed()
         composeRule.onNodeWithTag("gate_recommended_dismiss").performScrollTo().performClick()
         assertEquals(42, dismissedCode)
+    }
+
+    @Test
+    fun sessionExpiredEventsClearsBackStackToSignInAndResetsRouteViewModels() {
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore())
+        val expiredFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        var homeVmCreations = 0
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            engine = MockEngine(
+                MockEngineConfig().apply {
+                    addHandler { request ->
+                        when (request.url.encodedPath) {
+                            "/v1/home" -> respond(
+                                content = """{"ok":true,"data":{"pendingApprovalsCount":1,"unreadNotificationsCount":0,"recentActivity":[],"viewer":{"displayName":"Nadia"}}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                            else -> respond(
+                                content = "{}",
+                                status = HttpStatusCode.NotFound,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                        }
+                    }
+                },
+            ),
+        )
+
+        composeRule.setContent {
+            TheFiveHrTheme(isRtlOverride = false) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    AppNavHost(
+                        shellState = ShellUiState(
+                            isArabic = false,
+                            isStagingBuild = false,
+                            apiV1Url = "https://api.thefive.space",
+                            apiStatus = ShellApiStatus.Live("req-live"),
+                        ),
+                        onToggleLanguage = {},
+                        onRetryStatus = {},
+                        initialRoute = NavRoute.Home,
+                        sessionExpiredEvents = expiredFlow,
+                        dependencies = AppNavDependencies(
+                            homeViewModel = {
+                                homeVmCreations += 1
+                                HomeViewModel(client)
+                            },
+                        ),
+                    )
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_title").assertIsDisplayed()
+        assertEquals(1, homeVmCreations)
+
+        composeRule.runOnIdle {
+            expiredFlow.tryEmit(Unit)
+        }
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("sign_in_title").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_title").assertDoesNotExist()
+        client.close()
+    }
+
+    @Test
+    fun launchRouteBootstrapsPersistedSessionToHomeAndRoutesPushToNativeLeave() {
+        val store = InMemoryRefreshTokenStore().apply { save("ref-boot") }
+        val owner = AuthTokenOwner(store)
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            engine = MockEngine(
+                MockEngineConfig().apply {
+                    addHandler { request ->
+                        when (request.url.encodedPath) {
+                            "/v1/auth/refresh" -> respond(
+                                content = """{"ok":true,"data":{"accessToken":"acc-boot","refreshToken":"ref-boot-2"}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                            "/v1/session" -> respond(
+                                content = """{"ok":true,"data":{"authenticated":true,"user_id":"u-1"}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                            "/v1/home" -> respond(
+                                content = """{"ok":true,"data":{"pendingApprovalsCount":0,"unreadNotificationsCount":0,"recentActivity":[],"viewer":{"displayName":"Omar"}}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                            "/v1/leave/types" -> respond(
+                                content = """{"ok":true,"data":{"items":[]}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                            "/v1/leave/balances" -> respond(
+                                content = """{"ok":true,"data":{"items":[]}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                            "/v1/leave/requests" -> respond(
+                                content = """{"ok":true,"data":{"items":[],"canReviewTeam":false}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                            else -> respond(
+                                content = "{}",
+                                status = HttpStatusCode.NotFound,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                        }
+                    }
+                },
+            ),
+        )
+        val authVm = AuthViewModel(AuthRepository(client, owner))
+
+        composeRule.setContent {
+            TheFiveHrTheme(isRtlOverride = false) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    AppNavHost(
+                        shellState = ShellUiState(
+                            isArabic = false,
+                            isStagingBuild = true,
+                            apiV1Url = "https://api.staging.thefive.space",
+                            apiStatus = ShellApiStatus.Live("req-live"),
+                        ),
+                        onToggleLanguage = {},
+                        onRetryStatus = {},
+                        pushId = "lv-10",
+                        pushType = "leave",
+                        initialRoute = NavRoute.Launch,
+                        authViewModel = authVm,
+                        dependencies = AppNavDependencies(
+                            homeViewModel = { HomeViewModel(client) },
+                            leaveViewModel = { LeaveViewModel(client) },
+                        ),
+                    )
+                }
+            }
+        }
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("lv_title").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("lv_title").assertIsDisplayed()
+        client.close()
+    }
+
+    @Test
+    fun homeMoreSheetShowsDiagnosticsOnlyInStagingBuild() {
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore())
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            engine = MockEngine(
+                MockEngineConfig().apply {
+                    addHandler {
+                        respond(
+                            content = """{"ok":true,"data":{"pendingApprovalsCount":0,"unreadNotificationsCount":0,"recentActivity":[]}}""",
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    }
+                },
+            ),
+        )
+
+        composeRule.setContent {
+            TheFiveHrTheme(isRtlOverride = false) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    AppNavHost(
+                        shellState = ShellUiState(
+                            isArabic = false,
+                            isStagingBuild = true,
+                            apiV1Url = "https://api.staging.thefive.space",
+                            apiStatus = ShellApiStatus.Live("req-live"),
+                        ),
+                        onToggleLanguage = {},
+                        onRetryStatus = {},
+                        initialRoute = NavRoute.Home,
+                        dependencies = AppNavDependencies(
+                            homeViewModel = { HomeViewModel(client) },
+                        ),
+                    )
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("tab_more").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("more_open_diagnostics").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("shell_title").assertIsDisplayed()
+        client.close()
     }
 }

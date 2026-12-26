@@ -6,6 +6,11 @@
     <string name="push_prompt_not_now">Not now</string>
     <string name="push_default_title">The Five HR</string>
     <string name="push_default_body">Open the app to see what changed.</string>
+    <string name="push_body_approvals">You have an approval update. Open the app to review.</string>
+    <string name="push_body_leave">You have a leave update. Open the app to view.</string>
+    <string name="push_body_attendance">You have an attendance update. Open the app to view.</string>
+    <string name="push_body_payroll">You have a payroll update. Open the app to view.</string>
+    <string name="push_body_documents">You have a documents update. Open the app to view.</string>
     <string name="push_channel_approvals">Approvals</string>
     <string name="push_channel_approvals_detail">Leave and other requests waiting on your decision, and decisions on yours.</string>
     <string name="push_channel_payroll">Payroll</string>

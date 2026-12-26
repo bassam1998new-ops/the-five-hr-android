@@ -66,6 +66,7 @@ class DataStoreLocalePreferences(
 interface UpdateBannerPreferencesStore {
     val dismissedRecommendedCode: Flow<Int?>
     suspend fun dismissRecommendedCode(code: Int)
+    suspend fun clear() {}
 }
 
 /**
@@ -84,6 +85,12 @@ class DataStoreUpdateBannerPreferences(
     override suspend fun dismissRecommendedCode(code: Int) {
         dataStore.edit { prefs ->
             prefs[KEY_DISMISSED_RECOMMENDED_CODE] = code
+        }
+    }
+
+    override suspend fun clear() {
+        dataStore.edit { prefs ->
+            prefs.remove(KEY_DISMISSED_RECOMMENDED_CODE)
         }
     }
 

@@ -1,5 +1,7 @@
 package space.thefive.hr.core.di
 
+import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.suspendCancellableCoroutine
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
@@ -30,6 +32,7 @@ import space.thefive.hr.feature.people.PeopleDocumentsViewModel
 import space.thefive.hr.feature.profile.ProfileViewModel
 import space.thefive.hr.feature.security.SessionsViewModel
 import space.thefive.hr.feature.shell.ShellViewModel
+import kotlin.coroutines.resume
 
 /**
  * Core infrastructure bindings shared across features.
@@ -63,15 +66,6 @@ val coreModule = module {
     single {
         SignedUploadClient(apiClient = get())
     }
-    single {
-        AuthRepository(
-            apiClient = get(),
-            tokenOwner = get(),
-        )
-    }
-    single {
-        UndoController()
-    }
     single<DeviceIdStore> {
         DataStoreDeviceIdStore(androidContext().localePreferencesDataStore)
     }
@@ -82,7 +76,36 @@ val coreModule = module {
             localePreferences = get(),
         )
     }
+    single {
+        val bannerPrefs: UpdateBannerPreferencesStore = get()
+        AuthRepository(
+            apiClient = get(),
+            tokenOwner = get(),
+            pushTokenRegistrar = get(),
+            fcmTokenProvider = { fetchCurrentFcmTokenBestEffort() },
+            onClearUserPreferences = { bannerPrefs.clear() },
+        )
+    }
+    single {
+        UndoController()
+    }
 }
+
+private suspend fun fetchCurrentFcmTokenBestEffort(): String? =
+    suspendCancellableCoroutine { continuation ->
+        try {
+            FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+                if (continuation.isActive) {
+                    val token = if (task.isSuccessful) task.result else null
+                    continuation.resume(token)
+                }
+            }
+        } catch (_: Throwable) {
+            if (continuation.isActive) {
+                continuation.resume(null)
+            }
+        }
+    }
 
 /**
  * Slice 0.5 clean shell, Slice 1 auth, and Slice 2 home/profile/security feature bindings.
