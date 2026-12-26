@@ -32,6 +32,12 @@ data class SignInResponse(
     @JsonNames("user_id")
     val userId: String? = null,
     val email: String? = null,
+    @SerialName("workplaceId")
+    @JsonNames("workplace_id")
+    val workplaceId: String? = null,
+    @SerialName("orgId")
+    @JsonNames("org_id")
+    val orgId: String? = null,
 )
 
 @OptIn(ExperimentalSerializationApi::class)

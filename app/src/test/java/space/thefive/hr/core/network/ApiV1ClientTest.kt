@@ -8,13 +8,25 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import space.thefive.hr.core.auth.AuthTokenOwner
 import space.thefive.hr.core.auth.InMemoryRefreshTokenStore
+import space.thefive.hr.core.config.UpgradeRequiredSignal
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 
 class ApiV1ClientTest {
 
@@ -799,5 +811,435 @@ class ApiV1ClientTest {
         assertTrue(download is ApiResult.Success && isSafeDownloadUrl(download.data.url))
         assertEquals("idem-ppl-patch", capturedIdempotency["PATCH /v1/people/emp-1"])
         assertEquals("idem-doc-create", capturedIdempotency["POST /v1/documents"])
+    }
+
+    @Test
+    fun concurrent401ResponsesTriggerSingleFlightRefreshAndAllCallsSucceedOnRetry() = runTest {
+        val refreshCalls = AtomicInteger(0)
+        val homeCalls = AtomicInteger(0)
+        val capturedRequestIds = mutableListOf<String?>()
+        val engine = MockEngine { request ->
+            when (request.url.encodedPath) {
+                "/v1/auth/refresh" -> {
+                    val count = refreshCalls.incrementAndGet()
+                    delay(30)
+                    respond(
+                        content = """{"ok":true,"data":{"accessToken":"acc-fresh-$count","refreshToken":"ref-fresh-$count","expiresIn":3600}}""",
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                    )
+                }
+                "/v1/home" -> {
+                    homeCalls.incrementAndGet()
+                    capturedRequestIds += request.headers[ApiV1Client.HEADER_REQUEST_ID]
+                    val auth = request.headers[HttpHeaders.Authorization]
+                    if (auth == "Bearer acc-fresh-1") {
+                        respond(
+                            content = """{"ok":true,"data":{"pendingApprovalsCount":1}}""",
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    } else {
+                        respond(
+                            content = """{"ok":false,"error":{"code":"token_expired","message":"Expired"}}""",
+                            status = HttpStatusCode.Unauthorized,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    }
+                }
+                else -> respond("{}", HttpStatusCode.NotFound, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
+            }
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-stale", "ref-1", persistRefresh = true)
+        }
+        val reqCounter = AtomicInteger(0)
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            requestIdProvider = { "req-${reqCounter.incrementAndGet()}" },
+            engine = engine,
+            retryDelayMillis = 0L,
+        )
+
+        val results = (1..3).map {
+            async { client.fetchHome() }
+        }.awaitAll()
+        client.close()
+
+        assertTrue(results.all { it is ApiResult.Success })
+        assertEquals(1, refreshCalls.get())
+        assertEquals(6, homeCalls.get())
+        assertEquals("acc-fresh-1", owner.accessToken())
+        assertEquals("ref-fresh-1", owner.readRefreshToken())
+        assertEquals(6, capturedRequestIds.distinct().size)
+    }
+
+    @Test
+    fun mutationRetryAfter401PreservesIdempotencyKeyAndUsesFreshRequestId() = runTest {
+        val capturedRequestIds = mutableListOf<String?>()
+        val capturedIdempotencyKeys = mutableListOf<String?>()
+        val engine = MockEngine { request ->
+            when (request.url.encodedPath) {
+                "/v1/auth/refresh" -> respond(
+                    content = """{"ok":true,"data":{"accessToken":"acc-new","refreshToken":"ref-new"}}""",
+                    status = HttpStatusCode.OK,
+                    headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                )
+                "/v1/leave/requests" -> {
+                    capturedRequestIds += request.headers[ApiV1Client.HEADER_REQUEST_ID]
+                    capturedIdempotencyKeys += request.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY]
+                    if (request.headers[HttpHeaders.Authorization] == "Bearer acc-new") {
+                        respond(
+                            content = """{"ok":true,"data":{"id":"lr-9","status":"pending","leave_type_id":"lt-1","from_date":"2026-12-27","to_date":"2026-12-28","workdays":2}}""",
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    } else {
+                        respond(
+                            content = """{"ok":false,"error":{"code":"unauthorized","message":"Expired"}}""",
+                            status = HttpStatusCode.Unauthorized,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    }
+                }
+                else -> respond("{}", HttpStatusCode.NotFound)
+            }
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-old", "ref-old", persistRefresh = true)
+        }
+        val reqCounter = AtomicInteger(0)
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            requestIdProvider = { "req-${reqCounter.incrementAndGet()}" },
+            engine = engine,
+            retryDelayMillis = 0L,
+        )
+
+        val res = client.createLeaveRequest(
+            request = CreateLeaveRequestBody(
+                leaveTypeId = "lt-1",
+                fromDate = "2026-12-27",
+                toDate = "2026-12-28",
+            ),
+            idempotencyKey = "idem-stay-same",
+        )
+        client.close()
+
+        assertTrue(res is ApiResult.Success)
+        assertEquals(2, capturedRequestIds.size)
+        assertNotEquals(capturedRequestIds[0], capturedRequestIds[1])
+        assertEquals(listOf("idem-stay-same", "idem-stay-same"), capturedIdempotencyKeys)
+    }
+
+    @Test
+    fun failed401RefreshClearsTokensAndWorkplaceIdAndEmitsSessionExpired() = runTest {
+        val refreshCalls = AtomicInteger(0)
+        val engine = MockEngine { request ->
+            when (request.url.encodedPath) {
+                "/v1/auth/refresh" -> {
+                    refreshCalls.incrementAndGet()
+                    respond(
+                        content = """{"ok":false,"error":{"code":"refresh_revoked","message":"Revoked"}}""",
+                        status = HttpStatusCode.Unauthorized,
+                        headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                    )
+                }
+                else -> respond(
+                    content = """{"ok":false,"error":{"code":"unauthorized","message":"Expired"}}""",
+                    status = HttpStatusCode.Unauthorized,
+                    headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                )
+            }
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-old", "ref-old", persistRefresh = true)
+            setWorkplaceId("wp-123")
+        }
+        var expiredSignalReceived = false
+        val collectorJob = launch(start = CoroutineStart.UNDISPATCHED) {
+            owner.sessionExpiredEvents.first()
+            expiredSignalReceived = true
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            engine = engine,
+            retryDelayMillis = 0L,
+        )
+
+        val result = client.fetchHome()
+        client.close()
+        collectorJob.join()
+
+        assertTrue(result is ApiResult.Failure && result.statusCode == 401)
+        assertEquals(1, refreshCalls.get())
+        assertNull(owner.accessToken())
+        assertNull(owner.readRefreshToken())
+        assertNull(owner.workplaceId())
+        assertTrue(expiredSignalReceived)
+    }
+
+    @Test
+    fun workplaceIdHeaderAttachedOnlyOnAuthenticatedRequestsAndClearedOnLogout() = runTest {
+        val capturedHeaders = mutableMapOf<String, String?>()
+        val engine = MockEngine { request ->
+            capturedHeaders[request.url.encodedPath] = request.headers[ApiV1Client.HEADER_WORKPLACE_ID]
+            val body = when (request.url.encodedPath) {
+                "/health/live" -> """{"ok":true,"data":{"status":"ok"}}"""
+                "/v1/config" -> """{"ok":true,"data":{"platform":"android"}}"""
+                "/v1/auth/sign-in" -> """{"ok":true,"data":{"accessToken":"a","refreshToken":"r"}}"""
+                else -> """{"ok":true,"data":{"pendingApprovalsCount":0}}"""
+            }
+            respond(
+                content = body,
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-1", "ref-1", persistRefresh = false)
+            setWorkplaceId("  wp-abc  ")
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            engine = engine,
+        )
+
+        client.fetchHealthLive()
+        client.fetchAppConfig()
+        client.signIn(SignInRequest("user@example.com", "Pass123!"))
+        client.fetchHome()
+
+        assertNull(capturedHeaders["/health/live"])
+        assertNull(capturedHeaders["/v1/config"])
+        assertNull(capturedHeaders["/v1/auth/sign-in"])
+        assertEquals("wp-abc", capturedHeaders["/v1/home"])
+
+        owner.clearSessionTokens()
+        client.fetchHome()
+        client.close()
+
+        assertNull(capturedHeaders["/v1/home"])
+    }
+
+    @Test
+    fun http426MarksUpgradeRequiredSignal() = runTest {
+        val signal = UpgradeRequiredSignal()
+        val engine = MockEngine {
+            respond(
+                content = """{"ok":false,"error":{"code":"upgrade_required","message":"Update app"}}""",
+                status = HttpStatusCode.UpgradeRequired,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-1", "ref-1", persistRefresh = false)
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            engine = engine,
+            upgradeRequiredSignal = signal,
+        )
+
+        assertFalse(signal.required.value)
+        val result = client.fetchHome()
+        client.close()
+
+        assertTrue(result is ApiResult.Failure && result.statusCode == 426)
+        assertTrue(signal.required.value)
+    }
+
+    @Test
+    fun http429ParsesRetryAfterHeaderAndDoesNotRetry() = runTest {
+        val calls = AtomicInteger(0)
+        val engine = MockEngine {
+            calls.incrementAndGet()
+            respond(
+                content = """{"ok":false,"error":{"code":"rate_limited","message":"Slow down"}}""",
+                status = HttpStatusCode.TooManyRequests,
+                headers = headersOf(
+                    HttpHeaders.ContentType to listOf(ContentType.Application.Json.toString()),
+                    HttpHeaders.RetryAfter to listOf("45"),
+                ),
+            )
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-1", "ref-1", persistRefresh = false)
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            engine = engine,
+            retryDelayMillis = 0L,
+        )
+
+        val result = client.fetchHome()
+        client.close()
+
+        assertEquals(1, calls.get())
+        assertTrue(result is ApiResult.Failure)
+        val failure = result as ApiResult.Failure
+        assertEquals(429, failure.statusCode)
+        assertEquals(45, failure.retryAfterSeconds)
+    }
+
+    @Test
+    fun get503RetriesOnceAndSucceedsWhilePost503DoesNotRetry() = runTest {
+        val getCalls = AtomicInteger(0)
+        val postCalls = AtomicInteger(0)
+        val delays = mutableListOf<Long>()
+        val engine = MockEngine { request ->
+            when {
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/home" -> {
+                    if (getCalls.incrementAndGet() == 1) {
+                        respond(
+                            content = """{"ok":false,"error":{"code":"unavailable","message":"Retry"}}""",
+                            status = HttpStatusCode.ServiceUnavailable,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    } else {
+                        respond(
+                            content = """{"ok":true,"data":{"pendingApprovalsCount":3}}""",
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    }
+                }
+                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/leave/requests" -> {
+                    postCalls.incrementAndGet()
+                    respond(
+                        content = """{"ok":false,"error":{"code":"unavailable","message":"Busy"}}""",
+                        status = HttpStatusCode.ServiceUnavailable,
+                        headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                    )
+                }
+                else -> respond("{}", HttpStatusCode.NotFound)
+            }
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-1", "ref-1", persistRefresh = false)
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            engine = engine,
+            retryDelayMillis = 250L,
+            delayFn = { delays += it },
+        )
+
+        val getResult = client.fetchHome()
+        val postResult = client.createLeaveRequest(
+            CreateLeaveRequestBody(leaveTypeId = "lt-1", fromDate = "2026-12-27", toDate = "2026-12-28"),
+        )
+        client.close()
+
+        assertTrue(getResult is ApiResult.Success && getResult.data.pendingApprovalsCount == 3)
+        assertEquals(2, getCalls.get())
+        assertEquals(listOf(250L), delays)
+
+        assertTrue(postResult is ApiResult.Failure && postResult.statusCode == 503)
+        assertEquals(1, postCalls.get())
+    }
+
+    @Test
+    fun getNetworkErrorRetriesOnceAndSucceeds() = runTest {
+        val calls = AtomicInteger(0)
+        val engine = MockEngine {
+            if (calls.incrementAndGet() == 1) {
+                throw IOException("transient reset")
+            }
+            respond(
+                content = """{"ok":true,"data":{"status":"ok"}}""",
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = AuthTokenOwner(InMemoryRefreshTokenStore()),
+            engine = engine,
+            retryDelayMillis = 0L,
+        )
+
+        val result = client.fetchHealthLive()
+        client.close()
+
+        assertTrue(result is ApiResult.Success)
+        assertEquals(2, calls.get())
+    }
+
+    @Test
+    fun nonHttpsBaseUrlIsRejected() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ApiV1Client(
+                baseUrl = "http://api.staging.thefive.space",
+                tokenOwner = AuthTokenOwner(InMemoryRefreshTokenStore()),
+                engine = MockEngine { respond("{}", HttpStatusCode.OK) },
+            )
+        }
+    }
+
+    @Test
+    fun transientNetworkErrorAnd503DuringRefreshPreserveTokensAndDoNotEmitSessionExpired() = runTest {
+        var refreshMode = "network"
+        val engine = MockEngine { request ->
+            when (request.url.encodedPath) {
+                "/v1/auth/refresh" -> {
+                    if (refreshMode == "network") {
+                        throw IOException("offline during refresh")
+                    } else {
+                        respond(
+                            content = """{"ok":false,"error":{"code":"unavailable","message":"Try again"}}""",
+                            status = HttpStatusCode.ServiceUnavailable,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    }
+                }
+                else -> respond(
+                    content = """{"ok":false,"error":{"code":"unauthorized","message":"Expired"}}""",
+                    status = HttpStatusCode.Unauthorized,
+                    headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                )
+            }
+        }
+        val store = InMemoryRefreshTokenStore()
+        val owner = AuthTokenOwner(store).apply {
+            setSessionTokens("acc-live", "ref-keep-me", persistRefresh = true)
+            setWorkplaceId("wp-keep-me")
+        }
+        var expiredEmitted = false
+        val collectorJob = launch(start = CoroutineStart.UNDISPATCHED) {
+            owner.sessionExpiredEvents.first()
+            expiredEmitted = true
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            engine = engine,
+            retryDelayMillis = 0L,
+        )
+
+        val netResult = client.fetchHome()
+        assertTrue(netResult is ApiResult.NetworkError)
+        assertEquals("ref-keep-me", store.read())
+        assertEquals("ref-keep-me", owner.readRefreshToken())
+        assertEquals("wp-keep-me", owner.workplaceId())
+        assertFalse(expiredEmitted)
+
+        refreshMode = "503"
+        val serverResult = client.fetchHome()
+        assertTrue(serverResult is ApiResult.Failure && serverResult.statusCode == 503)
+        assertEquals("ref-keep-me", store.read())
+        assertEquals("ref-keep-me", owner.readRefreshToken())
+        assertEquals("wp-keep-me", owner.workplaceId())
+        assertFalse(expiredEmitted)
+
+        collectorJob.cancel()
+        client.close()
     }
 }

@@ -54,23 +54,30 @@ data class HealthLiveData(
     val version: String? = null,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class SessionInfoData(
     val authenticated: Boolean = false,
     @SerialName("user_id")
+    @JsonNames("userId")
     val userId: String? = null,
     val email: String? = null,
     @SerialName("session_id")
+    @JsonNames("sessionId")
     val sessionId: String? = null,
     val aal: String? = null,
     @SerialName("org_id")
+    @JsonNames("orgId")
     val orgId: String? = null,
     @SerialName("org_name")
+    @JsonNames("orgName")
     val orgName: String? = null,
     val lifecycle: String? = null,
     @SerialName("person_id")
+    @JsonNames("personId")
     val personId: String? = null,
     @SerialName("workplace_id")
+    @JsonNames("workplaceId")
     val workplaceId: String? = null,
     val locale: String? = null,
 )
@@ -88,6 +95,7 @@ sealed interface ApiResult<out T> {
         val requestId: String,
         val statusCode: Int,
         val fieldErrors: Map<String, String> = emptyMap(),
+        val retryAfterSeconds: Int? = null,
     ) : ApiResult<Nothing>
 
     data class NetworkError(

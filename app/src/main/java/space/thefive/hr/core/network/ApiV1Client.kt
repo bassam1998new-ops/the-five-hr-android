@@ -5,17 +5,14 @@ import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.request.delete
-import io.ktor.client.request.get
 import io.ktor.client.request.header
-import io.ktor.client.request.patch
-import io.ktor.client.request.post
-import io.ktor.client.request.put
+import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
@@ -24,6 +21,7 @@ import kotlinx.serialization.json.Json
 import space.thefive.hr.BuildConfig
 import space.thefive.hr.core.auth.AuthTokenOwner
 import space.thefive.hr.core.config.RemoteAppConfig
+import space.thefive.hr.core.config.UpgradeRequiredSignal
 import java.io.Closeable
 import java.util.UUID
 
@@ -36,6 +34,7 @@ import java.util.UUID
  * - `X-App-Version-Code` (`<versionCode>`)
  * - `Accept-Language` (`ar` or `en`)
  * - `Authorization: Bearer <token>` when authenticated and endpoint requires auth
+ * - `X-Workplace-Id` when authenticated and a verified workplace ID is present
  */
 class ApiV1Client(
     private val baseUrl: String = BuildConfig.FIVEHR_API_V1_URL,
@@ -45,6 +44,9 @@ class ApiV1Client(
     private val appVersionCode: Int = BuildConfig.VERSION_CODE,
     private val requestIdProvider: () -> String = { UUID.randomUUID().toString() },
     engine: HttpClientEngine = OkHttp.create(),
+    private val upgradeRequiredSignal: UpgradeRequiredSignal? = null,
+    private val retryDelayMillis: Long = DEFAULT_RETRY_DELAY_MILLIS,
+    private val delayFn: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
 ) : Closeable {
 
     private val json = Json {
@@ -53,7 +55,11 @@ class ApiV1Client(
         explicitNulls = false
     }
 
-    private val normalizedBaseUrl: String = baseUrl.trimEnd('/')
+    private val normalizedBaseUrl: String = baseUrl.trim().trimEnd('/').also { url ->
+        require(url.startsWith("https://", ignoreCase = true) && url.length > "https://".length) {
+            "api_v1_base_url_must_be_https"
+        }
+    }
 
     private val httpClient = HttpClient(engine) {
         install(ContentNegotiation) {
@@ -593,38 +599,33 @@ class ApiV1Client(
             includeAuth = true,
         )
 
+    /** Authenticated signed upload URL request against `/v1/uploads/sign`. */
+    suspend fun requestSignedUpload(
+        request: SignUploadRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<SignUploadResponse> =
+        postEnvelope(
+            path = "/v1/uploads/sign",
+            requestBody = request,
+            requestSerializer = SignUploadRequest.serializer(),
+            responseSerializer = SignUploadResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
     private suspend fun <T> getEnvelope(
         path: String,
         serializer: KSerializer<T>,
         includeAuth: Boolean,
-    ): ApiResult<T> {
-        val requestId = requestIdProvider()
-        val language = resolveLanguage()
-        val bearer = if (includeAuth) tokenOwner.accessToken() else null
-
-        val response: HttpResponse = try {
-            httpClient.get("$normalizedBaseUrl$path") {
-                header(HEADER_REQUEST_ID, requestId)
-                header(HEADER_APP_VERSION, appVersion)
-                header(HEADER_APP_VERSION_CODE, appVersionCode.toString())
-                header(HttpHeaders.AcceptLanguage, language)
-                header(HttpHeaders.Accept, "application/json")
-                if (!bearer.isNullOrBlank()) {
-                    header(HttpHeaders.Authorization, "Bearer $bearer")
-                }
-            }
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (t: Throwable) {
-            return ApiResult.NetworkError(
-                message = t.message ?: "network_error",
-                requestId = requestId,
-                cause = t,
-            )
-        }
-
-        return decodeEnvelope(response, serializer, requestId)
-    }
+    ): ApiResult<T> = executeEnvelope(
+        method = HttpMethod.Get,
+        path = path,
+        requestBody = null as Unit?,
+        requestSerializer = null,
+        responseSerializer = serializer,
+        includeAuth = includeAuth,
+        idempotencyKey = null,
+    )
 
     private suspend fun <Req, Res> postEnvelope(
         path: String,
@@ -633,13 +634,173 @@ class ApiV1Client(
         responseSerializer: KSerializer<Res>,
         includeAuth: Boolean,
         idempotencyKey: String? = null,
+    ): ApiResult<Res> = executeEnvelope(
+        method = HttpMethod.Post,
+        path = path,
+        requestBody = requestBody,
+        requestSerializer = requestSerializer,
+        responseSerializer = responseSerializer,
+        includeAuth = includeAuth,
+        idempotencyKey = idempotencyKey,
+    )
+
+    private suspend fun <Req, Res> patchEnvelope(
+        path: String,
+        requestBody: Req,
+        requestSerializer: KSerializer<Req>,
+        responseSerializer: KSerializer<Res>,
+        includeAuth: Boolean,
+        idempotencyKey: String? = null,
+    ): ApiResult<Res> = executeEnvelope(
+        method = HttpMethod.Patch,
+        path = path,
+        requestBody = requestBody,
+        requestSerializer = requestSerializer,
+        responseSerializer = responseSerializer,
+        includeAuth = includeAuth,
+        idempotencyKey = idempotencyKey,
+    )
+
+    private suspend fun <Req, Res> putEnvelope(
+        path: String,
+        requestBody: Req,
+        requestSerializer: KSerializer<Req>,
+        responseSerializer: KSerializer<Res>,
+        includeAuth: Boolean,
+        idempotencyKey: String? = null,
+    ): ApiResult<Res> = executeEnvelope(
+        method = HttpMethod.Put,
+        path = path,
+        requestBody = requestBody,
+        requestSerializer = requestSerializer,
+        responseSerializer = responseSerializer,
+        includeAuth = includeAuth,
+        idempotencyKey = idempotencyKey,
+    )
+
+    private suspend fun <Res> deleteEnvelope(
+        path: String,
+        responseSerializer: KSerializer<Res>,
+        includeAuth: Boolean,
+        idempotencyKey: String? = null,
+    ): ApiResult<Res> = executeEnvelope(
+        method = HttpMethod.Delete,
+        path = path,
+        requestBody = null as Unit?,
+        requestSerializer = null,
+        responseSerializer = responseSerializer,
+        includeAuth = includeAuth,
+        idempotencyKey = idempotencyKey,
+    )
+
+    private data class AttemptResult<T>(
+        val result: ApiResult<T>,
+        val usedBearer: String?,
+    )
+
+    private suspend fun <Req, Res> executeEnvelope(
+        method: HttpMethod,
+        path: String,
+        requestBody: Req?,
+        requestSerializer: KSerializer<Req>?,
+        responseSerializer: KSerializer<Res>,
+        includeAuth: Boolean,
+        idempotencyKey: String?,
     ): ApiResult<Res> {
+        var attempt = executeOnce(
+            method = method,
+            path = path,
+            requestBody = requestBody,
+            requestSerializer = requestSerializer,
+            responseSerializer = responseSerializer,
+            includeAuth = includeAuth,
+            idempotencyKey = idempotencyKey,
+        )
+
+        if (method == HttpMethod.Get && isTransientReadFailure(attempt.result)) {
+            if (retryDelayMillis > 0L) {
+                delayFn(retryDelayMillis)
+            }
+            attempt = executeOnce(
+                method = method,
+                path = path,
+                requestBody = requestBody,
+                requestSerializer = requestSerializer,
+                responseSerializer = responseSerializer,
+                includeAuth = includeAuth,
+                idempotencyKey = idempotencyKey,
+            )
+        }
+
+        val currentResult = attempt.result
+        val pathOnly = path.substringBefore('?')
+        val eligibleForRefresh = includeAuth &&
+            pathOnly != PATH_AUTH_REFRESH &&
+            pathOnly != PATH_AUTH_SIGN_OUT &&
+            currentResult is ApiResult.Failure &&
+            currentResult.statusCode == HTTP_UNAUTHORIZED
+
+        if (!eligibleForRefresh) {
+            return currentResult
+        }
+
+        val newAccessToken = try {
+            tokenOwner.refreshSingleFlight(
+                staleAccessToken = attempt.usedBearer,
+                clearOnFailure = true,
+            ) { currentRefresh ->
+                when (val refreshResult = refreshToken(RefreshRequest(refreshToken = currentRefresh))) {
+                    is ApiResult.Success -> refreshResult.data.accessToken to refreshResult.data.refreshToken
+                    is ApiResult.Failure -> {
+                        if (refreshResult.statusCode in AUTH_REJECTION_STATUS_CODES) {
+                            throw RefreshRejectedException(refreshResult)
+                        } else {
+                            throw RefreshTransientOutcomeException(refreshResult)
+                        }
+                    }
+                    is ApiResult.NetworkError -> throw RefreshTransientOutcomeException(refreshResult)
+                }
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (transient: RefreshTransientOutcomeException) {
+            return transient.result
+        } catch (_: Throwable) {
+            tokenOwner.clearSessionTokens()
+            tokenOwner.notifySessionExpired()
+            return currentResult
+        }
+
+        return executeOnce(
+            method = method,
+            path = path,
+            requestBody = requestBody,
+            requestSerializer = requestSerializer,
+            responseSerializer = responseSerializer,
+            includeAuth = includeAuth,
+            idempotencyKey = idempotencyKey,
+            bearerOverride = newAccessToken,
+        ).result
+    }
+
+    private suspend fun <Req, Res> executeOnce(
+        method: HttpMethod,
+        path: String,
+        requestBody: Req?,
+        requestSerializer: KSerializer<Req>?,
+        responseSerializer: KSerializer<Res>,
+        includeAuth: Boolean,
+        idempotencyKey: String?,
+        bearerOverride: String? = null,
+    ): AttemptResult<Res> {
         val requestId = requestIdProvider()
         val language = resolveLanguage()
-        val bearer = if (includeAuth) tokenOwner.accessToken() else null
+        val bearer = if (includeAuth) (bearerOverride ?: tokenOwner.accessToken()) else null
+        val workplaceId = if (includeAuth) tokenOwner.workplaceId() else null
 
         val response: HttpResponse = try {
-            httpClient.post("$normalizedBaseUrl$path") {
+            httpClient.request("$normalizedBaseUrl$path") {
+                this.method = method
                 header(HEADER_REQUEST_ID, requestId)
                 header(HEADER_APP_VERSION, appVersion)
                 header(HEADER_APP_VERSION_CODE, appVersionCode.toString())
@@ -647,6 +808,9 @@ class ApiV1Client(
                 header(HttpHeaders.Accept, "application/json")
                 if (!bearer.isNullOrBlank()) {
                     header(HttpHeaders.Authorization, "Bearer $bearer")
+                }
+                if (!workplaceId.isNullOrBlank()) {
+                    header(HEADER_WORKPLACE_ID, workplaceId)
                 }
                 if (!idempotencyKey.isNullOrBlank()) {
                     header(HEADER_IDEMPOTENCY_KEY, idempotencyKey)
@@ -659,133 +823,26 @@ class ApiV1Client(
         } catch (ce: CancellationException) {
             throw ce
         } catch (t: Throwable) {
-            return ApiResult.NetworkError(
-                message = t.message ?: "network_error",
-                requestId = requestId,
-                cause = t,
+            return AttemptResult(
+                result = ApiResult.NetworkError(
+                    message = t.message ?: "network_error",
+                    requestId = requestId,
+                    cause = t,
+                ),
+                usedBearer = bearer,
             )
         }
 
-        return decodeEnvelope(response, responseSerializer, requestId)
+        return AttemptResult(
+            result = decodeEnvelope(response, responseSerializer, requestId),
+            usedBearer = bearer,
+        )
     }
 
-    private suspend fun <Req, Res> patchEnvelope(
-        path: String,
-        requestBody: Req,
-        requestSerializer: KSerializer<Req>,
-        responseSerializer: KSerializer<Res>,
-        includeAuth: Boolean,
-        idempotencyKey: String? = null,
-    ): ApiResult<Res> {
-        val requestId = requestIdProvider()
-        val language = resolveLanguage()
-        val bearer = if (includeAuth) tokenOwner.accessToken() else null
-
-        val response: HttpResponse = try {
-            httpClient.patch("$normalizedBaseUrl$path") {
-                header(HEADER_REQUEST_ID, requestId)
-                header(HEADER_APP_VERSION, appVersion)
-                header(HEADER_APP_VERSION_CODE, appVersionCode.toString())
-                header(HttpHeaders.AcceptLanguage, language)
-                header(HttpHeaders.Accept, "application/json")
-                if (!bearer.isNullOrBlank()) {
-                    header(HttpHeaders.Authorization, "Bearer $bearer")
-                }
-                if (!idempotencyKey.isNullOrBlank()) {
-                    header(HEADER_IDEMPOTENCY_KEY, idempotencyKey)
-                }
-                contentType(ContentType.Application.Json)
-                setBody(json.encodeToString(requestSerializer, requestBody))
-            }
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (t: Throwable) {
-            return ApiResult.NetworkError(
-                message = t.message ?: "network_error",
-                requestId = requestId,
-                cause = t,
-            )
-        }
-
-        return decodeEnvelope(response, responseSerializer, requestId)
-    }
-
-    private suspend fun <Req, Res> putEnvelope(
-        path: String,
-        requestBody: Req,
-        requestSerializer: KSerializer<Req>,
-        responseSerializer: KSerializer<Res>,
-        includeAuth: Boolean,
-        idempotencyKey: String? = null,
-    ): ApiResult<Res> {
-        val requestId = requestIdProvider()
-        val language = resolveLanguage()
-        val bearer = if (includeAuth) tokenOwner.accessToken() else null
-
-        val response: HttpResponse = try {
-            httpClient.put("$normalizedBaseUrl$path") {
-                header(HEADER_REQUEST_ID, requestId)
-                header(HEADER_APP_VERSION, appVersion)
-                header(HEADER_APP_VERSION_CODE, appVersionCode.toString())
-                header(HttpHeaders.AcceptLanguage, language)
-                header(HttpHeaders.Accept, "application/json")
-                if (!bearer.isNullOrBlank()) {
-                    header(HttpHeaders.Authorization, "Bearer $bearer")
-                }
-                if (!idempotencyKey.isNullOrBlank()) {
-                    header(HEADER_IDEMPOTENCY_KEY, idempotencyKey)
-                }
-                contentType(ContentType.Application.Json)
-                setBody(json.encodeToString(requestSerializer, requestBody))
-            }
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (t: Throwable) {
-            return ApiResult.NetworkError(
-                message = t.message ?: "network_error",
-                requestId = requestId,
-                cause = t,
-            )
-        }
-
-        return decodeEnvelope(response, responseSerializer, requestId)
-    }
-
-    private suspend fun <Res> deleteEnvelope(
-        path: String,
-        responseSerializer: KSerializer<Res>,
-        includeAuth: Boolean,
-        idempotencyKey: String? = null,
-    ): ApiResult<Res> {
-        val requestId = requestIdProvider()
-        val language = resolveLanguage()
-        val bearer = if (includeAuth) tokenOwner.accessToken() else null
-
-        val response: HttpResponse = try {
-            httpClient.delete("$normalizedBaseUrl$path") {
-                header(HEADER_REQUEST_ID, requestId)
-                header(HEADER_APP_VERSION, appVersion)
-                header(HEADER_APP_VERSION_CODE, appVersionCode.toString())
-                header(HttpHeaders.AcceptLanguage, language)
-                header(HttpHeaders.Accept, "application/json")
-                if (!bearer.isNullOrBlank()) {
-                    header(HttpHeaders.Authorization, "Bearer $bearer")
-                }
-                if (!idempotencyKey.isNullOrBlank()) {
-                    header(HEADER_IDEMPOTENCY_KEY, idempotencyKey)
-                }
-            }
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (t: Throwable) {
-            return ApiResult.NetworkError(
-                message = t.message ?: "network_error",
-                requestId = requestId,
-                cause = t,
-            )
-        }
-
-        return decodeEnvelope(response, responseSerializer, requestId)
+    private fun isTransientReadFailure(result: ApiResult<*>): Boolean = when (result) {
+        is ApiResult.NetworkError -> true
+        is ApiResult.Failure -> result.statusCode in TRANSIENT_READ_STATUS_CODES
+        is ApiResult.Success -> false
     }
 
     private suspend fun resolveLanguage(): String =
@@ -798,6 +855,14 @@ class ApiV1Client(
         requestId: String,
     ): ApiResult<T> {
         val statusCode = response.status.value
+        if (statusCode == HTTP_UPGRADE_REQUIRED) {
+            upgradeRequiredSignal?.markUpgradeRequired()
+        }
+        val retryAfterSeconds = if (statusCode == HTTP_TOO_MANY_REQUESTS) {
+            parseRetryAfterSeconds(response)
+        } else {
+            null
+        }
         val bodyText = runCatching { response.bodyAsText() }.getOrDefault("")
         val envelopeSerializer = ApiEnvelope.serializer(serializer)
 
@@ -821,6 +886,7 @@ class ApiV1Client(
                     requestId = resolvedRequestId,
                     statusCode = statusCode,
                     fieldErrors = err?.fieldErrors ?: emptyMap(),
+                    retryAfterSeconds = retryAfterSeconds,
                 )
             }
         }
@@ -830,17 +896,42 @@ class ApiV1Client(
             message = if (statusCode in 200..299) "invalid_envelope" else "Request failed ($statusCode)",
             requestId = requestId,
             statusCode = statusCode,
+            retryAfterSeconds = retryAfterSeconds,
         )
+    }
+
+    private fun parseRetryAfterSeconds(response: HttpResponse): Int? {
+        val raw = response.headers[HttpHeaders.RetryAfter]?.trim() ?: return null
+        val parsed = raw.toIntOrNull() ?: return null
+        return parsed.takeIf { it >= 0 }
     }
 
     override fun close() {
         httpClient.close()
     }
 
+    private class RefreshRejectedException(
+        val failure: ApiResult.Failure,
+    ) : RuntimeException(failure.code)
+
+    private class RefreshTransientOutcomeException(
+        val result: ApiResult<Nothing>,
+    ) : AuthTokenOwner.TransientRefreshException()
+
     companion object {
         const val HEADER_REQUEST_ID = "X-Request-Id"
         const val HEADER_APP_VERSION = "X-App-Version"
         const val HEADER_APP_VERSION_CODE = "X-App-Version-Code"
         const val HEADER_IDEMPOTENCY_KEY = "Idempotency-Key"
+        const val HEADER_WORKPLACE_ID = "X-Workplace-Id"
+        const val DEFAULT_RETRY_DELAY_MILLIS = 250L
+
+        private const val PATH_AUTH_REFRESH = "/v1/auth/refresh"
+        private const val PATH_AUTH_SIGN_OUT = "/v1/auth/sign-out"
+        private const val HTTP_UNAUTHORIZED = 401
+        private const val HTTP_UPGRADE_REQUIRED = 426
+        private const val HTTP_TOO_MANY_REQUESTS = 429
+        private val AUTH_REJECTION_STATUS_CODES = setOf(400, 401, 403)
+        private val TRANSIENT_READ_STATUS_CODES = setOf(502, 503, 504)
     }
 }
