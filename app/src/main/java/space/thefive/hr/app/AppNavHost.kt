@@ -158,8 +158,11 @@ fun AppNavHost(
     pushId: String? = null,
     pushType: String? = null,
     onPushConsumed: () -> Unit = {},
+    deepLinkUri: String? = null,
+    onDeepLinkConsumed: () -> Unit = {},
     initialRoute: NavRoute = NavRoute.ShellHome,
     onOpenUpdateUrl: (String) -> Unit = {},
+    onLaunchAppUpdate: ((AppGateDecision) -> Unit)? = null,
     onOpenPdfUrl: (String) -> Unit = onOpenUpdateUrl,
     onDismissUpdate: (Int) -> Unit = {},
     authViewModel: AuthViewModel? = null,
@@ -181,7 +184,13 @@ fun AppNavHost(
             ForceUpdateGateScreen(
                 latestName = gate.latestName,
                 isStagingBuild = gate.isStagingBuild,
-                onOpenUpdate = { onOpenUpdateUrl(gate.updateUrl) },
+                onOpenUpdate = {
+                    if (onLaunchAppUpdate != null) {
+                        onLaunchAppUpdate(gate)
+                    } else {
+                        onOpenUpdateUrl(gate.updateUrl)
+                    }
+                },
                 onToggleLanguage = onToggleLanguage,
             )
             return
@@ -211,6 +220,7 @@ fun AppNavHost(
                 backStack.add(NavRoute.SignIn)
                 authViewModel?.onSessionExpired()
                 onPushConsumed()
+                onDeepLinkConsumed()
             }
         }
     }
@@ -237,10 +247,22 @@ fun AppNavHost(
     val currentTopRoute = backStack.lastOrNull()
     val canHandlePush = currentTopRoute != null && !isAuthOrLaunchRoute(currentTopRoute)
 
-    // Deep-link push notification taps directly into native routes once past auth.
-    LaunchedEffect(pushArea, pushId, pushType, canHandlePush) {
+    // Deep-link push notification taps and verified App Links directly into native routes once past auth.
+    LaunchedEffect(pushArea, pushId, pushType, deepLinkUri, canHandlePush) {
         if (!canHandlePush) return@LaunchedEffect
-        if (!pushArea.isNullOrBlank()) {
+        if (!deepLinkUri.isNullOrBlank()) {
+            val parsed = DeepLinkRouter.routeUri(deepLinkUri)
+            if (parsed != null) {
+                if (parsed == PushTarget.AccountDeletion) {
+                    authViewModel?.loadAccountDeletionState()
+                }
+                val target = parsed.toNavRoute()
+                if (backStack.lastOrNull() != target) {
+                    backStack.add(target)
+                }
+            }
+            onDeepLinkConsumed()
+        } else if (!pushArea.isNullOrBlank()) {
             val target = legacyAreaToPushTarget(pushArea).toNavRoute()
             if (backStack.lastOrNull() != target) {
                 backStack.add(target)
@@ -284,6 +306,7 @@ fun AppNavHost(
                         }
                     }
                     entry<NavRoute.ShellHome> {
+                        val recommendedGate = shellState.gateDecision as? AppGateDecision.RecommendedUpdate
                         ShellScreen(
                             state = shellState,
                             onToggleLanguage = onToggleLanguage,
@@ -298,7 +321,13 @@ fun AppNavHost(
                                 authViewModel?.loadAccountDeletionState()
                                 backStack.add(NavRoute.AccountDeletion)
                             },
-                            onOpenUpdateUrl = onOpenUpdateUrl,
+                            onOpenUpdateUrl = { url ->
+                                if (recommendedGate != null && onLaunchAppUpdate != null) {
+                                    onLaunchAppUpdate(recommendedGate)
+                                } else {
+                                    onOpenUpdateUrl(url)
+                                }
+                            },
                             onDismissUpdate = onDismissUpdate,
                         )
                     }
@@ -1172,10 +1201,12 @@ private fun isAuthOrLaunchRoute(route: NavKey): Boolean = when (route) {
 }
 
 private fun PushTarget.toNavRoute(): NavRoute = when (this) {
+    PushTarget.Home -> NavRoute.Home
     PushTarget.Notifications -> NavRoute.Notifications
     PushTarget.Attendance -> NavRoute.Attendance
     PushTarget.Leave -> NavRoute.Leave
     PushTarget.Payslips -> NavRoute.Payslips
+    PushTarget.PayrollHub -> NavRoute.PayrollHub
     PushTarget.People -> NavRoute.People
     PushTarget.Documents -> NavRoute.Documents
     PushTarget.Approvals -> NavRoute.Approvals
@@ -1183,6 +1214,7 @@ private fun PushTarget.toNavRoute(): NavRoute = when (this) {
     PushTarget.Hiring -> NavRoute.Hiring
     PushTarget.Company -> NavRoute.Company
     PushTarget.Billing -> NavRoute.Billing
+    PushTarget.AccountDeletion -> NavRoute.AccountDeletion
 }
 
 private fun legacyAreaToPushTarget(area: String): PushTarget = when (area.trim().lowercase()) {

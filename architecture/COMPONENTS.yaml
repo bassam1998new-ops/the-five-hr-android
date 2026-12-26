@@ -101,16 +101,20 @@ components:
     status: active
     paths:
       - app/src/main/java/space/thefive/hr/core/config/
+      - app/src/main/java/space/thefive/hr/core/updates/PlayInAppUpdater.kt
       - app/src/main/java/space/thefive/hr/feature/gate/AppGateScreens.kt
-    notes: Startup /v1/config gate using integer codes (minSupportedCode, recommendedCode, latestCode), HTTP 426 Upgrade Required signal, maintenance gate, and staging/Play Store update prompts.
+    notes: Startup /v1/config gate using integer codes (minSupportedCode, recommendedCode, latestCode), HTTP 426 Upgrade Required signal, maintenance gate, Play In-App Updates (Immediate/Flexible), and staging direct APK download prompts.
 
   - id: core-telemetry
     name: Observability & Scrubbing Core
     type: core
     domain: observability
-    status: proposed
-    paths: []
-    notes: Sentry EU (fail release job if R8 mapping upload fails), PostHog EU (no session recording, no autocapture, declared honestly in Play Data Safety), X-Request-Id breadcrumbs, fail-closed PII scrubbing, and runtime opt-out.
+    status: active
+    paths:
+      - app/src/main/java/space/thefive/hr/core/telemetry/TelemetryPiiScrubber.kt
+      - app/src/main/java/space/thefive/hr/core/telemetry/ObservabilityTracker.kt
+      - app/src/main/java/space/thefive/hr/core/telemetry/CoreObservability.kt
+    notes: Sentry EU (fail-closed R8 mapping upload in release-production.yml), PostHog EU (no session recording, no autocapture, declared honestly in Play Data Safety), X-Request-Id breadcrumbs, fail-closed PII scrubbing, and runtime opt-out.
 
   # Clean rebuild feature modules
   - id: feature-auth

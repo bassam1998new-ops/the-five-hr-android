@@ -25,40 +25,52 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
+import org.koin.core.context.GlobalContext
 import space.thefive.hr.app.AppNavHost
 import space.thefive.hr.app.NavRoute
+import space.thefive.hr.core.config.AppGateDecision
+import space.thefive.hr.core.telemetry.ObservabilityTracker
 import space.thefive.hr.core.ui.UndoController
+import space.thefive.hr.core.updates.PlayInAppUpdateCoordinator
 import space.thefive.hr.feature.auth.AuthViewModel
 import space.thefive.hr.feature.shell.ShellViewModel
-import space.thefive.hr.telemetry.Telemetry
 import space.thefive.hr.ui.components.LocalFiveHrDirection
 import space.thefive.hr.ui.components.LocalFiveHrResources
 import space.thefive.hr.ui.theme.TheFiveHrTheme
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
-    /** Where a tapped notification asked to land, until the app has acted on it. */
+    /** Where a tapped notification or verified App Link asked to land, until consumed. */
     private var pushArea by mutableStateOf<String?>(null)
     private var pushId by mutableStateOf<String?>(null)
     private var pushType by mutableStateOf<String?>(null)
+    private var deepLinkUri by mutableStateOf<String?>(null)
 
-    private fun capturePushExtras(targetIntent: Intent?) {
+    private lateinit var updateCoordinator: PlayInAppUpdateCoordinator
+
+    private fun captureLaunchIntent(targetIntent: Intent?) {
         pushArea = targetIntent?.getStringExtra(EXTRA_PUSH_AREA)
         pushId = targetIntent?.getStringExtra(EXTRA_PUSH_ID)
         pushType = targetIntent?.getStringExtra(EXTRA_PUSH_TYPE)
+        deepLinkUri = if (targetIntent?.action == Intent.ACTION_VIEW) {
+            targetIntent.dataString
+        } else {
+            null
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        capturePushExtras(intent)
+        captureLaunchIntent(intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // First-party error reporting starts before the first screen, so a crash during
-        // start-up is recorded too. It never changes what this activity draws.
-        Telemetry.install(applicationContext)
+        // Ensure CoreObservability is initialized before any UI or network work starts.
+        runCatching { GlobalContext.getOrNull()?.get<ObservabilityTracker>() }
+        updateCoordinator = PlayInAppUpdateCoordinator(this)
+
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(
                 android.graphics.Color.TRANSPARENT,
@@ -69,17 +81,26 @@ class MainActivity : ComponentActivity() {
                 android.graphics.Color.TRANSPARENT,
             ),
         )
-        capturePushExtras(intent)
+        captureLaunchIntent(intent)
         setContent {
             FoundationScreen(
                 pushArea = pushArea,
                 pushId = pushId,
                 pushType = pushType,
-            ) {
-                pushArea = null
-                pushId = null
-                pushType = null
-            }
+                onPushConsumed = {
+                    pushArea = null
+                    pushId = null
+                    pushType = null
+                },
+                deepLinkUri = deepLinkUri,
+                onDeepLinkConsumed = { deepLinkUri = null },
+                onLaunchAppUpdate = { decision, isStagingBuild ->
+                    updateCoordinator.launchUpdate(
+                        decision = decision,
+                        isStagingBuild = isStagingBuild,
+                    )
+                },
+            )
         }
     }
 
@@ -96,6 +117,9 @@ internal fun FoundationScreen(
     pushId: String? = null,
     pushType: String? = null,
     onPushConsumed: () -> Unit = {},
+    deepLinkUri: String? = null,
+    onDeepLinkConsumed: () -> Unit = {},
+    onLaunchAppUpdate: ((AppGateDecision, Boolean) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val config = LocalConfiguration.current
@@ -131,6 +155,8 @@ internal fun FoundationScreen(
                     pushId = pushId,
                     pushType = pushType,
                     onPushConsumed = onPushConsumed,
+                    deepLinkUri = deepLinkUri,
+                    onDeepLinkConsumed = onDeepLinkConsumed,
                     initialRoute = NavRoute.Launch,
                     onOpenUpdateUrl = { url ->
                         if (url.startsWith("https://")) {
@@ -138,6 +164,11 @@ internal fun FoundationScreen(
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                             }
                         }
+                    },
+                    onLaunchAppUpdate = if (onLaunchAppUpdate != null) {
+                        { decision -> onLaunchAppUpdate(decision, shellState.isStagingBuild) }
+                    } else {
+                        null
                     },
                     onOpenPdfUrl = { url ->
                         if (url.startsWith("https://", ignoreCase = true)) {

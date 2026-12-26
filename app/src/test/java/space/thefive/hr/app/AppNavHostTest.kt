@@ -1074,4 +1074,70 @@ class AppNavHostTest {
         composeRule.onNodeWithTag("bil_plan_name").assertIsDisplayed()
         client.close()
     }
+
+    @Test
+    fun verifiedAppLinkUriRoutesDirectlyToNativeRouteAndConsumes() {
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore())
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            engine = MockEngine(
+                MockEngineConfig().apply {
+                    addHandler { request ->
+                        when (request.url.encodedPath) {
+                            "/v1/home" -> respond(
+                                content = """{"ok":true,"data":{"pendingApprovalsCount":1,"unreadNotificationsCount":0,"recentActivity":[]}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                            "/v1/approvals" -> respond(
+                                content = """{"ok":true,"data":{"side":"hr","pending_count":1,"items":[{"id":"ap-9","kind":"leave","status":"pending","bucket":"needs_you","title":"App Link Leave"}]}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                            else -> respond(
+                                content = "{}",
+                                status = HttpStatusCode.NotFound,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                        }
+                    }
+                },
+            ),
+        )
+        var consumed = false
+
+        composeRule.setContent {
+            TheFiveHrTheme(isRtlOverride = false) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    AppNavHost(
+                        shellState = ShellUiState(
+                            isArabic = false,
+                            isStagingBuild = false,
+                            apiV1Url = "https://api.thefive.space",
+                            apiStatus = ShellApiStatus.Live("req-live"),
+                        ),
+                        onToggleLanguage = {},
+                        onRetryStatus = {},
+                        deepLinkUri = "https://hr.thefive.space/approvals",
+                        onDeepLinkConsumed = { consumed = true },
+                        initialRoute = NavRoute.Home,
+                        dependencies = AppNavDependencies(
+                            homeViewModel = { HomeViewModel(client) },
+                            approvalsViewModel = { ApprovalsViewModel(client) },
+                        ),
+                    )
+                }
+            }
+        }
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("appr_title").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("appr_title").assertIsDisplayed()
+        composeRule.onNodeWithTag("appr_item_ap-9").assertIsDisplayed()
+        assertEquals(true, consumed)
+        client.close()
+    }
 }

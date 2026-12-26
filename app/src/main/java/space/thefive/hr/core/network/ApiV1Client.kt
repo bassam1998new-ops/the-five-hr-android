@@ -22,6 +22,8 @@ import space.thefive.hr.BuildConfig
 import space.thefive.hr.core.auth.AuthTokenOwner
 import space.thefive.hr.core.config.RemoteAppConfig
 import space.thefive.hr.core.config.UpgradeRequiredSignal
+import space.thefive.hr.core.telemetry.NoOpObservabilityTracker
+import space.thefive.hr.core.telemetry.ObservabilityTracker
 import java.io.Closeable
 import java.util.UUID
 
@@ -47,6 +49,7 @@ class ApiV1Client(
     private val upgradeRequiredSignal: UpgradeRequiredSignal? = null,
     private val retryDelayMillis: Long = DEFAULT_RETRY_DELAY_MILLIS,
     private val delayFn: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
+    private val observability: ObservabilityTracker = NoOpObservabilityTracker,
 ) : Closeable {
 
     private val json = Json {
@@ -1260,6 +1263,7 @@ class ApiV1Client(
         val language = resolveLanguage()
         val bearer = if (includeAuth) (bearerOverride ?: tokenOwner.accessToken()) else null
         val workplaceId = if (includeAuth) tokenOwner.workplaceId() else null
+        val startedAtNs = System.nanoTime()
 
         val response: HttpResponse = try {
             httpClient.request("$normalizedBaseUrl$path") {
@@ -1286,6 +1290,14 @@ class ApiV1Client(
         } catch (ce: CancellationException) {
             throw ce
         } catch (t: Throwable) {
+            val durationMs = ((System.nanoTime() - startedAtNs) / 1_000_000L).coerceAtLeast(0L)
+            observability.recordApiBreadcrumb(
+                method = method.value,
+                path = path,
+                statusCode = 0,
+                requestId = requestId,
+                durationMs = durationMs,
+            )
             return AttemptResult(
                 result = ApiResult.NetworkError(
                     message = t.message ?: "network_error",
@@ -1296,8 +1308,22 @@ class ApiV1Client(
             )
         }
 
+        val decoded = decodeEnvelope(response, responseSerializer, requestId)
+        val durationMs = ((System.nanoTime() - startedAtNs) / 1_000_000L).coerceAtLeast(0L)
+        val resolvedRequestId = when (decoded) {
+            is ApiResult.Success -> decoded.requestId
+            is ApiResult.Failure -> decoded.requestId
+            is ApiResult.NetworkError -> decoded.requestId
+        }
+        observability.recordApiBreadcrumb(
+            method = method.value,
+            path = path,
+            statusCode = response.status.value,
+            requestId = resolvedRequestId,
+            durationMs = durationMs,
+        )
         return AttemptResult(
-            result = decodeEnvelope(response, responseSerializer, requestId),
+            result = decoded,
             usedBearer = bearer,
         )
     }

@@ -52,25 +52,29 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       # A Play upload must be signed with the upload key. These four secrets are required:
       # the job stops here rather than producing an unsigned bundle nobody can upload.
-      - name: Unpack the upload key
+      - name: Unpack the upload key and verify release secrets
         env:
           FIVEHR_KEYSTORE_BASE64: ${{ secrets.FIVEHR_KEYSTORE_BASE64 }}
           FIVEHR_KEYSTORE_PASSWORD: ${{ secrets.FIVEHR_KEYSTORE_PASSWORD }}
           FIVEHR_KEY_ALIAS: ${{ secrets.FIVEHR_KEY_ALIAS }}
           FIVEHR_KEY_PASSWORD: ${{ secrets.FIVEHR_KEY_PASSWORD }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: |
           missing=""
           [ -n "$FIVEHR_KEYSTORE_BASE64" ] || missing="$missing FIVEHR_KEYSTORE_BASE64"
           [ -n "$FIVEHR_KEYSTORE_PASSWORD" ] || missing="$missing FIVEHR_KEYSTORE_PASSWORD"
           [ -n "$FIVEHR_KEY_ALIAS" ] || missing="$missing FIVEHR_KEY_ALIAS"
           [ -n "$FIVEHR_KEY_PASSWORD" ] || missing="$missing FIVEHR_KEY_PASSWORD"
+          [ -n "$SENTRY_AUTH_TOKEN" ] || missing="$missing SENTRY_AUTH_TOKEN"
           if [ -n "$missing" ]; then
             echo "Missing repository secrets:$missing" >&2
-            echo "See docs/RELEASE-SIGNING.md for how to make them." >&2
+            echo "See docs/RELEASE.md and docs/RELEASE-SIGNING.md for setup details." >&2
             exit 1
           fi
           echo "$FIVEHR_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "FIVEHR_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          PROGUARD_UUID=$(python3 -c 'import uuid; print(uuid.uuid4())')
+          echo "FIVEHR_PROGUARD_UUID=$PROGUARD_UUID" >> "$GITHUB_ENV"
       - name: Show the JVM the build will use
         run: |
           # The runner gave the Gradle daemon 233 MiB of heap and 192 MiB of metaspace,
@@ -85,6 +89,9 @@ jobs:
           FIVEHR_KEYSTORE_PASSWORD: ${{ secrets.FIVEHR_KEYSTORE_PASSWORD }}
           FIVEHR_KEY_ALIAS: ${{ secrets.FIVEHR_KEY_ALIAS }}
           FIVEHR_KEY_PASSWORD: ${{ secrets.FIVEHR_KEY_PASSWORD }}
+          FIVEHR_SENTRY_DSN: ${{ secrets.FIVEHR_SENTRY_DSN }}
+          FIVEHR_POSTHOG_API_KEY: ${{ secrets.FIVEHR_POSTHOG_API_KEY }}
+          FIVEHR_PROGUARD_UUID: ${{ env.FIVEHR_PROGUARD_UUID }}
         run: |
           # --no-build-cache: a restored cache entry from another commit made the Kotlin
           # compiler fail with a bare InvocationTargetException on 146efd7, while the same
@@ -96,8 +103,28 @@ jobs:
             -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
             bundleProductionRelease
           AAB=app/build/outputs/bundle/productionRelease/app-production-release.aab
+          MAPPING=app/build/outputs/mapping/productionRelease/mapping.txt
           test -f "$AAB"
+          test -f "$MAPPING"
           echo "AAB=$AAB" >> "$GITHUB_ENV"
+          echo "MAPPING=$MAPPING" >> "$GITHUB_ENV"
+      - name: Upload R8 mapping to Sentry EU (fail-closed)
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_URL: https://de.sentry.io
+          SENTRY_ORG: the-five-saas
+          SENTRY_PROJECT: thefivehr-android
+          FIVEHR_PROGUARD_UUID: ${{ env.FIVEHR_PROGUARD_UUID }}
+        run: |
+          set -euo pipefail
+          test -n "$SENTRY_AUTH_TOKEN"
+          test -f "$MAPPING"
+          npx --yes @sentry/cli@2 upload-proguard \
+            --url "$SENTRY_URL" \
+            --org "$SENTRY_ORG" \
+            --project "$SENTRY_PROJECT" \
+            --uuid "$FIVEHR_PROGUARD_UUID" \
+            "$MAPPING"
       - name: Show what will be uploaded
         run: |
           # versionCode and versionName come from version.properties; Play rejects a code it

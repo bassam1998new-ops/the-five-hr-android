@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Lane 8: the recovery card a screen falls back to when it fails to build. -->
-    <string name="telemetry_screen_failed_title">This screen did not load</string>
-    <string name="telemetry_screen_failed_body">Something broke while opening this page. Your work is safe and nothing was changed.</string>
-    <string name="telemetry_screen_failed_retry">Try again</string>
-    <string name="telemetry_screen_failed_home">Back to Home</string>
-</resources>

@@ -23,6 +23,8 @@ import space.thefive.hr.core.settings.DataStoreUpdateBannerPreferences
 import space.thefive.hr.core.settings.LocalePreferencesStore
 import space.thefive.hr.core.settings.UpdateBannerPreferencesStore
 import space.thefive.hr.core.settings.localePreferencesDataStore
+import space.thefive.hr.core.telemetry.CoreObservability
+import space.thefive.hr.core.telemetry.ObservabilityTracker
 import space.thefive.hr.core.ui.UndoController
 import space.thefive.hr.feature.approvals.ApprovalsViewModel
 import space.thefive.hr.feature.attendance.AttendanceViewModel
@@ -64,6 +66,17 @@ val coreModule = module {
     single {
         UpgradeRequiredSignal()
     }
+    single<ObservabilityTracker> {
+        CoreObservability(
+            context = androidContext(),
+            buildEnabled = BuildConfig.FIVEHR_TELEMETRY_ENABLED,
+            sentryDsn = BuildConfig.FIVEHR_SENTRY_DSN,
+            postHogApiKey = BuildConfig.FIVEHR_POSTHOG_API_KEY,
+            releaseName = "${BuildConfig.VERSION_NAME}+${BuildConfig.VERSION_CODE}",
+            environment = if (BuildConfig.FIVEHR_STAGING_BUILD) "staging" else "production",
+            proguardUuid = BuildConfig.FIVEHR_PROGUARD_UUID,
+        )
+    }
     single {
         val localePrefs: LocalePreferencesStore = get()
         ApiV1Client(
@@ -71,6 +84,7 @@ val coreModule = module {
             tokenOwner = get(),
             languageProvider = { localePrefs.currentLanguageTag() },
             upgradeRequiredSignal = get(),
+            observability = get(),
         )
     }
     single {
@@ -81,6 +95,7 @@ val coreModule = module {
             apiClient = get(),
             languageProvider = { localePrefs.currentLanguageTag() },
             upgradeRequiredSignal = get(),
+            observability = get(),
         )
     }
     single {
