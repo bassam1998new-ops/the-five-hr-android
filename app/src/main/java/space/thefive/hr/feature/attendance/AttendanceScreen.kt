@@ -444,6 +444,13 @@ private fun CheckinActionCard(
                             color = FiveHrPalette.Ink,
                         )
                         if (state.livenessErrorMessage != null) {
+                            val livenessErrorText = when (state.livenessErrorMessage) {
+                                AttendanceUiState.ERROR_CAMERA_PERMISSION_DENIED ->
+                                    stringResource(R.string.att_hw_camera_denied)
+                                AttendanceUiState.ERROR_LIVENESS_FAILED ->
+                                    stringResource(R.string.att_hw_liveness_failed_default)
+                                else -> state.livenessErrorMessage
+                            }
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -453,7 +460,7 @@ private fun CheckinActionCard(
                                     .testTag("att_liveness_error"),
                             ) {
                                 Text(
-                                    text = state.livenessErrorMessage,
+                                    text = livenessErrorText,
                                     style = textStyles.small,
                                     color = FiveHrPalette.Failed,
                                 )
@@ -660,10 +667,14 @@ private fun CheckinActionCard(
 
             // Generic check-in or permission error
             if (state.checkinErrorMessage != null && !state.biometricConsentRequired && !state.geofenceBlocked) {
-                val isCameraDenied = state.checkinErrorCode == "camera_permission_denied"
-                val displayError = when (state.checkinErrorCode) {
-                    "camera_permission_denied" -> stringResource(R.string.att_hw_camera_denied)
-                    "invalid_qr_token" -> stringResource(R.string.att_hw_qr_invalid)
+                val isCameraDenied =
+                    state.checkinErrorCode == AttendanceUiState.ERROR_CAMERA_PERMISSION_DENIED ||
+                        state.checkinErrorMessage == AttendanceUiState.ERROR_CAMERA_PERMISSION_DENIED
+                val displayError = when {
+                    isCameraDenied -> stringResource(R.string.att_hw_camera_denied)
+                    state.checkinErrorCode == AttendanceUiState.ERROR_INVALID_QR ||
+                        state.checkinErrorMessage == AttendanceUiState.ERROR_INVALID_QR ->
+                        stringResource(R.string.att_hw_qr_invalid)
                     else -> state.checkinErrorMessage
                 }
                 Column(

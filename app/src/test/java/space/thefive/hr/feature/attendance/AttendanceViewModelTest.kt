@@ -543,11 +543,26 @@ class AttendanceViewModelTest {
         vm.openFaceLiveness(cameraGranted = true)
         assertTrue(vm.uiState.value.activeFaceLiveness)
 
+        vm.onFaceLivenessFailed(null)
+        assertFalse(vm.uiState.value.activeFaceLiveness)
+        assertEquals(AttendanceUiState.ERROR_LIVENESS_FAILED, vm.uiState.value.livenessErrorMessage)
+
         vm.onFaceLivenessFailed("Lighting too dim")
         assertFalse(vm.uiState.value.activeFaceLiveness)
         assertEquals("Lighting too dim", vm.uiState.value.livenessErrorMessage)
         assertNotNull(vm.uiState.value.activeAttempt)
         assertFalse(commitCalled)
+
+        vm.openFaceLiveness(cameraGranted = false)
+        assertTrue(vm.uiState.value.showCameraRationale)
+        vm.onCameraPermissionResult(granted = false)
+        assertEquals(AttendanceUiState.ERROR_CAMERA_PERMISSION_DENIED, vm.uiState.value.checkinErrorCode)
+        assertEquals(AttendanceUiState.ERROR_CAMERA_PERMISSION_DENIED, vm.uiState.value.checkinErrorMessage)
+        assertEquals(AttendanceUiState.ERROR_CAMERA_PERMISSION_DENIED, vm.uiState.value.livenessErrorMessage)
+
+        vm.onQrCodeScanned("   ")
+        assertEquals(AttendanceUiState.ERROR_INVALID_QR, vm.uiState.value.checkinErrorCode)
+        assertEquals(AttendanceUiState.ERROR_INVALID_QR, vm.uiState.value.checkinErrorMessage)
 
         vm.openFaceLiveness(cameraGranted = true)
         assertTrue(vm.uiState.value.activeFaceLiveness)

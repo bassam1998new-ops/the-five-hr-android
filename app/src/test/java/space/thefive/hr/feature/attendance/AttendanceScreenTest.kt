@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.LayoutDirection
@@ -368,7 +369,7 @@ class AttendanceScreenTest {
             sampleState(
                 activeAttempt = attempt,
                 activeFaceLiveness = false,
-                livenessErrorMessage = "Face check timed out",
+                livenessErrorMessage = AttendanceUiState.ERROR_LIVENESS_FAILED,
             ),
         )
 
@@ -413,6 +414,9 @@ class AttendanceScreenTest {
 
         composeRule.onNodeWithTag("att_liveness_panel").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("att_liveness_error").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("لم يكتمل التحقق من الوجه. يرجى المحاولة مرة أخرى أو الإلغاء.")
+            .performScrollTo()
+            .assertIsDisplayed()
         composeRule.onNodeWithTag("att_commit_checkin_cta").performScrollTo().performClick()
         composeRule.mainClock.advanceTimeBy(1_000)
         composeRule.waitForIdle()

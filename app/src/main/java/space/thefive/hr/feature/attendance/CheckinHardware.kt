@@ -215,6 +215,7 @@ fun OfficeQrScannerOverlay(
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
     val handled = remember { AtomicBoolean(false) }
+    val disposed = remember { AtomicBoolean(false) }
     val executor = remember { Executors.newSingleThreadExecutor() }
     val scanner = remember {
         BarcodeScanning.getClient(
@@ -230,6 +231,7 @@ fun OfficeQrScannerOverlay(
 
     DisposableEffect(Unit) {
         onDispose {
+            disposed.set(true)
             runCatching { cameraProvider?.unbindAll() }
             runCatching { scanner.close() }
             runCatching { executor.shutdown() }
@@ -310,19 +312,26 @@ fun OfficeQrScannerOverlay(
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { viewContext ->
+                        val mainExecutor = ContextCompat.getMainExecutor(viewContext)
                         val previewView = PreviewView(viewContext).apply {
                             scaleType = PreviewView.ScaleType.FILL_CENTER
                         }
                         val providerFuture = ProcessCameraProvider.getInstance(viewContext)
                         providerFuture.addListener(
                             {
+                                if (disposed.get()) return@addListener
                                 runCatching {
                                     val provider = providerFuture.get()
+                                    if (disposed.get()) return@addListener
                                     cameraProvider = provider
                                     val analysis = ImageAnalysis.Builder()
                                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                                         .build()
                                     analysis.setAnalyzer(executor) { imageProxy: ImageProxy ->
+                                        if (disposed.get() || handled.get()) {
+                                            imageProxy.close()
+                                            return@setAnalyzer
+                                        }
                                         val mediaImage = imageProxy.image
                                         if (mediaImage == null) {
                                             imageProxy.close()
@@ -332,21 +341,31 @@ fun OfficeQrScannerOverlay(
                                             mediaImage,
                                             imageProxy.imageInfo.rotationDegrees,
                                         )
-                                        scanner.process(inputImage)
-                                            .addOnSuccessListener { codes ->
-                                                val raw = codes.firstOrNull()?.rawValue?.trim()
-                                                if (!raw.isNullOrEmpty() && handled.compareAndSet(false, true)) {
-                                                    onCodeScanned(raw)
+                                        runCatching {
+                                            scanner.process(inputImage)
+                                                .addOnSuccessListener { codes ->
+                                                    if (disposed.get()) return@addOnSuccessListener
+                                                    val raw = codes.firstOrNull()?.rawValue?.trim()
+                                                    if (!raw.isNullOrEmpty() && handled.compareAndSet(false, true)) {
+                                                        mainExecutor.execute {
+                                                            if (!disposed.get()) {
+                                                                onCodeScanned(raw)
+                                                            }
+                                                        }
+                                                    }
                                                 }
-                                            }
-                                            .addOnCompleteListener {
-                                                imageProxy.close()
-                                            }
+                                                .addOnCompleteListener {
+                                                    imageProxy.close()
+                                                }
+                                        }.onFailure {
+                                            imageProxy.close()
+                                        }
                                     }
                                     val preview = Preview.Builder().build().also {
                                         it.setSurfaceProvider(previewView.surfaceProvider)
                                     }
                                     provider.unbindAll()
+                                    if (disposed.get()) return@addListener
                                     provider.bindToLifecycle(
                                         lifecycleOwner,
                                         CameraSelector.DEFAULT_BACK_CAMERA,
@@ -354,10 +373,12 @@ fun OfficeQrScannerOverlay(
                                         analysis,
                                     )
                                 }.onFailure {
-                                    cameraUnavailable = true
+                                    if (!disposed.get()) {
+                                        cameraUnavailable = true
+                                    }
                                 }
                             },
-                            ContextCompat.getMainExecutor(viewContext),
+                            mainExecutor,
                         )
                         previewView
                     },

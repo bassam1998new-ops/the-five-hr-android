@@ -83,6 +83,9 @@ data class AttendanceUiState(
         const val CORRECTION_CHECK_IN = "check_in"
         const val CORRECTION_CHECK_OUT = "check_out"
         const val CORRECTION_BOTH = "both"
+        const val ERROR_CAMERA_PERMISSION_DENIED = "camera_permission_denied"
+        const val ERROR_INVALID_QR = "invalid_qr_token"
+        const val ERROR_LIVENESS_FAILED = "liveness_failed"
 
         fun defaultCurrentMonth(): String {
             val cal = Calendar.getInstance()
@@ -374,10 +377,10 @@ class AttendanceViewModel(
         } else {
             _uiState.update {
                 it.copy(
-                    checkinErrorCode = "camera_permission_denied",
-                    checkinErrorMessage = "Camera permission is required for QR scanning and face verification.",
+                    checkinErrorCode = AttendanceUiState.ERROR_CAMERA_PERMISSION_DENIED,
+                    checkinErrorMessage = AttendanceUiState.ERROR_CAMERA_PERMISSION_DENIED,
                     livenessErrorMessage = if (step == CameraCheckinStep.FaceLiveness) {
-                        "Camera permission is required for face verification."
+                        AttendanceUiState.ERROR_CAMERA_PERMISSION_DENIED
                     } else {
                         it.livenessErrorMessage
                     },
@@ -402,8 +405,8 @@ class AttendanceViewModel(
         if (token.isBlank()) {
             _uiState.update {
                 it.copy(
-                    checkinErrorCode = "invalid_qr_token",
-                    checkinErrorMessage = "Invalid QR code.",
+                    checkinErrorCode = AttendanceUiState.ERROR_INVALID_QR,
+                    checkinErrorMessage = AttendanceUiState.ERROR_INVALID_QR,
                 )
             }
             return
@@ -457,7 +460,7 @@ class AttendanceViewModel(
             it.copy(
                 activeFaceLiveness = false,
                 livenessErrorMessage = message?.takeIf { msg -> msg.isNotBlank() }
-                    ?: "Face verification did not complete. Please try again.",
+                    ?: AttendanceUiState.ERROR_LIVENESS_FAILED,
             )
         }
     }
