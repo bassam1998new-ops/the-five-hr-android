@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -249,25 +250,19 @@ private fun PayslipRowCard(
                 .heightIn(min = spacing.RowMinHeight)
                 .padding(horizontal = spacing.RowPaddingHorizontal, vertical = spacing.RowPaddingVertical),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(spacing.Space3),
         ) {
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(spacing.Space1),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
-                ) {
-                    Text(
-                        text = item.period.ifBlank { item.id },
-                        style = textStyles.itemTitle,
-                        color = FiveHrPalette.Ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    PayslipStatusPill(status = item.status)
-                }
+                Text(
+                    text = item.period.ifBlank { item.id },
+                    style = textStyles.itemTitle.copy(textDirection = TextDirection.Ltr),
+                    color = FiveHrPalette.Ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 val subtitleText = if (item.hasPdf) {
                     stringResource(R.string.ps_pdf_available_badge)
                 } else {
@@ -281,13 +276,20 @@ private fun PayslipRowCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text(
-                text = formatMinorUnits(item.netMinor, item.currency),
-                style = textStyles.sectionTitle,
-                color = FiveHrPalette.BrandInk,
-                maxLines = 1,
-                modifier = Modifier.testTag("ps_net_${item.id}"),
-            )
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(spacing.Space1),
+            ) {
+                Text(
+                    text = formatMinorUnits(item.netMinor, item.currency),
+                    style = textStyles.itemTitle.copy(textDirection = TextDirection.Ltr),
+                    color = FiveHrPalette.BrandInk,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.testTag("ps_net_${item.id}"),
+                )
+                PayslipStatusPill(status = item.status)
+            }
         }
     }
 }
@@ -311,6 +313,7 @@ private fun PayslipStatusPill(status: String) {
             style = FiveHrTheme.textStyles.smallBold,
             color = fg,
             maxLines = 1,
+            softWrap = false,
         )
     }
 }

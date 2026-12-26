@@ -52,10 +52,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import space.thefive.hr.R
 import space.thefive.hr.core.network.PayrollBlocker
 import space.thefive.hr.core.network.PayrollRunDetailResponse
@@ -617,7 +619,9 @@ private fun TotalsMetricTile(
         )
         Text(
             text = value,
-            style = textStyles.sectionTitle.copy(
+            style = textStyles.itemTitle.copy(
+                fontSize = 16.sp,
+                lineHeight = 22.sp,
                 textDirection = if (isLtrValue) TextDirection.Ltr else TextDirection.Unspecified,
             ),
             color = FiveHrPalette.Ink,
@@ -840,12 +844,12 @@ private fun EmployeeRunRow(
             .fillMaxWidth()
             .heightIn(min = spacing.RowMinHeight)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = spacing.RowPaddingHorizontal, vertical = spacing.RowPaddingVertical)
+            .padding(horizontal = spacing.Space3, vertical = spacing.RowPaddingVertical)
             .testTag("phr_employee_${employee.id}"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(spacing.Space3),
+        horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
     ) {
-        FiveHrAvatar(name = employee.name.ifBlank { employee.id })
+        FiveHrAvatar(name = employee.name.ifBlank { employee.id }, size = 34.dp)
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -873,9 +877,15 @@ private fun EmployeeRunRow(
         ) {
             Text(
                 text = netText,
-                style = textStyles.itemTitle.copy(textDirection = TextDirection.Ltr),
+                style = textStyles.smallBold.copy(
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textDirection = TextDirection.Ltr,
+                ),
                 color = FiveHrPalette.BrandInk,
                 maxLines = 1,
+                softWrap = false,
                 modifier = Modifier.testTag("phr_employee_net_${employee.id}"),
             )
             Row(

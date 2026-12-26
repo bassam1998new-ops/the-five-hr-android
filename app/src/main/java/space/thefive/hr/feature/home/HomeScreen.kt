@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import space.thefive.hr.R
 import space.thefive.hr.core.network.ActivityItem
 import space.thefive.hr.core.network.HomeDashboardData
@@ -111,7 +113,7 @@ fun HomeScreen(
                     .fillMaxWidth()
                     .heightIn(min = spacing.MinTouchTarget),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
             ) {
                 Text(
                     text = stringResource(R.string.app_name),
@@ -119,6 +121,7 @@ fun HomeScreen(
                     color = FiveHrPalette.Brand,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -137,11 +140,14 @@ fun HomeScreen(
                                 text = stringResource(R.string.home_unread_count, unreadCount),
                                 style = textStyles.smallBold,
                                 color = FiveHrPalette.AttentionInk,
+                                maxLines = 1,
+                                softWrap = false,
                             )
                         }
                     } else {
                         TextButton(
                             onClick = onOpenNotifications,
+                            contentPadding = PaddingValues(horizontal = spacing.Space2, vertical = spacing.Space1),
                             modifier = Modifier
                                 .heightIn(min = spacing.MinTouchTarget)
                                 .testTag("home_notifications_button"),
@@ -150,11 +156,14 @@ fun HomeScreen(
                                 text = stringResource(R.string.notif_open_notifications),
                                 style = textStyles.buttonLabelDense,
                                 color = FiveHrPalette.Brand,
+                                maxLines = 1,
+                                softWrap = false,
                             )
                         }
                     }
                     TextButton(
                         onClick = onToggleLanguage,
+                        contentPadding = PaddingValues(horizontal = spacing.Space2, vertical = spacing.Space1),
                         modifier = Modifier
                             .heightIn(min = spacing.MinTouchTarget)
                             .testTag("home_language_toggle"),
@@ -163,6 +172,8 @@ fun HomeScreen(
                             text = stringResource(R.string.shell_language_toggle),
                             style = textStyles.buttonLabelDense,
                             color = FiveHrPalette.Brand,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }
@@ -720,7 +731,7 @@ private fun HomeBottomBar(
                 .navigationBarsPadding()
                 .heightIn(min = FiveHrTheme.spacing.BottomNavHeight)
                 .padding(horizontal = FiveHrTheme.spacing.Space2),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BottomBarTab(
@@ -769,15 +780,19 @@ private fun BottomBarTab(
             .clip(RoundedCornerShape(10.dp))
             .background(if (selected) FiveHrPalette.BrandTint else FiveHrPalette.Surface)
             .clickable(onClick = onClick)
-            .padding(vertical = FiveHrTheme.spacing.Space2)
+            .padding(horizontal = 4.dp, vertical = FiveHrTheme.spacing.Space2)
             .testTag(testTag),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            style = FiveHrTheme.textStyles.smallBold,
+            style = FiveHrTheme.textStyles.smallBold.copy(
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+            ),
             color = if (selected) FiveHrPalette.Brand else FiveHrPalette.TextQuiet,
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis,
         )
     }

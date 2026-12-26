@@ -490,26 +490,13 @@ private fun CandidateRow(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(spacing.Space1),
-            ) {
-                Text(
-                    text = candidate.name.ifBlank { candidate.id },
-                    style = textStyles.itemTitle,
-                    color = FiveHrPalette.Ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (candidate.warm) {
-                    HiringStatusPill(
-                        label = stringResource(R.string.hir_warm_badge),
-                        bg = FiveHrPalette.AttentionTint,
-                        fg = FiveHrPalette.AttentionInk,
-                    )
-                }
-            }
+            Text(
+                text = candidate.name.ifBlank { candidate.id },
+                style = textStyles.itemTitle,
+                color = FiveHrPalette.Ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             if (subtitleParts.isNotEmpty()) {
                 Text(
                     text = subtitleParts.joinToString(" · "),
@@ -542,13 +529,27 @@ private fun CandidateRow(
             }
         }
 
-        if (stageBadgeText.isNotBlank()) {
-            HiringStatusPill(
-                label = stageBadgeText,
-                bg = if (candidate.inPool) FiveHrPalette.OffFill else FiveHrPalette.BrandTint,
-                fg = if (candidate.inPool) FiveHrPalette.OffText else FiveHrPalette.BrandInk,
-                modifier = Modifier.testTag("hir_candidate_stage_${candidate.id}"),
-            )
+        if (stageBadgeText.isNotBlank() || candidate.warm) {
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(spacing.Space1),
+            ) {
+                if (stageBadgeText.isNotBlank()) {
+                    HiringStatusPill(
+                        label = stageBadgeText,
+                        bg = if (candidate.inPool) FiveHrPalette.OffFill else FiveHrPalette.BrandTint,
+                        fg = if (candidate.inPool) FiveHrPalette.OffText else FiveHrPalette.BrandInk,
+                        modifier = Modifier.testTag("hir_candidate_stage_${candidate.id}"),
+                    )
+                }
+                if (candidate.warm) {
+                    HiringStatusPill(
+                        label = stringResource(R.string.hir_warm_badge),
+                        bg = FiveHrPalette.AttentionTint,
+                        fg = FiveHrPalette.AttentionInk,
+                    )
+                }
+            }
         }
     }
 }
