@@ -62,6 +62,9 @@ import space.thefive.hr.feature.dina.DinaUiState
 import space.thefive.hr.feature.dina.DinaViewModel
 import space.thefive.hr.feature.gate.ForceUpdateGateScreen
 import space.thefive.hr.feature.gate.MaintenanceGateScreen
+import space.thefive.hr.feature.hiring.HiringScreen
+import space.thefive.hr.feature.hiring.HiringUiState
+import space.thefive.hr.feature.hiring.HiringViewModel
 import space.thefive.hr.feature.home.HomeScreen
 import space.thefive.hr.feature.home.HomeUiState
 import space.thefive.hr.feature.home.HomeViewModel
@@ -108,6 +111,7 @@ data class AppNavDependencies(
     val peopleDocumentsViewModel: (() -> PeopleDocumentsViewModel)? = null,
     val approvalsViewModel: (() -> ApprovalsViewModel)? = null,
     val dinaViewModel: (() -> DinaViewModel)? = null,
+    val hiringViewModel: (() -> HiringViewModel)? = null,
 )
 
 /**
@@ -357,6 +361,9 @@ fun AppNavHost(
                             },
                             onOpenDina = {
                                 backStack.add(NavRoute.Dina)
+                            },
+                            onOpenHiring = {
+                                backStack.add(NavRoute.Hiring)
                             },
                             onOpenAccountDeletion = {
                                 authViewModel?.loadAccountDeletionState()
@@ -918,6 +925,67 @@ fun AppNavHost(
                             onSubmitAccessRequest = { dinaViewModel?.submitAccessRequest(it) },
                         )
                     }
+                    entry<NavRoute.Hiring> {
+                        val hiringViewModel = resolveEntryViewModel(dependencies.hiringViewModel)
+                        LaunchedEffect(hiringViewModel) {
+                            if (hiringViewModel != null &&
+                                hiringViewModel.uiState.value.isLoading &&
+                                hiringViewModel.uiState.value.stages.isEmpty() &&
+                                hiringViewModel.uiState.value.candidates.isEmpty() &&
+                                !hiringViewModel.uiState.value.isDenied
+                            ) {
+                                hiringViewModel.loadBoard()
+                            }
+                        }
+                        val hiringState = if (hiringViewModel != null) {
+                            val collected by hiringViewModel.uiState.collectAsStateWithLifecycle()
+                            collected
+                        } else {
+                            HiringUiState(isLoading = false)
+                        }
+                        HiringScreen(
+                            state = hiringState,
+                            onBack = {
+                                if (backStack.size > 1) {
+                                    backStack.removeAt(backStack.lastIndex)
+                                } else {
+                                    backStack.add(NavRoute.Home)
+                                }
+                            },
+                            onRetry = { hiringViewModel?.retryCurrentTab() },
+                            onSelectTab = { hiringViewModel?.selectTab(it) },
+                            onSearchQueryChanged = { hiringViewModel?.onSearchQueryChanged(it) },
+                            onSelectStage = { hiringViewModel?.selectStage(it) },
+                            onCandidateClick = { hiringViewModel?.openCandidateDetail(it) },
+                            onDismissCandidate = { hiringViewModel?.dismissCandidateDetail() },
+                            onOpenMoveStageSheet = { hiringViewModel?.openMoveStageSheet() },
+                            onDismissMoveStageSheet = { hiringViewModel?.dismissMoveStageSheet() },
+                            onMoveNoteChanged = { hiringViewModel?.onMoveNoteChanged(it) },
+                            onMoveCandidateToStage = { candidate, targetStageKey, savedMsg ->
+                                hiringViewModel?.moveCandidateToStage(
+                                    candidate = candidate,
+                                    targetStageKey = targetStageKey,
+                                    savedMessage = savedMsg,
+                                )
+                            },
+                            onRequestArchiveCandidate = { hiringViewModel?.requestArchiveCandidate(it) },
+                            onDismissArchiveCandidate = { hiringViewModel?.dismissArchiveCandidate() },
+                            onArchiveReasonChanged = { hiringViewModel?.onArchiveReasonChanged(it) },
+                            onConfirmArchiveCandidate = { savedMsg ->
+                                hiringViewModel?.confirmArchiveCandidate(savedMessage = savedMsg)
+                            },
+                            onRestoreCandidate = { candidate, savedMsg ->
+                                hiringViewModel?.restoreCandidate(
+                                    candidate = candidate,
+                                    savedMessage = savedMsg,
+                                )
+                            },
+                            onOpenExternalUrl = onOpenUpdateUrl,
+                            onOpenRequestAccessDialog = { hiringViewModel?.openRequestAccessDialog() },
+                            onDismissRequestAccessDialog = { hiringViewModel?.dismissRequestAccessDialog() },
+                            onSubmitAccessRequest = { hiringViewModel?.submitAccessRequest(it) },
+                        )
+                    }
                     entry<NavRoute.SignIn> {
                         SignInScreen(
                             state = authState.signIn,
@@ -1041,6 +1109,7 @@ private fun PushTarget.toNavRoute(): NavRoute = when (this) {
     PushTarget.Documents -> NavRoute.Documents
     PushTarget.Approvals -> NavRoute.Approvals
     PushTarget.Dina -> NavRoute.Dina
+    PushTarget.Hiring -> NavRoute.Hiring
     is PushTarget.Legacy -> NavRoute.Legacy(section = section)
 }
 
@@ -1053,5 +1122,6 @@ private fun legacyAreaToPushTarget(area: String): PushTarget = when (area.trim()
     "notifications", "notification" -> PushTarget.Notifications
     "approval", "approvals", "access_request", "request", "requests" -> PushTarget.Approvals
     "dina", "assistant" -> PushTarget.Dina
+    "hiring", "candidate", "candidates", "interview", "interviews" -> PushTarget.Hiring
     else -> PushTarget.Legacy(section = area)
 }

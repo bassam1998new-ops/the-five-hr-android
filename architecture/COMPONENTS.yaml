@@ -210,9 +210,12 @@ components:
     name: Hiring Feature
     type: feature
     domain: hiring
-    status: proposed
-    paths: []
-    notes: Roles, candidates, interviews, hiring links, and archive. (Teams Chat and old Workplace are moved/cut from the Android rebuild; Notifications/Push and Hiring stay.)
+    status: active
+    paths:
+      - app/src/main/java/space/thefive/hr/core/network/HiringModels.kt
+      - app/src/main/java/space/thefive/hr/feature/hiring/HiringViewModel.kt
+      - app/src/main/java/space/thefive/hr/feature/hiring/HiringScreen.kt
+    notes: Candidates pipeline, stage moves with optimistic version & Undo, candidate archive/restore, roles, interviews, hiring links with safe HTTPS guards, and 403 Request Access flow. (Teams Chat and old Workplace are moved/cut from the Android rebuild; Notifications/Push and Hiring stay.)
 
   - id: feature-notifications
     name: Notifications Feature

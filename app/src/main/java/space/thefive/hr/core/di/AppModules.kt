@@ -30,6 +30,7 @@ import space.thefive.hr.feature.attendance.CheckinLocationProvider
 import space.thefive.hr.feature.attendance.FusedCheckinLocationProvider
 import space.thefive.hr.feature.auth.AuthViewModel
 import space.thefive.hr.feature.dina.DinaViewModel
+import space.thefive.hr.feature.hiring.HiringViewModel
 import space.thefive.hr.feature.home.HomeViewModel
 import space.thefive.hr.feature.leave.LeaveViewModel
 import space.thefive.hr.feature.notifications.NotificationsViewModel
@@ -208,6 +209,12 @@ val shellModule = module {
             apiClient = get(),
             dinaSseClient = get(),
             localePreferences = get(),
+            undoController = get(),
+        )
+    }
+    viewModel {
+        HiringViewModel(
+            apiClient = get(),
             undoController = get(),
         )
     }
