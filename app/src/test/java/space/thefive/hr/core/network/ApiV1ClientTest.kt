@@ -1183,4 +1183,63 @@ class ApiV1ClientTest {
             )
         }
     }
+
+    @Test
+    fun transientNetworkErrorAnd503DuringRefreshPreserveTokensAndDoNotEmitSessionExpired() = runTest {
+        var refreshMode = "network"
+        val engine = MockEngine { request ->
+            when (request.url.encodedPath) {
+                "/v1/auth/refresh" -> {
+                    if (refreshMode == "network") {
+                        throw IOException("offline during refresh")
+                    } else {
+                        respond(
+                            content = """{"ok":false,"error":{"code":"unavailable","message":"Try again"}}""",
+                            status = HttpStatusCode.ServiceUnavailable,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    }
+                }
+                else -> respond(
+                    content = """{"ok":false,"error":{"code":"unauthorized","message":"Expired"}}""",
+                    status = HttpStatusCode.Unauthorized,
+                    headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                )
+            }
+        }
+        val store = InMemoryRefreshTokenStore()
+        val owner = AuthTokenOwner(store).apply {
+            setSessionTokens("acc-live", "ref-keep-me", persistRefresh = true)
+            setWorkplaceId("wp-keep-me")
+        }
+        var expiredEmitted = false
+        val collectorJob = launch(start = CoroutineStart.UNDISPATCHED) {
+            owner.sessionExpiredEvents.first()
+            expiredEmitted = true
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            engine = engine,
+            retryDelayMillis = 0L,
+        )
+
+        val netResult = client.fetchHome()
+        assertTrue(netResult is ApiResult.NetworkError)
+        assertEquals("ref-keep-me", store.read())
+        assertEquals("ref-keep-me", owner.readRefreshToken())
+        assertEquals("wp-keep-me", owner.workplaceId())
+        assertFalse(expiredEmitted)
+
+        refreshMode = "503"
+        val serverResult = client.fetchHome()
+        assertTrue(serverResult is ApiResult.Failure && serverResult.statusCode == 503)
+        assertEquals("ref-keep-me", store.read())
+        assertEquals("ref-keep-me", owner.readRefreshToken())
+        assertEquals("wp-keep-me", owner.workplaceId())
+        assertFalse(expiredEmitted)
+
+        collectorJob.cancel()
+        client.close()
+    }
 }

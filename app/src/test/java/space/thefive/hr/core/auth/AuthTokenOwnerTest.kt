@@ -129,4 +129,30 @@ class AuthTokenOwnerTest {
         assertTrue(result is ApiResult.Success)
         assertEquals("wp-verified", owner.workplaceId())
     }
+
+    @Test
+    fun persistRefreshFalseRefreshesInMemoryWhileLeavingStoreEmpty() = runTest {
+        val store = InMemoryRefreshTokenStore().apply { save("stale-persisted") }
+        val owner = AuthTokenOwner(store)
+        owner.setSessionTokens(access = "acc-1", refresh = "ref-mem-1", persistRefresh = false)
+        assertNull(store.read())
+
+        val refreshedAccess = owner.refreshSingleFlight(staleAccessToken = "acc-1") { currentRefresh ->
+            assertEquals("ref-mem-1", currentRefresh)
+            "acc-2" to "ref-mem-2"
+        }
+
+        assertEquals("acc-2", refreshedAccess)
+        assertEquals("acc-2", owner.accessToken())
+        assertNull(store.read())
+        assertNull(owner.readRefreshToken())
+
+        // Second rotation uses the updated in-memory refresh token while store stays empty.
+        val refreshedAgain = owner.refreshSingleFlight(staleAccessToken = "acc-2") { currentRefresh ->
+            assertEquals("ref-mem-2", currentRefresh)
+            "acc-3" to "ref-mem-3"
+        }
+        assertEquals("acc-3", refreshedAgain)
+        assertNull(store.read())
+    }
 }

@@ -13,14 +13,15 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import kotlinx.coroutines.CancellationException
 import java.io.Closeable
+import java.net.URI
 import java.util.UUID
 
 /**
  * Shared client for direct-to-storage uploads:
  * 1. Requests a short-lived signed upload URL via `POST /v1/uploads/sign`.
- * 2. Strictly validates that `uploadUrl` uses `https://`.
- * 3. Streams raw bytes directly via HTTP `PUT` to the storage host without forwarding
- *    session `Authorization` or `X-Workplace-Id` headers.
+ * 2. Strictly validates that `uploadUrl` is a valid `https://` URI with a host and `storagePath` is non-blank.
+ * 3. Streams raw bytes directly via HTTP `PUT` to the storage host with redirects disabled and
+ *    without forwarding session `Authorization` or `X-Workplace-Id` headers.
  */
 class SignedUploadClient(
     private val apiClient: ApiV1Client,
@@ -29,6 +30,7 @@ class SignedUploadClient(
 ) : Closeable {
 
     private val storageClient = HttpClient(engine) {
+        followRedirects = false
         install(HttpTimeout) {
             connectTimeoutMillis = 10_000
             requestTimeoutMillis = 60_000
@@ -62,14 +64,26 @@ class SignedUploadClient(
         val signRequestId = signResult.requestId
 
         val uploadUrl = signed.uploadUrl.trim()
-        if (!uploadUrl.startsWith("https://", ignoreCase = true) ||
-            uploadUrl.length <= "https://".length
+        val parsedUri = runCatching { URI(uploadUrl) }.getOrNull()
+        if (parsedUri == null ||
+            !parsedUri.scheme.equals("https", ignoreCase = true) ||
+            parsedUri.host.isNullOrBlank()
         ) {
             return ApiResult.Failure(
                 code = CODE_UNSAFE_UPLOAD_URL,
-                message = "Upload URL must use HTTPS",
+                message = "Upload URL must be a valid HTTPS URL",
                 requestId = signRequestId,
                 statusCode = 0,
+            )
+        }
+
+        val storagePath = signed.storagePath.trim()
+        if (storagePath.isEmpty()) {
+            return ApiResult.Failure(
+                code = CODE_INVALID_UPLOAD_RESPONSE,
+                message = "Upload sign response missing storagePath",
+                requestId = signRequestId,
+                statusCode = signResult.statusCode,
             )
         }
 
@@ -106,7 +120,7 @@ class SignedUploadClient(
         return if (statusCode in 200..299) {
             ApiResult.Success(
                 data = CompletedUpload(
-                    storagePath = signed.storagePath,
+                    storagePath = storagePath,
                     requestId = signRequestId,
                 ),
                 requestId = signRequestId,
@@ -128,6 +142,7 @@ class SignedUploadClient(
 
     companion object {
         const val CODE_UNSAFE_UPLOAD_URL = "unsafe_upload_url"
+        const val CODE_INVALID_UPLOAD_RESPONSE = "invalid_upload_response"
         const val CODE_STORAGE_UPLOAD_FAILED = "storage_upload_failed"
     }
 }

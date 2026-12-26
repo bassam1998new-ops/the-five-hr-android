@@ -53,6 +53,12 @@ class AuthTokenOwner(
     private var accessTokenInMemory: String? = null
 
     @Volatile
+    private var refreshTokenInMemory: String? = null
+
+    @Volatile
+    private var persistRefreshPreference: Boolean = true
+
+    @Volatile
     private var workplaceIdInMemory: String? = null
 
     private val _sessionExpiredEvents = MutableSharedFlow<Unit>(
@@ -60,6 +66,15 @@ class AuthTokenOwner(
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
     )
     val sessionExpiredEvents: SharedFlow<Unit> = _sessionExpiredEvents.asSharedFlow()
+
+    /**
+     * Marker exception thrown inside [refreshSingleFlight] when token refresh fails due to a
+     * transient outage (e.g. offline network error or 5xx) so tokens are preserved.
+     */
+    open class TransientRefreshException(
+        message: String? = null,
+        cause: Throwable? = null,
+    ) : RuntimeException(message, cause)
 
     /** Returns the current in-memory access token without blocking. Never persisted. */
     fun accessToken(): String? = accessTokenInMemory
@@ -85,16 +100,19 @@ class AuthTokenOwner(
     /** Persists a rotated refresh token through the single-flight mutex. */
     suspend fun saveRefreshToken(refresh: String) = lock.withLock {
         require(refresh.isNotBlank()) { "refresh_token_blank" }
+        refreshTokenInMemory = refresh
         refreshStore.save(refresh)
     }
 
-    /** Updates the in-memory access token and optionally persists the rotating refresh token. */
+    /** Updates the in-memory access and refresh tokens and optionally persists the refresh token. */
     suspend fun setSessionTokens(
         access: String,
         refresh: String,
         persistRefresh: Boolean,
     ) = lock.withLock {
         require(access.isNotBlank() && refresh.isNotBlank()) { "session_tokens_blank" }
+        persistRefreshPreference = persistRefresh
+        refreshTokenInMemory = refresh
         if (persistRefresh) {
             refreshStore.save(refresh)
         } else {
@@ -103,9 +121,14 @@ class AuthTokenOwner(
         accessTokenInMemory = access
     }
 
-    /** Clears the in-memory access token, workplace ID, and the persisted refresh token. */
+    /** Clears all in-memory session tokens, workplace ID, and the persisted refresh token. */
     suspend fun clearSessionTokens() = lock.withLock {
+        clearSessionTokensLocked()
+    }
+
+    private fun clearSessionTokensLocked() {
         accessTokenInMemory = null
+        refreshTokenInMemory = null
         workplaceIdInMemory = null
         refreshStore.clear()
     }
@@ -124,8 +147,14 @@ class AuthTokenOwner(
 
     private val lockedSession = object : LockedTokenSession {
         override fun readRefresh(): String? = refreshStore.read()
-        override fun saveRefresh(refresh: String) = refreshStore.save(refresh)
-        override fun clearRefresh() = refreshStore.clear()
+        override fun saveRefresh(refresh: String) {
+            refreshTokenInMemory = refresh
+            refreshStore.save(refresh)
+        }
+        override fun clearRefresh() {
+            refreshTokenInMemory = null
+            refreshStore.clear()
+        }
         override fun setAccessToken(access: String?) {
             accessTokenInMemory = access
         }
@@ -146,7 +175,7 @@ class AuthTokenOwner(
      */
     suspend fun refreshSingleFlight(
         staleAccessToken: String?,
-        persistRefresh: Boolean = true,
+        persistRefresh: Boolean? = null,
         clearOnFailure: Boolean = false,
         refresher: suspend (currentRefreshToken: String) -> Pair<String, String>,
     ): String = lock.withLock {
@@ -154,12 +183,10 @@ class AuthTokenOwner(
         if (staleAccessToken != null && currentAccess != null && currentAccess != staleAccessToken) {
             return@withLock currentAccess
         }
-        val currentRefresh = refreshStore.read()
+        val currentRefresh = refreshTokenInMemory ?: refreshStore.read()
         if (currentRefresh == null) {
             if (clearOnFailure) {
-                accessTokenInMemory = null
-                workplaceIdInMemory = null
-                refreshStore.clear()
+                clearSessionTokensLocked()
             }
             error("refresh_token_missing")
         }
@@ -167,16 +194,18 @@ class AuthTokenOwner(
             refresher(currentRefresh)
         } catch (ce: CancellationException) {
             throw ce
+        } catch (te: TransientRefreshException) {
+            throw te
         } catch (t: Throwable) {
             if (clearOnFailure) {
-                accessTokenInMemory = null
-                workplaceIdInMemory = null
-                refreshStore.clear()
+                clearSessionTokensLocked()
             }
             throw t
         }
         require(newAccess.isNotBlank() && newRefresh.isNotBlank()) { "session_tokens_blank" }
-        if (persistRefresh) {
+        val shouldPersist = persistRefresh ?: persistRefreshPreference
+        refreshTokenInMemory = newRefresh
+        if (shouldPersist) {
             refreshStore.save(newRefresh)
         } else {
             refreshStore.clear()

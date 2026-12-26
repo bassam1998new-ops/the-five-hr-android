@@ -751,12 +751,20 @@ class ApiV1Client(
             ) { currentRefresh ->
                 when (val refreshResult = refreshToken(RefreshRequest(refreshToken = currentRefresh))) {
                     is ApiResult.Success -> refreshResult.data.accessToken to refreshResult.data.refreshToken
-                    is ApiResult.Failure -> error("refresh_failed:${refreshResult.code}")
-                    is ApiResult.NetworkError -> error("refresh_network_error")
+                    is ApiResult.Failure -> {
+                        if (refreshResult.statusCode in AUTH_REJECTION_STATUS_CODES) {
+                            throw RefreshRejectedException(refreshResult)
+                        } else {
+                            throw RefreshTransientOutcomeException(refreshResult)
+                        }
+                    }
+                    is ApiResult.NetworkError -> throw RefreshTransientOutcomeException(refreshResult)
                 }
             }
         } catch (ce: CancellationException) {
             throw ce
+        } catch (transient: RefreshTransientOutcomeException) {
+            return transient.result
         } catch (_: Throwable) {
             tokenOwner.clearSessionTokens()
             tokenOwner.notifySessionExpired()
@@ -902,6 +910,14 @@ class ApiV1Client(
         httpClient.close()
     }
 
+    private class RefreshRejectedException(
+        val failure: ApiResult.Failure,
+    ) : RuntimeException(failure.code)
+
+    private class RefreshTransientOutcomeException(
+        val result: ApiResult<Nothing>,
+    ) : AuthTokenOwner.TransientRefreshException()
+
     companion object {
         const val HEADER_REQUEST_ID = "X-Request-Id"
         const val HEADER_APP_VERSION = "X-App-Version"
@@ -915,6 +931,7 @@ class ApiV1Client(
         private const val HTTP_UNAUTHORIZED = 401
         private const val HTTP_UPGRADE_REQUIRED = 426
         private const val HTTP_TOO_MANY_REQUESTS = 429
+        private val AUTH_REJECTION_STATUS_CODES = setOf(400, 401, 403)
         private val TRANSIENT_READ_STATUS_CODES = setOf(502, 503, 504)
     }
 }

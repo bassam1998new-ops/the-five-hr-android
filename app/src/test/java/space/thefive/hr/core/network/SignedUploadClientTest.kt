@@ -218,4 +218,149 @@ class SignedUploadClientTest {
         uploader.close()
         apiClient.close()
     }
+
+    @Test
+    fun rejectsMalformedHttpsUrlWithoutHostBeforeContactingStorage() = runTest {
+        val storageCalls = AtomicInteger(0)
+        val apiEngine = MockEngine {
+            respond(
+                content = """
+                    {
+                      "ok": true,
+                      "data": {
+                        "uploadUrl": "https:///bucket/uploads/doc.pdf",
+                        "storagePath": "org-1/uploads/doc.pdf"
+                      },
+                      "meta": { "requestId": "req-sign-nohost" }
+                    }
+                """.trimIndent(),
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val storageEngine = MockEngine {
+            storageCalls.incrementAndGet()
+            respond("", HttpStatusCode.OK)
+        }
+
+        val apiClient = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = AuthTokenOwner(InMemoryRefreshTokenStore()),
+            engine = apiEngine,
+        )
+        val uploader = SignedUploadClient(apiClient = apiClient, engine = storageEngine)
+
+        val result = uploader.upload(
+            purpose = "employee_document",
+            fileName = "contract.pdf",
+            contentType = "application/pdf",
+            bytes = byteArrayOf(1, 2, 3),
+        )
+        uploader.close()
+        apiClient.close()
+
+        assertTrue(result is ApiResult.Failure)
+        val failure = result as ApiResult.Failure
+        assertEquals(SignedUploadClient.CODE_UNSAFE_UPLOAD_URL, failure.code)
+        assertEquals("req-sign-nohost", failure.requestId)
+        assertEquals(0, storageCalls.get())
+    }
+
+    @Test
+    fun rejectsBlankStoragePathBeforeContactingStorage() = runTest {
+        val storageCalls = AtomicInteger(0)
+        val apiEngine = MockEngine {
+            respond(
+                content = """
+                    {
+                      "ok": true,
+                      "data": {
+                        "uploadUrl": "https://storage.example.test/bucket/uploads/doc.pdf",
+                        "storagePath": "   "
+                      },
+                      "meta": { "requestId": "req-sign-blankpath" }
+                    }
+                """.trimIndent(),
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val storageEngine = MockEngine {
+            storageCalls.incrementAndGet()
+            respond("", HttpStatusCode.OK)
+        }
+
+        val apiClient = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = AuthTokenOwner(InMemoryRefreshTokenStore()),
+            engine = apiEngine,
+        )
+        val uploader = SignedUploadClient(apiClient = apiClient, engine = storageEngine)
+
+        val result = uploader.upload(
+            purpose = "employee_document",
+            fileName = "contract.pdf",
+            contentType = "application/pdf",
+            bytes = byteArrayOf(1, 2, 3),
+        )
+        uploader.close()
+        apiClient.close()
+
+        assertTrue(result is ApiResult.Failure)
+        val failure = result as ApiResult.Failure
+        assertEquals(SignedUploadClient.CODE_INVALID_UPLOAD_RESPONSE, failure.code)
+        assertEquals("req-sign-blankpath", failure.requestId)
+        assertEquals(0, storageCalls.get())
+    }
+
+    @Test
+    fun doesNotFollowRedirectsDuringStoragePut() = runTest {
+        val storageCalls = AtomicInteger(0)
+        val apiEngine = MockEngine {
+            respond(
+                content = """
+                    {
+                      "ok": true,
+                      "data": {
+                        "uploadUrl": "https://storage.example.test/bucket/uploads/doc.pdf",
+                        "storagePath": "org-1/uploads/doc.pdf"
+                      },
+                      "meta": { "requestId": "req-sign-redir" }
+                    }
+                """.trimIndent(),
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val storageEngine = MockEngine {
+            storageCalls.incrementAndGet()
+            respond(
+                content = "",
+                status = HttpStatusCode.Found,
+                headers = headersOf(HttpHeaders.Location, "http://insecure.example.test/steal"),
+            )
+        }
+
+        val apiClient = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = AuthTokenOwner(InMemoryRefreshTokenStore()),
+            engine = apiEngine,
+        )
+        val uploader = SignedUploadClient(apiClient = apiClient, engine = storageEngine)
+
+        val result = uploader.upload(
+            purpose = "employee_document",
+            fileName = "contract.pdf",
+            contentType = "application/pdf",
+            bytes = byteArrayOf(1, 2, 3),
+        )
+        uploader.close()
+        apiClient.close()
+
+        assertEquals(1, storageCalls.get())
+        assertTrue(result is ApiResult.Failure)
+        val failure = result as ApiResult.Failure
+        assertEquals(SignedUploadClient.CODE_STORAGE_UPLOAD_FAILED, failure.code)
+        assertEquals(302, failure.statusCode)
+    }
 }
