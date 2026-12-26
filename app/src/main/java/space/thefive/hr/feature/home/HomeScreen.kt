@@ -70,6 +70,7 @@ fun HomeScreen(
     onOpenPayrollHub: () -> Unit = {},
     onOpenPeople: () -> Unit = {},
     onOpenDina: () -> Unit = {},
+    onOpenHiring: () -> Unit = {},
     onOpenAccountDeletion: () -> Unit = {},
     onSignOut: () -> Unit = {},
     onOpenDiagnostics: (() -> Unit)? = null,
@@ -274,6 +275,15 @@ fun HomeScreen(
                     onClick = {
                         showMoreSheet = false
                         onOpenDina()
+                    },
+                )
+                HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                MoreSheetRow(
+                    label = stringResource(R.string.hir_more_row),
+                    testTag = "more_open_hiring",
+                    onClick = {
+                        showMoreSheet = false
+                        onOpenHiring()
                     },
                 )
                 HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)

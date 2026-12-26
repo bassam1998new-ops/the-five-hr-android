@@ -891,6 +891,90 @@ class ApiV1Client(
             idempotencyKey = idempotencyKey,
         )
 
+    /** Authenticated hiring board read against `/v1/hiring/board` or `/v1/hiring/board?archived=true`. */
+    suspend fun fetchHiringBoard(includeArchived: Boolean = false): ApiResult<HiringBoardResponse> {
+        val path = if (includeArchived) "/v1/hiring/board?archived=true" else "/v1/hiring/board"
+        return getEnvelope(
+            path = path,
+            serializer = HiringBoardResponse.serializer(),
+            includeAuth = true,
+        )
+    }
+
+    /** Authenticated hiring roles list against `/v1/hiring/roles`. */
+    suspend fun fetchHiringRoles(): ApiResult<HiringRolesResponse> =
+        getEnvelope(
+            path = "/v1/hiring/roles",
+            serializer = HiringRolesResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated hiring interviews list against `/v1/hiring/interviews`. */
+    suspend fun fetchHiringInterviews(): ApiResult<HiringInterviewsResponse> =
+        getEnvelope(
+            path = "/v1/hiring/interviews",
+            serializer = HiringInterviewsResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated hiring shareable links list against `/v1/hiring/links`. */
+    suspend fun fetchHiringLinks(): ApiResult<HiringLinksResponse> =
+        getEnvelope(
+            path = "/v1/hiring/links",
+            serializer = HiringLinksResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated candidate application stage move against `/v1/hiring/applications/{applicationId}/stage`. */
+    suspend fun moveHiringCandidateStage(
+        applicationId: String,
+        request: MoveCandidateStageRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<HiringMutationResponse> {
+        val encodedAppId = encodePathSegment(applicationId, "applicationId")
+        return postEnvelope(
+            path = "/v1/hiring/applications/$encodedAppId/stage",
+            requestBody = request,
+            requestSerializer = MoveCandidateStageRequest.serializer(),
+            responseSerializer = HiringMutationResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+    }
+
+    /** Authenticated candidate application archive against `/v1/hiring/applications/{applicationId}/archive`. */
+    suspend fun archiveHiringCandidate(
+        applicationId: String,
+        request: ArchiveCandidateRequest = ArchiveCandidateRequest(),
+        idempotencyKey: String? = null,
+    ): ApiResult<HiringMutationResponse> {
+        val encodedAppId = encodePathSegment(applicationId, "applicationId")
+        return postEnvelope(
+            path = "/v1/hiring/applications/$encodedAppId/archive",
+            requestBody = request,
+            requestSerializer = ArchiveCandidateRequest.serializer(),
+            responseSerializer = HiringMutationResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+    }
+
+    /** Authenticated archived candidate application restore against `/v1/hiring/applications/{applicationId}/restore`. */
+    suspend fun restoreHiringCandidate(
+        applicationId: String,
+        idempotencyKey: String? = null,
+    ): ApiResult<HiringMutationResponse> {
+        val encodedAppId = encodePathSegment(applicationId, "applicationId")
+        return postEnvelope(
+            path = "/v1/hiring/applications/$encodedAppId/restore",
+            requestBody = null as Unit?,
+            requestSerializer = null,
+            responseSerializer = HiringMutationResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+    }
+
     private fun encodePathSegment(raw: String, fieldName: String): String {
         val trimmed = raw.trim()
         require(

@@ -45,6 +45,7 @@ import space.thefive.hr.core.network.DinaSseClient
 import space.thefive.hr.feature.approvals.ApprovalsViewModel
 import space.thefive.hr.feature.auth.AuthViewModel
 import space.thefive.hr.feature.dina.DinaViewModel
+import space.thefive.hr.feature.hiring.HiringViewModel
 import space.thefive.hr.feature.home.HomeViewModel
 import space.thefive.hr.feature.leave.LeaveViewModel
 import space.thefive.hr.feature.payroll.PayrollHubViewModel
@@ -143,7 +144,7 @@ class AppNavHostTest {
                         ),
                         onToggleLanguage = {},
                         onRetryStatus = {},
-                        pushArea = "hiring",
+                        pushArea = "company",
                         legacyContent = { _, _, section, _ ->
                             observedSection = section
                             Box(modifier = Modifier.fillMaxSize()) {
@@ -159,7 +160,7 @@ class AppNavHostTest {
         }
 
         composeRule.onNodeWithTag("legacy_push_stub").assertIsDisplayed()
-        assertEquals("hiring", observedSection)
+        assertEquals("company", observedSection)
     }
 
     @Test
@@ -790,6 +791,137 @@ class AppNavHostTest {
         }
         composeRule.onNodeWithTag("phr_title").assertIsDisplayed()
         composeRule.onNodeWithTag("phr_totals_card").assertIsDisplayed()
+        client.close()
+    }
+
+    @Test
+    fun homeMoreSheetAndPushRouteDirectlyToNativeHiring() {
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore())
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            engine = MockEngine(
+                MockEngineConfig().apply {
+                    addHandler { request ->
+                        when (request.url.encodedPath) {
+                            "/v1/home" -> respond(
+                                content = """{"ok":true,"data":{"pendingApprovalsCount":0,"unreadNotificationsCount":0,"recentActivity":[]}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                            "/v1/hiring/board" -> respond(
+                                content = """{"ok":true,"data":{"stages":[{"key":"applied","label":"Applied"}],"candidates":[{"id":"c-1","application_id":"app-1","name":"Laila Hassan","stage_key":"applied","stage_label":"Applied"}]}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                            else -> respond(
+                                content = "{}",
+                                status = HttpStatusCode.NotFound,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                        }
+                    }
+                },
+            ),
+        )
+
+        composeRule.setContent {
+            TheFiveHrTheme(isRtlOverride = false) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    AppNavHost(
+                        shellState = ShellUiState(
+                            isArabic = false,
+                            isStagingBuild = true,
+                            apiV1Url = "https://api.staging.thefive.space",
+                            apiStatus = ShellApiStatus.Live("req-live"),
+                        ),
+                        onToggleLanguage = {},
+                        onRetryStatus = {},
+                        pushId = "c-1",
+                        pushType = "candidate",
+                        initialRoute = NavRoute.Home,
+                        dependencies = AppNavDependencies(
+                            homeViewModel = { HomeViewModel(client) },
+                            hiringViewModel = { HiringViewModel(client) },
+                        ),
+                    )
+                }
+            }
+        }
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("hir_title").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("hir_title").assertIsDisplayed()
+        composeRule.onNodeWithTag("hir_candidate_c-1").assertIsDisplayed()
+        client.close()
+    }
+
+    @Test
+    fun homeMoreSheetNavigatesToNativeHiring() {
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore())
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            engine = MockEngine(
+                MockEngineConfig().apply {
+                    addHandler { request ->
+                        when (request.url.encodedPath) {
+                            "/v1/home" -> respond(
+                                content = """{"ok":true,"data":{"pendingApprovalsCount":0,"unreadNotificationsCount":0,"recentActivity":[]}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                            "/v1/hiring/board" -> respond(
+                                content = """{"ok":true,"data":{"stages":[{"key":"applied","label":"Applied"}],"candidates":[{"id":"c-2","application_id":"app-2","name":"Tariq Nour","stage_key":"applied","stage_label":"Applied"}]}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                            else -> respond(
+                                content = "{}",
+                                status = HttpStatusCode.NotFound,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                        }
+                    }
+                },
+            ),
+        )
+
+        composeRule.setContent {
+            TheFiveHrTheme(isRtlOverride = false) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    AppNavHost(
+                        shellState = ShellUiState(
+                            isArabic = false,
+                            isStagingBuild = true,
+                            apiV1Url = "https://api.staging.thefive.space",
+                            apiStatus = ShellApiStatus.Live("req-live"),
+                        ),
+                        onToggleLanguage = {},
+                        onRetryStatus = {},
+                        initialRoute = NavRoute.Home,
+                        dependencies = AppNavDependencies(
+                            homeViewModel = { HomeViewModel(client) },
+                            hiringViewModel = { HiringViewModel(client) },
+                        ),
+                    )
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("tab_more").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("more_open_hiring").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("hir_candidate_c-2").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("hir_title").assertIsDisplayed()
+        composeRule.onNodeWithTag("hir_candidate_c-2").assertIsDisplayed()
         client.close()
     }
 }

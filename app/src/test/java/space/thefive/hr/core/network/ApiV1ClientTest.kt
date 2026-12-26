@@ -1578,4 +1578,129 @@ class ApiV1ClientTest {
         assertNull(parseDecimalToMinorUnits("."))
         assertNull(parseDecimalToMinorUnits("abc"))
     }
+
+    @Test
+    fun hiringEndpointsEncodeSegmentsAndSendIdempotencyKey() = runTest {
+        val capturedIdempotency = mutableMapOf<String, String?>()
+        val capturedBodies = mutableMapOf<String, String>()
+        val engine = MockEngine { request ->
+            val pathWithQuery = request.url.encodedPath + if (request.url.encodedQuery.isNotBlank()) {
+                "?${request.url.encodedQuery}"
+            } else {
+                ""
+            }
+            val key = "${request.method.value} $pathWithQuery"
+            capturedIdempotency[key] = request.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY]
+            capturedBodies[key] = when (val b = request.body) {
+                is OutgoingContent.ByteArrayContent -> b.bytes().decodeToString()
+                is TextContent -> b.text
+                else -> b.toString()
+            }
+            val (status, body) = when (key) {
+                "GET /v1/hiring/board" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"stages":[{"key":"applied","label":"Applied","label_ar":"تم التقديم"},{"key":"interview","label":"Interview","label_ar":"مقابلة"}],"candidates":[{"id":"c-1","application_id":"app 1","name":"Nadia Ali","headline":"Android Eng","stage_key":"applied","stage_label":"Applied","role_id":"r-1","role_title":"Mobile Engineer","source":"LinkedIn","days_in_stage":3,"match_score":92,"application_version":"v1","warm":true,"archived":false}],"grantor_count":2}}"""
+                "GET /v1/hiring/board?archived=true" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"stages":[],"candidates":[{"id":"c-arch","application_id":"app-arch","name":"Omar Tariq","stage_key":"applied","stage_label":"Applied","archived":true}]}}"""
+                "GET /v1/hiring/roles" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"roles":[{"id":"r-1","title":"Mobile Engineer","state":"open","department":"Engineering","city":"Cairo","seniority":"Senior","vacancies":2,"applicants_count":14,"in_offer_count":1,"filled_count":0,"deadline":"2027-01-15","public_apply_url":"https://thefive.space/apply/r-1","version":3}]}}"""
+                "GET /v1/hiring/interviews" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"interviews":[{"id":"int-1","candidate_id":"c-1","candidate_name":"Nadia Ali","role_title":"Mobile Engineer","scheduled_at":"2026-12-28 11:00","duration_minutes":45,"mode":"video","status":"scheduled","interviewer_name":"Hana","meeting_url":"https://meet.thefive.space/room-1"}]}}"""
+                "GET /v1/hiring/links" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"links":[{"id":"lnk-1","role_id":"r-1","role_title":"Mobile Engineer","label":"LinkedIn Campaign","url":"https://thefive.space/jobs/r-1","active":true,"views_count":120,"applications_count":14,"expires_at":"2027-02-01"}]}}"""
+                "POST /v1/hiring/applications/app%201/stage" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"id":"app 1","status":"ok","stage_key":"interview","application_version":"v2"}}"""
+                "POST /v1/hiring/applications/app%201/archive" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"id":"app 1","status":"archived","application_version":"v3"}}"""
+                "POST /v1/hiring/applications/app%201/restore" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"id":"app 1","status":"restored","application_version":"v4"}}"""
+                else -> HttpStatusCode.NotFound to """{"ok":false,"error":{"code":"not_found","message":"nope"}}"""
+            }
+            respond(
+                content = body,
+                status = status,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-hir", "ref-hir", persistRefresh = false)
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            engine = engine,
+        )
+
+        val board = client.fetchHiringBoard()
+        val archived = client.fetchHiringBoard(includeArchived = true)
+        val roles = client.fetchHiringRoles()
+        val interviews = client.fetchHiringInterviews()
+        val links = client.fetchHiringLinks()
+        val moved = client.moveHiringCandidateStage(
+            applicationId = "app 1",
+            request = MoveCandidateStageRequest(stageKey = "interview", expectedVersion = "v1", note = "Strong portfolio"),
+            idempotencyKey = "idem-hir-move",
+        )
+        val archRes = client.archiveHiringCandidate(
+            applicationId = "app 1",
+            request = ArchiveCandidateRequest(reason = "Withdrew", expectedVersion = "v2"),
+            idempotencyKey = "idem-hir-archive",
+        )
+        val restoreRes = client.restoreHiringCandidate(
+            applicationId = "app 1",
+            idempotencyKey = "idem-hir-restore",
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            kotlinx.coroutines.runBlocking {
+                client.moveHiringCandidateStage("../bad", MoveCandidateStageRequest(stageKey = "interview"))
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            kotlinx.coroutines.runBlocking {
+                client.archiveHiringCandidate("app/bad")
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            kotlinx.coroutines.runBlocking {
+                client.restoreHiringCandidate("   ")
+            }
+        }
+        client.close()
+
+        assertTrue(board is ApiResult.Success)
+        val boardData = (board as ApiResult.Success).data
+        assertEquals(2, boardData.stages.size)
+        assertEquals("تم التقديم", boardData.stages.first().labelAr)
+        assertEquals(2, boardData.grantorCount)
+        assertEquals("app 1", boardData.candidates.first().applicationId)
+        assertFalse(boardData.candidates.first().inPool)
+        assertEquals(92, boardData.candidates.first().matchScore)
+
+        assertTrue(archived is ApiResult.Success && archived.data.candidates.first().archived)
+        assertTrue(roles is ApiResult.Success && roles.data.roles.first().applicantsCount == 14)
+        assertTrue(interviews is ApiResult.Success && interviews.data.interviews.first().durationMinutes == 45)
+        assertTrue(links is ApiResult.Success && links.data.links.first().viewsCount == 120)
+        assertTrue(moved is ApiResult.Success && moved.data.stageKey == "interview" && moved.data.applicationVersion == "v2")
+        assertTrue(archRes is ApiResult.Success && archRes.data.status == "archived")
+        assertTrue(restoreRes is ApiResult.Success && restoreRes.data.status == "restored")
+
+        assertEquals("idem-hir-move", capturedIdempotency["POST /v1/hiring/applications/app%201/stage"])
+        assertEquals("idem-hir-archive", capturedIdempotency["POST /v1/hiring/applications/app%201/archive"])
+        assertEquals("idem-hir-restore", capturedIdempotency["POST /v1/hiring/applications/app%201/restore"])
+        assertTrue(capturedBodies["POST /v1/hiring/applications/app%201/stage"]?.contains("Strong portfolio") == true)
+    }
+
+    @Test
+    fun isSafeHiringLinkUrlEnforcesHttpsWithHost() {
+        assertTrue(isSafeHiringLinkUrl("https://thefive.space/jobs/eng"))
+        assertTrue(isSafeHiringLinkUrl("  https://meet.google.com/abc-defg-hij  "))
+        assertFalse(isSafeHiringLinkUrl(null))
+        assertFalse(isSafeHiringLinkUrl(""))
+        assertFalse(isSafeHiringLinkUrl("http://thefive.space/jobs/eng"))
+        assertFalse(isSafeHiringLinkUrl("javascript:alert(1)"))
+        assertFalse(isSafeHiringLinkUrl("https://"))
+        assertFalse(isSafeHiringLinkUrl("https:///path"))
+        assertFalse(isSafeHiringLinkUrl("https://user@"))
+    }
 }
