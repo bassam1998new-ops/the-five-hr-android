@@ -1,9 +1,9 @@
 name: Android checks
-# PR checks run automatically on every PR to staging (build, secret scan, architecture check, unit tests, lint).
+# PR checks run automatically on every PR to main (build, secret scan, architecture check, unit tests, lint).
 # The emulator job runs only on manual workflow_dispatch so PR checks stay fast and clean.
 on:
   pull_request:
-    branches: [staging]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
