@@ -44,6 +44,8 @@ import space.thefive.hr.core.network.ApiV1Client
 import space.thefive.hr.core.network.DinaSseClient
 import space.thefive.hr.feature.approvals.ApprovalsViewModel
 import space.thefive.hr.feature.auth.AuthViewModel
+import space.thefive.hr.feature.billing.BillingViewModel
+import space.thefive.hr.feature.company.CompanyViewModel
 import space.thefive.hr.feature.dina.DinaViewModel
 import space.thefive.hr.feature.hiring.HiringViewModel
 import space.thefive.hr.feature.home.HomeViewModel
@@ -144,7 +146,7 @@ class AppNavHostTest {
                         ),
                         onToggleLanguage = {},
                         onRetryStatus = {},
-                        pushArea = "company",
+                        pushArea = "workplace_legacy",
                         legacyContent = { _, _, section, _ ->
                             observedSection = section
                             Box(modifier = Modifier.fillMaxSize()) {
@@ -160,7 +162,7 @@ class AppNavHostTest {
         }
 
         composeRule.onNodeWithTag("legacy_push_stub").assertIsDisplayed()
-        assertEquals("company", observedSection)
+        assertEquals("workplace_legacy", observedSection)
     }
 
     @Test
@@ -922,6 +924,151 @@ class AppNavHostTest {
         }
         composeRule.onNodeWithTag("hir_title").assertIsDisplayed()
         composeRule.onNodeWithTag("hir_candidate_c-2").assertIsDisplayed()
+        client.close()
+    }
+
+    @Test
+    fun homeMoreSheetNavigatesToCompanyAndBillingAndPushRoutesDirectly() {
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore())
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            engine = MockEngine(
+                MockEngineConfig().apply {
+                    addHandler { request ->
+                        when (request.url.encodedPath) {
+                            "/v1/home" -> respond(
+                                content = """{"ok":true,"data":{"pendingApprovalsCount":0,"unreadNotificationsCount":0,"recentActivity":[]}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                            "/v1/company/hub" -> respond(
+                                content = """{"ok":true,"data":{"settings":{"company_name":"The Five HR Co","version":1},"tasks":[],"events":[],"operations":[]}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                            "/v1/billing/overview" -> respond(
+                                content = """{"ok":true,"data":{"plan_name":"Growth","plan_status":"active","active_seats":10,"seat_limit":20,"dina_credits_used":100,"dina_credits_limit":500,"invoices":[]}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                            else -> respond(
+                                content = "{}",
+                                status = HttpStatusCode.NotFound,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                        }
+                    }
+                },
+            ),
+        )
+
+        composeRule.setContent {
+            TheFiveHrTheme(isRtlOverride = false) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    AppNavHost(
+                        shellState = ShellUiState(
+                            isArabic = false,
+                            isStagingBuild = true,
+                            apiV1Url = "https://api.staging.thefive.space",
+                            apiStatus = ShellApiStatus.Live("req-live"),
+                        ),
+                        onToggleLanguage = {},
+                        onRetryStatus = {},
+                        initialRoute = NavRoute.Home,
+                        dependencies = AppNavDependencies(
+                            homeViewModel = { HomeViewModel(client) },
+                            companyViewModel = { CompanyViewModel(client) },
+                            billingViewModel = { BillingViewModel(client) },
+                        ),
+                    )
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("tab_more").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("more_open_company").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("cmp_company_name").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("cmp_title").assertIsDisplayed()
+        composeRule.onNodeWithTag("cmp_company_name").assertIsDisplayed()
+
+        // Navigate from Company Settings shortcut -> View-Only Billing
+        composeRule.onNodeWithTag("cmp_nav_billing").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("bil_plan_name").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("bil_title").assertIsDisplayed()
+        composeRule.onNodeWithTag("bil_play_safe_note").performScrollTo().assertIsDisplayed()
+        client.close()
+    }
+
+    @Test
+    fun pushTypeBillingRoutesDirectlyToNativeBilling() {
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore())
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            engine = MockEngine(
+                MockEngineConfig().apply {
+                    addHandler { request ->
+                        when (request.url.encodedPath) {
+                            "/v1/home" -> respond(
+                                content = """{"ok":true,"data":{"pendingApprovalsCount":0,"unreadNotificationsCount":0,"recentActivity":[]}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                            "/v1/billing/overview" -> respond(
+                                content = """{"ok":true,"data":{"plan_name":"Scale","plan_status":"active","active_seats":20,"seat_limit":50,"invoices":[]}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                            else -> respond(
+                                content = "{}",
+                                status = HttpStatusCode.NotFound,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                        }
+                    }
+                },
+            ),
+        )
+
+        composeRule.setContent {
+            TheFiveHrTheme(isRtlOverride = false) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    AppNavHost(
+                        shellState = ShellUiState(
+                            isArabic = false,
+                            isStagingBuild = true,
+                            apiV1Url = "https://api.staging.thefive.space",
+                            apiStatus = ShellApiStatus.Live("req-live"),
+                        ),
+                        onToggleLanguage = {},
+                        onRetryStatus = {},
+                        pushId = "inv-99",
+                        pushType = "invoice",
+                        initialRoute = NavRoute.Home,
+                        dependencies = AppNavDependencies(
+                            homeViewModel = { HomeViewModel(client) },
+                            billingViewModel = { BillingViewModel(client) },
+                        ),
+                    )
+                }
+            }
+        }
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("bil_plan_name").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("bil_title").assertIsDisplayed()
+        composeRule.onNodeWithTag("bil_plan_name").assertIsDisplayed()
         client.close()
     }
 }

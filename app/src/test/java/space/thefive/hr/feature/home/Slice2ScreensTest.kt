@@ -382,4 +382,68 @@ class Slice2ScreensTest {
         composeRule.onNodeWithTag("more_open_hiring").performScrollTo().assertIsDisplayed().performClick()
         assertTrue(openedHiringAr)
     }
+
+    @Test
+    fun homeMoreSheetOpensCompanyAndBillingInEnglish() {
+        var openedCompany = false
+        var openedBilling = false
+        renderLocalized(arabic = false) {
+            HomeScreen(
+                state = HomeUiState.Empty(displayName = "Nadia"),
+                onRetry = {},
+                onOpenProfile = {},
+                onOpenSessions = {},
+                onOpenAttendance = {},
+                onOpenRequests = {},
+                onOpenLegacy = {},
+                onToggleLanguage = {},
+                onOpenCompany = { openedCompany = true },
+                onOpenBilling = { openedBilling = true },
+            )
+        }
+
+        composeRule.onNodeWithTag("tab_more").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("more_open_company").performScrollTo().assertIsDisplayed().performClick()
+        assertTrue(openedCompany)
+
+        composeRule.onNodeWithTag("tab_more").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("more_open_billing").performScrollTo().assertIsDisplayed().performClick()
+        assertTrue(openedBilling)
+    }
+
+    @Test
+    fun homeMoreSheetOpensCompanyAndBillingInArabicRtl() {
+        var openedCompanyAr = false
+        var openedBillingAr = false
+        renderLocalized(arabic = true) {
+            HomeScreen(
+                state = HomeUiState.Empty(displayName = "عمر"),
+                onRetry = {},
+                onOpenProfile = {},
+                onOpenSessions = {},
+                onOpenAttendance = {},
+                onOpenRequests = {},
+                onOpenLegacy = {},
+                onToggleLanguage = {},
+                onOpenCompany = { openedCompanyAr = true },
+                onOpenBilling = { openedBillingAr = true },
+            )
+        }
+
+        composeRule.onNodeWithTag("tab_more").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("more_open_company").performScrollTo().assertIsDisplayed().performClick()
+        assertTrue(openedCompanyAr)
+
+        composeRule.onNodeWithTag("tab_more").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("more_open_billing").performScrollTo().assertIsDisplayed().performClick()
+        assertTrue(openedBillingAr)
+    }
 }

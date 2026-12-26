@@ -71,6 +71,8 @@ fun HomeScreen(
     onOpenPeople: () -> Unit = {},
     onOpenDina: () -> Unit = {},
     onOpenHiring: () -> Unit = {},
+    onOpenCompany: () -> Unit = {},
+    onOpenBilling: () -> Unit = {},
     onOpenAccountDeletion: () -> Unit = {},
     onSignOut: () -> Unit = {},
     onOpenDiagnostics: (() -> Unit)? = null,
@@ -284,6 +286,24 @@ fun HomeScreen(
                     onClick = {
                         showMoreSheet = false
                         onOpenHiring()
+                    },
+                )
+                HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                MoreSheetRow(
+                    label = stringResource(R.string.cmp_more_row),
+                    testTag = "more_open_company",
+                    onClick = {
+                        showMoreSheet = false
+                        onOpenCompany()
+                    },
+                )
+                HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                MoreSheetRow(
+                    label = stringResource(R.string.bil_more_row),
+                    testTag = "more_open_billing",
+                    onClick = {
+                        showMoreSheet = false
+                        onOpenBilling()
                     },
                 )
                 HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)

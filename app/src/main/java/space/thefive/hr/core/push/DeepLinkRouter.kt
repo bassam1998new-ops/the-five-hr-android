@@ -14,6 +14,8 @@ sealed interface PushTarget {
     data object Approvals : PushTarget
     data object Dina : PushTarget
     data object Hiring : PushTarget
+    data object Company : PushTarget
+    data object Billing : PushTarget
     data class Legacy(val section: String) : PushTarget
 }
 
@@ -44,8 +46,10 @@ object DeepLinkRouter {
                 PushTarget.Dina
             "hiring", "candidate", "candidates", "interview", "interviews" ->
                 PushTarget.Hiring
-            "company", "settings", "tasks", "calendar", "reports" ->
-                PushTarget.Legacy(section = "company")
+            "company", "settings", "tasks", "calendar", "projects", "assets", "audit", "support", "reports" ->
+                PushTarget.Company
+            "billing", "plan", "invoice", "invoices" ->
+                PushTarget.Billing
             "notification", "notifications", "announcement" ->
                 PushTarget.Notifications
             else -> PushTarget.Notifications

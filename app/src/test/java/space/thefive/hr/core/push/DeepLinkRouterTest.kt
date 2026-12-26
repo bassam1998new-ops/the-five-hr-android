@@ -34,11 +34,18 @@ class DeepLinkRouterTest {
         assertEquals(PushTarget.Hiring, DeepLinkRouter.route("27", "candidates"))
         assertEquals(PushTarget.Hiring, DeepLinkRouter.route("21", "interview"))
         assertEquals(PushTarget.Hiring, DeepLinkRouter.route("28", "interviews"))
-    }
-
-    @Test
-    fun routesUnbuiltSlicesToLegacySections() {
-        assertEquals(PushTarget.Legacy("company"), DeepLinkRouter.route("22", "company"))
+        assertEquals(PushTarget.Company, DeepLinkRouter.route("22", "company"))
+        assertEquals(PushTarget.Company, DeepLinkRouter.route("29", "settings"))
+        assertEquals(PushTarget.Company, DeepLinkRouter.route("30", "tasks"))
+        assertEquals(PushTarget.Company, DeepLinkRouter.route("31", "calendar"))
+        assertEquals(PushTarget.Company, DeepLinkRouter.route("32", "projects"))
+        assertEquals(PushTarget.Company, DeepLinkRouter.route("33", "assets"))
+        assertEquals(PushTarget.Company, DeepLinkRouter.route("34", "audit"))
+        assertEquals(PushTarget.Company, DeepLinkRouter.route("35", "support"))
+        assertEquals(PushTarget.Billing, DeepLinkRouter.route("36", "billing"))
+        assertEquals(PushTarget.Billing, DeepLinkRouter.route("37", "plan"))
+        assertEquals(PushTarget.Billing, DeepLinkRouter.route("38", "invoice"))
+        assertEquals(PushTarget.Billing, DeepLinkRouter.route("39", "invoices"))
     }
 
     @Test

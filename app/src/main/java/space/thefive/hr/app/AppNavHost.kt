@@ -57,6 +57,12 @@ import space.thefive.hr.feature.auth.MfaChallengeScreen
 import space.thefive.hr.feature.auth.SignInScreen
 import space.thefive.hr.feature.auth.SignUpScreen
 import space.thefive.hr.feature.auth.TermsAcceptScreen
+import space.thefive.hr.feature.billing.BillingScreen
+import space.thefive.hr.feature.billing.BillingUiState
+import space.thefive.hr.feature.billing.BillingViewModel
+import space.thefive.hr.feature.company.CompanyScreen
+import space.thefive.hr.feature.company.CompanyUiState
+import space.thefive.hr.feature.company.CompanyViewModel
 import space.thefive.hr.feature.dina.DinaScreen
 import space.thefive.hr.feature.dina.DinaUiState
 import space.thefive.hr.feature.dina.DinaViewModel
@@ -112,6 +118,8 @@ data class AppNavDependencies(
     val approvalsViewModel: (() -> ApprovalsViewModel)? = null,
     val dinaViewModel: (() -> DinaViewModel)? = null,
     val hiringViewModel: (() -> HiringViewModel)? = null,
+    val companyViewModel: (() -> CompanyViewModel)? = null,
+    val billingViewModel: (() -> BillingViewModel)? = null,
 )
 
 /**
@@ -364,6 +372,12 @@ fun AppNavHost(
                             },
                             onOpenHiring = {
                                 backStack.add(NavRoute.Hiring)
+                            },
+                            onOpenCompany = {
+                                backStack.add(NavRoute.Company)
+                            },
+                            onOpenBilling = {
+                                backStack.add(NavRoute.Billing)
                             },
                             onOpenAccountDeletion = {
                                 authViewModel?.loadAccountDeletionState()
@@ -986,6 +1000,92 @@ fun AppNavHost(
                             onSubmitAccessRequest = { hiringViewModel?.submitAccessRequest(it) },
                         )
                     }
+                    entry<NavRoute.Company> {
+                        val companyViewModel = resolveEntryViewModel(dependencies.companyViewModel)
+                        LaunchedEffect(companyViewModel) {
+                            if (companyViewModel != null &&
+                                companyViewModel.uiState.value.isLoading &&
+                                companyViewModel.uiState.value.settings == null &&
+                                !companyViewModel.uiState.value.isDenied
+                            ) {
+                                companyViewModel.loadHub()
+                            }
+                        }
+                        val companyState = if (companyViewModel != null) {
+                            val collected by companyViewModel.uiState.collectAsStateWithLifecycle()
+                            collected
+                        } else {
+                            CompanyUiState(isLoading = false)
+                        }
+                        CompanyScreen(
+                            state = companyState,
+                            onBack = {
+                                if (backStack.size > 1) {
+                                    backStack.removeAt(backStack.lastIndex)
+                                } else {
+                                    backStack.add(NavRoute.Home)
+                                }
+                            },
+                            onRetry = { companyViewModel?.loadHub() },
+                            onSelectTab = { companyViewModel?.selectTab(it) },
+                            onSearchQueryChanged = { companyViewModel?.onSearchQueryChanged(it) },
+                            onSubmitSearch = { companyViewModel?.submitSearch() },
+                            onClearSearch = { companyViewModel?.clearSearch() },
+                            onTogglePushApprovals = { companyViewModel?.togglePushApprovals(it) },
+                            onTogglePushPayroll = { companyViewModel?.togglePushPayroll(it) },
+                            onTogglePushAnnouncements = { companyViewModel?.togglePushAnnouncements(it) },
+                            onSelectOperationsCategory = { companyViewModel?.selectOperationsCategory(it) },
+                            onToggleTaskStatus = { task, savedMsg ->
+                                companyViewModel?.toggleTaskStatus(task = task, savedMessage = savedMsg)
+                            },
+                            onSupportSubjectChanged = { companyViewModel?.onSupportSubjectChanged(it) },
+                            onSupportMessageChanged = { companyViewModel?.onSupportMessageChanged(it) },
+                            onSubmitSupportTicket = { savedMsg ->
+                                companyViewModel?.submitSupportTicket(savedMessage = savedMsg)
+                            },
+                            onOpenBilling = { backStack.add(NavRoute.Billing) },
+                            onOpenSessions = { backStack.add(NavRoute.Sessions) },
+                            onToggleLanguage = onToggleLanguage,
+                            onOpenRequestAccessDialog = { companyViewModel?.openRequestAccessDialog() },
+                            onDismissRequestAccessDialog = { companyViewModel?.dismissRequestAccessDialog() },
+                            onSubmitAccessRequest = { companyViewModel?.submitAccessRequest(it) },
+                        )
+                    }
+                    entry<NavRoute.Billing> {
+                        val billingViewModel = resolveEntryViewModel(dependencies.billingViewModel)
+                        LaunchedEffect(billingViewModel) {
+                            if (billingViewModel != null &&
+                                billingViewModel.uiState.value.isLoading &&
+                                billingViewModel.uiState.value.overview == null &&
+                                !billingViewModel.uiState.value.isDenied
+                            ) {
+                                billingViewModel.loadBilling()
+                            }
+                        }
+                        val billingState = if (billingViewModel != null) {
+                            val collected by billingViewModel.uiState.collectAsStateWithLifecycle()
+                            collected
+                        } else {
+                            BillingUiState(isLoading = false)
+                        }
+                        BillingScreen(
+                            state = billingState,
+                            onBack = {
+                                if (backStack.size > 1) {
+                                    backStack.removeAt(backStack.lastIndex)
+                                } else {
+                                    backStack.add(NavRoute.Home)
+                                }
+                            },
+                            onRetry = { billingViewModel?.loadBilling() },
+                            onRequestInvoicePdf = { billingViewModel?.requestInvoicePdf(it) },
+                            onOpenPdfUrl = onOpenPdfUrl,
+                            onPdfUrlConsumed = { billingViewModel?.consumePendingPdfUrl() },
+                            onOpenRequestAccessDialog = { billingViewModel?.openRequestAccessDialog() },
+                            onDismissRequestAccessDialog = { billingViewModel?.dismissRequestAccessDialog() },
+                            onSubmitAccessRequest = { billingViewModel?.submitAccessRequest(it) },
+                        )
+                    }
                     entry<NavRoute.SignIn> {
                         SignInScreen(
                             state = authState.signIn,
@@ -1110,6 +1210,8 @@ private fun PushTarget.toNavRoute(): NavRoute = when (this) {
     PushTarget.Approvals -> NavRoute.Approvals
     PushTarget.Dina -> NavRoute.Dina
     PushTarget.Hiring -> NavRoute.Hiring
+    PushTarget.Company -> NavRoute.Company
+    PushTarget.Billing -> NavRoute.Billing
     is PushTarget.Legacy -> NavRoute.Legacy(section = section)
 }
 
@@ -1123,5 +1225,7 @@ private fun legacyAreaToPushTarget(area: String): PushTarget = when (area.trim()
     "approval", "approvals", "access_request", "request", "requests" -> PushTarget.Approvals
     "dina", "assistant" -> PushTarget.Dina
     "hiring", "candidate", "candidates", "interview", "interviews" -> PushTarget.Hiring
+    "company", "settings", "tasks", "calendar", "projects", "assets", "audit", "support", "reports" -> PushTarget.Company
+    "billing", "plan", "invoice", "invoices" -> PushTarget.Billing
     else -> PushTarget.Legacy(section = area)
 }
