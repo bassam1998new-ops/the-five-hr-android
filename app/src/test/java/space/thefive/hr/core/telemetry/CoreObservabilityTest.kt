@@ -1,5 +1,6 @@
 package space.thefive.hr.core.telemetry
 
+import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.ktor.client.engine.mock.MockEngine
@@ -165,5 +166,23 @@ class CoreObservabilityTest {
         assertEquals("/v1/dina/stream", sseCrumb["path_template"])
         assertEquals(200, sseCrumb["status_code"])
         assertEquals("req-dina-stream-1", sseCrumb["request_id"])
+    }
+
+    @Test
+    fun manifestDisablesSentryAutoInitProvider() {
+        val context = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val appInfo = context.packageManager.getApplicationInfo(
+            context.packageName,
+            PackageManager.GET_META_DATA,
+        )
+        val metaData = appInfo.metaData
+        assertTrue(
+            "AndroidManifest.xml must declare io.sentry.auto-init=false so SentryInitProvider does not crash on cold start",
+            metaData != null && metaData.containsKey("io.sentry.auto-init"),
+        )
+        assertFalse(
+            "io.sentry.auto-init must be false because CoreObservability initializes Sentry manually",
+            metaData!!.getBoolean("io.sentry.auto-init", true),
+        )
     }
 }
