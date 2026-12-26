@@ -11,6 +11,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -18,6 +19,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import java.io.IOException
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -65,6 +67,7 @@ class ApprovalsViewModelTest {
             tokenOwner = AuthTokenOwner(InMemoryRefreshTokenStore()),
             languageProvider = { "en" },
             engine = engine,
+            retryDelayMillis = 0L,
         )
     }
 
@@ -384,7 +387,106 @@ class ApprovalsViewModelTest {
         client.close()
     }
 
-    private companion object {
-        const val MAX_NOTE_LENGTH_CHECK = ApprovalsUiState.MAX_NOTE_LENGTH
+    @Test
+    fun detailValidationFailureBlocksDecisionsAndManualChecks() = runTest(testDispatcher) {
+        var mutationCalls = 0
+        var mode = "500"
+        val client = buildClient { request ->
+            when {
+                request.method == HttpMethod.Get && request.url.encodedPath.startsWith("/v1/approvals/") -> {
+                    if (mode == "network") {
+                        throw IOException("offline")
+                    }
+                    respond(
+                        """{"ok":false,"error":{"code":"server_error","message":"Validation unavailable"}}""",
+                        HttpStatusCode.InternalServerError,
+                        jsonHeaders(),
+                    )
+                }
+                request.method == HttpMethod.Post -> {
+                    mutationCalls += 1
+                    respond("{}", HttpStatusCode.OK, jsonHeaders())
+                }
+                else -> respond("{}", HttpStatusCode.NotFound, jsonHeaders())
+            }
+        }
+
+        val vm = ApprovalsViewModel(client, UndoController())
+        val item = ApprovalQueueItem(
+            id = "dn-err",
+            kind = "dina",
+            status = "pending",
+            bucket = "needs_you",
+            title = "Unvalidated Dina proposal",
+            isStale = false,
+            canDecide = true,
+            requiresManualCheck = true,
+        )
+
+        vm.openDetail(item)
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isDetailLoading)
+        assertFalse(vm.uiState.value.isDetailValidated)
+        assertEquals("Validation unavailable", vm.uiState.value.detailError)
+
+        vm.submitDecision("confirmed")
+        vm.markReceiptChecked()
+        advanceUntilIdle()
+        assertEquals(0, mutationCalls)
+
+        mode = "network"
+        vm.openDetail(item)
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isDetailLoading)
+        assertFalse(vm.uiState.value.isDetailValidated)
+        assertNotNull(vm.uiState.value.detailError)
+
+        vm.submitDecision("confirmed")
+        vm.markReceiptChecked()
+        advanceUntilIdle()
+        assertEquals(0, mutationCalls)
+        client.close()
+    }
+
+    @Test
+    fun dismissingDetailBeforeFetchCompletesDoesNotReopenSelectedDetail() = runTest(testDispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val client = buildClient { request ->
+            if (request.method == HttpMethod.Get && request.url.encodedPath == "/v1/approvals/dina/dn-race") {
+                gate.await()
+                respond(
+                    """{"ok":true,"data":{"id":"dn-race","kind":"dina","status":"pending","bucket":"needs_you","title":"Updated live","is_stale":false,"can_decide":true}}""",
+                    HttpStatusCode.OK,
+                    jsonHeaders(),
+                )
+            } else {
+                respond("{}", HttpStatusCode.NotFound, jsonHeaders())
+            }
+        }
+
+        val vm = ApprovalsViewModel(client)
+        val item = ApprovalQueueItem(
+            id = "dn-race",
+            kind = "dina",
+            status = "pending",
+            bucket = "needs_you",
+            title = "Initial",
+        )
+        vm.openDetail(item)
+        assertNotNull(vm.uiState.value.selectedDetail)
+        assertTrue(vm.uiState.value.isDetailLoading)
+        assertFalse(vm.uiState.value.isDetailValidated)
+
+        vm.dismissDetail()
+        assertNull(vm.uiState.value.selectedDetail)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.selectedDetail)
+        assertFalse(vm.uiState.value.isDetailLoading)
+        client.close()
     }
 }

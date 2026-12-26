@@ -412,4 +412,5 @@
     <string name="appr_manual_check_cta">راجعتها يدوياً</string>
     <string name="appr_saved_toast">تم الحفظ</string>
     <string name="appr_conflict_error">تغيّرت حالة هذا الطلب. يرجى مراجعة أحدث البيانات.</string>
+    <string name="appr_detail_unvalidated">تعذر التحقق من أحدث حالة مباشرة. أعد المحاولة قبل اتخاذ القرار.</string>
 </resources>

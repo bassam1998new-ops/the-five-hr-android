@@ -257,10 +257,12 @@ fun ApprovalsScreen(
         ApprovalDetailDialog(
             item = detail,
             isDetailLoading = state.isDetailLoading,
+            isDetailValidated = state.isDetailValidated,
             isBusy = state.isBusy,
             decisionNote = state.decisionNote,
             detailError = state.detailError,
             onDismiss = onDismissDetail,
+            onRetryValidation = { onItemClick(detail) },
             onNoteChanged = onDecisionNoteChanged,
             onSubmitDecision = onSubmitDecision,
             onMarkReceiptChecked = onMarkReceiptChecked,
@@ -482,10 +484,12 @@ private fun ApprovalQueueRow(
 private fun ApprovalDetailDialog(
     item: ApprovalQueueItem,
     isDetailLoading: Boolean,
+    isDetailValidated: Boolean,
     isBusy: Boolean,
     decisionNote: String,
     detailError: String?,
     onDismiss: () -> Unit,
+    onRetryValidation: () -> Unit,
     onNoteChanged: (String) -> Unit,
     onSubmitDecision: (String) -> Unit,
     onMarkReceiptChecked: () -> Unit,
@@ -494,7 +498,7 @@ private fun ApprovalDetailDialog(
     val textStyles = FiveHrTheme.textStyles
     val isDina = item.kind.equals("dina", ignoreCase = true)
     val isResolved = item.bucket.equals(ApprovalsBucket.Resolved.apiValue, ignoreCase = true)
-    val isActionable = !item.isStale && item.canDecide && !isResolved
+    val isActionable = isDetailValidated && !item.isStale && item.canDecide && !isResolved
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -698,13 +702,37 @@ private fun ApprovalDetailDialog(
                                 .semantics { liveRegion = LiveRegionMode.Polite }
                                 .testTag("appr_detail_error"),
                         )
+                    } else if (!isDetailValidated && !isDetailLoading && !item.isStale && item.canDecide && !isResolved) {
+                        Text(
+                            text = stringResource(R.string.appr_detail_unvalidated),
+                            style = textStyles.smallBold,
+                            color = FiveHrPalette.AttentionInk,
+                            modifier = Modifier
+                                .semantics { liveRegion = LiveRegionMode.Polite }
+                                .testTag("appr_detail_unvalidated"),
+                        )
                     }
                 }
             }
         },
         confirmButton = {
             FiveHrModalContent {
-                if (isActionable) {
+                if (!isDetailValidated && !isDetailLoading && !item.isStale && item.canDecide && !isResolved) {
+                    OutlinedButton(
+                        onClick = onRetryValidation,
+                        enabled = !isBusy,
+                        modifier = Modifier
+                            .heightIn(min = spacing.MinTouchTarget)
+                            .testTag("appr_retry_detail_cta"),
+                        shape = RoundedCornerShape(10.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.appr_retry),
+                            style = textStyles.buttonLabelDense,
+                            color = FiveHrPalette.Brand,
+                        )
+                    }
+                } else if (isActionable) {
                     if (item.requiresManualCheck) {
                         Button(
                             onClick = onMarkReceiptChecked,

@@ -52,6 +52,7 @@ data class ApprovalsUiState(
     val pendingCount: Int = 0,
     val selectedDetail: ApprovalQueueItem? = null,
     val isDetailLoading: Boolean = false,
+    val isDetailValidated: Boolean = true,
     val detailError: String? = null,
     val decisionNote: String = "",
     val errorMessage: String? = null,
@@ -125,6 +126,7 @@ class ApprovalsViewModel(
             it.copy(
                 selectedDetail = item,
                 isDetailLoading = true,
+                isDetailValidated = false,
                 detailError = null,
                 decisionNote = "",
             )
@@ -140,6 +142,7 @@ class ApprovalsViewModel(
             it.copy(
                 selectedDetail = null,
                 isDetailLoading = false,
+                isDetailValidated = true,
                 detailError = null,
                 decisionNote = "",
             )
@@ -162,7 +165,7 @@ class ApprovalsViewModel(
         idempotencyKey: String = UUID.randomUUID().toString(),
     ) {
         val current = _uiState.value
-        if (current.isBusy || current.isDetailLoading) return
+        if (current.isBusy || current.isDetailLoading || !current.isDetailValidated) return
         val detail = current.selectedDetail ?: return
         if (!isActionable(detail)) return
 
@@ -192,7 +195,7 @@ class ApprovalsViewModel(
         idempotencyKey: String = UUID.randomUUID().toString(),
     ) {
         val current = _uiState.value
-        if (current.isBusy || current.isDetailLoading) return
+        if (current.isBusy || current.isDetailLoading || !current.isDetailValidated) return
         val detail = current.selectedDetail ?: return
         if (!detail.requiresManualCheck || !isActionable(detail)) return
 
@@ -371,29 +374,38 @@ class ApprovalsViewModel(
             is ApiResult.Success -> {
                 val fresh = result.data
                 _uiState.update { state ->
-                    state.copy(
-                        isDetailLoading = false,
-                        selectedDetail = fresh,
-                        items = state.items.map { existing ->
-                            if (existing.id == fresh.id && existing.kind == fresh.kind) fresh else existing
-                        },
-                    )
+                    val updatedItems = state.items.map { existing ->
+                        if (existing.id == fresh.id && existing.kind == fresh.kind) fresh else existing
+                    }
+                    if (state.selectedDetail?.id == id && state.selectedDetail?.kind == kind) {
+                        state.copy(
+                            isDetailLoading = false,
+                            isDetailValidated = true,
+                            selectedDetail = fresh,
+                            detailError = null,
+                            items = updatedItems,
+                        )
+                    } else {
+                        state.copy(items = updatedItems)
+                    }
                 }
             }
             is ApiResult.Failure -> {
-                if (result.statusCode == 403) {
-                    _uiState.update { state ->
+                _uiState.update { state ->
+                    if (state.selectedDetail?.id != id || state.selectedDetail?.kind != kind) {
+                        state
+                    } else if (result.statusCode == 403) {
                         state.copy(
                             isDetailLoading = false,
+                            isDetailValidated = false,
                             selectedDetail = null,
                             isDenied = true,
                             showRequestAccessDialog = true,
                         )
-                    }
-                } else {
-                    _uiState.update { state ->
+                    } else {
                         state.copy(
                             isDetailLoading = false,
+                            isDetailValidated = false,
                             detailError = result.message,
                         )
                     }
@@ -401,10 +413,15 @@ class ApprovalsViewModel(
             }
             is ApiResult.NetworkError -> {
                 _uiState.update { state ->
-                    state.copy(
-                        isDetailLoading = false,
-                        detailError = result.message,
-                    )
+                    if (state.selectedDetail?.id != id || state.selectedDetail?.kind != kind) {
+                        state
+                    } else {
+                        state.copy(
+                            isDetailLoading = false,
+                            isDetailValidated = false,
+                            detailError = result.message,
+                        )
+                    }
                 }
             }
         }

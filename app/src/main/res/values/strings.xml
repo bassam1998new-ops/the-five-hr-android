@@ -412,4 +412,5 @@
     <string name="appr_manual_check_cta">I checked it by hand</string>
     <string name="appr_saved_toast">Saved</string>
     <string name="appr_conflict_error">This item has changed. Please review the latest state.</string>
+    <string name="appr_detail_unvalidated">Could not verify the latest live state. Try again before deciding.</string>
 </resources>

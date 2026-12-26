@@ -281,4 +281,45 @@ class ApprovalsScreenTest {
         composeRule.onNodeWithTag("appr_manual_check_cta").assertIsDisplayed().performClick()
         assertTrue(manualCheckTriggered)
     }
+
+    @Test
+    fun unvalidatedDetailHidesDecisionButtonsAndShowsRetryCta() {
+        var retried = false
+        val unvalidatedItem = sampleItem(id = "dn-unval", kind = "dina", isStale = false)
+        val state = ApprovalsUiState(
+            isLoading = false,
+            selectedDetail = unvalidatedItem,
+            isDetailLoading = false,
+            isDetailValidated = false,
+        )
+
+        composeRule.setContent {
+            TheFiveHrTheme(isRtlOverride = false) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    ApprovalsScreen(
+                        state = state,
+                        onBack = {},
+                        onRetry = {},
+                        onSelectBucket = {},
+                        onSelectKind = {},
+                        onItemClick = { retried = true },
+                        onDismissDetail = {},
+                        onDecisionNoteChanged = {},
+                        onSubmitDecision = {},
+                        onMarkReceiptChecked = {},
+                        onOpenRequestAccessDialog = {},
+                        onDismissRequestAccessDialog = {},
+                        onSubmitAccessRequest = {},
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("appr_detail_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("appr_detail_unvalidated").assertIsDisplayed()
+        composeRule.onNodeWithTag("appr_confirm_cta").assertDoesNotExist()
+        composeRule.onNodeWithTag("appr_decline_cta").assertDoesNotExist()
+        composeRule.onNodeWithTag("appr_retry_detail_cta").assertIsDisplayed().performClick()
+        assertTrue(retried)
+    }
 }
