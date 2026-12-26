@@ -722,4 +722,82 @@ class ApiV1ClientTest {
             seenPaths,
         )
     }
+
+    @Test
+    fun peopleAndDocumentsEndpointsSendIdempotencyAndDecodeResponses() = runTest {
+        val seenRequests = mutableListOf<String>()
+        val capturedIdempotency = mutableMapOf<String, String?>()
+        val engine = MockEngine { request ->
+            val pathWithQuery = request.url.encodedPath + if (request.url.encodedQuery.isNotBlank()) {
+                "?${request.url.encodedQuery}"
+            } else {
+                ""
+            }
+            val key = "${request.method.value} $pathWithQuery"
+            seenRequests += key
+            capturedIdempotency[key] = request.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY]
+            val (status, body) = when (key) {
+                "GET /v1/people?q=Sara&status=active" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"items":[{"id":"emp-1","full_name":"Sara Ali","full_name_ar":"سارة علي","job_title":"Product Lead","department":"Product","status":"active"}],"can_edit":true,"total_count":1}}"""
+                "GET /v1/people/emp-1" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"id":"emp-1","full_name":"Sara Ali","job_title":"Product Lead","department":"Product","status":"active","email":"sara@example.test","can_edit":true}}"""
+                "PATCH /v1/people/emp-1" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"id":"emp-1","full_name":"Sara Ali","job_title":"VP Product","department":"Product","status":"active","can_edit":true}}"""
+                "GET /v1/documents?scope=company" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"items":[{"id":"doc-1","title":"Handbook","file_name":"handbook.pdf","category":"policy","scope":"company","size_bytes":2048,"uploaded_at":"2026-11-01"}],"can_upload":true}}"""
+                "POST /v1/documents" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"id":"doc-2","title":"Contract","file_name":"contract.pdf","category":"contract","scope":"employee","employee_id":"emp-1"}}"""
+                "GET /v1/documents/doc-1/download" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"signed_url":"https://files.example.test/signed/doc-1.pdf","expires_in_seconds":60}}"""
+                else -> HttpStatusCode.NotFound to """{"ok":false,"error":{"code":"not_found","message":"nope"}}"""
+            }
+            respond(
+                content = body,
+                status = status,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-ppl", "ref-ppl", persistRefresh = false)
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            engine = engine,
+        )
+
+        val people = client.fetchPeople(query = "Sara", status = "active")
+        val detail = client.fetchPersonDetail("emp-1")
+        val updated = client.updatePerson(
+            personId = "emp-1",
+            request = UpdatePersonRequest(jobTitle = "VP Product"),
+            idempotencyKey = "idem-ppl-patch",
+        )
+        val docs = client.fetchDocuments(scope = "company")
+        val registered = client.registerDocument(
+            request = RegisterDocumentRequest(
+                title = "Contract",
+                fileName = "contract.pdf",
+                category = "contract",
+                scope = "employee",
+                employeeId = "emp-1",
+                storageKey = "docs/emp-1/contract.pdf",
+                mimeType = "application/pdf",
+                sizeBytes = 4096L,
+            ),
+            idempotencyKey = "idem-doc-create",
+        )
+        val download = client.fetchDocumentDownloadUrl("doc-1")
+        client.close()
+
+        assertTrue(people is ApiResult.Success && people.data.items.first().fullName == "Sara Ali")
+        assertTrue(detail is ApiResult.Success && detail.data.canEdit)
+        assertTrue(updated is ApiResult.Success && updated.data.jobTitle == "VP Product")
+        assertTrue(docs is ApiResult.Success && docs.data.items.first().id == "doc-1")
+        assertTrue(registered is ApiResult.Success && registered.data.id == "doc-2")
+        assertTrue(download is ApiResult.Success && isSafeDownloadUrl(download.data.url))
+        assertEquals("idem-ppl-patch", capturedIdempotency["PATCH /v1/people/emp-1"])
+        assertEquals("idem-doc-create", capturedIdempotency["POST /v1/documents"])
+    }
 }

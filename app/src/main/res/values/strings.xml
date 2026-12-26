@@ -326,4 +326,44 @@
     <string name="ps_pdf_unavailable">No PDF is attached to this payslip.</string>
     <string name="ps_pdf_error_generic">Could not open the payslip PDF.</string>
     <string name="ps_more_row">Payslips</string>
+
+    <!-- Slice 6: People & Documents -->
+    <string name="ppl_title">People &amp; Documents</string>
+    <string name="ppl_back">Back</string>
+    <string name="ppl_close">Close</string>
+    <string name="ppl_cancel">Cancel</string>
+    <string name="ppl_save">Save</string>
+    <string name="ppl_saving">Saving…</string>
+    <string name="ppl_retry">Try again</string>
+    <string name="ppl_more_row">People &amp; Documents</string>
+    <string name="ppl_tab_directory">Directory</string>
+    <string name="ppl_tab_documents">Documents</string>
+    <string name="ppl_search_placeholder">Search people…</string>
+    <string name="ppl_search_cta">Search</string>
+    <string name="ppl_loading_directory">Loading directory…</string>
+    <string name="ppl_loading_documents">Loading documents…</string>
+    <string name="ppl_error_title">Could not load records</string>
+    <string name="ppl_empty_directory_title">No people found</string>
+    <string name="ppl_empty_directory_body">Try a different search or filter.</string>
+    <string name="ppl_empty_docs_title">No documents yet</string>
+    <string name="ppl_empty_docs_body">Company and employee documents will appear here.</string>
+    <string name="ppl_denied_title">Access required</string>
+    <string name="ppl_denied_body">Ask an administrator for permission to view People &amp; Documents.</string>
+    <string name="ppl_request_access_cta">Request access</string>
+    <string name="ppl_status_active">Active</string>
+    <string name="ppl_status_on_leave">On leave</string>
+    <string name="ppl_status_inactive">Inactive</string>
+    <string name="ppl_field_full_name">Full name</string>
+    <string name="ppl_field_job_title">Job title</string>
+    <string name="ppl_field_department">Department</string>
+    <string name="ppl_field_email">Email</string>
+    <string name="ppl_field_phone">Phone</string>
+    <string name="ppl_field_manager">Manager</string>
+    <string name="ppl_field_hire_date">Hire date</string>
+    <string name="ppl_edit_cta">Edit</string>
+    <string name="ppl_edit_title">Edit employee</string>
+    <string name="ppl_doc_download_cta">Download</string>
+    <string name="ppl_doc_downloading">Opening…</string>
+    <string name="ppl_doc_download_unavailable">This document is not available for download.</string>
+    <string name="ppl_doc_download_error">Could not open the document link.</string>
 </resources>

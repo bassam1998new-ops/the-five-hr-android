@@ -42,6 +42,10 @@ import space.thefive.hr.feature.notifications.NotificationsViewModel
 import space.thefive.hr.feature.payroll.PayslipsScreen
 import space.thefive.hr.feature.payroll.PayslipsUiState
 import space.thefive.hr.feature.payroll.PayslipsViewModel
+import space.thefive.hr.feature.people.PeopleDocumentsScreen
+import space.thefive.hr.feature.people.PeopleDocumentsTab
+import space.thefive.hr.feature.people.PeopleDocumentsUiState
+import space.thefive.hr.feature.people.PeopleDocumentsViewModel
 import space.thefive.hr.feature.profile.ProfileScreen
 import space.thefive.hr.feature.profile.ProfileUiState
 import space.thefive.hr.feature.profile.ProfileViewModel
@@ -76,6 +80,7 @@ fun AppNavHost(
     attendanceViewModel: AttendanceViewModel? = null,
     leaveViewModel: LeaveViewModel? = null,
     payslipsViewModel: PayslipsViewModel? = null,
+    peopleDocumentsViewModel: PeopleDocumentsViewModel? = null,
     undoController: UndoController? = null,
     legacyContent: @Composable (
         arabic: Boolean,
@@ -152,6 +157,16 @@ fun AppNavHost(
                     payslipsViewModel?.loadPayslips()
                     NavRoute.Payslips
                 }
+                pushArea.equals("people", ignoreCase = true) ||
+                    pushArea.equals("directory", ignoreCase = true) -> {
+                    peopleDocumentsViewModel?.selectTab(PeopleDocumentsTab.Directory)
+                    NavRoute.People
+                }
+                pushArea.equals("documents", ignoreCase = true) ||
+                    pushArea.equals("document", ignoreCase = true) -> {
+                    peopleDocumentsViewModel?.selectTab(PeopleDocumentsTab.Documents)
+                    NavRoute.Documents
+                }
                 else -> NavRoute.Legacy(section = pushArea)
             }
             if (backStack.lastOrNull() != target) {
@@ -173,6 +188,16 @@ fun AppNavHost(
                             routed.section.equals("payroll", ignoreCase = true) -> {
                             payslipsViewModel?.loadPayslips()
                             NavRoute.Payslips
+                        }
+                        routed.section.equals("people", ignoreCase = true) ||
+                            routed.section.equals("directory", ignoreCase = true) -> {
+                            peopleDocumentsViewModel?.selectTab(PeopleDocumentsTab.Directory)
+                            NavRoute.People
+                        }
+                        routed.section.equals("documents", ignoreCase = true) ||
+                            routed.section.equals("document", ignoreCase = true) -> {
+                            peopleDocumentsViewModel?.selectTab(PeopleDocumentsTab.Documents)
+                            NavRoute.Documents
                         }
                         else -> NavRoute.Legacy(section = routed.section)
                     }
@@ -258,6 +283,10 @@ fun AppNavHost(
                             payslipsViewModel?.loadPayslips()
                             backStack.add(NavRoute.Payslips)
                         },
+                        onOpenPeople = {
+                            peopleDocumentsViewModel?.selectTab(PeopleDocumentsTab.Directory)
+                            backStack.add(NavRoute.People)
+                        },
                     )
                 }
                 entry<NavRoute.Profile> {
@@ -331,6 +360,16 @@ fun AppNavHost(
                                         pending.section.equals("payroll", ignoreCase = true) -> {
                                         payslipsViewModel?.loadPayslips()
                                         NavRoute.Payslips
+                                    }
+                                    pending.section.equals("people", ignoreCase = true) ||
+                                        pending.section.equals("directory", ignoreCase = true) -> {
+                                        peopleDocumentsViewModel?.selectTab(PeopleDocumentsTab.Directory)
+                                        NavRoute.People
+                                    }
+                                    pending.section.equals("documents", ignoreCase = true) ||
+                                        pending.section.equals("document", ignoreCase = true) -> {
+                                        peopleDocumentsViewModel?.selectTab(PeopleDocumentsTab.Documents)
+                                        NavRoute.Documents
                                     }
                                     else -> NavRoute.Legacy(section = pending.section)
                                 }
@@ -452,6 +491,83 @@ fun AppNavHost(
                         onOpenRequestAccessDialog = { payslipsViewModel?.openRequestAccessDialog() },
                         onDismissRequestAccessDialog = { payslipsViewModel?.dismissRequestAccessDialog() },
                         onSubmitAccessRequest = { payslipsViewModel?.submitAccessRequest(it) },
+                    )
+                }
+                entry<NavRoute.People> {
+                    val peopleState = if (peopleDocumentsViewModel != null) {
+                        val collected by peopleDocumentsViewModel.uiState.collectAsStateWithLifecycle()
+                        collected
+                    } else {
+                        PeopleDocumentsUiState(isLoading = false)
+                    }
+                    PeopleDocumentsScreen(
+                        state = peopleState,
+                        onBack = {
+                            if (backStack.size > 1) {
+                                backStack.removeAt(backStack.lastIndex)
+                            } else {
+                                backStack.add(NavRoute.Home)
+                            }
+                        },
+                        onRetry = { peopleDocumentsViewModel?.retry() },
+                        onSelectTab = { peopleDocumentsViewModel?.selectTab(it) },
+                        onSearchQueryChanged = { peopleDocumentsViewModel?.onSearchQueryChanged(it) },
+                        onSubmitSearch = { peopleDocumentsViewModel?.submitSearch() },
+                        onPersonClick = { peopleDocumentsViewModel?.openPersonDetail(it) },
+                        onDismissDetail = { peopleDocumentsViewModel?.dismissPersonDetail() },
+                        onOpenEditSheet = { peopleDocumentsViewModel?.openEditSheet() },
+                        onDismissEditSheet = { peopleDocumentsViewModel?.dismissEditSheet() },
+                        onEditFullNameChanged = { peopleDocumentsViewModel?.onEditFullNameChanged(it) },
+                        onEditJobTitleChanged = { peopleDocumentsViewModel?.onEditJobTitleChanged(it) },
+                        onEditDepartmentChanged = { peopleDocumentsViewModel?.onEditDepartmentChanged(it) },
+                        onEditPhoneChanged = { peopleDocumentsViewModel?.onEditPhoneChanged(it) },
+                        onSavePersonEdits = { peopleDocumentsViewModel?.savePersonEdits() },
+                        onRequestDownload = { peopleDocumentsViewModel?.requestDocumentDownload(it) },
+                        onOpenDownloadUrl = onOpenPdfUrl,
+                        onDownloadUrlConsumed = { peopleDocumentsViewModel?.consumePendingDownloadUrl() },
+                        onOpenRequestAccessDialog = { peopleDocumentsViewModel?.openRequestAccessDialog() },
+                        onDismissRequestAccessDialog = { peopleDocumentsViewModel?.dismissRequestAccessDialog() },
+                        onSubmitAccessRequest = { peopleDocumentsViewModel?.submitAccessRequest(it) },
+                    )
+                }
+                entry<NavRoute.Documents> {
+                    val peopleState = if (peopleDocumentsViewModel != null) {
+                        val collected by peopleDocumentsViewModel.uiState.collectAsStateWithLifecycle()
+                        collected
+                    } else {
+                        PeopleDocumentsUiState(
+                            activeTab = PeopleDocumentsTab.Documents,
+                            isLoading = false,
+                        )
+                    }
+                    PeopleDocumentsScreen(
+                        state = peopleState,
+                        onBack = {
+                            if (backStack.size > 1) {
+                                backStack.removeAt(backStack.lastIndex)
+                            } else {
+                                backStack.add(NavRoute.Home)
+                            }
+                        },
+                        onRetry = { peopleDocumentsViewModel?.retry() },
+                        onSelectTab = { peopleDocumentsViewModel?.selectTab(it) },
+                        onSearchQueryChanged = { peopleDocumentsViewModel?.onSearchQueryChanged(it) },
+                        onSubmitSearch = { peopleDocumentsViewModel?.submitSearch() },
+                        onPersonClick = { peopleDocumentsViewModel?.openPersonDetail(it) },
+                        onDismissDetail = { peopleDocumentsViewModel?.dismissPersonDetail() },
+                        onOpenEditSheet = { peopleDocumentsViewModel?.openEditSheet() },
+                        onDismissEditSheet = { peopleDocumentsViewModel?.dismissEditSheet() },
+                        onEditFullNameChanged = { peopleDocumentsViewModel?.onEditFullNameChanged(it) },
+                        onEditJobTitleChanged = { peopleDocumentsViewModel?.onEditJobTitleChanged(it) },
+                        onEditDepartmentChanged = { peopleDocumentsViewModel?.onEditDepartmentChanged(it) },
+                        onEditPhoneChanged = { peopleDocumentsViewModel?.onEditPhoneChanged(it) },
+                        onSavePersonEdits = { peopleDocumentsViewModel?.savePersonEdits() },
+                        onRequestDownload = { peopleDocumentsViewModel?.requestDocumentDownload(it) },
+                        onOpenDownloadUrl = onOpenPdfUrl,
+                        onDownloadUrlConsumed = { peopleDocumentsViewModel?.consumePendingDownloadUrl() },
+                        onOpenRequestAccessDialog = { peopleDocumentsViewModel?.openRequestAccessDialog() },
+                        onDismissRequestAccessDialog = { peopleDocumentsViewModel?.dismissRequestAccessDialog() },
+                        onSubmitAccessRequest = { peopleDocumentsViewModel?.submitAccessRequest(it) },
                     )
                 }
                 entry<NavRoute.SignIn> {
