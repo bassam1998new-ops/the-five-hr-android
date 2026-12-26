@@ -2,6 +2,7 @@ package space.thefive.hr.feature.attendance
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,6 +24,17 @@ import space.thefive.hr.core.ui.UndoController
 import java.util.Calendar
 import java.util.Locale
 import java.util.UUID
+
+enum class LocationErrorKind {
+    PermissionDenied,
+    CoarseOnly,
+    Unavailable,
+}
+
+enum class CameraCheckinStep {
+    QrScan,
+    FaceLiveness,
+}
 
 /**
  * Immutable UI state for the employee attendance and check-in screen.
@@ -54,6 +66,16 @@ data class AttendanceUiState(
     val correctionValidationError: String? = null,
     val correctionSubmitError: String? = null,
     val correctionSubmittedSuccess: Boolean = false,
+    val isReadingLocation: Boolean = false,
+    val lastLocationFix: LocationFix? = null,
+    val locationError: LocationErrorKind? = null,
+    val showLocationRationale: Boolean = false,
+    val showCameraRationale: Boolean = false,
+    val pendingCameraStep: CameraCheckinStep? = null,
+    val pendingCheckinAction: String = ACTION_CHECK_IN,
+    val activeQrScanner: Boolean = false,
+    val activeFaceLiveness: Boolean = false,
+    val livenessErrorMessage: String? = null,
 ) {
     companion object {
         const val ACTION_CHECK_IN = "check_in"
@@ -61,6 +83,9 @@ data class AttendanceUiState(
         const val CORRECTION_CHECK_IN = "check_in"
         const val CORRECTION_CHECK_OUT = "check_out"
         const val CORRECTION_BOTH = "both"
+        const val ERROR_CAMERA_PERMISSION_DENIED = "camera_permission_denied"
+        const val ERROR_INVALID_QR = "invalid_qr_token"
+        const val ERROR_LIVENESS_FAILED = "liveness_failed"
 
         fun defaultCurrentMonth(): String {
             val cal = Calendar.getInstance()
@@ -73,12 +98,13 @@ data class AttendanceUiState(
 
 /**
  * State holder for employee self-service attendance: monthly summary, day detail,
- * check-in attempt + commit (with liveness, consent, and geofence states), and
- * correction requests.
+ * check-in attempt + commit (with GPS, Office QR, Face Liveness, consent, and geofence states),
+ * and correction requests.
  */
 class AttendanceViewModel(
     private val apiClient: ApiV1Client,
     private val undoController: UndoController? = null,
+    private val locationProvider: CheckinLocationProvider? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AttendanceUiState())
@@ -182,6 +208,267 @@ class AttendanceViewModel(
         }
     }
 
+    /**
+     * Initiates a foreground GPS-backed check-in / check-out attempt.
+     * Falls back directly to [startCheckinAttempt] if no [CheckinLocationProvider] is bound.
+     */
+    fun requestGpsCheckin(action: String = _uiState.value.checkinAction) {
+        _uiState.update {
+            it.copy(
+                pendingCheckinAction = action,
+                locationError = null,
+                showLocationRationale = false,
+                livenessErrorMessage = null,
+                checkinErrorCode = null,
+                checkinErrorMessage = null,
+                biometricConsentRequired = false,
+                geofenceBlocked = false,
+            )
+        }
+        val provider = locationProvider
+        if (provider == null) {
+            startCheckinAttempt(action = action)
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isReadingLocation = true) }
+            val result = try {
+                provider.readCurrentFix()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                LocationReadResult.Unavailable
+            }
+            when (result) {
+                is LocationReadResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isReadingLocation = false,
+                            lastLocationFix = result.fix,
+                            locationError = null,
+                        )
+                    }
+                    startCheckinAttempt(
+                        action = action,
+                        latitude = result.fix.latitude,
+                        longitude = result.fix.longitude,
+                        accuracyMeters = result.fix.accuracyMeters,
+                    )
+                }
+                LocationReadResult.PermissionMissing -> {
+                    _uiState.update {
+                        it.copy(
+                            isReadingLocation = false,
+                            showLocationRationale = true,
+                        )
+                    }
+                }
+                LocationReadResult.CoarseOnly -> {
+                    _uiState.update {
+                        it.copy(
+                            isReadingLocation = false,
+                            locationError = LocationErrorKind.CoarseOnly,
+                        )
+                    }
+                }
+                LocationReadResult.Unavailable -> {
+                    _uiState.update {
+                        it.copy(
+                            isReadingLocation = false,
+                            locationError = LocationErrorKind.Unavailable,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /** Handles the OS location permission result after rationale confirmation. */
+    fun onLocationPermissionResult(fineGranted: Boolean, coarseGranted: Boolean) {
+        _uiState.update { it.copy(showLocationRationale = false) }
+        if (fineGranted) {
+            requestGpsCheckin(_uiState.value.pendingCheckinAction)
+        } else {
+            _uiState.update {
+                it.copy(
+                    locationError = if (coarseGranted) {
+                        LocationErrorKind.CoarseOnly
+                    } else {
+                        LocationErrorKind.PermissionDenied
+                    },
+                )
+            }
+        }
+    }
+
+    fun dismissLocationRationale() {
+        _uiState.update { it.copy(showLocationRationale = false) }
+    }
+
+    fun dismissLocationError() {
+        _uiState.update { it.copy(locationError = null) }
+    }
+
+    /** Opens the office QR scanner or displays the camera rationale dialog first. */
+    fun requestOfficeQrScan(
+        action: String = _uiState.value.pendingCheckinAction,
+        cameraGranted: Boolean,
+    ) {
+        _uiState.update {
+            it.copy(
+                pendingCheckinAction = action,
+                locationError = null,
+                geofenceBlocked = false,
+                livenessErrorMessage = null,
+                checkinErrorCode = null,
+                checkinErrorMessage = null,
+            )
+        }
+        if (cameraGranted) {
+            _uiState.update {
+                it.copy(
+                    activeQrScanner = true,
+                    showCameraRationale = false,
+                    pendingCameraStep = null,
+                )
+            }
+        } else {
+            _uiState.update {
+                it.copy(
+                    pendingCameraStep = CameraCheckinStep.QrScan,
+                    showCameraRationale = true,
+                )
+            }
+        }
+    }
+
+    /** Handles the OS camera permission result and continues into QR or Face Liveness. */
+    fun onCameraPermissionResult(granted: Boolean) {
+        val step = _uiState.value.pendingCameraStep
+        _uiState.update {
+            it.copy(
+                showCameraRationale = false,
+                pendingCameraStep = null,
+            )
+        }
+        if (granted) {
+            when (step) {
+                CameraCheckinStep.QrScan -> {
+                    _uiState.update {
+                        it.copy(
+                            activeQrScanner = true,
+                            checkinErrorCode = null,
+                            checkinErrorMessage = null,
+                        )
+                    }
+                }
+                CameraCheckinStep.FaceLiveness -> {
+                    _uiState.update {
+                        it.copy(
+                            activeFaceLiveness = true,
+                            livenessErrorMessage = null,
+                            checkinErrorCode = null,
+                            checkinErrorMessage = null,
+                        )
+                    }
+                }
+                null -> Unit
+            }
+        } else {
+            _uiState.update {
+                it.copy(
+                    checkinErrorCode = AttendanceUiState.ERROR_CAMERA_PERMISSION_DENIED,
+                    checkinErrorMessage = AttendanceUiState.ERROR_CAMERA_PERMISSION_DENIED,
+                    livenessErrorMessage = if (step == CameraCheckinStep.FaceLiveness) {
+                        AttendanceUiState.ERROR_CAMERA_PERMISSION_DENIED
+                    } else {
+                        it.livenessErrorMessage
+                    },
+                )
+            }
+        }
+    }
+
+    fun dismissCameraRationale() {
+        _uiState.update {
+            it.copy(
+                showCameraRationale = false,
+                pendingCameraStep = null,
+            )
+        }
+    }
+
+    /** Accepts a scanned office QR payload and opens a check-in attempt using `qrToken`. */
+    fun onQrCodeScanned(rawToken: String) {
+        val token = rawToken.trim()
+        _uiState.update { it.copy(activeQrScanner = false) }
+        if (token.isBlank()) {
+            _uiState.update {
+                it.copy(
+                    checkinErrorCode = AttendanceUiState.ERROR_INVALID_QR,
+                    checkinErrorMessage = AttendanceUiState.ERROR_INVALID_QR,
+                )
+            }
+            return
+        }
+        startCheckinAttempt(
+            action = _uiState.value.pendingCheckinAction,
+            qrToken = token,
+        )
+    }
+
+    fun cancelQrScanner() {
+        _uiState.update { it.copy(activeQrScanner = false) }
+    }
+
+    /** Opens the Face Liveness overlay or displays the camera rationale dialog first. */
+    fun openFaceLiveness(cameraGranted: Boolean) {
+        if (_uiState.value.activeAttempt == null) return
+        _uiState.update { it.copy(livenessErrorMessage = null) }
+        if (cameraGranted) {
+            _uiState.update {
+                it.copy(
+                    activeFaceLiveness = true,
+                    showCameraRationale = false,
+                    pendingCameraStep = null,
+                )
+            }
+        } else {
+            _uiState.update {
+                it.copy(
+                    pendingCameraStep = CameraCheckinStep.FaceLiveness,
+                    showCameraRationale = true,
+                )
+            }
+        }
+    }
+
+    /** Closes the Face Liveness overlay and commits the open check-in attempt. */
+    fun onFaceLivenessCompleted() {
+        _uiState.update {
+            it.copy(
+                activeFaceLiveness = false,
+                livenessErrorMessage = null,
+            )
+        }
+        commitCheckinAttempt(livenessPassed = true, consentGranted = true)
+    }
+
+    /** Closes the Face Liveness overlay while keeping the active attempt for Retry or Cancel. */
+    fun onFaceLivenessFailed(message: String?) {
+        _uiState.update {
+            it.copy(
+                activeFaceLiveness = false,
+                livenessErrorMessage = message?.takeIf { msg -> msg.isNotBlank() }
+                    ?: AttendanceUiState.ERROR_LIVENESS_FAILED,
+            )
+        }
+    }
+
+    fun cancelFaceLiveness() {
+        _uiState.update { it.copy(activeFaceLiveness = false) }
+    }
+
     /** Opens a check-in or check-out attempt and evaluates liveness/consent/geofence gates. */
     fun startCheckinAttempt(
         action: String = _uiState.value.checkinAction,
@@ -196,6 +483,10 @@ class AttendanceViewModel(
                 it.copy(
                     isBusy = true,
                     checkinAction = action,
+                    locationError = null,
+                    showLocationRationale = false,
+                    activeFaceLiveness = false,
+                    livenessErrorMessage = null,
                     checkinErrorCode = null,
                     checkinErrorMessage = null,
                     biometricConsentRequired = false,
@@ -369,6 +660,8 @@ class AttendanceViewModel(
         _uiState.update {
             it.copy(
                 activeAttempt = null,
+                activeFaceLiveness = false,
+                livenessErrorMessage = null,
                 checkinErrorCode = null,
                 checkinErrorMessage = null,
                 biometricConsentRequired = false,

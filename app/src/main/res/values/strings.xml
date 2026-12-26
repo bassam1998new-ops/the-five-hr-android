@@ -242,6 +242,33 @@
     <string name="att_correction_validation_error">Please fill in date, time, and reason.</string>
     <string name="att_submit_correction_cta">Submit</string>
 
+    <!-- Slice 3B: Attendance Hardware Capture -->
+    <string name="att_hw_reading_location">Checking your current location…</string>
+    <string name="att_hw_scan_office_qr">Scan office QR</string>
+    <string name="att_hw_retry_gps">Retry GPS</string>
+    <string name="att_hw_open_settings">Open app settings</string>
+    <string name="att_hw_continue">Continue</string>
+    <string name="att_hw_location_rationale_title">Location access needed</string>
+    <string name="att_hw_location_rationale_body">The Five HR checks your precise location once while you check in to confirm you are at an approved workplace. Your location is never tracked in the background.</string>
+    <string name="att_hw_camera_rationale_title">Camera access needed</string>
+    <string name="att_hw_camera_rationale_qr_body">Camera access is needed only while scanning the live office QR checkpoint.</string>
+    <string name="att_hw_camera_rationale_face_body">Camera access is needed only during live face verification on this white screen and is never saved on your device.</string>
+    <string name="att_hw_gps_recovery_title">Location check needed</string>
+    <string name="att_hw_gps_coarse_only">Approximate location is enabled, but check-in requires precise GPS location. Update location accuracy in app settings or scan an office QR code.</string>
+    <string name="att_hw_gps_permission_denied">Location permission was denied. Allow precise location in app settings or scan an office QR code.</string>
+    <string name="att_hw_gps_unavailable">Could not obtain a GPS fix right now. Retry GPS or scan an office QR code.</string>
+    <string name="att_hw_camera_denied">Camera permission was denied. Allow camera access in app settings to continue.</string>
+    <string name="att_hw_qr_title">Scan office QR</string>
+    <string name="att_hw_qr_hint">Point your camera at the live office QR display.</string>
+    <string name="att_hw_qr_unavailable">Camera preview is unavailable on this device. Cancel and try again.</string>
+    <string name="att_hw_face_title">Face verification</string>
+    <string name="att_hw_face_hint">Keep your face inside the frame in good lighting.</string>
+    <string name="att_hw_start_face_check">Start face verification</string>
+    <string name="att_hw_retry_face_check">Retry face verification</string>
+    <string name="att_hw_liveness_credentials_missing">Face verification session credentials are missing or expired. Please try again.</string>
+    <string name="att_hw_liveness_failed_default">Face verification did not complete. Please try again or cancel.</string>
+    <string name="att_hw_qr_invalid">Invalid QR code. Please scan the live office QR display again.</string>
+
     <!-- Slice 4: Leave Balances, Request Form, and HR Review -->
     <string name="lv_title">Leave</string>
     <string name="lv_back">Back</string>

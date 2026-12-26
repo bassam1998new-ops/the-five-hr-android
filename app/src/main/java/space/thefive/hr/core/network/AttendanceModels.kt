@@ -144,6 +144,24 @@ data class CreateCheckinAttemptResponse(
     @SerialName("expiresAt")
     @JsonNames("expires_at")
     val expiresAt: String? = null,
+    @SerialName("livenessRegion")
+    @JsonNames("liveness_region")
+    val livenessRegion: String? = null,
+    @SerialName("livenessAccessKeyId")
+    @JsonNames("liveness_access_key_id")
+    val livenessAccessKeyId: String? = null,
+    @SerialName("livenessSecretAccessKey")
+    @JsonNames("liveness_secret_access_key")
+    val livenessSecretAccessKey: String? = null,
+    @SerialName("livenessSessionToken")
+    @JsonNames("liveness_session_token")
+    val livenessSessionToken: String? = null,
+    @SerialName("livenessExpiration")
+    @JsonNames("liveness_expiration")
+    val livenessExpiration: String? = null,
+    @SerialName("livenessSessionId")
+    @JsonNames("liveness_session_id")
+    val livenessSessionId: String? = null,
 )
 
 /**

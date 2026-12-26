@@ -10,6 +10,8 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.OutgoingContent
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -49,6 +51,12 @@ class AttendanceViewModelTest {
 
     private fun jsonHeaders() =
         headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+
+    private fun readBodyText(body: OutgoingContent): String = when (body) {
+        is OutgoingContent.ByteArrayContent -> body.bytes().decodeToString()
+        is TextContent -> body.text
+        else -> body.toString()
+    }
 
     private fun buildClient(
         handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
@@ -318,6 +326,255 @@ class AttendanceViewModelTest {
         assertTrue(state.correctionSubmittedSuccess)
         assertEquals(1, state.corrections.size)
         assertEquals("cor-7", state.corrections.first().id)
+        client.close()
+    }
+
+    @Test
+    fun gpsSuccessForwardsCoordinatesAndDecodesLivenessCredentials() = runTest(testDispatcher) {
+        var capturedBody = ""
+        val client = buildClient { request ->
+            if (request.method == HttpMethod.Post && request.url.encodedPath == "/v1/attendance/check-in/attempts") {
+                capturedBody = readBodyText(request.body)
+                respond(
+                    content = """
+                        {
+                          "ok": true,
+                          "data": {
+                            "attempt_id": "att-gps-1",
+                            "action": "check_in",
+                            "status": "requires_liveness",
+                            "requires_liveness": true,
+                            "requires_consent": false,
+                            "geofence_status": "inside",
+                            "liveness_region": "eu-west-1",
+                            "liveness_access_key_id": "AKIA_TEST",
+                            "liveness_secret_access_key": "SECRET_TEST",
+                            "liveness_session_token": "TOKEN_TEST",
+                            "liveness_expiration": "2026-12-26T12:00:00Z",
+                            "liveness_session_id": "liveness-sess-1"
+                          }
+                        }
+                    """.trimIndent(),
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders(),
+                )
+            } else {
+                respond("{}", HttpStatusCode.NotFound, jsonHeaders())
+            }
+        }
+
+        val provider = object : CheckinLocationProvider {
+            override suspend fun readCurrentFix(): LocationReadResult =
+                LocationReadResult.Success(LocationFix(latitude = 30.0444, longitude = 31.2357, accuracyMeters = 8.5))
+        }
+        val vm = AttendanceViewModel(client, locationProvider = provider)
+        vm.requestGpsCheckin(action = AttendanceUiState.ACTION_CHECK_IN)
+        advanceUntilIdle()
+
+        assertTrue(capturedBody.contains("30.0444"))
+        assertTrue(capturedBody.contains("31.2357"))
+        assertTrue(capturedBody.contains("8.5"))
+
+        val state = vm.uiState.value
+        assertFalse(state.isReadingLocation)
+        assertNull(state.locationError)
+        assertEquals(30.0444, state.lastLocationFix?.latitude)
+        assertEquals("att-gps-1", state.activeAttempt?.attemptId)
+        assertEquals("eu-west-1", state.activeAttempt?.livenessRegion)
+        assertEquals("AKIA_TEST", state.activeAttempt?.livenessAccessKeyId)
+        assertEquals("SECRET_TEST", state.activeAttempt?.livenessSecretAccessKey)
+        assertEquals("TOKEN_TEST", state.activeAttempt?.livenessSessionToken)
+        assertEquals("2026-12-26T12:00:00Z", state.activeAttempt?.livenessExpiration)
+        assertEquals("liveness-sess-1", state.activeAttempt?.livenessSessionId)
+        client.close()
+    }
+
+    @Test
+    fun gpsPermissionMissingOpensLocationRationaleWithoutCallingApi() = runTest(testDispatcher) {
+        var apiCalled = false
+        val client = buildClient {
+            apiCalled = true
+            respond("{}", HttpStatusCode.OK, jsonHeaders())
+        }
+        val provider = object : CheckinLocationProvider {
+            override suspend fun readCurrentFix(): LocationReadResult = LocationReadResult.PermissionMissing
+        }
+        val vm = AttendanceViewModel(client, locationProvider = provider)
+        vm.requestGpsCheckin(action = AttendanceUiState.ACTION_CHECK_IN)
+        advanceUntilIdle()
+
+        assertFalse(apiCalled)
+        assertTrue(vm.uiState.value.showLocationRationale)
+        assertNull(vm.uiState.value.locationError)
+        client.close()
+    }
+
+    @Test
+    fun gpsCoarseOnlyAndUnavailableEnterRecoveryWithoutCallingApi() = runTest(testDispatcher) {
+        var apiCalled = false
+        val client = buildClient {
+            apiCalled = true
+            respond("{}", HttpStatusCode.OK, jsonHeaders())
+        }
+
+        val coarseProvider = object : CheckinLocationProvider {
+            override suspend fun readCurrentFix(): LocationReadResult = LocationReadResult.CoarseOnly
+        }
+        val vmCoarse = AttendanceViewModel(client, locationProvider = coarseProvider)
+        vmCoarse.requestGpsCheckin()
+        advanceUntilIdle()
+        assertFalse(apiCalled)
+        assertEquals(LocationErrorKind.CoarseOnly, vmCoarse.uiState.value.locationError)
+        assertFalse(vmCoarse.uiState.value.showLocationRationale)
+
+        val unavailableProvider = object : CheckinLocationProvider {
+            override suspend fun readCurrentFix(): LocationReadResult = LocationReadResult.Unavailable
+        }
+        val vmUnavailable = AttendanceViewModel(client, locationProvider = unavailableProvider)
+        vmUnavailable.requestGpsCheckin()
+        advanceUntilIdle()
+        assertFalse(apiCalled)
+        assertEquals(LocationErrorKind.Unavailable, vmUnavailable.uiState.value.locationError)
+
+        vmUnavailable.onLocationPermissionResult(fineGranted = false, coarseGranted = false)
+        assertEquals(LocationErrorKind.PermissionDenied, vmUnavailable.uiState.value.locationError)
+        client.close()
+    }
+
+    @Test
+    fun qrCodeScannedClosesScannerAndPostsQrToken() = runTest(testDispatcher) {
+        var capturedBody = ""
+        val client = buildClient { request ->
+            if (request.method == HttpMethod.Post && request.url.encodedPath == "/v1/attendance/check-in/attempts") {
+                capturedBody = readBodyText(request.body)
+                respond(
+                    content = """
+                        {
+                          "ok": true,
+                          "data": {
+                            "attemptId": "att-qr-1",
+                            "action": "check_in",
+                            "status": "requires_liveness",
+                            "requiresLiveness": true,
+                            "livenessRegion": "eu-west-1",
+                            "livenessAccessKeyId": "AKIA_CAMEL",
+                            "livenessSecretAccessKey": "SECRET_CAMEL",
+                            "livenessSessionToken": "TOKEN_CAMEL",
+                            "livenessExpiration": "2026-12-26T12:00:00Z"
+                          }
+                        }
+                    """.trimIndent(),
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders(),
+                )
+            } else {
+                respond("{}", HttpStatusCode.NotFound, jsonHeaders())
+            }
+        }
+
+        val vm = AttendanceViewModel(client)
+        vm.requestOfficeQrScan(action = AttendanceUiState.ACTION_CHECK_IN, cameraGranted = false)
+        assertTrue(vm.uiState.value.showCameraRationale)
+        assertEquals(CameraCheckinStep.QrScan, vm.uiState.value.pendingCameraStep)
+
+        vm.onCameraPermissionResult(granted = true)
+        assertFalse(vm.uiState.value.showCameraRationale)
+        assertTrue(vm.uiState.value.activeQrScanner)
+
+        vm.onQrCodeScanned("  office-qr-123  ")
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.activeQrScanner)
+        assertTrue(capturedBody.contains("office-qr-123"))
+        assertEquals("att-qr-1", vm.uiState.value.activeAttempt?.attemptId)
+        assertEquals("AKIA_CAMEL", vm.uiState.value.activeAttempt?.livenessAccessKeyId)
+        client.close()
+    }
+
+    @Test
+    fun faceLivenessCompletionCommitsAndFailureKeepsAttemptForRetry() = runTest(testDispatcher) {
+        var commitCalled = false
+        val client = buildClient { request ->
+            when {
+                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/attendance/check-in/attempts" -> {
+                    respond(
+                        content = """
+                            {
+                              "ok": true,
+                              "data": {
+                                "attempt_id": "att-face-1",
+                                "action": "check_in",
+                                "status": "requires_liveness",
+                                "requires_liveness": true
+                              }
+                            }
+                        """.trimIndent(),
+                        status = HttpStatusCode.OK,
+                        headers = jsonHeaders(),
+                    )
+                }
+                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/attendance/check-in/attempts/att-face-1/commit" -> {
+                    commitCalled = true
+                    respond(
+                        content = """
+                            {
+                              "ok": true,
+                              "data": {
+                                "attempt_id": "att-face-1",
+                                "event_id": "ev-face-9",
+                                "action": "check_in",
+                                "status": "recorded",
+                                "counted": true
+                              }
+                            }
+                        """.trimIndent(),
+                        status = HttpStatusCode.OK,
+                        headers = jsonHeaders(),
+                    )
+                }
+                else -> respond("{}", HttpStatusCode.NotFound, jsonHeaders())
+            }
+        }
+
+        val vm = AttendanceViewModel(client)
+        vm.startCheckinAttempt()
+        advanceUntilIdle()
+
+        vm.openFaceLiveness(cameraGranted = true)
+        assertTrue(vm.uiState.value.activeFaceLiveness)
+
+        vm.onFaceLivenessFailed(null)
+        assertFalse(vm.uiState.value.activeFaceLiveness)
+        assertEquals(AttendanceUiState.ERROR_LIVENESS_FAILED, vm.uiState.value.livenessErrorMessage)
+
+        vm.onFaceLivenessFailed("Lighting too dim")
+        assertFalse(vm.uiState.value.activeFaceLiveness)
+        assertEquals("Lighting too dim", vm.uiState.value.livenessErrorMessage)
+        assertNotNull(vm.uiState.value.activeAttempt)
+        assertFalse(commitCalled)
+
+        vm.openFaceLiveness(cameraGranted = false)
+        assertTrue(vm.uiState.value.showCameraRationale)
+        vm.onCameraPermissionResult(granted = false)
+        assertEquals(AttendanceUiState.ERROR_CAMERA_PERMISSION_DENIED, vm.uiState.value.checkinErrorCode)
+        assertEquals(AttendanceUiState.ERROR_CAMERA_PERMISSION_DENIED, vm.uiState.value.checkinErrorMessage)
+        assertEquals(AttendanceUiState.ERROR_CAMERA_PERMISSION_DENIED, vm.uiState.value.livenessErrorMessage)
+
+        vm.onQrCodeScanned("   ")
+        assertEquals(AttendanceUiState.ERROR_INVALID_QR, vm.uiState.value.checkinErrorCode)
+        assertEquals(AttendanceUiState.ERROR_INVALID_QR, vm.uiState.value.checkinErrorMessage)
+
+        vm.openFaceLiveness(cameraGranted = true)
+        assertTrue(vm.uiState.value.activeFaceLiveness)
+        assertNull(vm.uiState.value.livenessErrorMessage)
+
+        vm.onFaceLivenessCompleted()
+        advanceUntilIdle()
+
+        assertTrue(commitCalled)
+        assertFalse(vm.uiState.value.activeFaceLiveness)
+        assertNull(vm.uiState.value.activeAttempt)
+        assertEquals("ev-face-9", vm.uiState.value.lastCommit?.eventId)
         client.close()
     }
 }

@@ -43,13 +43,14 @@ import space.thefive.hr.core.network.AttendanceCorrectionItem
 import space.thefive.hr.core.network.AttendanceDayDetailResponse
 import space.thefive.hr.core.network.AttendanceDayItem
 import space.thefive.hr.core.network.AttendanceSummary
+import space.thefive.hr.core.network.CreateCheckinAttemptResponse
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
 import java.util.Locale
 
 /**
- * Employee self-service Attendance & Check-In screen (Slice 3A).
+ * Employee self-service Attendance & Check-In screen (Slice 3A + Slice 3B hardware capture).
  * Follows `design/screens/04-attendance-and-checkin.md` using Settings V85 light-only tokens,
  * EN (LTR) + AR (RTL) mirroring, and 48dp minimum touch targets.
  */
@@ -72,6 +73,43 @@ fun AttendanceScreen(
     onCorrectionReasonChanged: (String) -> Unit,
     onSubmitCorrection: () -> Unit,
     modifier: Modifier = Modifier,
+    onRequestQrScan: () -> Unit = {},
+    onQrCodeScanned: (String) -> Unit = {},
+    onCancelQrScanner: () -> Unit = {},
+    onOpenFaceLiveness: () -> Unit = {},
+    onFaceLivenessCompleted: () -> Unit = {},
+    onFaceLivenessFailed: (String?) -> Unit = {},
+    onCancelFaceLiveness: () -> Unit = {},
+    onLaunchLocationPermission: () -> Unit = {},
+    onDismissLocationRationale: () -> Unit = {},
+    onDismissLocationError: () -> Unit = {},
+    onLaunchCameraPermission: () -> Unit = {},
+    onDismissCameraRationale: () -> Unit = {},
+    onOpenAppSettings: () -> Unit = {},
+    qrScannerContent: @Composable (onCodeScanned: (String) -> Unit, onCancel: () -> Unit) -> Unit = { onCode, onCancel ->
+        OfficeQrScannerOverlay(
+            onCodeScanned = onCode,
+            onCancel = onCancel,
+        )
+    },
+    faceLivenessContent: @Composable (
+        attempt: CreateCheckinAttemptResponse,
+        onComplete: () -> Unit,
+        onError: (String?) -> Unit,
+        onCancel: () -> Unit,
+    ) -> Unit = { attempt, onComplete, onError, onCancel ->
+        FaceLivenessOverlay(
+            sessionId = attempt.livenessSessionId?.takeIf { it.isNotBlank() } ?: attempt.attemptId,
+            region = attempt.livenessRegion,
+            accessKeyId = attempt.livenessAccessKeyId,
+            secretAccessKey = attempt.livenessSecretAccessKey,
+            sessionToken = attempt.livenessSessionToken,
+            expiration = attempt.livenessExpiration,
+            onComplete = onComplete,
+            onError = onError,
+            onCancel = onCancel,
+        )
+    },
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
@@ -141,6 +179,9 @@ fun AttendanceScreen(
                 onRefuseBiometricConsent = onRefuseBiometricConsent,
                 onCancelAttempt = onCancelAttempt,
                 onOpenCorrectionDialog = { onOpenCorrectionDialog("") },
+                onRequestQrScan = onRequestQrScan,
+                onOpenFaceLiveness = onOpenFaceLiveness,
+                onOpenAppSettings = onOpenAppSettings,
             )
 
             // Main content states
@@ -272,6 +313,53 @@ fun AttendanceScreen(
             onSubmit = onSubmitCorrection,
         )
     }
+
+    // Location permission rationale dialog
+    if (state.showLocationRationale) {
+        LocationRationaleDialog(
+            onContinue = onLaunchLocationPermission,
+            onDismiss = onDismissLocationRationale,
+        )
+    }
+
+    // Camera permission rationale dialog
+    if (state.showCameraRationale) {
+        CameraRationaleDialog(
+            step = state.pendingCameraStep,
+            onContinue = onLaunchCameraPermission,
+            onDismiss = onDismissCameraRationale,
+        )
+    }
+
+    // Fullscreen white hardware capture overlays
+    if (state.activeQrScanner) {
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .testTag("att_qr_scanner_overlay"),
+            color = FiveHrPalette.Surface,
+        ) {
+            qrScannerContent(onQrCodeScanned, onCancelQrScanner)
+        }
+    } else if (state.activeFaceLiveness && state.activeAttempt != null) {
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .testTag("att_face_liveness_overlay"),
+            color = FiveHrPalette.Surface,
+        ) {
+            faceLivenessContent(
+                state.activeAttempt,
+                onFaceLivenessCompleted,
+                onFaceLivenessFailed,
+                onCancelFaceLiveness,
+            )
+        }
+    }
 }
 
 @Composable
@@ -282,6 +370,9 @@ private fun CheckinActionCard(
     onRefuseBiometricConsent: () -> Unit,
     onCancelAttempt: () -> Unit,
     onOpenCorrectionDialog: () -> Unit,
+    onRequestQrScan: () -> Unit,
+    onOpenFaceLiveness: () -> Unit,
+    onOpenAppSettings: () -> Unit,
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
@@ -295,7 +386,31 @@ private fun CheckinActionCard(
                 color = FiveHrPalette.TextQuiet,
             )
 
-            // Active attempt requiring liveness on a white surface
+            if (state.isReadingLocation) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(FiveHrPalette.BrandTint)
+                        .padding(spacing.Space3)
+                        .testTag("att_reading_location"),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = FiveHrPalette.Brand,
+                    )
+                    Text(
+                        text = stringResource(R.string.att_hw_reading_location),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.Brand,
+                    )
+                }
+            }
+
+            // Active attempt requiring liveness or ready for commit on a white surface
             val active = state.activeAttempt
             if (active != null) {
                 Surface(
@@ -328,12 +443,41 @@ private fun CheckinActionCard(
                             style = textStyles.small,
                             color = FiveHrPalette.Ink,
                         )
+                        if (state.livenessErrorMessage != null) {
+                            val livenessErrorText = when (state.livenessErrorMessage) {
+                                AttendanceUiState.ERROR_CAMERA_PERMISSION_DENIED ->
+                                    stringResource(R.string.att_hw_camera_denied)
+                                AttendanceUiState.ERROR_LIVENESS_FAILED ->
+                                    stringResource(R.string.att_hw_liveness_failed_default)
+                                else -> state.livenessErrorMessage
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(FiveHrPalette.FailedTint)
+                                    .padding(spacing.Space2)
+                                    .testTag("att_liveness_error"),
+                            ) {
+                                Text(
+                                    text = livenessErrorText,
+                                    style = textStyles.small,
+                                    color = FiveHrPalette.Failed,
+                                )
+                            }
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
                         ) {
                             Button(
-                                onClick = onCommitCheckin,
+                                onClick = {
+                                    if (active.requiresLiveness) {
+                                        onOpenFaceLiveness()
+                                    } else {
+                                        onCommitCheckin()
+                                    }
+                                },
                                 enabled = !state.isBusy && !state.biometricConsentRequired && !state.geofenceBlocked,
                                 modifier = Modifier
                                     .weight(1f)
@@ -346,7 +490,14 @@ private fun CheckinActionCard(
                                 ),
                             ) {
                                 Text(
-                                    text = stringResource(R.string.att_commit_checkin_cta),
+                                    text = when {
+                                        active.requiresLiveness && state.livenessErrorMessage != null ->
+                                            stringResource(R.string.att_hw_retry_face_check)
+                                        active.requiresLiveness ->
+                                            stringResource(R.string.att_hw_start_face_check)
+                                        else ->
+                                            stringResource(R.string.att_commit_checkin_cta)
+                                    },
                                     style = textStyles.buttonLabelDense,
                                 )
                             }
@@ -402,40 +553,164 @@ private fun CheckinActionCard(
                 }
             }
 
-            // Geofence outside-area refusal state
-            if (state.geofenceBlocked) {
-                Box(
+            // Calm GPS recovery card for hardware location issues or outside-area geofence
+            if (state.locationError != null || state.geofenceBlocked) {
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(FiveHrPalette.AttentionTint)
-                        .padding(spacing.Space3)
-                        .testTag("att_geofence_banner"),
+                        .testTag("att_gps_recovery_card"),
+                    shape = RoundedCornerShape(12.dp),
+                    color = FiveHrPalette.AttentionTint,
+                    border = BorderStroke(1.dp, FiveHrPalette.Attention),
                 ) {
-                    Text(
-                        text = state.checkinErrorMessage
-                            ?: stringResource(R.string.att_geofence_outside_area),
-                        style = textStyles.small,
-                        color = FiveHrPalette.AttentionInk,
-                    )
+                    Column(
+                        modifier = Modifier.padding(spacing.Space3),
+                        verticalArrangement = Arrangement.spacedBy(spacing.Space2),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.att_hw_gps_recovery_title),
+                            style = textStyles.itemTitle,
+                            color = FiveHrPalette.AttentionInk,
+                        )
+                        if (state.locationError != null) {
+                            Text(
+                                text = when (state.locationError) {
+                                    LocationErrorKind.CoarseOnly ->
+                                        stringResource(R.string.att_hw_gps_coarse_only)
+                                    LocationErrorKind.PermissionDenied ->
+                                        stringResource(R.string.att_hw_gps_permission_denied)
+                                    LocationErrorKind.Unavailable ->
+                                        stringResource(R.string.att_hw_gps_unavailable)
+                                },
+                                style = textStyles.small,
+                                color = FiveHrPalette.AttentionInk,
+                                modifier = Modifier.testTag("att_gps_recovery_reason"),
+                            )
+                        }
+                        if (state.geofenceBlocked) {
+                            Box(modifier = Modifier.testTag("att_geofence_banner")) {
+                                Text(
+                                    text = state.checkinErrorMessage
+                                        ?: stringResource(R.string.att_geofence_outside_area),
+                                    style = textStyles.small,
+                                    color = FiveHrPalette.AttentionInk,
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+                        ) {
+                            Button(
+                                onClick = { onStartCheckin(state.checkinAction) },
+                                enabled = !state.isBusy && !state.isReadingLocation,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = spacing.MinTouchTarget)
+                                    .testTag("att_gps_retry_cta"),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = FiveHrPalette.Brand,
+                                    contentColor = FiveHrPalette.Surface,
+                                ),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.att_hw_retry_gps),
+                                    style = textStyles.buttonLabelDense,
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = onRequestQrScan,
+                                enabled = !state.isBusy,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = spacing.MinTouchTarget)
+                                    .testTag("att_gps_scan_qr_cta"),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = FiveHrPalette.Surface,
+                                    contentColor = FiveHrPalette.Brand,
+                                ),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.att_hw_scan_office_qr),
+                                    style = textStyles.buttonLabelDense,
+                                    color = FiveHrPalette.Brand,
+                                )
+                            }
+                        }
+                        if (state.locationError == LocationErrorKind.CoarseOnly ||
+                            state.locationError == LocationErrorKind.PermissionDenied
+                        ) {
+                            OutlinedButton(
+                                onClick = onOpenAppSettings,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = spacing.MinTouchTarget)
+                                    .testTag("att_open_settings_cta"),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = FiveHrPalette.Surface,
+                                    contentColor = FiveHrPalette.Ink,
+                                ),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.att_hw_open_settings),
+                                    style = textStyles.buttonLabelDense,
+                                    color = FiveHrPalette.Ink,
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
-            // Generic check-in error
+            // Generic check-in or permission error
             if (state.checkinErrorMessage != null && !state.biometricConsentRequired && !state.geofenceBlocked) {
-                Box(
+                val isCameraDenied =
+                    state.checkinErrorCode == AttendanceUiState.ERROR_CAMERA_PERMISSION_DENIED ||
+                        state.checkinErrorMessage == AttendanceUiState.ERROR_CAMERA_PERMISSION_DENIED
+                val displayError = when {
+                    isCameraDenied -> stringResource(R.string.att_hw_camera_denied)
+                    state.checkinErrorCode == AttendanceUiState.ERROR_INVALID_QR ||
+                        state.checkinErrorMessage == AttendanceUiState.ERROR_INVALID_QR ->
+                        stringResource(R.string.att_hw_qr_invalid)
+                    else -> state.checkinErrorMessage
+                }
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
                         .background(FiveHrPalette.FailedTint)
                         .padding(spacing.Space3)
                         .testTag("att_checkin_error"),
+                    verticalArrangement = Arrangement.spacedBy(spacing.Space2),
                 ) {
                     Text(
-                        text = state.checkinErrorMessage,
+                        text = displayError,
                         style = textStyles.small,
                         color = FiveHrPalette.Failed,
                     )
+                    if (isCameraDenied) {
+                        OutlinedButton(
+                            onClick = onOpenAppSettings,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = spacing.MinTouchTarget)
+                                .testTag("att_open_settings_cta"),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = FiveHrPalette.Surface,
+                                contentColor = FiveHrPalette.Ink,
+                            ),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.att_hw_open_settings),
+                                style = textStyles.buttonLabelDense,
+                                color = FiveHrPalette.Ink,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -465,7 +740,7 @@ private fun CheckinActionCard(
             // Primary Check-in / Check-out button (52dp touch target)
             Button(
                 onClick = { onStartCheckin(state.checkinAction) },
-                enabled = !state.isBusy,
+                enabled = !state.isBusy && !state.isReadingLocation,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 52.dp)
@@ -484,6 +759,24 @@ private fun CheckinActionCard(
                     },
                     style = textStyles.buttonLabelDense,
                 )
+            }
+
+            if (active == null && state.locationError == null && !state.geofenceBlocked) {
+                OutlinedButton(
+                    onClick = onRequestQrScan,
+                    enabled = !state.isBusy && !state.isReadingLocation,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = spacing.MinTouchTarget)
+                        .testTag("att_scan_qr_cta"),
+                    shape = RoundedCornerShape(10.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.att_hw_scan_office_qr),
+                        style = textStyles.buttonLabelDense,
+                        color = FiveHrPalette.Brand,
+                    )
+                }
             }
 
             if (state.geofenceBlocked || state.biometricConsentRequired) {
@@ -1031,6 +1324,130 @@ private fun AttendanceErrorCard(
             }
         }
     }
+}
+
+@Composable
+private fun LocationRationaleDialog(
+    onContinue: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val spacing = FiveHrTheme.spacing
+    val textStyles = FiveHrTheme.textStyles
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = FiveHrPalette.Surface,
+        modifier = Modifier.testTag("att_location_rationale_dialog"),
+        title = {
+            Text(
+                text = stringResource(R.string.att_hw_location_rationale_title),
+                style = textStyles.sectionTitle,
+                color = FiveHrPalette.Ink,
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(R.string.att_hw_location_rationale_body),
+                style = textStyles.body,
+                color = FiveHrPalette.TextQuiet,
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onContinue,
+                modifier = Modifier
+                    .heightIn(min = spacing.MinTouchTarget)
+                    .testTag("att_location_rationale_confirm"),
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = FiveHrPalette.Brand,
+                    contentColor = FiveHrPalette.Surface,
+                ),
+            ) {
+                Text(
+                    text = stringResource(R.string.att_hw_continue),
+                    style = textStyles.buttonLabelDense,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .heightIn(min = spacing.MinTouchTarget)
+                    .testTag("att_location_rationale_dismiss"),
+            ) {
+                Text(
+                    text = stringResource(R.string.att_cancel),
+                    style = textStyles.buttonLabelDense,
+                    color = FiveHrPalette.TextQuiet,
+                )
+            }
+        },
+    )
+}
+
+@Composable
+private fun CameraRationaleDialog(
+    step: CameraCheckinStep?,
+    onContinue: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val spacing = FiveHrTheme.spacing
+    val textStyles = FiveHrTheme.textStyles
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = FiveHrPalette.Surface,
+        modifier = Modifier.testTag("att_camera_rationale_dialog"),
+        title = {
+            Text(
+                text = stringResource(R.string.att_hw_camera_rationale_title),
+                style = textStyles.sectionTitle,
+                color = FiveHrPalette.Ink,
+            )
+        },
+        text = {
+            Text(
+                text = when (step) {
+                    CameraCheckinStep.QrScan -> stringResource(R.string.att_hw_camera_rationale_qr_body)
+                    CameraCheckinStep.FaceLiveness, null -> stringResource(R.string.att_hw_camera_rationale_face_body)
+                },
+                style = textStyles.body,
+                color = FiveHrPalette.TextQuiet,
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onContinue,
+                modifier = Modifier
+                    .heightIn(min = spacing.MinTouchTarget)
+                    .testTag("att_camera_rationale_confirm"),
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = FiveHrPalette.Brand,
+                    contentColor = FiveHrPalette.Surface,
+                ),
+            ) {
+                Text(
+                    text = stringResource(R.string.att_hw_continue),
+                    style = textStyles.buttonLabelDense,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .heightIn(min = spacing.MinTouchTarget)
+                    .testTag("att_camera_rationale_dismiss"),
+            ) {
+                Text(
+                    text = stringResource(R.string.att_cancel),
+                    style = textStyles.buttonLabelDense,
+                    color = FiveHrPalette.TextQuiet,
+                )
+            }
+        },
+    )
 }
 
 @Composable

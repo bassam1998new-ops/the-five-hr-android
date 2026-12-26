@@ -26,6 +26,8 @@ import space.thefive.hr.core.settings.localePreferencesDataStore
 import space.thefive.hr.core.ui.UndoController
 import space.thefive.hr.feature.approvals.ApprovalsViewModel
 import space.thefive.hr.feature.attendance.AttendanceViewModel
+import space.thefive.hr.feature.attendance.CheckinLocationProvider
+import space.thefive.hr.feature.attendance.FusedCheckinLocationProvider
 import space.thefive.hr.feature.auth.AuthViewModel
 import space.thefive.hr.feature.dina.DinaViewModel
 import space.thefive.hr.feature.home.HomeViewModel
@@ -103,6 +105,9 @@ val coreModule = module {
     single {
         UndoController()
     }
+    single<CheckinLocationProvider> {
+        FusedCheckinLocationProvider(androidContext())
+    }
 }
 
 private suspend fun fetchCurrentFcmTokenBestEffort(): String? =
@@ -167,6 +172,7 @@ val shellModule = module {
         AttendanceViewModel(
             apiClient = get(),
             undoController = get(),
+            locationProvider = get(),
         )
     }
     viewModel {
