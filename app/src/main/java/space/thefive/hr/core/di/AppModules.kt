@@ -33,6 +33,7 @@ import space.thefive.hr.feature.dina.DinaViewModel
 import space.thefive.hr.feature.home.HomeViewModel
 import space.thefive.hr.feature.leave.LeaveViewModel
 import space.thefive.hr.feature.notifications.NotificationsViewModel
+import space.thefive.hr.feature.payroll.PayrollHubViewModel
 import space.thefive.hr.feature.payroll.PayslipsViewModel
 import space.thefive.hr.feature.people.PeopleDocumentsViewModel
 import space.thefive.hr.feature.profile.ProfileViewModel
@@ -183,6 +184,12 @@ val shellModule = module {
     }
     viewModel {
         PayslipsViewModel(apiClient = get())
+    }
+    viewModel {
+        PayrollHubViewModel(
+            apiClient = get(),
+            undoController = get(),
+        )
     }
     viewModel {
         PeopleDocumentsViewModel(

@@ -47,6 +47,7 @@ import space.thefive.hr.feature.auth.AuthViewModel
 import space.thefive.hr.feature.dina.DinaViewModel
 import space.thefive.hr.feature.home.HomeViewModel
 import space.thefive.hr.feature.leave.LeaveViewModel
+import space.thefive.hr.feature.payroll.PayrollHubViewModel
 import space.thefive.hr.feature.shell.ShellApiStatus
 import space.thefive.hr.feature.shell.ShellUiState
 import space.thefive.hr.ui.components.LocalFiveHrDirection
@@ -717,6 +718,78 @@ class AppNavHostTest {
         composeRule.onNodeWithTag("dina_title").assertIsDisplayed()
 
         sseClient.close()
+        client.close()
+    }
+
+    @Test
+    fun homeMoreSheetNavigatesToNativePayrollHub() {
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore())
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            engine = MockEngine(
+                MockEngineConfig().apply {
+                    addHandler { request ->
+                        when (request.url.encodedPath) {
+                            "/v1/home" -> respond(
+                                content = """{"ok":true,"data":{"pendingApprovalsCount":0,"unreadNotificationsCount":0,"recentActivity":[]}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                            "/v1/payroll/runs" -> respond(
+                                content = """{"ok":true,"data":{"runs":[{"id":"run-1","period":"2026-12","status":"draft","headcount":5,"net_minor":5000000,"version":1}]}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                            "/v1/payroll/runs/run-1" -> respond(
+                                content = """{"ok":true,"data":{"run":{"id":"run-1","period":"2026-12","status":"draft","headcount":5,"net_minor":5000000,"version":1},"blockers":[],"employees":[]}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                            else -> respond(
+                                content = "{}",
+                                status = HttpStatusCode.NotFound,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                        }
+                    }
+                },
+            ),
+        )
+
+        composeRule.setContent {
+            TheFiveHrTheme(isRtlOverride = false) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    AppNavHost(
+                        shellState = ShellUiState(
+                            isArabic = false,
+                            isStagingBuild = true,
+                            apiV1Url = "https://api.staging.thefive.space",
+                            apiStatus = ShellApiStatus.Live("req-live"),
+                        ),
+                        onToggleLanguage = {},
+                        onRetryStatus = {},
+                        initialRoute = NavRoute.Home,
+                        dependencies = AppNavDependencies(
+                            homeViewModel = { HomeViewModel(client) },
+                            payrollHubViewModel = { PayrollHubViewModel(client) },
+                        ),
+                    )
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("tab_more").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("more_open_payroll_hub").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("phr_totals_card").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("phr_title").assertIsDisplayed()
+        composeRule.onNodeWithTag("phr_totals_card").assertIsDisplayed()
         client.close()
     }
 }

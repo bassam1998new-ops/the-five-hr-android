@@ -166,8 +166,13 @@ components:
     domain: payroll
     status: active
     paths:
-      - app/src/main/java/space/thefive/hr/feature/payroll/
-    notes: Slice 5A employee My Payslips with breakdown and short-lived signed PDF viewer active. Remaining sub-slice: Slice 5B HR Payroll Hub, runs, employees, and settings.
+      - app/src/main/java/space/thefive/hr/feature/payroll/PayslipsScreen.kt
+      - app/src/main/java/space/thefive/hr/feature/payroll/PayslipsViewModel.kt
+      - app/src/main/java/space/thefive/hr/feature/payroll/PayrollHubScreen.kt
+      - app/src/main/java/space/thefive/hr/feature/payroll/PayrollHubViewModel.kt
+      - app/src/main/java/space/thefive/hr/core/network/PayslipsModels.kt
+      - app/src/main/java/space/thefive/hr/core/network/PayrollHubModels.kt
+    notes: Slice 5A employee My Payslips (breakdown + short-lived signed PDF viewer) and Slice 5B HR Payroll Hub (runs, employees, readiness/blockers, two-step irreversible approve/pay/reopen, integer minor-unit adjustments, and payroll settings) active.
 
   - id: feature-people
     name: People Feature

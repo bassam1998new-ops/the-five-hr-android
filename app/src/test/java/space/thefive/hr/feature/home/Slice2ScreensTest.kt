@@ -286,4 +286,52 @@ class Slice2ScreensTest {
         composeRule.onNodeWithTag("more_open_dina").performScrollTo().assertIsDisplayed().performClick()
         assertTrue(openedDina)
     }
+
+    @Test
+    fun homeMoreSheetOpensPayrollHubInEnglish() {
+        var openedPayrollHub = false
+        renderLocalized(arabic = false) {
+            HomeScreen(
+                state = HomeUiState.Empty(displayName = "Nadia"),
+                onRetry = {},
+                onOpenProfile = {},
+                onOpenSessions = {},
+                onOpenAttendance = {},
+                onOpenRequests = {},
+                onOpenLegacy = {},
+                onToggleLanguage = {},
+                onOpenPayrollHub = { openedPayrollHub = true },
+            )
+        }
+
+        composeRule.onNodeWithTag("tab_more").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("more_open_payroll_hub").performScrollTo().assertIsDisplayed().performClick()
+        assertTrue(openedPayrollHub)
+    }
+
+    @Test
+    fun homeMoreSheetOpensPayrollHubInArabicRtl() {
+        var openedPayrollHubAr = false
+        renderLocalized(arabic = true) {
+            HomeScreen(
+                state = HomeUiState.Empty(displayName = "عمر"),
+                onRetry = {},
+                onOpenProfile = {},
+                onOpenSessions = {},
+                onOpenAttendance = {},
+                onOpenRequests = {},
+                onOpenLegacy = {},
+                onToggleLanguage = {},
+                onOpenPayrollHub = { openedPayrollHubAr = true },
+            )
+        }
+
+        composeRule.onNodeWithTag("tab_more").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("more_open_payroll_hub").performScrollTo().assertIsDisplayed().performClick()
+        assertTrue(openedPayrollHubAr)
+    }
 }
