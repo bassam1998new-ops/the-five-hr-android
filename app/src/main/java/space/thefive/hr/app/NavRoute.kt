@@ -74,7 +74,4 @@ sealed interface NavRoute : NavKey {
 
     @Serializable
     data object Billing : NavRoute
-
-    @Serializable
-    data class Legacy(val section: String? = null) : NavRoute
 }

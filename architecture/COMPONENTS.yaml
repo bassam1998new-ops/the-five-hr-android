@@ -18,7 +18,7 @@ components:
     domain: auth
     status: active
     paths:
-      - app/src/main/java/space/thefive/hr/mobile/KeystoreRefreshStore.kt
+      - app/src/main/java/space/thefive/hr/core/auth/KeystoreRefreshStore.kt
     notes: Persists only the rotating refresh token using AES/GCM in Android Keystore; access tokens remain in memory.
 
   - id: design-system-v85
@@ -54,15 +54,6 @@ components:
       - app/src/main/java/space/thefive/hr/core/push/DeepLinkRouter.kt
     notes: Handles FCM registration, notification channels, and incoming push messages (id and type payloads only — zero names, amounts, or leave reasons on the lock screen) with Navigation 3 deep-link routing.
 
-  - id: legacy-mobile-deprecated
-    name: Legacy Mobile Layer (Deprecated)
-    type: legacy
-    domain: legacy
-    status: deprecated
-    paths:
-      - app/src/main/java/space/thefive/hr/mobile/
-    notes: Legacy boolean-flag MobileEntry.kt, raw HttpURLConnection, manual JSONObject parsing, mobile/lane6/, and *Preview.kt screens. Do not extend; retire slice by slice as clean rebuild modules ship.
-
   # Clean rebuild core components
   - id: core-network-ktor
     name: Ktor Network & OpenAPI Layer
@@ -91,9 +82,8 @@ components:
     paths:
       - app/src/main/java/space/thefive/hr/app/AppNavHost.kt
       - app/src/main/java/space/thefive/hr/app/NavRoute.kt
-      - app/src/main/java/space/thefive/hr/app/LegacyBridge.kt
       - app/src/main/java/space/thefive/hr/core/ui/
-    notes: Type-safe Navigation 3 routes with ViewModelStoreNavEntryDecorator route-scoped ViewModels, session-epoch isolation, single Legacy(section) bridge, and self-owned FCM deep-link handling.
+    notes: Type-safe Navigation 3 routes with ViewModelStoreNavEntryDecorator route-scoped ViewModels, session-epoch isolation, and self-owned FCM deep-link handling (Legacy(section) and LegacyBridge retired now that all 13 feature modules are native).
 
   - id: core-cache
     name: Local Settings Store Core

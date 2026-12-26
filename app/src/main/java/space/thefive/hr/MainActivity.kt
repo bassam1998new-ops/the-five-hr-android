@@ -16,7 +16,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -27,7 +26,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import space.thefive.hr.app.AppNavHost
-import space.thefive.hr.app.LegacyBridge
 import space.thefive.hr.app.NavRoute
 import space.thefive.hr.core.ui.UndoController
 import space.thefive.hr.feature.auth.AuthViewModel
@@ -35,7 +33,6 @@ import space.thefive.hr.feature.shell.ShellViewModel
 import space.thefive.hr.telemetry.Telemetry
 import space.thefive.hr.ui.components.LocalFiveHrDirection
 import space.thefive.hr.ui.components.LocalFiveHrResources
-import space.thefive.hr.ui.entry.EntryHome
 import space.thefive.hr.ui.theme.TheFiveHrTheme
 import java.util.Locale
 
@@ -46,7 +43,7 @@ class MainActivity : ComponentActivity() {
     private var pushType by mutableStateOf<String?>(null)
 
     private fun capturePushExtras(targetIntent: Intent?) {
-        pushArea = targetIntent?.getStringExtra(LegacyBridge.EXTRA_PUSH_AREA)
+        pushArea = targetIntent?.getStringExtra(EXTRA_PUSH_AREA)
         pushId = targetIntent?.getStringExtra(EXTRA_PUSH_ID)
         pushType = targetIntent?.getStringExtra(EXTRA_PUSH_TYPE)
     }
@@ -87,6 +84,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        const val EXTRA_PUSH_AREA = "area"
         const val EXTRA_PUSH_ID = "id"
         const val EXTRA_PUSH_TYPE = "type"
     }
@@ -101,33 +99,6 @@ internal fun FoundationScreen(
 ) {
     val context = LocalContext.current
     val config = LocalConfiguration.current
-
-    if (BuildConfig.DEBUG && BuildConfig.LOCAL_PREVIEW) {
-        var arabic by rememberSaveable { mutableStateOf(config.locales[0].language == "ar") }
-        val localized = remember(context, config, arabic) {
-            val locale = Locale.forLanguageTag(if (arabic) "ar" else "en")
-            context.createConfigurationContext(
-                Configuration(config).apply {
-                    setLocale(locale)
-                    setLayoutDirection(locale)
-                },
-            )
-        }
-        CompositionLocalProvider(
-            LocalContext provides localized,
-            LocalConfiguration provides localized.resources.configuration,
-            LocalFiveHrResources provides localized.resources,
-            LocalFiveHrDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
-            LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
-        ) {
-            TheFiveHrTheme(isRtlOverride = arabic) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    EntryHome(arabic) { arabic = !arabic }
-                }
-            }
-        }
-        return
-    }
 
     val shellViewModel: ShellViewModel = koinViewModel()
     val authViewModel: AuthViewModel = koinViewModel()

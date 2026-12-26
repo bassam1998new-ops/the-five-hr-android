@@ -166,19 +166,6 @@ fun AppNavHost(
     sessionExpiredEvents: Flow<Unit>? = authViewModel?.sessionExpiredEvents,
     dependencies: AppNavDependencies = AppNavDependencies(),
     undoController: UndoController? = null,
-    legacyContent: @Composable (
-        arabic: Boolean,
-        onToggleLanguage: () -> Unit,
-        initialArea: String?,
-        onAreaConsumed: () -> Unit,
-    ) -> Unit = { arabic, toggle, area, consumed ->
-        LegacyBridge.LegacyWorkspaceScreen(
-            arabic = arabic,
-            onToggleLanguage = toggle,
-            initialArea = area,
-            onAreaConsumed = consumed,
-        )
-    },
 ) {
     when (val gate = shellState.gateDecision) {
         is AppGateDecision.Maintenance -> {
@@ -250,7 +237,7 @@ fun AppNavHost(
     val currentTopRoute = backStack.lastOrNull()
     val canHandlePush = currentTopRoute != null && !isAuthOrLaunchRoute(currentTopRoute)
 
-    // Deep-link push notification taps directly into native routes or Legacy(section) once past auth.
+    // Deep-link push notification taps directly into native routes once past auth.
     LaunchedEffect(pushArea, pushId, pushType, canHandlePush) {
         if (!canHandlePush) return@LaunchedEffect
         if (!pushArea.isNullOrBlank()) {
@@ -258,9 +245,7 @@ fun AppNavHost(
             if (backStack.lastOrNull() != target) {
                 backStack.add(target)
             }
-            if (target !is NavRoute.Legacy) {
-                onPushConsumed()
-            }
+            onPushConsumed()
         } else if (!pushType.isNullOrBlank() || !pushId.isNullOrBlank()) {
             val target = DeepLinkRouter.route(id = pushId, type = pushType).toNavRoute()
             if (backStack.lastOrNull() != target) {
@@ -303,9 +288,6 @@ fun AppNavHost(
                             state = shellState,
                             onToggleLanguage = onToggleLanguage,
                             onRetryStatus = onRetryStatus,
-                            onOpenLegacy = {
-                                backStack.add(NavRoute.Legacy(section = null))
-                            },
                             onOpenHome = {
                                 backStack.add(NavRoute.Home)
                             },
@@ -347,9 +329,6 @@ fun AppNavHost(
                             },
                             onOpenRequests = {
                                 backStack.add(NavRoute.Approvals)
-                            },
-                            onOpenLegacy = {
-                                backStack.add(NavRoute.Legacy(section = null))
                             },
                             onToggleLanguage = onToggleLanguage,
                             onOpenNotifications = {
@@ -1155,14 +1134,6 @@ fun AppNavHost(
                             onToggleLanguage = onToggleLanguage,
                         )
                     }
-                    entry<NavRoute.Legacy> { key ->
-                        legacyContent(
-                            shellState.isArabic,
-                            onToggleLanguage,
-                            key.section ?: pushArea,
-                            onPushConsumed,
-                        )
-                    }
                 },
             )
         }
@@ -1212,7 +1183,6 @@ private fun PushTarget.toNavRoute(): NavRoute = when (this) {
     PushTarget.Hiring -> NavRoute.Hiring
     PushTarget.Company -> NavRoute.Company
     PushTarget.Billing -> NavRoute.Billing
-    is PushTarget.Legacy -> NavRoute.Legacy(section = section)
 }
 
 private fun legacyAreaToPushTarget(area: String): PushTarget = when (area.trim().lowercase()) {
@@ -1227,5 +1197,5 @@ private fun legacyAreaToPushTarget(area: String): PushTarget = when (area.trim()
     "hiring", "candidate", "candidates", "interview", "interviews" -> PushTarget.Hiring
     "company", "settings", "tasks", "calendar", "projects", "assets", "audit", "support", "reports" -> PushTarget.Company
     "billing", "plan", "invoice", "invoices" -> PushTarget.Billing
-    else -> PushTarget.Legacy(section = area)
+    else -> PushTarget.Notifications
 }

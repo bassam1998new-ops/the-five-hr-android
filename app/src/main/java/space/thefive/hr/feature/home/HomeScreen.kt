@@ -62,7 +62,6 @@ fun HomeScreen(
     onOpenSessions: () -> Unit,
     onOpenAttendance: () -> Unit,
     onOpenRequests: () -> Unit,
-    onOpenLegacy: () -> Unit,
     onToggleLanguage: () -> Unit,
     onOpenNotifications: () -> Unit = {},
     onOpenLeave: () -> Unit = {},
@@ -313,15 +312,6 @@ fun HomeScreen(
                     onClick = {
                         showMoreSheet = false
                         onToggleLanguage()
-                    },
-                )
-                HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
-                MoreSheetRow(
-                    label = stringResource(R.string.shell_open_legacy),
-                    testTag = "more_open_legacy",
-                    onClick = {
-                        showMoreSheet = false
-                        onOpenLegacy()
                     },
                 )
                 if (onOpenDiagnostics != null) {

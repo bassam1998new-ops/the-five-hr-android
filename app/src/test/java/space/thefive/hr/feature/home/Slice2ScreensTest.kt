@@ -99,7 +99,6 @@ class Slice2ScreensTest {
                 onOpenSessions = {},
                 onOpenAttendance = {},
                 onOpenRequests = {},
-                onOpenLegacy = {},
                 onToggleLanguage = {},
             )
         }
@@ -123,7 +122,6 @@ class Slice2ScreensTest {
                 onOpenSessions = {},
                 onOpenAttendance = {},
                 onOpenRequests = {},
-                onOpenLegacy = {},
                 onToggleLanguage = {},
             )
         }
@@ -212,7 +210,6 @@ class Slice2ScreensTest {
                 onOpenSessions = {},
                 onOpenAttendance = {},
                 onOpenRequests = {},
-                onOpenLegacy = {},
                 onToggleLanguage = {},
                 onOpenAccountDeletion = { openedAccountDeletion = true },
                 onSignOut = { signedOut = true },
@@ -245,7 +242,6 @@ class Slice2ScreensTest {
                 onOpenSessions = {},
                 onOpenAttendance = {},
                 onOpenRequests = {},
-                onOpenLegacy = {},
                 onToggleLanguage = {},
                 onOpenAccountDeletion = {},
                 onSignOut = {},
@@ -274,7 +270,6 @@ class Slice2ScreensTest {
                 onOpenSessions = {},
                 onOpenAttendance = {},
                 onOpenRequests = {},
-                onOpenLegacy = {},
                 onToggleLanguage = {},
                 onOpenDina = { openedDina = true },
             )
@@ -298,7 +293,6 @@ class Slice2ScreensTest {
                 onOpenSessions = {},
                 onOpenAttendance = {},
                 onOpenRequests = {},
-                onOpenLegacy = {},
                 onToggleLanguage = {},
                 onOpenPayrollHub = { openedPayrollHub = true },
             )
@@ -322,7 +316,6 @@ class Slice2ScreensTest {
                 onOpenSessions = {},
                 onOpenAttendance = {},
                 onOpenRequests = {},
-                onOpenLegacy = {},
                 onToggleLanguage = {},
                 onOpenPayrollHub = { openedPayrollHubAr = true },
             )
@@ -346,7 +339,6 @@ class Slice2ScreensTest {
                 onOpenSessions = {},
                 onOpenAttendance = {},
                 onOpenRequests = {},
-                onOpenLegacy = {},
                 onToggleLanguage = {},
                 onOpenHiring = { openedHiring = true },
             )
@@ -370,7 +362,6 @@ class Slice2ScreensTest {
                 onOpenSessions = {},
                 onOpenAttendance = {},
                 onOpenRequests = {},
-                onOpenLegacy = {},
                 onToggleLanguage = {},
                 onOpenHiring = { openedHiringAr = true },
             )
@@ -395,7 +386,6 @@ class Slice2ScreensTest {
                 onOpenSessions = {},
                 onOpenAttendance = {},
                 onOpenRequests = {},
-                onOpenLegacy = {},
                 onToggleLanguage = {},
                 onOpenCompany = { openedCompany = true },
                 onOpenBilling = { openedBilling = true },
@@ -427,7 +417,6 @@ class Slice2ScreensTest {
                 onOpenSessions = {},
                 onOpenAttendance = {},
                 onOpenRequests = {},
-                onOpenLegacy = {},
                 onToggleLanguage = {},
                 onOpenCompany = { openedCompanyAr = true },
                 onOpenBilling = { openedBillingAr = true },
