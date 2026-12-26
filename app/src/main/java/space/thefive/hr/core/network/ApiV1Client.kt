@@ -975,6 +975,93 @@ class ApiV1Client(
         )
     }
 
+    /** Authenticated view-only billing overview against `/v1/billing/overview`. */
+    suspend fun fetchBillingOverview(): ApiResult<BillingOverviewResponse> =
+        getEnvelope(
+            path = "/v1/billing/overview",
+            serializer = BillingOverviewResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated short-lived invoice PDF URL against `/v1/billing/invoices/{invoiceId}/pdf`. */
+    suspend fun fetchBillingInvoicePdfUrl(invoiceId: String): ApiResult<InvoicePdfUrlResponse> {
+        val encodedInvoiceId = encodePathSegment(invoiceId, "invoiceId")
+        return getEnvelope(
+            path = "/v1/billing/invoices/$encodedInvoiceId/pdf",
+            serializer = InvoicePdfUrlResponse.serializer(),
+            includeAuth = true,
+        )
+    }
+
+    /** Authenticated company hub overview (settings, tasks, events, operations) against `/v1/company/hub`. */
+    suspend fun fetchCompanyHub(): ApiResult<CompanyHubResponse> =
+        getEnvelope(
+            path = "/v1/company/hub",
+            serializer = CompanyHubResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated company notification preferences update against `/v1/company/preferences`. */
+    suspend fun updateCompanyNotificationPrefs(
+        request: UpdateCompanyNotificationPrefsRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<CompanySettingsOverview> =
+        patchEnvelope(
+            path = "/v1/company/preferences",
+            requestBody = request,
+            requestSerializer = UpdateCompanyNotificationPrefsRequest.serializer(),
+            responseSerializer = CompanySettingsOverview.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated company task status update against `/v1/company/tasks/{taskId}`. */
+    suspend fun updateCompanyTaskStatus(
+        taskId: String,
+        request: UpdateCompanyTaskStatusRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<CompanyTaskItem> {
+        val encodedTaskId = encodePathSegment(taskId, "taskId")
+        return patchEnvelope(
+            path = "/v1/company/tasks/$encodedTaskId",
+            requestBody = request,
+            requestSerializer = UpdateCompanyTaskStatusRequest.serializer(),
+            responseSerializer = CompanyTaskItem.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+    }
+
+    /** Authenticated company workspace search against `/v1/company/search?q=...`. */
+    suspend fun searchCompany(query: String): ApiResult<CompanySearchResponse> {
+        val trimmed = query.trim()
+        val path = if (trimmed.isEmpty()) {
+            "/v1/company/search"
+        } else {
+            val encodedQuery = java.net.URLEncoder.encode(trimmed, Charsets.UTF_8.name())
+            "/v1/company/search?q=$encodedQuery"
+        }
+        return getEnvelope(
+            path = path,
+            serializer = CompanySearchResponse.serializer(),
+            includeAuth = true,
+        )
+    }
+
+    /** Authenticated support ticket creation against `/v1/company/support`. */
+    suspend fun createSupportTicket(
+        request: CreateSupportTicketRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<CompanyActionResponse> =
+        postEnvelope(
+            path = "/v1/company/support",
+            requestBody = request,
+            requestSerializer = CreateSupportTicketRequest.serializer(),
+            responseSerializer = CompanyActionResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
     private fun encodePathSegment(raw: String, fieldName: String): String {
         val trimmed = raw.trim()
         require(

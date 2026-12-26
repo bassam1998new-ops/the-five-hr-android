@@ -1703,4 +1703,150 @@ class ApiV1ClientTest {
         assertFalse(isSafeHiringLinkUrl("https:///path"))
         assertFalse(isSafeHiringLinkUrl("https://user@"))
     }
+
+    @Test
+    fun billingEndpointsAndPlaySafeHelpersEnforceCompliance() = runTest {
+        val engine = MockEngine { request ->
+            val key = "${request.method.value} ${request.url.encodedPath}"
+            val (status, body) = when (key) {
+                "GET /v1/billing/overview" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"plan_name":"Growth","plan_status":"active","active_seats":14,"seat_limit":25,"dina_credits_used":320,"dina_credits_limit":1000,"renewal_date":"2027-01-01","grantor_count":2,"invoices":[{"id":"inv 1","number":"INV-2026-12","period":"2026-12","amount_minor":49900,"currency":"USD","status":"paid","issued_at":"2026-12-01","notes":"Paid by card. Visit https://pay.example.com/123 or www.example.com/pay","has_pdf":true}]}}"""
+                "GET /v1/billing/invoices/inv%201/pdf" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"signed_url":"https://files.thefive.space/invoices/inv-1.pdf?sig=abc","expires_in_seconds":60}}"""
+                else -> HttpStatusCode.NotFound to """{"ok":false,"error":{"code":"not_found","message":"nope"}}"""
+            }
+            respond(
+                content = body,
+                status = status,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-bil", "ref-bil", persistRefresh = false)
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            engine = engine,
+        )
+
+        val overview = client.fetchBillingOverview()
+        val pdf = client.fetchBillingInvoicePdfUrl("inv 1")
+        assertThrows(IllegalArgumentException::class.java) {
+            kotlinx.coroutines.runBlocking {
+                client.fetchBillingInvoicePdfUrl("../bad")
+            }
+        }
+        client.close()
+
+        assertTrue(overview is ApiResult.Success)
+        val data = (overview as ApiResult.Success).data
+        assertEquals("Growth", data.planName)
+        assertEquals(14, data.activeSeats)
+        assertEquals(25, data.seatLimit)
+        assertEquals(320, data.dinaCreditsUsed)
+        assertEquals(1000, data.dinaCreditsLimit)
+        assertEquals(49900L, data.invoices.first().amountMinor)
+        assertEquals(
+            "Paid by card. Visit or",
+            sanitizeBillingCopy(data.invoices.first().notes),
+        )
+        assertTrue(pdf is ApiResult.Success && isPlaySafeInvoicePdfUrl(pdf.data.url))
+
+        assertNull(sanitizeBillingCopy("   https://checkout.stripe.com/pay  "))
+        assertTrue(isPlaySafeInvoicePdfUrl("https://cdn.thefive.space/invoices/inv-100.pdf?token=xyz"))
+        assertFalse(isPlaySafeInvoicePdfUrl("http://cdn.thefive.space/invoices/inv-100.pdf"))
+        assertFalse(isPlaySafeInvoicePdfUrl("https://cdn.thefive.space/pay/inv-100.pdf"))
+        assertFalse(isPlaySafeInvoicePdfUrl("https://cdn.thefive.space/invoices/inv-100.pdf?checkout=true"))
+        assertFalse(isPlaySafeInvoicePdfUrl("https://billing.stripe.com/invoices/inv-100.pdf"))
+        assertFalse(isPlaySafeInvoicePdfUrl("https://cdn.thefive.space/billing-portal/session"))
+        assertFalse(isPlaySafeInvoicePdfUrl("https://cdn.thefive.space/subscribe?plan=pro"))
+    }
+
+    @Test
+    fun companyHubEndpointsEncodeSegmentsAndSendIdempotencyKey() = runTest {
+        val capturedIdempotency = mutableMapOf<String, String?>()
+        val capturedBodies = mutableMapOf<String, String>()
+        val engine = MockEngine { request ->
+            val pathWithQuery = request.url.encodedPath + if (request.url.encodedQuery.isNotBlank()) {
+                "?${request.url.encodedQuery}"
+            } else {
+                ""
+            }
+            val key = "${request.method.value} $pathWithQuery"
+            capturedIdempotency[key] = request.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY]
+            capturedBodies[key] = when (val b = request.body) {
+                is OutgoingContent.ByteArrayContent -> b.bytes().decodeToString()
+                is TextContent -> b.text
+                else -> b.toString()
+            }
+            val (status, body) = when (key) {
+                "GET /v1/company/hub" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"settings":{"company_name":"The Five Co","country":"EG","timezone":"Africa/Cairo","workweek_days":["Sun","Mon","Tue","Wed","Thu"],"push_approvals_enabled":true,"push_payroll_enabled":true,"push_announcements_enabled":false,"version":3,"grantor_count":1},"tasks":[{"id":"task 1","title":"Review policy","assignee_name":"Nadia","due_date":"2026-12-30","status":"open","priority":"high"}],"events":[{"id":"ev-1","title":"New Year Holiday","date":"2027-01-01","kind":"holiday"}],"operations":[{"id":"op-1","category":"finance","title":"December Budget","subtitle":"Ops","status":"active","amount_minor":250000,"currency":"SAR","timestamp":"2026-12-20"}]}}"""
+                "PATCH /v1/company/preferences" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"company_name":"The Five Co","push_approvals_enabled":false,"push_payroll_enabled":true,"push_announcements_enabled":false,"version":4}}"""
+                "PATCH /v1/company/tasks/task%201" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"id":"task 1","title":"Review policy","status":"done","priority":"high"}}"""
+                "GET /v1/company/search?q=policy+update" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"results":[{"id":"sr-1","kind":"task","title":"Review policy","subtitle":"Due Dec 30"}]}}"""
+                "POST /v1/company/support" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"id":"sup-1","status":"received"}}"""
+                else -> HttpStatusCode.NotFound to """{"ok":false,"error":{"code":"not_found","message":"nope"}}"""
+            }
+            respond(
+                content = body,
+                status = status,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-cmp", "ref-cmp", persistRefresh = false)
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            engine = engine,
+        )
+
+        val hub = client.fetchCompanyHub()
+        val prefs = client.updateCompanyNotificationPrefs(
+            request = UpdateCompanyNotificationPrefsRequest(pushApprovalsEnabled = false, expectedVersion = 3),
+            idempotencyKey = "idem-cmp-prefs",
+        )
+        val task = client.updateCompanyTaskStatus(
+            taskId = "task 1",
+            request = UpdateCompanyTaskStatusRequest(status = "done"),
+            idempotencyKey = "idem-cmp-task",
+        )
+        val search = client.searchCompany("policy update")
+        val support = client.createSupportTicket(
+            request = CreateSupportTicketRequest(subject = "Payroll question", message = "Need export help"),
+            idempotencyKey = "idem-cmp-support",
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            kotlinx.coroutines.runBlocking {
+                client.updateCompanyTaskStatus("../bad", UpdateCompanyTaskStatusRequest("done"))
+            }
+        }
+        client.close()
+
+        assertTrue(hub is ApiResult.Success)
+        val hubData = (hub as ApiResult.Success).data
+        assertEquals("The Five Co", hubData.settings.companyName)
+        assertEquals(3, hubData.settings.version)
+        assertEquals(250000L, hubData.operations.first().amountMinor)
+
+        assertTrue(prefs is ApiResult.Success && !prefs.data.pushApprovalsEnabled && prefs.data.version == 4)
+        assertTrue(task is ApiResult.Success && task.data.status == "done")
+        assertTrue(search is ApiResult.Success && search.data.results.first().id == "sr-1")
+        assertTrue(support is ApiResult.Success && support.data.id == "sup-1")
+
+        assertEquals("idem-cmp-prefs", capturedIdempotency["PATCH /v1/company/preferences"])
+        assertEquals("idem-cmp-task", capturedIdempotency["PATCH /v1/company/tasks/task%201"])
+        assertEquals("idem-cmp-support", capturedIdempotency["POST /v1/company/support"])
+        assertTrue(capturedBodies["POST /v1/company/support"]?.contains("Payroll question") == true)
+    }
 }

@@ -230,16 +230,22 @@ components:
     name: Company Feature
     type: feature
     domain: company
-    status: proposed
-    paths: []
+    status: active
+    paths:
+      - app/src/main/java/space/thefive/hr/core/network/CompanyBillingModels.kt
+      - app/src/main/java/space/thefive/hr/feature/company/CompanyViewModel.kt
+      - app/src/main/java/space/thefive/hr/feature/company/CompanyScreen.kt
     notes: Settings, tasks, calendar, projects, assets, finance, reports, audit, support, updates, and search.
 
   - id: feature-billing
     name: Billing Feature (View-Only)
     type: feature
     domain: billing
-    status: proposed
-    paths: []
+    status: active
+    paths:
+      - app/src/main/java/space/thefive/hr/core/network/CompanyBillingModels.kt
+      - app/src/main/java/space/thefive/hr/feature/billing/BillingViewModel.kt
+      - app/src/main/java/space/thefive/hr/feature/billing/BillingScreen.kt
     notes: Google Play compliant view-only Plan, Usage & Invoices screen with plain-text note about managing payments on the web (no direct payment links, and pay links removed from invoice PDFs).
 
   - id: feature-account

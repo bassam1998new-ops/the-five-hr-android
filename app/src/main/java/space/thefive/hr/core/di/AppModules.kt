@@ -29,6 +29,8 @@ import space.thefive.hr.feature.attendance.AttendanceViewModel
 import space.thefive.hr.feature.attendance.CheckinLocationProvider
 import space.thefive.hr.feature.attendance.FusedCheckinLocationProvider
 import space.thefive.hr.feature.auth.AuthViewModel
+import space.thefive.hr.feature.billing.BillingViewModel
+import space.thefive.hr.feature.company.CompanyViewModel
 import space.thefive.hr.feature.dina.DinaViewModel
 import space.thefive.hr.feature.hiring.HiringViewModel
 import space.thefive.hr.feature.home.HomeViewModel
@@ -216,6 +218,17 @@ val shellModule = module {
         HiringViewModel(
             apiClient = get(),
             undoController = get(),
+        )
+    }
+    viewModel {
+        CompanyViewModel(
+            apiClient = get(),
+            undoController = get(),
+        )
+    }
+    viewModel {
+        BillingViewModel(
+            apiClient = get(),
         )
     }
 }

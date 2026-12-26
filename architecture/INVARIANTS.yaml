@@ -52,9 +52,9 @@ invariants:
     statement: Billing is strictly view-only in-app with a plain-text note about managing payments on the web, no direct links to any payment page, and pay links removed from invoice PDFs.
     domain: play-policy
     severity: critical
-    status: proposed
-    evidence: DESIGN.md; docs/RELEASE.md
-    enforced_by: PR safety checklist and Play Console pre-launch review.
+    status: enforced
+    evidence: DESIGN.md; docs/RELEASE.md; app/src/main/java/space/thefive/hr/core/network/CompanyBillingModels.kt; app/src/main/java/space/thefive/hr/feature/billing/BillingViewModel.kt; app/src/main/java/space/thefive/hr/feature/billing/BillingScreen.kt; app/src/test/java/space/thefive/hr/feature/billing/BillingViewModelTest.kt; app/src/test/java/space/thefive/hr/feature/billing/BillingScreenTest.kt
+    enforced_by: BillingViewModelTest, BillingScreenTest, PR safety checklist, and Play Console pre-launch review.
 
   - id: ANDROID-PLAY-002
     statement: Account Deletion is available both in-app and via a web page that works without the app; both work when a workspace is suspended and state what is kept by law (e.g., payroll records).
