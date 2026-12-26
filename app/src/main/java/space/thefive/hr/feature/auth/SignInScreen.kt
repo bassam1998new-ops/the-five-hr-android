@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import space.thefive.hr.R
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
@@ -168,15 +170,16 @@ fun SignInScreen(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
                 ) {
                     Row(
                         modifier = Modifier
+                            .weight(1f)
                             .heightIn(min = spacing.MinTouchTarget)
                             .clickable(enabled = !state.busy) {
                                 onKeepSignedInChanged(!state.keepSignedIn)
                             }
-                            .padding(end = spacing.Space2),
+                            .padding(end = spacing.Space1),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(
@@ -192,12 +195,15 @@ fun SignInScreen(
                             text = stringResource(R.string.auth_keep_signed_in),
                             style = textStyles.small,
                             color = FiveHrPalette.Text,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
 
                     TextButton(
                         onClick = onOpenForgotPassword,
                         enabled = !state.busy,
+                        contentPadding = PaddingValues(horizontal = spacing.Space2, vertical = spacing.Space1),
                         modifier = Modifier
                             .heightIn(min = spacing.MinTouchTarget)
                             .testTag("sign_in_forgot_button"),
@@ -206,6 +212,8 @@ fun SignInScreen(
                             text = stringResource(R.string.auth_forgot_password),
                             style = textStyles.smallBold,
                             color = FiveHrPalette.Brand,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }

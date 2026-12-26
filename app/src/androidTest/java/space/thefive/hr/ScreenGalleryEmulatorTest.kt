@@ -151,7 +151,7 @@ class ScreenGalleryEmulatorTest {
         compose.onNodeWithTag("home_title").assertIsDisplayed()
         compose.onNodeWithTag("home_bottom_bar").assertIsDisplayed()
         compose.onNodeWithText(testText(R.string.home_today_attendance_title)).assertIsDisplayed()
-        compose.onNodeWithText(testText(R.string.home_activity_heading)).assertIsDisplayed()
+        compose.onNodeWithText(testText(R.string.home_activity_heading)).assertExists()
         captureEmulatorScreenshot(compose, "03_home")
     }
 

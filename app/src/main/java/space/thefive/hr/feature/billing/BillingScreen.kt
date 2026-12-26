@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import space.thefive.hr.R
 import space.thefive.hr.core.network.BillingInvoiceItem
 import space.thefive.hr.core.network.BillingOverviewResponse
@@ -106,12 +108,14 @@ fun BillingScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = spacing.MinTouchTarget),
+                    .heightIn(min = spacing.MinTouchTarget)
+                    .padding(end = spacing.Space2),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(spacing.Space1),
             ) {
                 TextButton(
                     onClick = onBack,
+                    contentPadding = PaddingValues(horizontal = spacing.Space2, vertical = spacing.Space1),
                     modifier = Modifier
                         .heightIn(min = spacing.MinTouchTarget)
                         .testTag("bil_back"),
@@ -120,17 +124,20 @@ fun BillingScreen(
                         text = stringResource(R.string.bil_back),
                         style = textStyles.buttonLabelDense,
                         color = FiveHrPalette.Brand,
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
                 Text(
                     text = stringResource(R.string.bil_title),
-                    style = textStyles.sectionTitle,
+                    style = textStyles.sectionTitle.copy(fontSize = 20.sp, lineHeight = 26.sp),
                     color = FiveHrPalette.Ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag("bil_title"),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("bil_title"),
                 )
-                Spacer(modifier = Modifier.size(spacing.MinTouchTarget))
             }
 
             if (!state.errorMessage.isNullOrBlank() &&
