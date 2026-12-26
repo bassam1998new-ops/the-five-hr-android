@@ -71,6 +71,9 @@ import space.thefive.hr.feature.leave.LeaveViewModel
 import space.thefive.hr.feature.notifications.NotificationsScreen
 import space.thefive.hr.feature.notifications.NotificationsUiState
 import space.thefive.hr.feature.notifications.NotificationsViewModel
+import space.thefive.hr.feature.payroll.PayrollHubScreen
+import space.thefive.hr.feature.payroll.PayrollHubUiState
+import space.thefive.hr.feature.payroll.PayrollHubViewModel
 import space.thefive.hr.feature.payroll.PayslipsScreen
 import space.thefive.hr.feature.payroll.PayslipsUiState
 import space.thefive.hr.feature.payroll.PayslipsViewModel
@@ -101,6 +104,7 @@ data class AppNavDependencies(
     val attendanceViewModel: (() -> AttendanceViewModel)? = null,
     val leaveViewModel: (() -> LeaveViewModel)? = null,
     val payslipsViewModel: (() -> PayslipsViewModel)? = null,
+    val payrollHubViewModel: (() -> PayrollHubViewModel)? = null,
     val peopleDocumentsViewModel: (() -> PeopleDocumentsViewModel)? = null,
     val approvalsViewModel: (() -> ApprovalsViewModel)? = null,
     val dinaViewModel: (() -> DinaViewModel)? = null,
@@ -344,6 +348,9 @@ fun AppNavHost(
                             },
                             onOpenPayslips = {
                                 backStack.add(NavRoute.Payslips)
+                            },
+                            onOpenPayrollHub = {
+                                backStack.add(NavRoute.PayrollHub)
                             },
                             onOpenPeople = {
                                 backStack.add(NavRoute.People)
@@ -654,6 +661,64 @@ fun AppNavHost(
                             onOpenRequestAccessDialog = { payslipsViewModel?.openRequestAccessDialog() },
                             onDismissRequestAccessDialog = { payslipsViewModel?.dismissRequestAccessDialog() },
                             onSubmitAccessRequest = { payslipsViewModel?.submitAccessRequest(it) },
+                        )
+                    }
+                    entry<NavRoute.PayrollHub> {
+                        val payrollHubViewModel = resolveEntryViewModel(dependencies.payrollHubViewModel)
+                        LaunchedEffect(payrollHubViewModel) {
+                            if (payrollHubViewModel != null &&
+                                payrollHubViewModel.uiState.value.isLoading &&
+                                payrollHubViewModel.uiState.value.runs.isEmpty() &&
+                                payrollHubViewModel.uiState.value.runDetail == null
+                            ) {
+                                payrollHubViewModel.loadRuns()
+                            }
+                        }
+                        val payrollHubState = if (payrollHubViewModel != null) {
+                            val collected by payrollHubViewModel.uiState.collectAsStateWithLifecycle()
+                            collected
+                        } else {
+                            PayrollHubUiState(isLoading = false)
+                        }
+                        PayrollHubScreen(
+                            state = payrollHubState,
+                            onBack = {
+                                if (backStack.size > 1) {
+                                    backStack.removeAt(backStack.lastIndex)
+                                } else {
+                                    backStack.add(NavRoute.Home)
+                                }
+                            },
+                            onRetry = { payrollHubViewModel?.loadRuns() },
+                            onOpenPeriodPicker = { payrollHubViewModel?.openPeriodPicker() },
+                            onDismissPeriodPicker = { payrollHubViewModel?.dismissPeriodPicker() },
+                            onSelectRun = { payrollHubViewModel?.selectRun(it) },
+                            onOpenSettings = { payrollHubViewModel?.openSettings() },
+                            onDismissSettings = { payrollHubViewModel?.dismissSettings() },
+                            onToggleAutoEmailPayslips = { payrollHubViewModel?.toggleAutoEmailPayslips(it) },
+                            onToggleRequireAttendanceSync = { payrollHubViewModel?.toggleRequireAttendanceSync(it) },
+                            onUpdatePaydayOfMonth = { payrollHubViewModel?.updatePaydayOfMonth(it) },
+                            onRequestCriticalAction = { payrollHubViewModel?.requestCriticalAction(it) },
+                            onDismissCriticalAction = { payrollHubViewModel?.dismissCriticalAction() },
+                            onConfirmCriticalAction = { savedMsg ->
+                                payrollHubViewModel?.confirmCriticalAction(savedMessage = savedMsg)
+                            },
+                            onSelectEmployee = { payrollHubViewModel?.selectEmployee(it) },
+                            onDismissEmployee = { payrollHubViewModel?.dismissEmployee() },
+                            onOpenAdjustmentDialog = { payrollHubViewModel?.openAdjustmentDialog() },
+                            onDismissAdjustmentDialog = { payrollHubViewModel?.dismissAdjustmentDialog() },
+                            onAdjustmentKindChanged = { payrollHubViewModel?.onAdjustmentKindChanged(it) },
+                            onAdjustmentLabelChanged = { payrollHubViewModel?.onAdjustmentLabelChanged(it) },
+                            onAdjustmentAmountChanged = { payrollHubViewModel?.onAdjustmentAmountChanged(it) },
+                            onSubmitAdjustment = { savedMsg ->
+                                payrollHubViewModel?.submitAdjustment(savedMessage = savedMsg)
+                            },
+                            onRemoveSelectedEmployee = { savedMsg ->
+                                payrollHubViewModel?.removeSelectedEmployee(savedMessage = savedMsg)
+                            },
+                            onOpenRequestAccessDialog = { payrollHubViewModel?.openRequestAccessDialog() },
+                            onDismissRequestAccessDialog = { payrollHubViewModel?.dismissRequestAccessDialog() },
+                            onSubmitAccessRequest = { payrollHubViewModel?.submitAccessRequest(it) },
                         )
                     }
                     entry<NavRoute.People> {

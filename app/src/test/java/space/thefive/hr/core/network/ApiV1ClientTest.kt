@@ -7,6 +7,8 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.OutgoingContent
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -1412,5 +1414,168 @@ class ApiV1ClientTest {
         assertEquals("idem-dina-cancel", capturedIdempotency["POST /v1/dina/runs/run%201/cancel"])
         assertEquals("idem-dina-patch", capturedIdempotency["PATCH /v1/dina/preferences"])
         assertEquals("idem-dina-reset", capturedIdempotency["POST /v1/dina/preferences/reset"])
+    }
+
+    @Test
+    fun payrollHubEndpointsEncodeSegmentsAndSendIdempotencyKey() = runTest {
+        val capturedIdempotency = mutableMapOf<String, String?>()
+        val capturedBodies = mutableMapOf<String, String>()
+        val engine = MockEngine { request ->
+            val key = "${request.method.value} ${request.url.encodedPath}"
+            capturedIdempotency[key] = request.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY]
+            capturedBodies[key] = when (val b = request.body) {
+                is OutgoingContent.ByteArrayContent -> b.bytes().decodeToString()
+                is TextContent -> b.text
+                else -> b.toString()
+            }
+            val runJson =
+                """{"id":"run 1","period":"2026-12","status":"draft","employees_count":3,"gross_minor":3000000,"deductions_minor":200000,"net_minor":2800000,"adjustments_count":1,"currency":"SAR","pay_day":"2026-12-28","version":2}"""
+            val empJson =
+                """{"id":"emp 1","employee_id":"e-1","name":"Nadia Ali","role":"Engineer","base_minor":1000000,"bonuses_minor":50000,"deductions_minor":25000,"loans_minor":0,"net_minor":1025000,"currency":"SAR","status":"ready","delivery_status":"pending"}"""
+            val (status, body) = when (key) {
+                "GET /v1/payroll/runs" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"runs":[$runJson],"grantor_count":2}}"""
+                "GET /v1/payroll/runs/run%201" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"run":$runJson,"blockers":[{"id":"b-1","title":"Review hours","blocking":false,"draft_only":true,"affected_count":1}],"employees":[$empJson],"partial_notice":"Attendance sync partial"}}"""
+                "POST /v1/payroll/runs/run%201/approve" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"run":{"id":"run 1","period":"2026-12","status":"approved","headcount":3,"net_minor":2800000,"currency":"SAR","version":3},"blockers":[],"employees":[$empJson]}}"""
+                "POST /v1/payroll/runs/run%201/pay" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"run":{"id":"run 1","period":"2026-12","status":"paid","headcount":3,"net_minor":2800000,"currency":"SAR","paid_at":"2026-12-28","version":4},"blockers":[],"employees":[$empJson]}}"""
+                "POST /v1/payroll/runs/run%201/reopen" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"run":{"id":"run 1","period":"2026-12","status":"draft","headcount":3,"net_minor":2800000,"currency":"SAR","version":5},"blockers":[],"employees":[$empJson]}}"""
+                "POST /v1/payroll/runs/run%201/items/emp%201/adjustments" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"run":$runJson,"blockers":[],"employees":[$empJson]}}"""
+                "DELETE /v1/payroll/runs/run%201/items/emp%201" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"run":$runJson,"blockers":[],"employees":[]}}"""
+                "GET /v1/payroll/settings" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"default_currency":"SAR","payday_of_month":28,"auto_email_payslips":true,"require_attendance_sync":true,"version":7}}"""
+                "PATCH /v1/payroll/settings" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"default_currency":"SAR","payday_of_month":25,"auto_email_payslips":false,"require_attendance_sync":true,"version":8}}"""
+                else -> HttpStatusCode.NotFound to """{"ok":false,"error":{"code":"not_found","message":"nope"}}"""
+            }
+            respond(
+                content = body,
+                status = status,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-phr", "ref-phr", persistRefresh = false)
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            engine = engine,
+        )
+
+        val runs = client.fetchPayrollRuns()
+        val detail = client.fetchPayrollRunDetail("run 1")
+        val approved = client.approvePayrollRun(
+            runId = "run 1",
+            request = PayrollTransitionRequest(expectedVersion = 2),
+            idempotencyKey = "idem-phr-approve",
+        )
+        val paid = client.markPayrollRunPaid(
+            runId = "run 1",
+            request = PayrollTransitionRequest(expectedVersion = 3),
+            idempotencyKey = "idem-phr-pay",
+        )
+        val reopened = client.reopenPayrollRun(
+            runId = "run 1",
+            request = PayrollTransitionRequest(expectedVersion = 4),
+            idempotencyKey = "idem-phr-reopen",
+        )
+        val adjusted = client.addPayrollAdjustment(
+            runId = "run 1",
+            itemId = "emp 1",
+            request = PayrollAdjustmentRequest(
+                kind = "bonus",
+                label = "Overtime",
+                amountMinor = 15050L,
+                expectedVersion = 2,
+            ),
+            idempotencyKey = "idem-phr-adj",
+        )
+        val removed = client.removePayrollEmployee(
+            runId = "run 1",
+            itemId = "emp 1",
+            idempotencyKey = "idem-phr-remove",
+        )
+        val settings = client.fetchPayrollSettings()
+        val updatedSettings = client.updatePayrollSettings(
+            request = UpdatePayrollSettingsRequest(
+                paydayOfMonth = 25,
+                autoEmailPayslips = false,
+                expectedVersion = 7,
+            ),
+            idempotencyKey = "idem-phr-settings",
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            kotlinx.coroutines.runBlocking {
+                client.fetchPayrollRunDetail("../bad")
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            kotlinx.coroutines.runBlocking {
+                client.addPayrollAdjustment(
+                    runId = "run-1",
+                    itemId = "item/bad",
+                    request = PayrollAdjustmentRequest(kind = "bonus", label = "X", amountMinor = 100L),
+                )
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            kotlinx.coroutines.runBlocking {
+                client.removePayrollEmployee(runId = "   ", itemId = "emp-1")
+            }
+        }
+        client.close()
+
+        assertTrue(runs is ApiResult.Success)
+        val runsData = (runs as ApiResult.Success).data
+        assertEquals(2, runsData.grantorCount)
+        assertEquals(3, runsData.runs.first().headcount)
+        assertEquals(2800000L, runsData.runs.first().netMinor)
+
+        assertTrue(detail is ApiResult.Success)
+        val detailData = (detail as ApiResult.Success).data
+        assertEquals("Attendance sync partial", detailData.partialNotice)
+        assertTrue(detailData.blockers.first().draftOnly)
+        assertEquals(1025000L, detailData.employees.first().netMinor)
+
+        assertTrue(approved is ApiResult.Success && approved.data.run.status == "approved")
+        assertTrue(paid is ApiResult.Success && paid.data.run.status == "paid")
+        assertTrue(reopened is ApiResult.Success && reopened.data.run.status == "draft")
+        assertTrue(adjusted is ApiResult.Success)
+        assertTrue(removed is ApiResult.Success && removed.data.employees.isEmpty())
+        assertTrue(settings is ApiResult.Success && settings.data.paydayOfMonth == 28 && settings.data.autoEmailPayslips)
+        assertTrue(updatedSettings is ApiResult.Success && updatedSettings.data.paydayOfMonth == 25 && !updatedSettings.data.autoEmailPayslips)
+
+        assertEquals("idem-phr-approve", capturedIdempotency["POST /v1/payroll/runs/run%201/approve"])
+        assertEquals("idem-phr-pay", capturedIdempotency["POST /v1/payroll/runs/run%201/pay"])
+        assertEquals("idem-phr-reopen", capturedIdempotency["POST /v1/payroll/runs/run%201/reopen"])
+        assertEquals("idem-phr-adj", capturedIdempotency["POST /v1/payroll/runs/run%201/items/emp%201/adjustments"])
+        assertEquals("idem-phr-remove", capturedIdempotency["DELETE /v1/payroll/runs/run%201/items/emp%201"])
+        assertEquals("idem-phr-settings", capturedIdempotency["PATCH /v1/payroll/settings"])
+        assertTrue(capturedBodies["POST /v1/payroll/runs/run%201/items/emp%201/adjustments"]?.contains("15050") == true)
+    }
+
+    @Test
+    fun parseDecimalToMinorUnitsHandlesValidAndInvalidInputs() {
+        assertEquals(10000L, parseDecimalToMinorUnits("100"))
+        assertEquals(12550L, parseDecimalToMinorUnits("125.5"))
+        assertEquals(12505L, parseDecimalToMinorUnits("125.05"))
+        assertEquals(150075L, parseDecimalToMinorUnits(" 1,500.75 "))
+        assertEquals(50L, parseDecimalToMinorUnits(".50"))
+        assertNull(parseDecimalToMinorUnits(""))
+        assertNull(parseDecimalToMinorUnits("0"))
+        assertNull(parseDecimalToMinorUnits("0.00"))
+        assertNull(parseDecimalToMinorUnits("-50"))
+        assertNull(parseDecimalToMinorUnits("12.345"))
+        assertNull(parseDecimalToMinorUnits("12."))
+        assertNull(parseDecimalToMinorUnits("."))
+        assertNull(parseDecimalToMinorUnits("abc"))
     }
 }

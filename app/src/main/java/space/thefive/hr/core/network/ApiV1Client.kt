@@ -512,6 +512,132 @@ class ApiV1Client(
             includeAuth = true,
         )
 
+    /** Authenticated list of HR payroll runs against `/v1/payroll/runs`. */
+    suspend fun fetchPayrollRuns(): ApiResult<PayrollRunsResponse> =
+        getEnvelope(
+            path = "/v1/payroll/runs",
+            serializer = PayrollRunsResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated single HR payroll run detail against `/v1/payroll/runs/{runId}`. */
+    suspend fun fetchPayrollRunDetail(runId: String): ApiResult<PayrollRunDetailResponse> {
+        val encodedRunId = encodePathSegment(runId, "runId")
+        return getEnvelope(
+            path = "/v1/payroll/runs/$encodedRunId",
+            serializer = PayrollRunDetailResponse.serializer(),
+            includeAuth = true,
+        )
+    }
+
+    /** Authenticated irreversible approval of a payroll run against `/v1/payroll/runs/{runId}/approve`. */
+    suspend fun approvePayrollRun(
+        runId: String,
+        request: PayrollTransitionRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<PayrollRunDetailResponse> {
+        val encodedRunId = encodePathSegment(runId, "runId")
+        return postEnvelope(
+            path = "/v1/payroll/runs/$encodedRunId/approve",
+            requestBody = request,
+            requestSerializer = PayrollTransitionRequest.serializer(),
+            responseSerializer = PayrollRunDetailResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+    }
+
+    /** Authenticated irreversible mark-paid transition against `/v1/payroll/runs/{runId}/pay`. */
+    suspend fun markPayrollRunPaid(
+        runId: String,
+        request: PayrollTransitionRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<PayrollRunDetailResponse> {
+        val encodedRunId = encodePathSegment(runId, "runId")
+        return postEnvelope(
+            path = "/v1/payroll/runs/$encodedRunId/pay",
+            requestBody = request,
+            requestSerializer = PayrollTransitionRequest.serializer(),
+            responseSerializer = PayrollRunDetailResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+    }
+
+    /** Authenticated reopen-to-draft transition against `/v1/payroll/runs/{runId}/reopen`. */
+    suspend fun reopenPayrollRun(
+        runId: String,
+        request: PayrollTransitionRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<PayrollRunDetailResponse> {
+        val encodedRunId = encodePathSegment(runId, "runId")
+        return postEnvelope(
+            path = "/v1/payroll/runs/$encodedRunId/reopen",
+            requestBody = request,
+            requestSerializer = PayrollTransitionRequest.serializer(),
+            responseSerializer = PayrollRunDetailResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+    }
+
+    /** Authenticated draft payroll adjustment mutation against `/v1/payroll/runs/{runId}/items/{itemId}/adjustments`. */
+    suspend fun addPayrollAdjustment(
+        runId: String,
+        itemId: String,
+        request: PayrollAdjustmentRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<PayrollRunDetailResponse> {
+        val encodedRunId = encodePathSegment(runId, "runId")
+        val encodedItemId = encodePathSegment(itemId, "itemId")
+        return postEnvelope(
+            path = "/v1/payroll/runs/$encodedRunId/items/$encodedItemId/adjustments",
+            requestBody = request,
+            requestSerializer = PayrollAdjustmentRequest.serializer(),
+            responseSerializer = PayrollRunDetailResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+    }
+
+    /** Authenticated removal of an employee item from a draft run against `/v1/payroll/runs/{runId}/items/{itemId}`. */
+    suspend fun removePayrollEmployee(
+        runId: String,
+        itemId: String,
+        idempotencyKey: String? = null,
+    ): ApiResult<PayrollRunDetailResponse> {
+        val encodedRunId = encodePathSegment(runId, "runId")
+        val encodedItemId = encodePathSegment(itemId, "itemId")
+        return deleteEnvelope(
+            path = "/v1/payroll/runs/$encodedRunId/items/$encodedItemId",
+            responseSerializer = PayrollRunDetailResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+    }
+
+    /** Authenticated workspace payroll settings read against `/v1/payroll/settings`. */
+    suspend fun fetchPayrollSettings(): ApiResult<PayrollSettingsData> =
+        getEnvelope(
+            path = "/v1/payroll/settings",
+            serializer = PayrollSettingsData.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated workspace payroll settings update with compare-and-set version against `/v1/payroll/settings`. */
+    suspend fun updatePayrollSettings(
+        request: UpdatePayrollSettingsRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<PayrollSettingsData> =
+        patchEnvelope(
+            path = "/v1/payroll/settings",
+            requestBody = request,
+            requestSerializer = UpdatePayrollSettingsRequest.serializer(),
+            responseSerializer = PayrollSettingsData.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
     /** Authenticated employee directory query against `/v1/people`. */
     suspend fun fetchPeople(
         query: String? = null,

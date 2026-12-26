@@ -52,6 +52,9 @@ sealed interface NavRoute : NavKey {
     data object Payslips : NavRoute
 
     @Serializable
+    data object PayrollHub : NavRoute
+
+    @Serializable
     data object People : NavRoute
 
     @Serializable
