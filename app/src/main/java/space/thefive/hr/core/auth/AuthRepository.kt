@@ -2,6 +2,7 @@ package space.thefive.hr.core.auth
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.withTimeoutOrNull
 import space.thefive.hr.core.network.AccountDeletionConfirmRequest
 import space.thefive.hr.core.network.AccountDeletionConfirmResponse
 import space.thefive.hr.core.network.AccountDeletionState
@@ -37,6 +38,7 @@ class AuthRepository(
     private val pushTokenRegistrar: PushTokenRegistrar? = null,
     private val fcmTokenProvider: (suspend () -> String?)? = null,
     private val onClearUserPreferences: (suspend () -> Unit)? = null,
+    private val pushSyncTimeoutMillis: Long = DEFAULT_PUSH_SYNC_TIMEOUT_MILLIS,
 ) {
     @Volatile
     private var pushRegisteredForCurrentSession: Boolean = false
@@ -95,21 +97,16 @@ class AuthRepository(
 
     /**
      * Best-effort registration of the current device's FCM token once a verified session exists.
-     * Never fails authentication or throws into callers when FCM is unavailable.
+     * Bounded by [pushSyncTimeoutMillis] and never fails authentication when FCM is unavailable.
      */
     suspend fun registerPushTokenBestEffort() {
         val registrar = pushTokenRegistrar ?: return
         val provider = fcmTokenProvider ?: return
-        val token = try {
-            provider()?.trim()?.takeIf { it.isNotEmpty() }
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (_: Throwable) {
-            null
-        } ?: return
-
         val result = try {
-            registrar.register(token)
+            withTimeoutOrNull(pushSyncTimeoutMillis) {
+                val token = provider()?.trim()?.takeIf { it.isNotEmpty() } ?: return@withTimeoutOrNull null
+                registrar.register(token)
+            }
         } catch (ce: CancellationException) {
             throw ce
         } catch (_: Throwable) {
@@ -118,6 +115,12 @@ class AuthRepository(
         if (result is ApiResult.Success) {
             pushRegisteredForCurrentSession = true
         }
+    }
+
+    /** Resets session-scoped push/preference state when a session expires unexpectedly. */
+    suspend fun onSessionExpiredCleanup() {
+        pushRegisteredForCurrentSession = false
+        clearUserPreferencesBestEffort()
     }
 
     private fun firstNonBlank(vararg values: String?): String? =
@@ -146,7 +149,9 @@ class AuthRepository(
     suspend fun signOut(): ApiResult<SignOutResponse> {
         if (hasActiveAccessToken()) {
             try {
-                pushTokenRegistrar?.unregister()
+                withTimeoutOrNull(pushSyncTimeoutMillis) {
+                    pushTokenRegistrar?.unregister()
+                }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (_: Throwable) {
@@ -226,7 +231,9 @@ class AuthRepository(
         if (result is ApiResult.Success && result.data.deleted) {
             if (hasActiveAccessToken()) {
                 try {
-                    pushTokenRegistrar?.unregister()
+                    withTimeoutOrNull(pushSyncTimeoutMillis) {
+                        pushTokenRegistrar?.unregister()
+                    }
                 } catch (ce: CancellationException) {
                     throw ce
                 } catch (_: Throwable) {
@@ -250,6 +257,7 @@ class AuthRepository(
     }
 
     private companion object {
+        const val DEFAULT_PUSH_SYNC_TIMEOUT_MILLIS = 3_000L
         val AUTH_REJECTION_STATUS_CODES = setOf(400, 401, 403)
     }
 }

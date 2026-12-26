@@ -2,6 +2,7 @@ package space.thefive.hr.core.di
 
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
@@ -92,17 +93,19 @@ val coreModule = module {
 }
 
 private suspend fun fetchCurrentFcmTokenBestEffort(): String? =
-    suspendCancellableCoroutine { continuation ->
-        try {
-            FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
-                if (continuation.isActive) {
-                    val token = if (task.isSuccessful) task.result else null
-                    continuation.resume(token)
+    withTimeoutOrNull(3_000L) {
+        suspendCancellableCoroutine { continuation ->
+            try {
+                FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+                    if (continuation.isActive) {
+                        val token = if (task.isSuccessful) task.result else null
+                        continuation.resume(token)
+                    }
                 }
-            }
-        } catch (_: Throwable) {
-            if (continuation.isActive) {
-                continuation.resume(null)
+            } catch (_: Throwable) {
+                if (continuation.isActive) {
+                    continuation.resume(null)
+                }
             }
         }
     }

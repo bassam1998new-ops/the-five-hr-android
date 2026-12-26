@@ -105,6 +105,9 @@ class AuthViewModel(
 
     fun onSessionExpired() {
         _uiState.value = AuthUiState()
+        viewModelScope.launch {
+            authRepository.onSessionExpiredCleanup()
+        }
     }
 
     /**

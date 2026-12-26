@@ -18,6 +18,7 @@ import com.google.firebase.messaging.RemoteMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.context.GlobalContext
@@ -97,6 +98,11 @@ class FiveHrMessagingService : FirebaseMessagingService() {
         }
     }
 
+    override fun onDestroy() {
+        serviceScope.cancel()
+        super.onDestroy()
+    }
+
     override fun onMessageReceived(message: RemoteMessage) {
         val payload = PushPayloadParser.parse(message.data)
         val (channelId, bodyRes) = PushPayloadParser.channelAndBodyRes(payload.type)
@@ -161,7 +167,11 @@ class FiveHrMessagingService : FirebaseMessagingService() {
     private fun resolveLocalizedContext(): Context {
         val localePrefs = GlobalContext.getOrNull()?.getOrNull<LocalePreferencesStore>() ?: return this
         val tag = runCatching {
-            kotlinx.coroutines.runBlocking { localePrefs.currentLanguageTag() }
+            kotlinx.coroutines.runBlocking {
+                withTimeoutOrNull(LOCALE_READ_TIMEOUT_MS) {
+                    localePrefs.currentLanguageTag()
+                }
+            }
         }.getOrNull() ?: return this
         val locale = Locale.forLanguageTag(tag)
         val config = Configuration(resources.configuration).apply {
@@ -198,6 +208,7 @@ class FiveHrMessagingService : FirebaseMessagingService() {
 
     private companion object {
         const val TOKEN_SYNC_TIMEOUT_MS = 10_000L
+        const val LOCALE_READ_TIMEOUT_MS = 1_000L
 
         val CHANNELS = listOf(
             ChannelSpec(

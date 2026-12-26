@@ -12,6 +12,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -563,6 +564,134 @@ class AuthViewModelTest {
         assertNull(owner.readRefreshToken())
         assertNull(owner.workplaceId())
         assertEquals(AuthDestination.SignIn, vm.uiState.value.nextDestination)
+        client.close()
+    }
+
+    @Test
+    fun stalledFcmTokenProviderTimesOutCleanlyWithoutBlockingSignIn() = runTest(testDispatcher) {
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore())
+        var pushRegisterCalled = false
+        val client = buildClient(owner) { request ->
+            when (request.url.encodedPath) {
+                "/v1/auth/sign-in" -> respond(
+                    content = """{"ok":true,"data":{"accessToken":"acc-1","refreshToken":"ref-1"}}""",
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders(),
+                )
+                "/v1/session" -> respond(
+                    content = """{"ok":true,"data":{"authenticated":true,"user_id":"u-1"}}""",
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders(),
+                )
+                "/v1/push/tokens" -> {
+                    pushRegisterCalled = true
+                    respond(
+                        content = """{"ok":true,"data":{"registered":true}}""",
+                        status = HttpStatusCode.OK,
+                        headers = jsonHeaders(),
+                    )
+                }
+                else -> respond("{}", HttpStatusCode.NotFound, jsonHeaders())
+            }
+        }
+        val registrar = PushTokenRegistrar(
+            apiClient = client,
+            deviceIdStore = object : DeviceIdStore {
+                override suspend fun getOrCreateDeviceId(): String = "dev-1"
+            },
+            localePreferences = object : LocalePreferencesStore {
+                override val isArabic: Flow<Boolean> = MutableStateFlow(false)
+                override suspend fun setArabic(arabic: Boolean) {}
+                override suspend fun clear() {}
+            },
+        )
+        val repo = AuthRepository(
+            apiClient = client,
+            tokenOwner = owner,
+            pushTokenRegistrar = registrar,
+            fcmTokenProvider = { awaitCancellation() },
+            pushSyncTimeoutMillis = 50L,
+        )
+        val vm = AuthViewModel(repo)
+
+        vm.onSignInEmailChanged("owner@example.com")
+        vm.onSignInPasswordChanged("Secret1234")
+        vm.submitSignIn()
+        advanceUntilIdle()
+
+        assertEquals(AuthDestination.Home, vm.uiState.value.nextDestination)
+        assertEquals("acc-1", owner.accessToken())
+        assertFalse(pushRegisterCalled)
+        client.close()
+    }
+
+    @Test
+    fun onSessionExpiredClearsAuthStateUserPreferencesAndAllowsNextSessionPushSync() = runTest(testDispatcher) {
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore())
+        var pushRegistrations = 0
+        var clearedPrefs = 0
+        val client = buildClient(owner) { request ->
+            when (request.url.encodedPath) {
+                "/v1/auth/sign-in" -> respond(
+                    content = """{"ok":true,"data":{"accessToken":"acc-1","refreshToken":"ref-1"}}""",
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders(),
+                )
+                "/v1/session" -> respond(
+                    content = """{"ok":true,"data":{"authenticated":true,"user_id":"u-1"}}""",
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders(),
+                )
+                "/v1/push/tokens" -> {
+                    pushRegistrations += 1
+                    respond(
+                        content = """{"ok":true,"data":{"registered":true}}""",
+                        status = HttpStatusCode.OK,
+                        headers = jsonHeaders(),
+                    )
+                }
+                else -> respond("{}", HttpStatusCode.NotFound, jsonHeaders())
+            }
+        }
+        val registrar = PushTokenRegistrar(
+            apiClient = client,
+            deviceIdStore = object : DeviceIdStore {
+                override suspend fun getOrCreateDeviceId(): String = "dev-1"
+            },
+            localePreferences = object : LocalePreferencesStore {
+                override val isArabic: Flow<Boolean> = MutableStateFlow(false)
+                override suspend fun setArabic(arabic: Boolean) {}
+                override suspend fun clear() {}
+            },
+        )
+        val repo = AuthRepository(
+            apiClient = client,
+            tokenOwner = owner,
+            pushTokenRegistrar = registrar,
+            fcmTokenProvider = { "fcm-token" },
+            onClearUserPreferences = { clearedPrefs += 1 },
+        )
+        val vm = AuthViewModel(repo)
+
+        vm.onSignInEmailChanged("owner@example.com")
+        vm.onSignInPasswordChanged("Secret1234")
+        vm.submitSignIn()
+        advanceUntilIdle()
+        assertEquals(1, pushRegistrations)
+
+        // Second fetchSession in same session does not duplicate push registration
+        repo.fetchSession()
+        assertEquals(1, pushRegistrations)
+
+        // Session expiry clears prefs + resets pushRegisteredForCurrentSession + clears form state
+        vm.onSessionExpired()
+        advanceUntilIdle()
+        assertEquals(1, clearedPrefs)
+        assertEquals("", vm.uiState.value.signIn.email)
+
+        // Subsequent verified session re-registers push token
+        repo.fetchSession()
+        assertEquals(2, pushRegistrations)
         client.close()
     }
 }
