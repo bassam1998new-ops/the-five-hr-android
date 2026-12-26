@@ -48,9 +48,11 @@ components:
     domain: push
     status: active
     paths:
-      - app/src/main/java/space/thefive/hr/mobile/MobilePush.kt
-      - app/src/main/java/space/thefive/hr/mobile/MobilePushService.kt
-    notes: Handles FCM registration, notification channels, and incoming push messages (id and type payloads only — zero names, amounts, or leave reasons on the lock screen); deep-link routing migrates to Navigation 3 in core-navigation.
+      - app/src/main/java/space/thefive/hr/core/push/FiveHrMessagingService.kt
+      - app/src/main/java/space/thefive/hr/core/push/PushTokenRegistrar.kt
+      - app/src/main/java/space/thefive/hr/core/push/DeviceIdStore.kt
+      - app/src/main/java/space/thefive/hr/core/push/DeepLinkRouter.kt
+    notes: Handles FCM registration, notification channels, and incoming push messages (id and type payloads only — zero names, amounts, or leave reasons on the lock screen) with Navigation 3 deep-link routing.
 
   - id: legacy-mobile-deprecated
     name: Legacy Mobile Layer (Deprecated)
@@ -61,46 +63,56 @@ components:
       - app/src/main/java/space/thefive/hr/mobile/
     notes: Legacy boolean-flag MobileEntry.kt, raw HttpURLConnection, manual JSONObject parsing, mobile/lane6/, and *Preview.kt screens. Do not extend; retire slice by slice as clean rebuild modules ship.
 
-  # Target clean rebuild core components (not yet built)
+  # Clean rebuild core components
   - id: core-network-ktor
     name: Ktor Network & OpenAPI Layer
     type: core
     domain: network
-    status: proposed
-    paths: []
-    notes: Ktor Client (OkHttp), kotlinx.serialization, standard headers, envelope decoding, 401/403/409/426/429 handling, and SSE streaming.
+    status: active
+    paths:
+      - app/src/main/java/space/thefive/hr/core/network/
+    notes: Ktor Client (OkHttp), kotlinx.serialization, standard headers (X-Request-Id, X-App-Version, X-Workplace-Id, Accept-Language, Idempotency-Key), envelope decoding, 401 single-flight refresh, 426/429 handling, and signed direct-to-storage upload client.
 
   - id: core-auth-session
     name: Auth & Session Core
     type: core
     domain: auth
-    status: proposed
-    paths: []
-    notes: Sole owner of session refresh tokens (legacy mobile/ client asks core/auth for its token and never refreshes independently). Supabase Auth, MFA/AAL enforcement, single-flight Mutex refresh, KeystoreRefreshStore integration, and logout/workspace-switch cleanup.
+    status: active
+    paths:
+      - app/src/main/java/space/thefive/hr/core/auth/
+      - app/src/main/java/space/thefive/hr/core/di/AppModules.kt
+    notes: Sole owner of session refresh tokens (AuthTokenOwner single-flight Mutex + KeystoreRefreshStore), cold-start bootstrap, push token sync on verified session, and full logout/account-deletion token + preference cleanup.
 
   - id: core-navigation
     name: Navigation 3 Core
     type: core
     domain: navigation
-    status: proposed
-    paths: []
-    notes: Type-safe Navigation 3 routes (stable since November 2025), single Legacy(section) route for migrating screens, shell navigation chrome, and self-owned FCM/app-link deep-link handling.
+    status: active
+    paths:
+      - app/src/main/java/space/thefive/hr/app/AppNavHost.kt
+      - app/src/main/java/space/thefive/hr/app/NavRoute.kt
+      - app/src/main/java/space/thefive/hr/app/LegacyBridge.kt
+      - app/src/main/java/space/thefive/hr/core/ui/
+    notes: Type-safe Navigation 3 routes with ViewModelStoreNavEntryDecorator route-scoped ViewModels, session-epoch isolation, single Legacy(section) bridge, and self-owned FCM deep-link handling.
 
   - id: core-cache
     name: Local Settings Store Core
     type: core
     domain: storage
-    status: proposed
-    paths: []
-    notes: DataStore preferences (language & settings) cleared on sign-out or workspace switch. Room is intentionally omitted from Slice 0 until offline storage is actually needed.
+    status: active
+    paths:
+      - app/src/main/java/space/thefive/hr/core/settings/LocalePreferences.kt
+    notes: DataStore preferences (EN/AR locale & dismissed update banner; user-scoped keys cleared on sign-out/account deletion while preserving explicit language preference). Room is intentionally omitted.
 
   - id: core-updates
     name: App Updates & Maintenance Core
     type: core
     domain: release
-    status: proposed
-    paths: []
-    notes: Startup /v1/config gate using integer codes (minSupportedCode, recommendedCode, latestCode), HTTP 426 handling, Google Play In-App Updates (Flexible/Immediate; min_supported_code drives forced updates), and normal download link for manually installed staging builds.
+    status: active
+    paths:
+      - app/src/main/java/space/thefive/hr/core/config/
+      - app/src/main/java/space/thefive/hr/feature/gate/AppGateScreens.kt
+    notes: Startup /v1/config gate using integer codes (minSupportedCode, recommendedCode, latestCode), HTTP 426 Upgrade Required signal, maintenance gate, and staging/Play Store update prompts.
 
   - id: core-telemetry
     name: Observability & Scrubbing Core
@@ -110,54 +122,61 @@ components:
     paths: []
     notes: Sentry EU (fail release job if R8 mapping upload fails), PostHog EU (no session recording, no autocapture, declared honestly in Play Data Safety), X-Request-Id breadcrumbs, fail-closed PII scrubbing, and runtime opt-out.
 
-  # Target feature modules (not yet built)
+  # Clean rebuild feature modules
   - id: feature-auth
     name: Auth Feature
     type: feature
     domain: auth
-    status: proposed
-    paths: []
-    notes: Frozen entry board sign-in, sign-up, MFA, password reset, and terms acceptance.
+    status: active
+    paths:
+      - app/src/main/java/space/thefive/hr/feature/auth/
+    notes: Frozen entry board sign-in, sign-up, MFA challenge, password reset, terms acceptance, and cold-start session bootstrap.
 
   - id: feature-home
     name: Home & Shell Feature
     type: feature
     domain: home
-    status: proposed
-    paths: []
-    notes: Bottom navigation bar, More drawer, and Dashboard.
+    status: active
+    paths:
+      - app/src/main/java/space/thefive/hr/feature/home/
+      - app/src/main/java/space/thefive/hr/feature/shell/
+    notes: Native Dashboard, 4-item bottom navigation bar, More drawer (with Sign Out, Account Deletion, and staging-only shell diagnostics).
 
   - id: feature-attendance
     name: Attendance Feature
     type: feature
     domain: attendance
-    status: proposed
-    paths: []
-    notes: GPS, Office QR, Face Liveness, personal attendance views, requests, and HR setup.
+    status: active
+    paths:
+      - app/src/main/java/space/thefive/hr/feature/attendance/
+    notes: Slice 3A employee attendance monthly summary, day detail, check-in attempt/commit state machine, and correction requests active. Remaining sub-slice: Slice 3B hardware GPS/Office QR/Face Liveness capture and HR setup.
 
   - id: feature-leave
     name: Leave Feature
     type: feature
     domain: leave
-    status: proposed
-    paths: []
-    notes: Leave balance, request with workdays preview, history, and HR decisions.
+    status: active
+    paths:
+      - app/src/main/java/space/thefive/hr/feature/leave/
+    notes: Leave balances, request form with live server workdays preview, Mine/Team scope filter, cancel with Undo toast, HR/manager decisions, and 403 Request Access dialog.
 
   - id: feature-payroll
     name: Payroll Feature
     type: feature
     domain: payroll
-    status: proposed
-    paths: []
-    notes: My Payslips with PDF viewer, HR Payroll Hub, runs, employees, and settings.
+    status: active
+    paths:
+      - app/src/main/java/space/thefive/hr/feature/payroll/
+    notes: Slice 5A employee My Payslips with breakdown and short-lived signed PDF viewer active. Remaining sub-slice: Slice 5B HR Payroll Hub, runs, employees, and settings.
 
   - id: feature-people
     name: People Feature
     type: feature
     domain: people
-    status: proposed
-    paths: []
-    notes: Employee directory, person record, edit employee, and documents.
+    status: active
+    paths:
+      - app/src/main/java/space/thefive/hr/feature/people/
+    notes: Employee directory, search, person detail, idempotent HR edit sheet, documents list, and short-lived signed download URLs.
 
   - id: feature-approvals
     name: Approvals Feature
@@ -187,9 +206,10 @@ components:
     name: Notifications Feature
     type: feature
     domain: notifications
-    status: proposed
-    paths: []
-    notes: Inbox, unread badges, read/mark-all actions, and notification preferences.
+    status: active
+    paths:
+      - app/src/main/java/space/thefive/hr/feature/notifications/
+    notes: Inbox, All/Unread filters, unread badges, mark-read/mark-all-read with Undo toast, and native Navigation 3 deep-link routing.
 
   - id: feature-company
     name: Company Feature
@@ -211,6 +231,9 @@ components:
     name: Account Feature
     type: feature
     domain: account
-    status: proposed
-    paths: []
-    notes: Profile, EN/AR language switch, security/sessions, and account deletion (in-app and web page working without the app; both work when suspended and state what is kept by law, e.g., payroll records). Company switcher is deferred.
+    status: active
+    paths:
+      - app/src/main/java/space/thefive/hr/feature/profile/
+      - app/src/main/java/space/thefive/hr/feature/security/
+      - app/src/main/java/space/thefive/hr/feature/auth/AccountDeletionScreen.kt
+    notes: Profile view/edit, EN/AR language switch, active sessions & revoke, and in-app account deletion (working even when workspace suspended, stating legally retained records). Company switcher is deferred.

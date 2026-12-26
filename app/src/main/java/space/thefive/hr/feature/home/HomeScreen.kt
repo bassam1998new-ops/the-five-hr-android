@@ -68,6 +68,9 @@ fun HomeScreen(
     onOpenLeave: () -> Unit = {},
     onOpenPayslips: () -> Unit = {},
     onOpenPeople: () -> Unit = {},
+    onOpenAccountDeletion: () -> Unit = {},
+    onSignOut: () -> Unit = {},
+    onOpenDiagnostics: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val spacing = FiveHrTheme.spacing
@@ -189,6 +192,7 @@ fun HomeScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
                     .padding(horizontal = spacing.PageEdgePhone, vertical = spacing.Space2),
                 verticalArrangement = Arrangement.spacedBy(spacing.Space1),
@@ -268,6 +272,36 @@ fun HomeScreen(
                     onClick = {
                         showMoreSheet = false
                         onOpenLegacy()
+                    },
+                )
+                if (onOpenDiagnostics != null) {
+                    HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                    MoreSheetRow(
+                        label = stringResource(R.string.home_more_diagnostics),
+                        testTag = "more_open_diagnostics",
+                        onClick = {
+                            showMoreSheet = false
+                            onOpenDiagnostics()
+                        },
+                    )
+                }
+                HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                MoreSheetRow(
+                    label = stringResource(R.string.home_more_account_deletion),
+                    testTag = "more_open_account_deletion",
+                    onClick = {
+                        showMoreSheet = false
+                        onOpenAccountDeletion()
+                    },
+                )
+                HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                MoreSheetRow(
+                    label = stringResource(R.string.home_more_sign_out),
+                    testTag = "more_sign_out",
+                    textColor = FiveHrPalette.Failed,
+                    onClick = {
+                        showMoreSheet = false
+                        onSignOut()
                     },
                 )
                 Spacer(modifier = Modifier.height(spacing.Space3))
@@ -713,6 +747,7 @@ private fun BottomBarTab(
 private fun MoreSheetRow(
     label: String,
     testTag: String,
+    textColor: androidx.compose.ui.graphics.Color = FiveHrPalette.Ink,
     onClick: () -> Unit,
 ) {
     Row(
@@ -727,7 +762,7 @@ private fun MoreSheetRow(
         Text(
             text = label,
             style = FiveHrTheme.textStyles.itemTitle,
-            color = FiveHrPalette.Ink,
+            color = textColor,
         )
     }
 }

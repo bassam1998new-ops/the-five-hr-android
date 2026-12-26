@@ -158,6 +158,9 @@
     <string name="home_more_profile">My profile</string>
     <string name="home_more_sessions">Security &amp; sessions</string>
     <string name="home_more_language">Switch language</string>
+    <string name="home_more_diagnostics">Shell diagnostics</string>
+    <string name="home_more_account_deletion">Delete account</string>
+    <string name="home_more_sign_out">Sign out</string>
 
     <!-- Profile -->
     <string name="s2_profile_title">My profile</string>

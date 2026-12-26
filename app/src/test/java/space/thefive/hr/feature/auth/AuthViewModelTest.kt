@@ -12,6 +12,9 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -29,6 +32,10 @@ import space.thefive.hr.core.auth.AuthRepository
 import space.thefive.hr.core.auth.AuthTokenOwner
 import space.thefive.hr.core.auth.InMemoryRefreshTokenStore
 import space.thefive.hr.core.network.ApiV1Client
+import space.thefive.hr.core.push.DeviceIdStore
+import space.thefive.hr.core.push.PushTokenRegistrar
+import space.thefive.hr.core.settings.LocalePreferencesStore
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AuthViewModelTest {
@@ -67,7 +74,7 @@ class AuthViewModelTest {
     }
 
     @Test
-    fun signInSuccessRoutesToShellHomeAndStoresTokens() = runTest(testDispatcher) {
+    fun signInSuccessRoutesToHomeAndStoresTokens() = runTest(testDispatcher) {
         val owner = AuthTokenOwner(InMemoryRefreshTokenStore())
         val client = buildClient(owner) { request ->
             when (request.url.encodedPath) {
@@ -91,7 +98,7 @@ class AuthViewModelTest {
         vm.submitSignIn()
         advanceUntilIdle()
 
-        assertEquals(AuthDestination.ShellHome, vm.uiState.value.nextDestination)
+        assertEquals(AuthDestination.Home, vm.uiState.value.nextDestination)
         assertEquals("acc-1", owner.accessToken())
         assertEquals("ref-1", owner.readRefreshToken())
         client.close()
@@ -302,12 +309,12 @@ class AuthViewModelTest {
         advanceUntilIdle()
 
         assertEquals("acc-aal2", owner.accessToken())
-        assertEquals(AuthDestination.ShellHome, vm.uiState.value.nextDestination)
+        assertEquals(AuthDestination.Home, vm.uiState.value.nextDestination)
         client.close()
     }
 
     @Test
-    fun acceptTermsRoutesToShellHome() = runTest(testDispatcher) {
+    fun acceptTermsRoutesToHome() = runTest(testDispatcher) {
         val owner = AuthTokenOwner(InMemoryRefreshTokenStore())
         val client = buildClient(owner) { request ->
             when (request.url.encodedPath) {
@@ -329,7 +336,7 @@ class AuthViewModelTest {
         vm.submitTermsAcceptance()
         advanceUntilIdle()
 
-        assertEquals(AuthDestination.ShellHome, vm.uiState.value.nextDestination)
+        assertEquals(AuthDestination.Home, vm.uiState.value.nextDestination)
         client.close()
     }
 
@@ -382,6 +389,309 @@ class AuthViewModelTest {
         assertNull(owner.accessToken())
         assertNull(owner.readRefreshToken())
         assertEquals(AuthDestination.SignIn, vm.uiState.value.nextDestination)
+        client.close()
+    }
+
+    @Test
+    fun bootstrapSessionWithNoTokensRoutesToSignIn() = runTest(testDispatcher) {
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore())
+        val client = buildClient(owner) {
+            respond("{}", HttpStatusCode.NotFound, jsonHeaders())
+        }
+        val vm = AuthViewModel(AuthRepository(client, owner))
+
+        vm.bootstrapSession()
+        advanceUntilIdle()
+
+        assertEquals(AuthDestination.SignIn, vm.uiState.value.nextDestination)
+        client.close()
+    }
+
+    @Test
+    fun bootstrapSessionWithPersistedRefreshTokenRefreshesRegistersPushAndRoutesHome() = runTest(testDispatcher) {
+        val store = InMemoryRefreshTokenStore().apply { save("ref-persisted") }
+        val owner = AuthTokenOwner(store)
+        var pushRegistered = false
+        val client = buildClient(owner) { request ->
+            when (request.url.encodedPath) {
+                "/v1/auth/refresh" -> respond(
+                    content = """{"ok":true,"data":{"accessToken":"acc-fresh","refreshToken":"ref-rotated"}}""",
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders(),
+                )
+                "/v1/session" -> respond(
+                    content = """{"ok":true,"data":{"authenticated":true,"workplace_id":"wp-1"}}""",
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders(),
+                )
+                "/v1/push/tokens" -> {
+                    pushRegistered = true
+                    respond(
+                        content = """{"ok":true,"data":{"registered":true}}""",
+                        status = HttpStatusCode.OK,
+                        headers = jsonHeaders(),
+                    )
+                }
+                else -> respond("{}", HttpStatusCode.NotFound, jsonHeaders())
+            }
+        }
+        val registrar = PushTokenRegistrar(
+            apiClient = client,
+            deviceIdStore = object : DeviceIdStore {
+                override suspend fun getOrCreateDeviceId(): String = "dev-1"
+            },
+            localePreferences = object : LocalePreferencesStore {
+                override val isArabic: Flow<Boolean> = MutableStateFlow(false)
+                override suspend fun setArabic(arabic: Boolean) {}
+                override suspend fun clear() {}
+            },
+        )
+        val repo = AuthRepository(
+            apiClient = client,
+            tokenOwner = owner,
+            pushTokenRegistrar = registrar,
+            fcmTokenProvider = { "fcm-token-1" },
+        )
+        val vm = AuthViewModel(repo)
+
+        vm.bootstrapSession()
+        advanceUntilIdle()
+
+        assertEquals(AuthDestination.Home, vm.uiState.value.nextDestination)
+        assertEquals("acc-fresh", owner.accessToken())
+        assertEquals("ref-rotated", owner.readRefreshToken())
+        assertEquals("wp-1", owner.workplaceId())
+        assertTrue(pushRegistered)
+        client.close()
+    }
+
+    @Test
+    fun bootstrapSessionTransientOfflineRefreshPreservesRefreshTokenAndRoutesSignIn() = runTest(testDispatcher) {
+        val store = InMemoryRefreshTokenStore().apply { save("ref-keep") }
+        val owner = AuthTokenOwner(store)
+        val client = buildClient(owner) {
+            throw IOException("offline")
+        }
+        val vm = AuthViewModel(AuthRepository(client, owner))
+
+        vm.bootstrapSession()
+        advanceUntilIdle()
+
+        assertEquals(AuthDestination.SignIn, vm.uiState.value.nextDestination)
+        assertEquals("ref-keep", owner.readRefreshToken())
+        assertNull(owner.accessToken())
+        client.close()
+    }
+
+    @Test
+    fun bootstrapSessionRejectedRefreshClearsTokensAndRoutesSignIn() = runTest(testDispatcher) {
+        val store = InMemoryRefreshTokenStore().apply { save("ref-revoked") }
+        val owner = AuthTokenOwner(store)
+        val client = buildClient(owner) {
+            respond(
+                content = """{"ok":false,"error":{"code":"invalid_grant","message":"Expired"}}""",
+                status = HttpStatusCode.Unauthorized,
+                headers = jsonHeaders(),
+            )
+        }
+        val vm = AuthViewModel(AuthRepository(client, owner))
+
+        vm.bootstrapSession()
+        advanceUntilIdle()
+
+        assertEquals(AuthDestination.SignIn, vm.uiState.value.nextDestination)
+        assertNull(owner.readRefreshToken())
+        assertNull(owner.accessToken())
+        client.close()
+    }
+
+    @Test
+    fun signOutUnregistersPushClearsTokensAndUserPreferencesAndRoutesSignIn() = runTest(testDispatcher) {
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-live", "ref-live", persistRefresh = true)
+            setWorkplaceId("wp-9")
+        }
+        var pushUnregistered = false
+        var signedOutRemote = false
+        var clearedUserPrefs = false
+        val client = buildClient(owner) { request ->
+            when {
+                request.url.encodedPath.startsWith("/v1/push/tokens") -> {
+                    pushUnregistered = true
+                    respond(
+                        content = """{"ok":true,"data":{"deleted":true}}""",
+                        status = HttpStatusCode.OK,
+                        headers = jsonHeaders(),
+                    )
+                }
+                request.url.encodedPath == "/v1/auth/sign-out" -> {
+                    signedOutRemote = true
+                    respond(
+                        content = """{"ok":true,"data":{"signedOut":true}}""",
+                        status = HttpStatusCode.OK,
+                        headers = jsonHeaders(),
+                    )
+                }
+                else -> respond("{}", HttpStatusCode.NotFound, jsonHeaders())
+            }
+        }
+        val registrar = PushTokenRegistrar(
+            apiClient = client,
+            deviceIdStore = object : DeviceIdStore {
+                override suspend fun getOrCreateDeviceId(): String = "dev-1"
+            },
+            localePreferences = object : LocalePreferencesStore {
+                override val isArabic: Flow<Boolean> = MutableStateFlow(false)
+                override suspend fun setArabic(arabic: Boolean) {}
+                override suspend fun clear() {}
+            },
+        )
+        val repo = AuthRepository(
+            apiClient = client,
+            tokenOwner = owner,
+            pushTokenRegistrar = registrar,
+            onClearUserPreferences = { clearedUserPrefs = true },
+        )
+        val vm = AuthViewModel(repo)
+
+        vm.signOut()
+        advanceUntilIdle()
+
+        assertTrue(pushUnregistered)
+        assertTrue(signedOutRemote)
+        assertTrue(clearedUserPrefs)
+        assertNull(owner.accessToken())
+        assertNull(owner.readRefreshToken())
+        assertNull(owner.workplaceId())
+        assertEquals(AuthDestination.SignIn, vm.uiState.value.nextDestination)
+        client.close()
+    }
+
+    @Test
+    fun stalledFcmTokenProviderTimesOutCleanlyWithoutBlockingSignIn() = runTest(testDispatcher) {
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore())
+        var pushRegisterCalled = false
+        val client = buildClient(owner) { request ->
+            when (request.url.encodedPath) {
+                "/v1/auth/sign-in" -> respond(
+                    content = """{"ok":true,"data":{"accessToken":"acc-1","refreshToken":"ref-1"}}""",
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders(),
+                )
+                "/v1/session" -> respond(
+                    content = """{"ok":true,"data":{"authenticated":true,"user_id":"u-1"}}""",
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders(),
+                )
+                "/v1/push/tokens" -> {
+                    pushRegisterCalled = true
+                    respond(
+                        content = """{"ok":true,"data":{"registered":true}}""",
+                        status = HttpStatusCode.OK,
+                        headers = jsonHeaders(),
+                    )
+                }
+                else -> respond("{}", HttpStatusCode.NotFound, jsonHeaders())
+            }
+        }
+        val registrar = PushTokenRegistrar(
+            apiClient = client,
+            deviceIdStore = object : DeviceIdStore {
+                override suspend fun getOrCreateDeviceId(): String = "dev-1"
+            },
+            localePreferences = object : LocalePreferencesStore {
+                override val isArabic: Flow<Boolean> = MutableStateFlow(false)
+                override suspend fun setArabic(arabic: Boolean) {}
+                override suspend fun clear() {}
+            },
+        )
+        val repo = AuthRepository(
+            apiClient = client,
+            tokenOwner = owner,
+            pushTokenRegistrar = registrar,
+            fcmTokenProvider = { awaitCancellation() },
+            pushSyncTimeoutMillis = 50L,
+        )
+        val vm = AuthViewModel(repo)
+
+        vm.onSignInEmailChanged("owner@example.com")
+        vm.onSignInPasswordChanged("Secret1234")
+        vm.submitSignIn()
+        advanceUntilIdle()
+
+        assertEquals(AuthDestination.Home, vm.uiState.value.nextDestination)
+        assertEquals("acc-1", owner.accessToken())
+        assertFalse(pushRegisterCalled)
+        client.close()
+    }
+
+    @Test
+    fun onSessionExpiredClearsAuthStateUserPreferencesAndAllowsNextSessionPushSync() = runTest(testDispatcher) {
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore())
+        var pushRegistrations = 0
+        var clearedPrefs = 0
+        val client = buildClient(owner) { request ->
+            when (request.url.encodedPath) {
+                "/v1/auth/sign-in" -> respond(
+                    content = """{"ok":true,"data":{"accessToken":"acc-1","refreshToken":"ref-1"}}""",
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders(),
+                )
+                "/v1/session" -> respond(
+                    content = """{"ok":true,"data":{"authenticated":true,"user_id":"u-1"}}""",
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders(),
+                )
+                "/v1/push/tokens" -> {
+                    pushRegistrations += 1
+                    respond(
+                        content = """{"ok":true,"data":{"registered":true}}""",
+                        status = HttpStatusCode.OK,
+                        headers = jsonHeaders(),
+                    )
+                }
+                else -> respond("{}", HttpStatusCode.NotFound, jsonHeaders())
+            }
+        }
+        val registrar = PushTokenRegistrar(
+            apiClient = client,
+            deviceIdStore = object : DeviceIdStore {
+                override suspend fun getOrCreateDeviceId(): String = "dev-1"
+            },
+            localePreferences = object : LocalePreferencesStore {
+                override val isArabic: Flow<Boolean> = MutableStateFlow(false)
+                override suspend fun setArabic(arabic: Boolean) {}
+                override suspend fun clear() {}
+            },
+        )
+        val repo = AuthRepository(
+            apiClient = client,
+            tokenOwner = owner,
+            pushTokenRegistrar = registrar,
+            fcmTokenProvider = { "fcm-token" },
+            onClearUserPreferences = { clearedPrefs += 1 },
+        )
+        val vm = AuthViewModel(repo)
+
+        vm.onSignInEmailChanged("owner@example.com")
+        vm.onSignInPasswordChanged("Secret1234")
+        vm.submitSignIn()
+        advanceUntilIdle()
+        assertEquals(1, pushRegistrations)
+
+        // Second fetchSession in same session does not duplicate push registration
+        repo.fetchSession()
+        assertEquals(1, pushRegistrations)
+
+        // Session expiry clears prefs + resets pushRegisteredForCurrentSession + clears form state
+        vm.onSessionExpired()
+        advanceUntilIdle()
+        assertEquals(1, clearedPrefs)
+        assertEquals("", vm.uiState.value.signIn.email)
+
+        // Subsequent verified session re-registers push token
+        repo.fetchSession()
+        assertEquals(2, pushRegistrations)
         client.close()
     }
 }

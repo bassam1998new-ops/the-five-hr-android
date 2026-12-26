@@ -3,18 +3,22 @@ package space.thefive.hr.feature.auth
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import space.thefive.hr.R
 import space.thefive.hr.core.auth.AuthRepository
+import space.thefive.hr.core.auth.AuthTokenOwner
 import space.thefive.hr.core.network.AccountDeletionState
 import space.thefive.hr.core.network.ApiResult
 import space.thefive.hr.core.network.MfaFactorItem
 
 enum class AuthDestination {
+    Home,
     ShellHome,
     MfaChallenge,
     TermsAccept,
@@ -90,8 +94,59 @@ class AuthViewModel(
     private val _uiState = MutableStateFlow(AuthUiState())
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
+    val sessionExpiredEvents: SharedFlow<Unit>
+        get() = authRepository.sessionExpiredEvents
+
+    private var isBootstrapping = false
+
     fun consumeDestination() {
         _uiState.update { it.copy(nextDestination = null) }
+    }
+
+    fun onSessionExpired() {
+        _uiState.value = AuthUiState()
+        viewModelScope.launch {
+            authRepository.onSessionExpiredCleanup()
+        }
+    }
+
+    /**
+     * Cold-start session bootstrap:
+     * - If an in-memory access token exists, verify session and route accordingly.
+     * - If a persisted refresh token exists, perform a single-flight refresh.
+     *   - On auth rejection, clear local tokens and route to [AuthDestination.SignIn].
+     *   - On [AuthTokenOwner.TransientRefreshException] (offline/5xx), preserve tokens and route to [AuthDestination.SignIn].
+     * - If neither token exists, route straight to [AuthDestination.SignIn].
+     */
+    fun bootstrapSession() {
+        if (isBootstrapping) return
+        isBootstrapping = true
+        viewModelScope.launch {
+            try {
+                if (authRepository.hasActiveAccessToken()) {
+                    resolvePostAuthSession(routeToSignInOnFailure = true)
+                    return@launch
+                }
+                val refreshToken = authRepository.readRefreshToken()
+                if (refreshToken.isNullOrBlank()) {
+                    _uiState.update { it.copy(nextDestination = AuthDestination.SignIn) }
+                    return@launch
+                }
+                try {
+                    authRepository.refreshSession()
+                    resolvePostAuthSession(routeToSignInOnFailure = true)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: AuthTokenOwner.TransientRefreshException) {
+                    _uiState.update { it.copy(nextDestination = AuthDestination.SignIn) }
+                } catch (_: Throwable) {
+                    authRepository.clearSessionTokensLocally()
+                    _uiState.update { it.copy(nextDestination = AuthDestination.SignIn) }
+                }
+            } finally {
+                isBootstrapping = false
+            }
+        }
     }
 
     // ---- Sign In ----
@@ -615,13 +670,13 @@ class AuthViewModel(
         }
     }
 
-    private suspend fun resolvePostAuthSession() {
+    private suspend fun resolvePostAuthSession(routeToSignInOnFailure: Boolean = false) {
         when (val sessionResult = authRepository.fetchSession()) {
             is ApiResult.Success -> {
                 _uiState.update {
                     it.copy(
                         signIn = it.signIn.copy(busy = false, password = "", errorResId = null),
-                        nextDestination = AuthDestination.ShellHome,
+                        nextDestination = AuthDestination.Home,
                     )
                 }
             }
@@ -645,6 +700,13 @@ class AuthViewModel(
                             nextDestination = destination,
                         )
                     }
+                } else if (routeToSignInOnFailure) {
+                    _uiState.update {
+                        it.copy(
+                            signIn = it.signIn.copy(busy = false, errorResId = null),
+                            nextDestination = AuthDestination.SignIn,
+                        )
+                    }
                 } else {
                     _uiState.update {
                         it.copy(
@@ -657,13 +719,22 @@ class AuthViewModel(
                 }
             }
             is ApiResult.NetworkError -> {
-                _uiState.update {
-                    it.copy(
-                        signIn = it.signIn.copy(
-                            busy = false,
-                            errorResId = R.string.auth_error_network,
-                        ),
-                    )
+                if (routeToSignInOnFailure) {
+                    _uiState.update {
+                        it.copy(
+                            signIn = it.signIn.copy(busy = false, errorResId = null),
+                            nextDestination = AuthDestination.SignIn,
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            signIn = it.signIn.copy(
+                                busy = false,
+                                errorResId = R.string.auth_error_network,
+                            ),
+                        )
+                    }
                 }
             }
         }

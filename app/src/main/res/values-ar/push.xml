@@ -6,6 +6,11 @@
     <string name="push_prompt_not_now">ليس الآن</string>
     <string name="push_default_title">The Five HR</string>
     <string name="push_default_body">افتح التطبيق لمعرفة ما تغيّر.</string>
+    <string name="push_body_approvals">لديك تحديث بخصوص الموافقات. افتح التطبيق للمراجعة.</string>
+    <string name="push_body_leave">لديك تحديث بخصوص الإجازات. افتح التطبيق للعرض.</string>
+    <string name="push_body_attendance">لديك تحديث بخصوص الحضور. افتح التطبيق للعرض.</string>
+    <string name="push_body_payroll">لديك تحديث بخصوص الرواتب. افتح التطبيق للعرض.</string>
+    <string name="push_body_documents">لديك تحديث بخصوص المستندات. افتح التطبيق للعرض.</string>
     <string name="push_channel_approvals">الموافقات</string>
     <string name="push_channel_approvals_detail">طلبات الإجازة وغيرها في انتظار قرارك، والقرارات على طلباتك.</string>
     <string name="push_channel_payroll">الرواتب</string>

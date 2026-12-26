@@ -28,16 +28,16 @@ invariants:
     statement: New code uses a single :app module with gradle/libs.versions.toml, Koin, Navigation 3 (self-owned deep links), ViewModel/StateFlow, Ktor Client, kotlinx.serialization, and DataStore (no Room in Slice 0); core/auth is the sole refresh token owner; no new HttpURLConnection, manual JSONObject parsing, or MobileEntry boolean switches.
     domain: architecture
     severity: high
-    status: proposed
-    evidence: architecture/SYSTEM.md
+    status: enforced
+    evidence: architecture/SYSTEM.md; gradle/libs.versions.toml; app/src/main/java/space/thefive/hr/core/di/AppModules.kt; app/src/main/java/space/thefive/hr/core/auth/AuthTokenOwner.kt; app/src/main/java/space/thefive/hr/core/network/ApiV1Client.kt; app/src/main/java/space/thefive/hr/app/AppNavHost.kt
     enforced_by: Code review and static checks in scripts/check-architecture.py during clean rebuild slices.
 
   - id: ANDROID-ARCH-002
     statement: New code under app/, core/, and feature/ must not import space.thefive.hr.mobile. except inside the single legacy bridge file (LegacyBridge.kt or LegacyRoute.kt).
     domain: architecture
     severity: high
-    status: proposed
-    evidence: architecture/SYSTEM.md; scripts/check-architecture.py
+    status: enforced
+    evidence: architecture/SYSTEM.md; app/src/main/java/space/thefive/hr/app/LegacyBridge.kt; scripts/check-architecture.py
     enforced_by: check_legacy_imports() in scripts/check-architecture.py run by .github/workflows/android.yml.
 
   - id: ANDROID-UX-001

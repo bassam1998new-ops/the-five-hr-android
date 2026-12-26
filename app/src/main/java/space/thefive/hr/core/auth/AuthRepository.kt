@@ -1,5 +1,8 @@
 package space.thefive.hr.core.auth
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.withTimeoutOrNull
 import space.thefive.hr.core.network.AccountDeletionConfirmRequest
 import space.thefive.hr.core.network.AccountDeletionConfirmResponse
 import space.thefive.hr.core.network.AccountDeletionState
@@ -19,6 +22,7 @@ import space.thefive.hr.core.network.SignUpRequest
 import space.thefive.hr.core.network.SignUpResponse
 import space.thefive.hr.core.network.TermsAcceptRequest
 import space.thefive.hr.core.network.TermsAcceptResponse
+import space.thefive.hr.core.push.PushTokenRegistrar
 import java.util.UUID
 
 /**
@@ -31,9 +35,28 @@ class AuthRepository(
     private val apiClient: ApiV1Client,
     private val tokenOwner: AuthTokenOwner,
     private val idempotencyKeyProvider: () -> String = { UUID.randomUUID().toString() },
+    private val pushTokenRegistrar: PushTokenRegistrar? = null,
+    private val fcmTokenProvider: (suspend () -> String?)? = null,
+    private val onClearUserPreferences: (suspend () -> Unit)? = null,
+    private val pushSyncTimeoutMillis: Long = DEFAULT_PUSH_SYNC_TIMEOUT_MILLIS,
 ) {
+    @Volatile
+    private var pushRegisteredForCurrentSession: Boolean = false
+
+    val sessionExpiredEvents: SharedFlow<Unit>
+        get() = tokenOwner.sessionExpiredEvents
+
     /** Returns the current in-memory access token without blocking. */
     fun hasActiveAccessToken(): Boolean = !tokenOwner.accessToken().isNullOrBlank()
+
+    /** Reads the persisted refresh token through [AuthTokenOwner]'s single-flight mutex. */
+    suspend fun readRefreshToken(): String? = tokenOwner.readRefreshToken()
+
+    /** Clears local tokens and resets session-scoped push registration state. */
+    suspend fun clearSessionTokensLocally() {
+        pushRegisteredForCurrentSession = false
+        tokenOwner.clearSessionTokens()
+    }
 
     suspend fun signIn(
         email: String,
@@ -44,6 +67,7 @@ class AuthRepository(
             SignInRequest(email = email.trim(), password = password),
         )
         if (result is ApiResult.Success) {
+            pushRegisteredForCurrentSession = false
             tokenOwner.setSessionTokens(
                 access = result.data.accessToken,
                 refresh = result.data.refreshToken,
@@ -64,8 +88,39 @@ class AuthRepository(
             if (verifiedWorkplaceId != null) {
                 tokenOwner.setWorkplaceId(verifiedWorkplaceId)
             }
+            if (!pushRegisteredForCurrentSession) {
+                registerPushTokenBestEffort()
+            }
         }
         return result
+    }
+
+    /**
+     * Best-effort registration of the current device's FCM token once a verified session exists.
+     * Bounded by [pushSyncTimeoutMillis] and never fails authentication when FCM is unavailable.
+     */
+    suspend fun registerPushTokenBestEffort() {
+        val registrar = pushTokenRegistrar ?: return
+        val provider = fcmTokenProvider ?: return
+        val result = try {
+            withTimeoutOrNull(pushSyncTimeoutMillis) {
+                val token = provider()?.trim()?.takeIf { it.isNotEmpty() } ?: return@withTimeoutOrNull null
+                registrar.register(token)
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
+            null
+        }
+        if (result is ApiResult.Success) {
+            pushRegisteredForCurrentSession = true
+        }
+    }
+
+    /** Resets session-scoped push/preference state when a session expires unexpectedly. */
+    suspend fun onSessionExpiredCleanup() {
+        pushRegisteredForCurrentSession = false
+        clearUserPreferencesBestEffort()
     }
 
     private fun firstNonBlank(vararg values: String?): String? =
@@ -78,12 +133,31 @@ class AuthRepository(
         ) { currentRefresh ->
             when (val result = apiClient.refreshToken(RefreshRequest(refreshToken = currentRefresh))) {
                 is ApiResult.Success -> result.data.accessToken to result.data.refreshToken
-                is ApiResult.Failure -> error("refresh_failed:${result.code}")
-                is ApiResult.NetworkError -> error("refresh_network_error")
+                is ApiResult.Failure -> {
+                    if (result.statusCode in AUTH_REJECTION_STATUS_CODES) {
+                        error("refresh_rejected:${result.code}")
+                    } else {
+                        throw AuthTokenOwner.TransientRefreshException("refresh_transient:${result.code}")
+                    }
+                }
+                is ApiResult.NetworkError -> {
+                    throw AuthTokenOwner.TransientRefreshException("refresh_network_error", result.cause)
+                }
             }
         }
 
     suspend fun signOut(): ApiResult<SignOutResponse> {
+        if (hasActiveAccessToken()) {
+            try {
+                withTimeoutOrNull(pushSyncTimeoutMillis) {
+                    pushTokenRegistrar?.unregister()
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                // Best-effort unregister on sign-out.
+            }
+        }
         val result = if (hasActiveAccessToken()) {
             apiClient.signOut()
         } else {
@@ -93,7 +167,8 @@ class AuthRepository(
                 statusCode = 200,
             )
         }
-        tokenOwner.clearSessionTokens()
+        clearSessionTokensLocally()
+        clearUserPreferencesBestEffort()
         return result
     }
 
@@ -129,6 +204,7 @@ class AuthRepository(
             MfaVerifyRequest(factorId = factorId, code = code),
         )
         if (result is ApiResult.Success) {
+            pushRegisteredForCurrentSession = false
             tokenOwner.setSessionTokens(
                 access = result.data.accessToken,
                 refresh = result.data.refreshToken,
@@ -153,8 +229,35 @@ class AuthRepository(
             idempotencyKey = idempotencyKey ?: idempotencyKeyProvider(),
         )
         if (result is ApiResult.Success && result.data.deleted) {
-            tokenOwner.clearSessionTokens()
+            if (hasActiveAccessToken()) {
+                try {
+                    withTimeoutOrNull(pushSyncTimeoutMillis) {
+                        pushTokenRegistrar?.unregister()
+                    }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
+                    // Best-effort unregister after account deletion.
+                }
+            }
+            clearSessionTokensLocally()
+            clearUserPreferencesBestEffort()
         }
         return result
+    }
+
+    private suspend fun clearUserPreferencesBestEffort() {
+        try {
+            onClearUserPreferences?.invoke()
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
+            // Best-effort local preference cleanup.
+        }
+    }
+
+    private companion object {
+        const val DEFAULT_PUSH_SYNC_TIMEOUT_MILLIS = 3_000L
+        val AUTH_REJECTION_STATUS_CODES = setOf(400, 401, 403)
     }
 }

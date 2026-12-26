@@ -162,7 +162,7 @@ class NotificationsViewModelTest {
 
         assertEquals(1, vm.uiState.value.unreadCount)
         assertTrue(!vm.uiState.value.items.first().isUnread)
-        assertEquals(PushTarget.Legacy("leave"), vm.uiState.value.pendingTarget)
+        assertEquals(PushTarget.Leave, vm.uiState.value.pendingTarget)
 
         vm.consumeTarget()
         assertNull(vm.uiState.value.pendingTarget)
