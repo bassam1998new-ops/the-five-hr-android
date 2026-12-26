@@ -149,7 +149,7 @@ components:
     status: active
     paths:
       - app/src/main/java/space/thefive/hr/feature/attendance/
-    notes: Slice 3A employee attendance monthly summary, day detail, check-in attempt/commit state machine, and correction requests active. Remaining sub-slice: Slice 3B hardware GPS/Office QR/Face Liveness capture and HR setup.
+    notes: Slice 3A employee attendance monthly summary, day detail, check-in attempt/commit state machine, and correction requests active. Slice 3B hardware capture active (CheckinHardware.kt: foreground GPS FusedCheckinLocationProvider, white CameraX + ML Kit OfficeQrScannerOverlay, white AWS Amplify FaceLivenessOverlay, and runtime permission rationale + GPS recovery). Remaining sub-slice: HR attendance management & setup.
 
   - id: feature-leave
     name: Leave Feature

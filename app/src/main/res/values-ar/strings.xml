@@ -242,6 +242,33 @@
     <string name="att_correction_validation_error">يرجى إدخال التاريخ والوقت والسبب.</string>
     <string name="att_submit_correction_cta">إرسال</string>
 
+    <!-- Slice 3B: Attendance Hardware Capture -->
+    <string name="att_hw_reading_location">جارٍ التحقق من موقعك الحالي…</string>
+    <string name="att_hw_scan_office_qr">مسح رمز QR للمكتب</string>
+    <string name="att_hw_retry_gps">إعادة محاولة الموقع</string>
+    <string name="att_hw_open_settings">فتح إعدادات التطبيق</string>
+    <string name="att_hw_continue">متابعة</string>
+    <string name="att_hw_location_rationale_title">مطلوب إذن الموقع</string>
+    <string name="att_hw_location_rationale_body">يتحقق تطبيق ذا فايف من موقعك الدقيق مرة واحدة عند تسجيل الحضور للتأكد من وجودك في موقع عمل معتمد، ولا يتم تتبع موقعك في الخلفية.</string>
+    <string name="att_hw_camera_rationale_title">مطلوب إذن الكاميرا</string>
+    <string name="att_hw_camera_rationale_qr_body">يلزم إذن الكاميرا فقط لمسح رمز QR المباشر الخاص بالمكتب.</string>
+    <string name="att_hw_camera_rationale_face_body">يلزم إذن الكاميرا فقط أثناء التحقق المباشر من حيوية الوجه على هذه الشاشة البيضاء، ولا يتم حفظ أي صور على جهازك.</string>
+    <string name="att_hw_gps_recovery_title">تعذر التحقق من الموقع</string>
+    <string name="att_hw_gps_coarse_only">تم تفعيل الموقع التقريبي فقط، بينما يتطلب تسجيل الحضور دقة الموقع الدقيقة (GPS). حدّث إذن الموقع من إعدادات التطبيق أو امسح رمز QR للمكتب.</string>
+    <string name="att_hw_gps_permission_denied">تم رفض إذن الموقع. فعّل إذن الموقع الدقيق من إعدادات التطبيق أو امسح رمز QR للمكتب.</string>
+    <string name="att_hw_gps_unavailable">تعذر الحصول على إشارة GPS حالياً. أعد المحاولة أو امسح رمز QR للمكتب.</string>
+    <string name="att_hw_camera_denied">تم رفض إذن الكاميرا. فعّل إذن الكاميرا من إعدادات التطبيق للمتابعة.</string>
+    <string name="att_hw_qr_title">مسح رمز QR للمكتب</string>
+    <string name="att_hw_qr_hint">وجّه الكاميرا نحو رمز QR المباشر في المكتب.</string>
+    <string name="att_hw_qr_unavailable">معاينة الكاميرا غير متوفرة على هذا الجهاز. يمكنك الإلغاء والمحاولة مجدداً.</string>
+    <string name="att_hw_face_title">التحقق من الوجه</string>
+    <string name="att_hw_face_hint">أبقِ وجهك داخل الإطار مع إضاءة واضحة.</string>
+    <string name="att_hw_start_face_check">بدء التحقق من الوجه</string>
+    <string name="att_hw_retry_face_check">إعادة التحقق من الوجه</string>
+    <string name="att_hw_liveness_credentials_missing">بيانات جلسة التحقق من الوجه مفقودة أو منتهية الصلاحية. يرجى المحاولة مرة أخرى.</string>
+    <string name="att_hw_liveness_failed_default">لم يكتمل التحقق من الوجه. يرجى المحاولة مرة أخرى أو الإلغاء.</string>
+    <string name="att_hw_qr_invalid">رمز QR غير صالح. يرجى مسح الرمز المباشر في المكتب مرة أخرى.</string>
+
     <!-- Slice 4: Leave Balances, Request Form, and HR Review -->
     <string name="lv_title">الإجازات</string>
     <string name="lv_back">رجوع</string>
