@@ -1,11 +1,23 @@
 package space.thefive.hr.core.auth
 
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import space.thefive.hr.core.network.ApiResult
+import space.thefive.hr.core.network.ApiV1Client
 import java.util.concurrent.atomic.AtomicInteger
 
 class AuthTokenOwnerTest {
@@ -52,14 +64,69 @@ class AuthTokenOwnerTest {
     }
 
     @Test
-    fun clearSessionTokensWipesMemoryAndStore() = runTest {
+    fun clearSessionTokensWipesMemoryStoreAndWorkplaceId() = runTest {
         val store = InMemoryRefreshTokenStore()
         val owner = AuthTokenOwner(store)
         owner.setSessionTokens(access = "access-1", refresh = "refresh-1", persistRefresh = true)
+        owner.setWorkplaceId("  wp-100  ")
+        assertEquals("wp-100", owner.workplaceId())
 
         owner.clearSessionTokens()
 
         assertNull(owner.accessToken())
         assertNull(owner.readRefreshToken())
+        assertNull(owner.workplaceId())
+    }
+
+    @Test
+    fun setWorkplaceIdTrimsAndConvertsBlankToNull() {
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore())
+        owner.setWorkplaceId("   ")
+        assertNull(owner.workplaceId())
+
+        owner.setWorkplaceId(" org-42 ")
+        assertEquals("org-42", owner.workplaceId())
+
+        owner.setWorkplaceId(null)
+        assertNull(owner.workplaceId())
+    }
+
+    @Test
+    fun notifySessionExpiredEmitsEventToCollectors() = runTest {
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore())
+        var received = false
+        val collector = launch(start = CoroutineStart.UNDISPATCHED) {
+            owner.sessionExpiredEvents.first()
+            received = true
+        }
+        owner.notifySessionExpired()
+        collector.join()
+        assertTrue(received)
+    }
+
+    @Test
+    fun authRepositoryPersistsWorkplaceIdOnFetchSession() = runTest {
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-1", "ref-1", persistRefresh = false)
+        }
+        val engine = MockEngine {
+            respond(
+                content = """{"ok":true,"data":{"authenticated":true,"user_id":"u-1","workplace_id":"wp-verified","org_id":"org-fallback"}}""",
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            engine = engine,
+        )
+        val repo = AuthRepository(client, owner)
+
+        val result = repo.fetchSession()
+        client.close()
+
+        assertTrue(result is ApiResult.Success)
+        assertEquals("wp-verified", owner.workplaceId())
     }
 }

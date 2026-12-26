@@ -1,5 +1,10 @@
 package space.thefive.hr.core.auth
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -47,8 +52,30 @@ class AuthTokenOwner(
     @Volatile
     private var accessTokenInMemory: String? = null
 
+    @Volatile
+    private var workplaceIdInMemory: String? = null
+
+    private val _sessionExpiredEvents = MutableSharedFlow<Unit>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+    val sessionExpiredEvents: SharedFlow<Unit> = _sessionExpiredEvents.asSharedFlow()
+
     /** Returns the current in-memory access token without blocking. Never persisted. */
     fun accessToken(): String? = accessTokenInMemory
+
+    /** Returns the current in-memory verified workplace/org ID without blocking. */
+    fun workplaceId(): String? = workplaceIdInMemory
+
+    /** Stores the verified workplace/org ID in memory (trimmed; blank becomes null). */
+    fun setWorkplaceId(id: String?) {
+        workplaceIdInMemory = id?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    /** Emits a session-expired signal for UI/navigation layers to react and route to sign-in. */
+    fun notifySessionExpired() {
+        _sessionExpiredEvents.tryEmit(Unit)
+    }
 
     /** Reads the persisted refresh token through the single-flight mutex. */
     suspend fun readRefreshToken(): String? = lock.withLock {
@@ -76,9 +103,10 @@ class AuthTokenOwner(
         accessTokenInMemory = access
     }
 
-    /** Clears both the in-memory access token and the persisted refresh token. */
+    /** Clears the in-memory access token, workplace ID, and the persisted refresh token. */
     suspend fun clearSessionTokens() = lock.withLock {
         accessTokenInMemory = null
+        workplaceIdInMemory = null
         refreshStore.clear()
     }
 
@@ -119,6 +147,7 @@ class AuthTokenOwner(
     suspend fun refreshSingleFlight(
         staleAccessToken: String?,
         persistRefresh: Boolean = true,
+        clearOnFailure: Boolean = false,
         refresher: suspend (currentRefreshToken: String) -> Pair<String, String>,
     ): String = lock.withLock {
         val currentAccess = accessTokenInMemory
@@ -126,8 +155,26 @@ class AuthTokenOwner(
             return@withLock currentAccess
         }
         val currentRefresh = refreshStore.read()
-            ?: error("refresh_token_missing")
-        val (newAccess, newRefresh) = refresher(currentRefresh)
+        if (currentRefresh == null) {
+            if (clearOnFailure) {
+                accessTokenInMemory = null
+                workplaceIdInMemory = null
+                refreshStore.clear()
+            }
+            error("refresh_token_missing")
+        }
+        val (newAccess, newRefresh) = try {
+            refresher(currentRefresh)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            if (clearOnFailure) {
+                accessTokenInMemory = null
+                workplaceIdInMemory = null
+                refreshStore.clear()
+            }
+            throw t
+        }
         require(newAccess.isNotBlank() && newRefresh.isNotBlank()) { "session_tokens_blank" }
         if (persistRefresh) {
             refreshStore.save(newRefresh)

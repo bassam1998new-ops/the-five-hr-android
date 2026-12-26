@@ -112,7 +112,7 @@ private fun pickLocalizedCopy(
         ?: ""
 }
 
-private fun sanitizeUpdateUrl(raw: String): String {
+internal fun sanitizeUpdateUrl(raw: String): String {
     val trimmed = raw.trim()
     return if (trimmed.startsWith("https://")) trimmed else ""
 }

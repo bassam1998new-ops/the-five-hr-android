@@ -25,6 +25,7 @@ import org.junit.Test
 import space.thefive.hr.core.auth.AuthTokenOwner
 import space.thefive.hr.core.auth.InMemoryRefreshTokenStore
 import space.thefive.hr.core.config.AppGateDecision
+import space.thefive.hr.core.config.UpgradeRequiredSignal
 import space.thefive.hr.core.network.ApiV1Client
 import space.thefive.hr.core.settings.LocalePreferencesStore
 import space.thefive.hr.core.settings.UpdateBannerPreferencesStore
@@ -303,6 +304,137 @@ class ShellViewModelTest {
         vm.dismissRecommendedUpdate(12)
         advanceUntilIdle()
         assertEquals(AppGateDecision.Allowed, vm.uiState.value.gateDecision)
+        client.close()
+    }
+
+    @Test
+    fun midSessionUpgradeRequiredSignalFlipsGateToForceUpdate() = runTest(testDispatcher) {
+        val prefs = FakeLocalePreferences()
+        val signal = UpgradeRequiredSignal()
+        val engine = MockEngine(
+            MockEngineConfig().apply {
+                dispatcher = testDispatcher
+                addHandler { request ->
+                    if (request.url.encodedPath == "/v1/config") {
+                        respond(
+                            content = """{"ok":true,"data":{"platform":"android","minSupportedCode":1,"recommendedCode":10,"latestCode":12,"latestName":"1.2.0","updateUrl":"https://staging.example.com/latest.apk","maintenanceEnabled":false},"request_id":"req-cfg"}""",
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    } else {
+                        respond(
+                            content = """{"ok":true,"data":{"status":"ok"},"request_id":"req-live"}""",
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    }
+                }
+            },
+        )
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = AuthTokenOwner(InMemoryRefreshTokenStore()),
+            engine = engine,
+            upgradeRequiredSignal = signal,
+        )
+
+        val vm = ShellViewModel(
+            localePreferences = prefs,
+            apiClient = client,
+            isStagingBuild = true,
+            apiV1Url = "https://api.staging.thefive.space",
+            currentVersionCode = 5,
+            upgradeRequiredSignal = signal,
+        )
+
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.gateDecision is AppGateDecision.RecommendedUpdate)
+
+        signal.markUpgradeRequired()
+        advanceUntilIdle()
+
+        assertEquals(
+            AppGateDecision.ForceUpdate(
+                latestName = "1.2.0",
+                updateUrl = "https://staging.example.com/latest.apk",
+                isStagingBuild = true,
+            ),
+            vm.uiState.value.gateDecision,
+        )
+        client.close()
+    }
+
+    @Test
+    fun midSessionUpgradeRequiredSignalRespectsMaintenancePrecedenceAndFallbackWithoutConfig() = runTest(testDispatcher) {
+        val prefs = FakeLocalePreferences()
+        val signal = UpgradeRequiredSignal()
+        var maintenanceMode = false
+        val engine = MockEngine(
+            MockEngineConfig().apply {
+                dispatcher = testDispatcher
+                addHandler { request ->
+                    if (request.url.encodedPath == "/v1/config") {
+                        if (maintenanceMode) {
+                            respond(
+                                content = """{"ok":true,"data":{"platform":"android","maintenanceEnabled":true,"maintenanceTitleEn":"Down","maintenanceBodyEn":"Soon"},"request_id":"req-cfg"}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                        } else {
+                            respond(
+                                content = """{"ok":false,"error":{"code":"offline","message":"No config"}}""",
+                                status = HttpStatusCode.ServiceUnavailable,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                        }
+                    } else {
+                        respond(
+                            content = """{"ok":true,"data":{"status":"ok"},"request_id":"req-live"}""",
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    }
+                }
+            },
+        )
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = AuthTokenOwner(InMemoryRefreshTokenStore()),
+            engine = engine,
+            upgradeRequiredSignal = signal,
+            retryDelayMillis = 0L,
+        )
+
+        val vm = ShellViewModel(
+            localePreferences = prefs,
+            apiClient = client,
+            isStagingBuild = false,
+            apiV1Url = "https://api.staging.thefive.space",
+            currentVersionCode = 5,
+            upgradeRequiredSignal = signal,
+        )
+
+        advanceUntilIdle()
+        assertEquals(AppGateDecision.Allowed, vm.uiState.value.gateDecision)
+
+        signal.markUpgradeRequired()
+        advanceUntilIdle()
+        assertEquals(
+            AppGateDecision.ForceUpdate(
+                latestName = "",
+                updateUrl = "",
+                isStagingBuild = false,
+            ),
+            vm.uiState.value.gateDecision,
+        )
+
+        maintenanceMode = true
+        vm.checkApiStatus()
+        advanceUntilIdle()
+        assertEquals(
+            AppGateDecision.Maintenance(title = "Down", body = "Soon"),
+            vm.uiState.value.gateDecision,
+        )
         client.close()
     }
 }

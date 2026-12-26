@@ -49,11 +49,27 @@ class AuthRepository(
                 refresh = result.data.refreshToken,
                 persistRefresh = persistRefresh,
             )
+            val verifiedWorkplaceId = firstNonBlank(result.data.workplaceId, result.data.orgId)
+            if (verifiedWorkplaceId != null) {
+                tokenOwner.setWorkplaceId(verifiedWorkplaceId)
+            }
         }
         return result
     }
 
-    suspend fun fetchSession(): ApiResult<SessionInfoData> = apiClient.fetchSession()
+    suspend fun fetchSession(): ApiResult<SessionInfoData> {
+        val result = apiClient.fetchSession()
+        if (result is ApiResult.Success) {
+            val verifiedWorkplaceId = firstNonBlank(result.data.workplaceId, result.data.orgId)
+            if (verifiedWorkplaceId != null) {
+                tokenOwner.setWorkplaceId(verifiedWorkplaceId)
+            }
+        }
+        return result
+    }
+
+    private fun firstNonBlank(vararg values: String?): String? =
+        values.firstNotNullOfOrNull { it?.trim()?.takeIf { s -> s.isNotEmpty() } }
 
     suspend fun refreshSession(persistRefresh: Boolean = true): String =
         tokenOwner.refreshSingleFlight(

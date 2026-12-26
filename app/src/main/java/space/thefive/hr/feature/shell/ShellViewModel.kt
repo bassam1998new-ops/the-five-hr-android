@@ -10,7 +10,9 @@ import kotlinx.coroutines.launch
 import space.thefive.hr.BuildConfig
 import space.thefive.hr.core.config.AppGateDecision
 import space.thefive.hr.core.config.RemoteAppConfig
+import space.thefive.hr.core.config.UpgradeRequiredSignal
 import space.thefive.hr.core.config.evaluateAppGate
+import space.thefive.hr.core.config.sanitizeUpdateUrl
 import space.thefive.hr.core.network.ApiResult
 import space.thefive.hr.core.network.ApiV1Client
 import space.thefive.hr.core.settings.LocalePreferencesStore
@@ -45,6 +47,7 @@ class ShellViewModel(
     autoCheckApiOnStart: Boolean = true,
     private val updateBannerPreferences: UpdateBannerPreferencesStore? = null,
     private val currentVersionCode: Int = BuildConfig.VERSION_CODE,
+    private val upgradeRequiredSignal: UpgradeRequiredSignal? = null,
 ) : ViewModel() {
 
     private var dismissedRecommendedCode: Int? = null
@@ -72,6 +75,15 @@ class ShellViewModel(
             viewModelScope.launch {
                 updateBannerPreferences.dismissedRecommendedCode.collect { code ->
                     dismissedRecommendedCode = code
+                    _uiState.update { state ->
+                        state.copy(gateDecision = recomputeGateDecision(state))
+                    }
+                }
+            }
+        }
+        if (upgradeRequiredSignal != null) {
+            viewModelScope.launch {
+                upgradeRequiredSignal.required.collect {
                     _uiState.update { state ->
                         state.copy(gateDecision = recomputeGateDecision(state))
                     }
@@ -132,12 +144,11 @@ class ShellViewModel(
                 is ApiResult.Failure,
                 is ApiResult.NetworkError,
                 -> {
-                    // Fail-open so staging stays usable when /v1/config is offline or not deployed.
+                    // Fail-open so staging stays usable when /v1/config is offline or not deployed,
+                    // while still honoring any active 426 Upgrade Required signal.
                     _uiState.update { state ->
-                        state.copy(
-                            remoteConfig = null,
-                            gateDecision = AppGateDecision.Allowed,
-                        )
+                        val next = state.copy(remoteConfig = null)
+                        next.copy(gateDecision = recomputeGateDecision(next))
                     }
                 }
             }
@@ -145,13 +156,28 @@ class ShellViewModel(
     }
 
     private fun recomputeGateDecision(state: ShellUiState): AppGateDecision {
-        val config = state.remoteConfig ?: return AppGateDecision.Allowed
-        return evaluateAppGate(
-            currentVersionCode = currentVersionCode,
-            config = config,
-            isArabic = state.isArabic,
-            isStagingBuild = state.isStagingBuild,
-            dismissedRecommendedCode = dismissedRecommendedCode,
-        )
+        val config = state.remoteConfig
+        val configDecision = if (config != null) {
+            evaluateAppGate(
+                currentVersionCode = currentVersionCode,
+                config = config,
+                isArabic = state.isArabic,
+                isStagingBuild = state.isStagingBuild,
+                dismissedRecommendedCode = dismissedRecommendedCode,
+            )
+        } else {
+            AppGateDecision.Allowed
+        }
+        if (configDecision is AppGateDecision.Maintenance) {
+            return configDecision
+        }
+        if (upgradeRequiredSignal?.required?.value == true) {
+            return AppGateDecision.ForceUpdate(
+                latestName = config?.latestName.orEmpty(),
+                updateUrl = config?.let { sanitizeUpdateUrl(it.updateUrl) }.orEmpty(),
+                isStagingBuild = state.isStagingBuild,
+            )
+        }
+        return configDecision
     }
 }

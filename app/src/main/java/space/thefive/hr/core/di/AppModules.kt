@@ -8,7 +8,9 @@ import space.thefive.hr.core.auth.AuthRepository
 import space.thefive.hr.core.auth.AuthTokenOwner
 import space.thefive.hr.core.auth.InMemoryRefreshTokenStore
 import space.thefive.hr.core.auth.RefreshTokenStore
+import space.thefive.hr.core.config.UpgradeRequiredSignal
 import space.thefive.hr.core.network.ApiV1Client
+import space.thefive.hr.core.network.SignedUploadClient
 import space.thefive.hr.core.push.DataStoreDeviceIdStore
 import space.thefive.hr.core.push.DeviceIdStore
 import space.thefive.hr.core.push.PushTokenRegistrar
@@ -47,12 +49,19 @@ val coreModule = module {
         AuthTokenOwner(refreshStore = get())
     }
     single {
+        UpgradeRequiredSignal()
+    }
+    single {
         val localePrefs: LocalePreferencesStore = get()
         ApiV1Client(
             baseUrl = BuildConfig.FIVEHR_API_V1_URL,
             tokenOwner = get(),
             languageProvider = { localePrefs.currentLanguageTag() },
+            upgradeRequiredSignal = get(),
         )
+    }
+    single {
+        SignedUploadClient(apiClient = get())
     }
     single {
         AuthRepository(
@@ -87,6 +96,7 @@ val shellModule = module {
             apiV1Url = BuildConfig.FIVEHR_API_V1_URL,
             updateBannerPreferences = get(),
             currentVersionCode = BuildConfig.VERSION_CODE,
+            upgradeRequiredSignal = get(),
         )
     }
     viewModel {
