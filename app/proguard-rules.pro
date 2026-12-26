@@ -1,10 +1,9 @@
 # R8 keep rules for the release build.
 #
-# The app parses JSON with org.json by hand, so its own models need nothing kept.
-# What does need keeping is the third-party code that looks classes up by name at
+# The app uses kotlinx.serialization for ApiV1Client models and Amplify for
+# face liveness. What needs keeping is code that looks classes up by name at
 # runtime: Amplify (reflection over its plugin and category registries), the AWS
-# signer it drags in, and kotlinx.serialization's generated serializers, which
-# supabase-kt uses to read auth sessions.
+# signer it drags in, and kotlinx.serialization's generated serializers.
 
 # Annotations and generic signatures: serializers and Amplify both read them.
 -keepattributes *Annotation*,InnerClasses,Signature,EnclosingMethod
@@ -28,7 +27,7 @@
 -dontwarn org.apache.commons.codec.**
 -dontwarn org.apache.http.**
 
-# --- kotlinx.serialization (supabase-kt auth models) ----------------------
+# --- kotlinx.serialization (ApiV1Client models) ---------------------------
 # Consumer rules ship with the runtime; these cover the serializer lookup that
 # still goes through the companion object and the generated `serializer()` method.
 -if @kotlinx.serialization.Serializable class **

@@ -50,7 +50,6 @@ android {
         targetSdk = 36
         versionCode = buildVersionCode
         versionName = buildVersionName
-        buildConfigField("boolean", "LOCAL_PREVIEW", "false")
         // One switch for first-party error reporting. Off is a supported build: the app
         // works exactly the same and nothing is recorded or sent.
         buildConfigField("boolean", "FIVEHR_TELEMETRY_ENABLED",
@@ -102,11 +101,6 @@ android {
         }
     }
     buildTypes {
-        debug {
-            // Existing offline UI tests may explicitly opt in; never enabled by default.
-            buildConfigField("boolean", "LOCAL_PREVIEW",
-                (providers.gradleProperty("fivehrLocalPreview").orNull == "true").toString())
-        }
         release {
             if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
             // Play ships the shrunk bundle; keep rules live in proguard-rules.pro.
@@ -157,7 +151,6 @@ dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     // Auth, Networking & Serialization
-    implementation(libs.supabase.auth.kt)
     implementation(libs.ktor.client.okhttp)
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.serialization.kotlinx.json)

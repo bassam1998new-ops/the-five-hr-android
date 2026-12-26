@@ -13,7 +13,7 @@ invariants:
     domain: security
     severity: critical
     status: enforced
-    evidence: app/src/main/java/space/thefive/hr/mobile/KeystoreRefreshStore.kt
+    evidence: app/src/main/java/space/thefive/hr/core/auth/KeystoreRefreshStore.kt
     enforced_by: KeystoreRefreshStore implementation and auth/session unit tests.
 
   - id: ANDROID-SEC-003
@@ -21,7 +21,7 @@ invariants:
     domain: security
     severity: critical
     status: enforced
-    evidence: app/build.gradle.kts; app/src/main/java/space/thefive/hr/mobile/MobileSession.kt
+    evidence: app/build.gradle.kts; app/src/main/java/space/thefive/hr/core/network/ApiV1Client.kt
     enforced_by: BuildConfig flavor configuration and host validation in session/network layer.
 
   - id: ANDROID-ARCH-001
@@ -33,11 +33,11 @@ invariants:
     enforced_by: Code review and static checks in scripts/check-architecture.py during clean rebuild slices.
 
   - id: ANDROID-ARCH-002
-    statement: New code under app/, core/, and feature/ must not import space.thefive.hr.mobile. except inside the single legacy bridge file (LegacyBridge.kt or LegacyRoute.kt).
+    statement: The deprecated mobile/ package is fully deleted and forbidden across all of app/src/main/java (zero space.thefive.hr.mobile.* imports anywhere in app/src/main/java).
     domain: architecture
     severity: high
     status: enforced
-    evidence: architecture/SYSTEM.md; app/src/main/java/space/thefive/hr/app/LegacyBridge.kt; scripts/check-architecture.py
+    evidence: architecture/SYSTEM.md; scripts/check-architecture.py
     enforced_by: check_legacy_imports() in scripts/check-architecture.py run by .github/workflows/android.yml.
 
   - id: ANDROID-UX-001

@@ -49,6 +49,7 @@ jobs:
         run: >-
           ./gradlew --no-daemon --no-build-cache --stacktrace
           -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+          -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
           assembleStagingDebug assembleStagingDebugAndroidTest testStagingDebugUnitTest lintStagingDebug
       - name: Upload reports on failure
         if: failure()
@@ -92,12 +93,12 @@ jobs:
           # failing assertion fails the job instead of hiding behind a backgrounded run.
           script: >-
             set -e;
-            ./gradlew --no-daemon assembleStagingDebug assembleStagingDebugAndroidTest -PfivehrLocalPreview=true;
+            ./gradlew --no-daemon assembleStagingDebug assembleStagingDebugAndroidTest;
             adb -s emulator-5554 install -r -t app/build/outputs/apk/staging/debug/app-staging-debug.apk;
             adb -s emulator-5554 install -r -t app/build/outputs/apk/androidTest/staging/debug/app-staging-debug-androidTest.apk;
             COMPONENT=$(adb -s emulator-5554 shell pm list instrumentation | tr -d '\r' | awk '/space.thefive.hr/ {sub(/^instrumentation:/,"",$1); print $1}' | head -1);
             echo "runner: $COMPONENT";
-            adb -s emulator-5554 shell am instrument -w -e class space.thefive.hr.ui.mobile.MobileWalkthroughTest,space.thefive.hr.ui.mobile.MobilePayrollRefusalTest -e uiLocale ${{ matrix.locale }} "$COMPONENT" > /tmp/instrument-${{ matrix.locale }}.txt 2>&1 || true;
+            adb -s emulator-5554 shell am instrument -w -e class space.thefive.hr.FoundationTest -e uiLocale ${{ matrix.locale }} "$COMPONENT" > /tmp/instrument-${{ matrix.locale }}.txt 2>&1 || true;
             cat /tmp/instrument-${{ matrix.locale }}.txt;
             ! grep -q "FAILURES" /tmp/instrument-${{ matrix.locale }}.txt;
             grep -q "OK (" /tmp/instrument-${{ matrix.locale }}.txt;

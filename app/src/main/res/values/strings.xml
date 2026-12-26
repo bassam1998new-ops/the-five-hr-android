@@ -18,7 +18,6 @@
     <string name="shell_status_offline">Offline preview mode (API v1 not reachable yet)</string>
     <string name="shell_status_refused">API v1 responded with %1$s</string>
     <string name="shell_retry_status">Check again</string>
-    <string name="shell_open_legacy">Open existing workspace</string>
     <string name="shell_back_to_shell">Back to shell</string>
 
     <!-- App Config Gate & Update Prompts -->

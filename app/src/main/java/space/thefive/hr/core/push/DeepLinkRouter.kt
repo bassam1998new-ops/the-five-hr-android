@@ -16,7 +16,6 @@ sealed interface PushTarget {
     data object Hiring : PushTarget
     data object Company : PushTarget
     data object Billing : PushTarget
-    data class Legacy(val section: String) : PushTarget
 }
 
 /**

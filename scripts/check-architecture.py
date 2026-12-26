@@ -137,32 +137,30 @@ def check_catalog_yaml(
         )
 
 
-ALLOWED_LEGACY_BRIDGE_FILENAMES = {"LegacyBridge.kt", "LegacyRoute.kt"}
+LEGACY_MOBILE_DIR = Path("app/src/main/java/space/thefive/hr/mobile")
 LEGACY_IMPORT_PREFIX = "import space.thefive.hr.mobile."
-NEW_CODE_ROOTS = (
-    "app/src/main/java/space/thefive/hr/app",
-    "app/src/main/java/space/thefive/hr/core",
-    "app/src/main/java/space/thefive/hr/feature",
-)
+APP_JAVA_ROOT = Path("app/src/main/java")
 
 
 def check_legacy_imports(errors: list[str]) -> None:
-    """Prevent new app/core/feature code from importing deprecated mobile/ classes."""
-    for rel_root in NEW_CODE_ROOTS:
-        base = ROOT / rel_root
-        if not base.is_dir():
-            continue
-        for kt_file in sorted(base.rglob("*.kt")):
-            if kt_file.name in ALLOWED_LEGACY_BRIDGE_FILENAMES:
-                continue
-            text = kt_file.read_text(encoding="utf-8")
-            for lineno, line in enumerate(text.splitlines(), start=1):
-                if line.lstrip().startswith(LEGACY_IMPORT_PREFIX):
-                    rel_path = kt_file.relative_to(ROOT)
-                    errors.append(
-                        f"Forbidden legacy import in {rel_path}:{lineno}: "
-                        f"{line.strip()} (only allowed in LegacyBridge.kt or LegacyRoute.kt)"
-                    )
+    """Fail if deprecated mobile/ directory exists or any Kotlin source imports it."""
+    legacy_dir = ROOT / LEGACY_MOBILE_DIR
+    if legacy_dir.exists():
+        errors.append(
+            f"Forbidden deprecated directory exists: {LEGACY_MOBILE_DIR} (retired and must stay deleted)"
+        )
+
+    base = ROOT / APP_JAVA_ROOT
+    if not base.is_dir():
+        return
+    for kt_file in sorted(base.rglob("*.kt")):
+        text = kt_file.read_text(encoding="utf-8")
+        for lineno, line in enumerate(text.splitlines(), start=1):
+            if line.lstrip().startswith(LEGACY_IMPORT_PREFIX):
+                rel_path = kt_file.relative_to(ROOT)
+                errors.append(
+                    f"Forbidden legacy import in {rel_path}:{lineno}: {line.strip()}"
+                )
 
 
 def main() -> int:

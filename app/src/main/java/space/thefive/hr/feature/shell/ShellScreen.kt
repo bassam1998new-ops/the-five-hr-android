@@ -19,7 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
@@ -49,7 +48,6 @@ fun ShellScreen(
     state: ShellUiState,
     onToggleLanguage: () -> Unit,
     onRetryStatus: () -> Unit,
-    onOpenLegacy: () -> Unit,
     onOpenHome: () -> Unit = {},
     onOpenSignIn: () -> Unit = {},
     onOpenAccountDeletion: () -> Unit = {},
@@ -213,25 +211,6 @@ fun ShellScreen(
                 text = stringResource(R.string.shell_open_account_deletion),
                 style = textStyles.buttonLabelDense,
                 color = FiveHrPalette.Failed,
-            )
-        }
-
-        // Primary CTA: bridge to existing legacy workspace
-        Button(
-            onClick = onOpenLegacy,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = spacing.ButtonHeightPhone)
-                .testTag("shell_open_legacy"),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = FiveHrPalette.Brand,
-                contentColor = FiveHrPalette.Surface,
-            ),
-        ) {
-            Text(
-                text = stringResource(R.string.shell_open_legacy),
-                style = textStyles.buttonLabel,
             )
         }
     }

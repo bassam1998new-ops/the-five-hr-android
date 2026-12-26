@@ -1,10 +1,8 @@
 package space.thefive.hr.app
 
 import android.content.res.Configuration
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -50,6 +47,7 @@ import space.thefive.hr.feature.dina.DinaViewModel
 import space.thefive.hr.feature.hiring.HiringViewModel
 import space.thefive.hr.feature.home.HomeViewModel
 import space.thefive.hr.feature.leave.LeaveViewModel
+import space.thefive.hr.feature.notifications.NotificationsViewModel
 import space.thefive.hr.feature.payroll.PayrollHubViewModel
 import space.thefive.hr.feature.shell.ShellApiStatus
 import space.thefive.hr.feature.shell.ShellUiState
@@ -66,7 +64,7 @@ class AppNavHostTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun rendersShellInEnglishAndArabicAndNavigatesToLegacy() {
+    fun rendersShellInEnglishAndArabicAndNavigatesToSignIn() {
         composeRule.setContent {
             val context = LocalContext.current
             val config = LocalConfiguration.current
@@ -103,14 +101,6 @@ class AppNavHostTest {
                             shellState = state,
                             onToggleLanguage = { state = state.copy(isArabic = !state.isArabic) },
                             onRetryStatus = {},
-                            legacyContent = { arabic, _, section, _ ->
-                                Box(modifier = Modifier.fillMaxSize()) {
-                                    Text(
-                                        text = "legacy:$arabic:${section ?: "root"}",
-                                        modifier = Modifier.testTag("legacy_stub"),
-                                    )
-                                }
-                            },
                         )
                     }
                 }
@@ -119,21 +109,51 @@ class AppNavHostTest {
 
         // Starts on ShellHome in English (LTR)
         composeRule.onNodeWithTag("shell_title").assertIsDisplayed()
+        composeRule.onNodeWithTag("shell_open_legacy").assertDoesNotExist()
         composeRule.onNodeWithTag("shell_language_toggle").performClick()
 
         // Switches to Arabic (RTL) while staying on ShellHome
         composeRule.onNodeWithTag("shell_title").assertIsDisplayed()
 
-        // Navigates to Legacy route
-        composeRule.onNodeWithTag("shell_open_legacy").performScrollTo().performClick()
+        // Navigates to native SignIn route
+        composeRule.onNodeWithTag("shell_open_sign_in").performScrollTo().performClick()
         composeRule.mainClock.advanceTimeBy(1_000)
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("legacy_stub").assertIsDisplayed()
+        composeRule.onNodeWithTag("sign_in_title").assertIsDisplayed()
     }
 
     @Test
-    fun pushAreaRoutesDirectlyIntoLegacySection() {
-        var observedSection: String? = "unset"
+    fun unknownPushAreaFallsBackSafelyToNotifications() {
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore())
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            engine = MockEngine(
+                MockEngineConfig().apply {
+                    addHandler { request ->
+                        when (request.url.encodedPath) {
+                            "/v1/home" -> respond(
+                                content = """{"ok":true,"data":{"pendingApprovalsCount":0,"unreadNotificationsCount":0,"recentActivity":[]}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                            "/v1/notifications" -> respond(
+                                content = """{"ok":true,"data":{"items":[],"unread_count":0}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                            else -> respond(
+                                content = "{}",
+                                status = HttpStatusCode.NotFound,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                        }
+                    }
+                },
+            ),
+        )
+        var consumed = false
         composeRule.setContent {
             TheFiveHrTheme(isRtlOverride = false) {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -147,22 +167,23 @@ class AppNavHostTest {
                         onToggleLanguage = {},
                         onRetryStatus = {},
                         pushArea = "workplace_legacy",
-                        legacyContent = { _, _, section, _ ->
-                            observedSection = section
-                            Box(modifier = Modifier.fillMaxSize()) {
-                                Text(
-                                    text = "legacy:${section ?: "root"}",
-                                    modifier = Modifier.testTag("legacy_push_stub"),
-                                )
-                            }
-                        },
+                        onPushConsumed = { consumed = true },
+                        initialRoute = NavRoute.Home,
+                        dependencies = AppNavDependencies(
+                            homeViewModel = { HomeViewModel(client) },
+                            notificationsViewModel = { NotificationsViewModel(client) },
+                        ),
                     )
                 }
             }
         }
 
-        composeRule.onNodeWithTag("legacy_push_stub").assertIsDisplayed()
-        assertEquals("workplace_legacy", observedSection)
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("notif_title").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("notif_title").assertIsDisplayed()
+        assertEquals(true, consumed)
+        client.close()
     }
 
     @Test
@@ -293,7 +314,7 @@ class AppNavHostTest {
     }
 
     @Test
-    fun maintenanceGateBlocksShellAndLegacyEvenWithPushArea() {
+    fun maintenanceGateBlocksShellEvenWithPushArea() {
         composeRule.setContent {
             TheFiveHrTheme(isRtlOverride = false) {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -311,14 +332,6 @@ class AppNavHostTest {
                         onToggleLanguage = {},
                         onRetryStatus = {},
                         pushArea = "approvals",
-                        legacyContent = { _, _, _, _ ->
-                            Box(modifier = Modifier.fillMaxSize()) {
-                                Text(
-                                    text = "legacy",
-                                    modifier = Modifier.testTag("legacy_blocked_stub"),
-                                )
-                            }
-                        },
                     )
                 }
             }
@@ -326,11 +339,10 @@ class AppNavHostTest {
 
         composeRule.onNodeWithTag("gate_maintenance_title").assertIsDisplayed()
         composeRule.onNodeWithTag("shell_title").assertDoesNotExist()
-        composeRule.onNodeWithTag("legacy_blocked_stub").assertDoesNotExist()
     }
 
     @Test
-    fun forceUpdateGateBlocksShellAndLegacy() {
+    fun forceUpdateGateBlocksShell() {
         composeRule.setContent {
             TheFiveHrTheme(isRtlOverride = false) {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -348,14 +360,6 @@ class AppNavHostTest {
                         ),
                         onToggleLanguage = {},
                         onRetryStatus = {},
-                        legacyContent = { _, _, _, _ ->
-                            Box(modifier = Modifier.fillMaxSize()) {
-                                Text(
-                                    text = "legacy",
-                                    modifier = Modifier.testTag("legacy_blocked_stub"),
-                                )
-                            }
-                        },
                     )
                 }
             }
@@ -363,7 +367,6 @@ class AppNavHostTest {
 
         composeRule.onNodeWithTag("gate_force_update_title").assertIsDisplayed()
         composeRule.onNodeWithTag("shell_title").assertDoesNotExist()
-        composeRule.onNodeWithTag("legacy_blocked_stub").assertDoesNotExist()
     }
 
     @Test
