@@ -4,8 +4,8 @@ Start here, then use [docs/README.md](docs/README.md) to open only the guide rel
 
 ## Workflow & Branches
 
-- Branch off `staging` and open pull requests targeting `staging`.
-- Never push directly to `staging` or `main`.
+- Branch off `main` and open pull requests targeting `main` (this Android repo uses a single `main` branch; the `staging` Gradle flavor links to the backend `staging` environment at `https://api.staging.thefive.space`).
+- Never push directly to `main`.
 - Keep changes tightly scoped to one feature slice or engineering task; update affected docs in the same PR.
 - Do not claim unperformed checks passed. Record exact commands and evidence in every PR.
 

@@ -22,7 +22,7 @@ Start at [../AGENTS.md](../AGENTS.md) (`CLAUDE.md` points there). Open only the 
 
 | If you are changing... | Read this guide |
 | --- | --- |
-| Branching, isolated Gradle cache, staging PR delivery | [agent-delivery.md](agent-delivery.md) |
+| Branching, isolated Gradle cache, main PR delivery | [agent-delivery.md](agent-delivery.md) |
 | CI workflows, configs, Firebase keys, logging, docs | [PUBLIC-REPO-SAFETY.md](PUBLIC-REPO-SAFETY.md) |
 | Crash reporting, Sentry EU, `X-Request-Id`, analytics, scrubbing | [OBSERVABILITY.md](OBSERVABILITY.md) |
 | Flavors, versioning, signing, In-App Updates, Play Store rollout | [RELEASE.md](RELEASE.md) |

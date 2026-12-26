@@ -29,4 +29,4 @@ Because `google-services.json` lives in a public repo, the Firebase Android API 
    - `Cloud Logging API`
 
 ## Workflow Secret & Privacy Gate
-All PR and `staging` CI runs must fail immediately if any forbidden credential pattern (service-role key, secret key prefix, or GitHub token prefix) appears in tracked source files or committed configs. Scanner regexes should be assembled in the CI workflow so docs do not self-match.
+All PR and `main` CI runs must fail immediately if any forbidden credential pattern (service-role key, secret key prefix, or GitHub token prefix) appears in tracked source files or committed configs. Scanner regexes should be assembled in the CI workflow so docs do not self-match.

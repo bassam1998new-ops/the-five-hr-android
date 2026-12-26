@@ -5,7 +5,7 @@ invariants:
     domain: security
     severity: critical
     status: partial
-    evidence: docs/PUBLIC-REPO-SAFETY.md; .github/workflows/web-check.yml removed and CI secret/privacy scanner hardened in .github/workflows/android.yml (now runs automatically on PRs to staging). Still partial until PAT revocation, Firebase API key restriction, secret scanning, push protection, and branch protection are enabled.
+    evidence: docs/PUBLIC-REPO-SAFETY.md; .github/workflows/web-check.yml removed and CI secret/privacy scanner hardened in .github/workflows/android.yml (now runs automatically on PRs to main). Still partial until PAT revocation, Firebase API key restriction, secret scanning, push protection, and branch protection are enabled.
     enforced_by: Secret scan gate in .github/workflows/android.yml and PR review checklist.
 
   - id: ANDROID-SEC-002

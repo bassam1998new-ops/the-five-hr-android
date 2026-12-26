@@ -69,7 +69,7 @@ Repository → Settings → Secrets and variables → Actions:
 
 ## Release Pipelines
 
-- **PR & `staging` checks** (`.github/workflows/android.yml`): runs automatically on every PR to `staging` (public-repo secret scan, `check-architecture.py`, build, unit tests, lint; emulator job runs on manual `workflow_dispatch`).
+- **PR & `main` checks** (`.github/workflows/android.yml`): runs automatically on every PR to `main` (public-repo secret scan, `check-architecture.py`, build, unit tests, lint; emulator job runs on manual `workflow_dispatch`).
 - **Staging APK** (`.github/workflows/release-staging.yml`): builds and publishes the signed staging APK on the `staging-latest` pre-release for manual phone installs.
 - **Production Bundle** (`.github/workflows/release-production.yml`): on release tag `vX.Y.Z`, builds R8-minified signed `bundleProductionRelease` (`.aab`), uploads R8 mapping files to **Sentry EU** (**fails the release job if the mapping upload fails**), and publishes to Google Play **Internal Testing**.
 
