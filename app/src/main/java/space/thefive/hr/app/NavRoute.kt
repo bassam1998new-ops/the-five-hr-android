@@ -58,5 +58,8 @@ sealed interface NavRoute : NavKey {
     data object Documents : NavRoute
 
     @Serializable
+    data object Approvals : NavRoute
+
+    @Serializable
     data class Legacy(val section: String? = null) : NavRoute
 }

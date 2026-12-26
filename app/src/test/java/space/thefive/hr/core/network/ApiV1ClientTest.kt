@@ -1242,4 +1242,95 @@ class ApiV1ClientTest {
         collectorJob.cancel()
         client.close()
     }
+
+    @Test
+    fun approvalsEndpointsEncodeSegmentsAndSendIdempotencyKey() = runTest {
+        val seenRequests = mutableListOf<String>()
+        val capturedIdempotency = mutableMapOf<String, String?>()
+        val engine = MockEngine { request ->
+            val pathWithQuery = request.url.encodedPath + if (request.url.encodedQuery.isNotBlank()) {
+                "?${request.url.encodedQuery}"
+            } else {
+                ""
+            }
+            val key = "${request.method.value} $pathWithQuery"
+            seenRequests += key
+            capturedIdempotency[key] = request.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY]
+            val (status, body) = when (key) {
+                "GET /v1/approvals?bucket=needs_you&kind=dina" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"side":"hr","pending_count":2,"has_more":false,"notices":["attendance_partial"],"items":[{"id":"prop 1","kind":"dina","status":"pending","bucket":"needs_you","title":"Update shift","requester_name":"Dina","raised_at":"2026-12-26T08:00:00Z","before_summary":"09:00","after_summary":"10:00","is_stale":false,"can_decide":true}]}}"""
+                "GET /v1/approvals/dina/prop%201" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"id":"prop 1","kind":"dina","status":"pending","bucket":"needs_you","title":"Update shift","before_summary":"09:00","after_summary":"10:30","is_stale":false,"can_decide":true}}"""
+                "POST /v1/approvals/dina/prop%201/decision" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"id":"prop 1","status":"confirmed","decided_at":"2026-12-26T08:05:00Z"}}"""
+                "POST /v1/approvals/payroll/pay-9/check" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"id":"pay-9","status":"checked","decided_at":"2026-12-26T08:06:00Z"}}"""
+                else -> HttpStatusCode.NotFound to """{"ok":false,"error":{"code":"not_found","message":"nope"}}"""
+            }
+            respond(
+                content = body,
+                status = status,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-appr", "ref-appr", persistRefresh = false)
+        }
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            engine = engine,
+        )
+
+        val queue = client.fetchApprovalsQueue(bucket = "needs_you", kind = "dina")
+        val detail = client.fetchApprovalDetail(kind = "dina", id = "prop 1")
+        val decided = client.decideApproval(
+            kind = "dina",
+            id = "prop 1",
+            request = ApprovalDecisionRequest(decision = "confirmed", note = "Verified"),
+            idempotencyKey = "idem-appr-decide",
+        )
+        val checked = client.markApprovalChecked(
+            kind = "payroll",
+            id = "pay-9",
+            request = ReceiptCheckRequest(note = "Checked bank slip"),
+            idempotencyKey = "idem-appr-check",
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            kotlinx.coroutines.runBlocking {
+                client.fetchApprovalDetail(kind = "leave", id = "../secret")
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            kotlinx.coroutines.runBlocking {
+                client.decideApproval(
+                    kind = "   ",
+                    id = "id-1",
+                    request = ApprovalDecisionRequest(decision = "approved"),
+                )
+            }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            kotlinx.coroutines.runBlocking {
+                client.markApprovalChecked(kind = "leave/sub", id = "id-1")
+            }
+        }
+        client.close()
+
+        assertTrue(queue is ApiResult.Success)
+        val queueData = (queue as ApiResult.Success).data
+        assertEquals("hr", queueData.side)
+        assertEquals(2, queueData.pendingCount)
+        assertEquals(listOf("attendance_partial"), queueData.notices)
+        assertEquals("prop 1", queueData.items.first().id)
+
+        assertTrue(detail is ApiResult.Success && detail.data.afterSummary == "10:30")
+        assertTrue(decided is ApiResult.Success && decided.data.status == "confirmed")
+        assertTrue(checked is ApiResult.Success && checked.data.status == "checked")
+
+        assertEquals("idem-appr-decide", capturedIdempotency["POST /v1/approvals/dina/prop%201/decision"])
+        assertEquals("idem-appr-check", capturedIdempotency["POST /v1/approvals/payroll/pay-9/check"])
+    }
 }
