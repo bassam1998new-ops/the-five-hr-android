@@ -613,6 +613,93 @@ class ApiV1Client(
             idempotencyKey = idempotencyKey,
         )
 
+    /** Authenticated unified approvals & requests queue against `/v1/approvals`. */
+    suspend fun fetchApprovalsQueue(
+        bucket: String? = null,
+        kind: String? = null,
+    ): ApiResult<ApprovalsQueueResponse> {
+        val params = buildList {
+            if (!bucket.isNullOrBlank()) {
+                add("bucket=${java.net.URLEncoder.encode(bucket.trim(), Charsets.UTF_8.name())}")
+            }
+            if (!kind.isNullOrBlank()) {
+                add("kind=${java.net.URLEncoder.encode(kind.trim(), Charsets.UTF_8.name())}")
+            }
+        }
+        val path = if (params.isEmpty()) "/v1/approvals" else "/v1/approvals?${params.joinToString("&")}"
+        return getEnvelope(
+            path = path,
+            serializer = ApprovalsQueueResponse.serializer(),
+            includeAuth = true,
+        )
+    }
+
+    /** Authenticated live detail re-validation against `/v1/approvals/{kind}/{id}`. */
+    suspend fun fetchApprovalDetail(
+        kind: String,
+        id: String,
+    ): ApiResult<ApprovalQueueItem> {
+        val encodedKind = encodePathSegment(kind, "kind")
+        val encodedId = encodePathSegment(id, "id")
+        return getEnvelope(
+            path = "/v1/approvals/$encodedKind/$encodedId",
+            serializer = ApprovalQueueItem.serializer(),
+            includeAuth = true,
+        )
+    }
+
+    /** Authenticated approval decision mutation against `/v1/approvals/{kind}/{id}/decision`. */
+    suspend fun decideApproval(
+        kind: String,
+        id: String,
+        request: ApprovalDecisionRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<ApprovalDecisionResponse> {
+        val encodedKind = encodePathSegment(kind, "kind")
+        val encodedId = encodePathSegment(id, "id")
+        return postEnvelope(
+            path = "/v1/approvals/$encodedKind/$encodedId/decision",
+            requestBody = request,
+            requestSerializer = ApprovalDecisionRequest.serializer(),
+            responseSerializer = ApprovalDecisionResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+    }
+
+    /** Authenticated manual receipt check mutation against `/v1/approvals/{kind}/{id}/check`. */
+    suspend fun markApprovalChecked(
+        kind: String,
+        id: String,
+        request: ReceiptCheckRequest = ReceiptCheckRequest(),
+        idempotencyKey: String? = null,
+    ): ApiResult<ApprovalDecisionResponse> {
+        val encodedKind = encodePathSegment(kind, "kind")
+        val encodedId = encodePathSegment(id, "id")
+        return postEnvelope(
+            path = "/v1/approvals/$encodedKind/$encodedId/check",
+            requestBody = request,
+            requestSerializer = ReceiptCheckRequest.serializer(),
+            responseSerializer = ApprovalDecisionResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+    }
+
+    private fun encodePathSegment(raw: String, fieldName: String): String {
+        val trimmed = raw.trim()
+        require(
+            trimmed.isNotEmpty() &&
+                !trimmed.contains('/') &&
+                !trimmed.contains('\\') &&
+                trimmed != "." &&
+                !trimmed.contains(".."),
+        ) {
+            "invalid_path_segment_$fieldName"
+        }
+        return java.net.URLEncoder.encode(trimmed, Charsets.UTF_8.name()).replace("+", "%20")
+    }
+
     private suspend fun <T> getEnvelope(
         path: String,
         serializer: KSerializer<T>,

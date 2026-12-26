@@ -28,11 +28,15 @@ import androidx.navigation3.ui.NavDisplay
 import kotlinx.coroutines.flow.Flow
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.context.GlobalContext
+import space.thefive.hr.R
 import space.thefive.hr.core.config.AppGateDecision
 import space.thefive.hr.core.push.DeepLinkRouter
 import space.thefive.hr.core.push.PushTarget
 import space.thefive.hr.core.ui.UndoController
 import space.thefive.hr.core.ui.UndoToastHost
+import space.thefive.hr.feature.approvals.ApprovalsScreen
+import space.thefive.hr.feature.approvals.ApprovalsUiState
+import space.thefive.hr.feature.approvals.ApprovalsViewModel
 import space.thefive.hr.feature.attendance.AttendanceScreen
 import space.thefive.hr.feature.attendance.AttendanceUiState
 import space.thefive.hr.feature.attendance.AttendanceViewModel
@@ -70,6 +74,7 @@ import space.thefive.hr.feature.security.SessionsUiState
 import space.thefive.hr.feature.security.SessionsViewModel
 import space.thefive.hr.feature.shell.ShellScreen
 import space.thefive.hr.feature.shell.ShellUiState
+import space.thefive.hr.ui.components.fiveHrStringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 
 /**
@@ -85,6 +90,7 @@ data class AppNavDependencies(
     val leaveViewModel: (() -> LeaveViewModel)? = null,
     val payslipsViewModel: (() -> PayslipsViewModel)? = null,
     val peopleDocumentsViewModel: (() -> PeopleDocumentsViewModel)? = null,
+    val approvalsViewModel: (() -> ApprovalsViewModel)? = null,
 )
 
 /**
@@ -311,7 +317,7 @@ fun AppNavHost(
                                 backStack.add(NavRoute.Attendance)
                             },
                             onOpenRequests = {
-                                backStack.add(NavRoute.Legacy(section = "requests"))
+                                backStack.add(NavRoute.Approvals)
                             },
                             onOpenLegacy = {
                                 backStack.add(NavRoute.Legacy(section = null))
@@ -674,6 +680,52 @@ fun AppNavHost(
                             onSubmitAccessRequest = { peopleDocumentsViewModel?.submitAccessRequest(it) },
                         )
                     }
+                    entry<NavRoute.Approvals> {
+                        val approvalsViewModel = resolveEntryViewModel(dependencies.approvalsViewModel)
+                        LaunchedEffect(approvalsViewModel) {
+                            if (approvalsViewModel != null &&
+                                approvalsViewModel.uiState.value.isLoading &&
+                                approvalsViewModel.uiState.value.items.isEmpty()
+                            ) {
+                                approvalsViewModel.loadQueue()
+                            }
+                        }
+                        val approvalsState = if (approvalsViewModel != null) {
+                            val collected by approvalsViewModel.uiState.collectAsStateWithLifecycle()
+                            collected
+                        } else {
+                            ApprovalsUiState(isLoading = false)
+                        }
+                        val savedToastLabel = fiveHrStringResource(R.string.appr_saved_toast)
+                        ApprovalsScreen(
+                            state = approvalsState,
+                            onBack = {
+                                if (backStack.size > 1) {
+                                    backStack.removeAt(backStack.lastIndex)
+                                } else {
+                                    backStack.add(NavRoute.Home)
+                                }
+                            },
+                            onRetry = { approvalsViewModel?.loadQueue() },
+                            onSelectBucket = { approvalsViewModel?.selectBucket(it) },
+                            onSelectKind = { approvalsViewModel?.selectKind(it) },
+                            onItemClick = { approvalsViewModel?.openDetail(it) },
+                            onDismissDetail = { approvalsViewModel?.dismissDetail() },
+                            onDecisionNoteChanged = { approvalsViewModel?.onDecisionNoteChanged(it) },
+                            onSubmitDecision = { decision ->
+                                approvalsViewModel?.submitDecision(
+                                    decision = decision,
+                                    savedMessage = savedToastLabel,
+                                )
+                            },
+                            onMarkReceiptChecked = {
+                                approvalsViewModel?.markReceiptChecked(savedMessage = savedToastLabel)
+                            },
+                            onOpenRequestAccessDialog = { approvalsViewModel?.openRequestAccessDialog() },
+                            onDismissRequestAccessDialog = { approvalsViewModel?.dismissRequestAccessDialog() },
+                            onSubmitAccessRequest = { approvalsViewModel?.submitAccessRequest(it) },
+                        )
+                    }
                     entry<NavRoute.SignIn> {
                         SignInScreen(
                             state = authState.signIn,
@@ -795,6 +847,7 @@ private fun PushTarget.toNavRoute(): NavRoute = when (this) {
     PushTarget.Payslips -> NavRoute.Payslips
     PushTarget.People -> NavRoute.People
     PushTarget.Documents -> NavRoute.Documents
+    PushTarget.Approvals -> NavRoute.Approvals
     is PushTarget.Legacy -> NavRoute.Legacy(section = section)
 }
 
@@ -805,5 +858,6 @@ private fun legacyAreaToPushTarget(area: String): PushTarget = when (area.trim()
     "people", "directory" -> PushTarget.People
     "documents", "document" -> PushTarget.Documents
     "notifications", "notification" -> PushTarget.Notifications
+    "approval", "approvals", "access_request", "request", "requests" -> PushTarget.Approvals
     else -> PushTarget.Legacy(section = area)
 }

@@ -182,9 +182,12 @@ components:
     name: Approvals Feature
     type: feature
     domain: approvals
-    status: proposed
-    paths: []
-    notes: Unified Approvals Inbox and My Requests queue.
+    status: active
+    paths:
+      - app/src/main/java/space/thefive/hr/feature/approvals/ApprovalsScreen.kt
+      - app/src/main/java/space/thefive/hr/feature/approvals/ApprovalsViewModel.kt
+      - app/src/main/java/space/thefive/hr/core/network/ApprovalsModels.kt
+    notes: Unified Approvals Inbox and My Requests queue with live detail re-validation, AI-001 stale protection, manual receipt checks, and 403 Request Access flow.
 
   - id: feature-dina
     name: Dina AI Feature

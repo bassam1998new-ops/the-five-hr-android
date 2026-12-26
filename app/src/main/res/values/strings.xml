@@ -369,4 +369,47 @@
     <string name="ppl_doc_downloading">Opening…</string>
     <string name="ppl_doc_download_unavailable">This document is not available for download.</string>
     <string name="ppl_doc_download_error">Could not open the document link.</string>
+
+    <!-- Slice 7: Unified Approvals Inbox & My Requests -->
+    <string name="appr_title">Approvals</string>
+    <string name="appr_back">Back</string>
+    <string name="appr_close">Close</string>
+    <string name="appr_retry">Try again</string>
+    <string name="appr_pending_count">%1$d pending</string>
+    <string name="appr_bucket_needs_you">Needs you</string>
+    <string name="appr_bucket_waiting">Waiting</string>
+    <string name="appr_bucket_resolved">History</string>
+    <string name="appr_kind_all">All</string>
+    <string name="appr_kind_leave">Leave</string>
+    <string name="appr_kind_attendance">Attendance</string>
+    <string name="appr_kind_dina">Dina</string>
+    <string name="appr_kind_access">Access</string>
+    <string name="appr_kind_payroll">Payslip help</string>
+    <string name="appr_loading">Loading approvals…</string>
+    <string name="appr_error_title">Could not load approvals</string>
+    <string name="appr_partial_banner">Some approval sources could not load:</string>
+    <string name="appr_zero_title">Nothing is waiting for your approval right now.</string>
+    <string name="appr_zero_body">New requests and proposals will appear here.</string>
+    <string name="appr_denied_title">Approvals access required</string>
+    <string name="appr_denied_body">Ask an administrator for permission to view and act on approvals.</string>
+    <string name="appr_request_access_cta">Request access</string>
+    <string name="appr_status_pending">Pending</string>
+    <string name="appr_status_approved">Approved</string>
+    <string name="appr_status_declined">Declined</string>
+    <string name="appr_status_confirmed">Confirmed</string>
+    <string name="appr_status_checked">Checked</string>
+    <string name="appr_status_stale">Out of date</string>
+    <string name="appr_detail_loading">Refreshing live state…</string>
+    <string name="appr_detail_reason_label">Reason</string>
+    <string name="appr_diff_heading">Proposed change</string>
+    <string name="appr_diff_before">Before</string>
+    <string name="appr_diff_after">After</string>
+    <string name="appr_stale_warning">Proposal is out of date and cannot be confirmed.</string>
+    <string name="appr_note_label">Note (optional, max 500)</string>
+    <string name="appr_approve_cta">Approve</string>
+    <string name="appr_confirm_cta">Confirm</string>
+    <string name="appr_decline_cta">Decline</string>
+    <string name="appr_manual_check_cta">I checked it by hand</string>
+    <string name="appr_saved_toast">Saved</string>
+    <string name="appr_conflict_error">This item has changed. Please review the latest state.</string>
 </resources>
