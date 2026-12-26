@@ -68,6 +68,7 @@ fun HomeScreen(
     onOpenLeave: () -> Unit = {},
     onOpenPayslips: () -> Unit = {},
     onOpenPeople: () -> Unit = {},
+    onOpenDina: () -> Unit = {},
     onOpenAccountDeletion: () -> Unit = {},
     onSignOut: () -> Unit = {},
     onOpenDiagnostics: (() -> Unit)? = null,
@@ -254,6 +255,15 @@ fun HomeScreen(
                     onClick = {
                         showMoreSheet = false
                         onOpenPeople()
+                    },
+                )
+                HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                MoreSheetRow(
+                    label = stringResource(R.string.dina_more_row),
+                    testTag = "more_open_dina",
+                    onClick = {
+                        showMoreSheet = false
+                        onOpenDina()
                     },
                 )
                 HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)

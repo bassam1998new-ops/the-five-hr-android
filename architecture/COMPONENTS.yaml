@@ -193,9 +193,13 @@ components:
     name: Dina AI Feature
     type: feature
     domain: dina
-    status: proposed
-    paths: []
-    notes: Live SSE chat, cancel, history, memory/knowledge, automations, and artifacts.
+    status: active
+    paths:
+      - app/src/main/java/space/thefive/hr/core/network/DinaModels.kt
+      - app/src/main/java/space/thefive/hr/core/network/DinaSseClient.kt
+      - app/src/main/java/space/thefive/hr/feature/dina/DinaViewModel.kt
+      - app/src/main/java/space/thefive/hr/feature/dina/DinaScreen.kt
+    notes: Live SSE chat, run cancellation, thread history, memory management, preferences settings, and AI-001 proposal confirmation.
 
   - id: feature-hiring
     name: Hiring Feature

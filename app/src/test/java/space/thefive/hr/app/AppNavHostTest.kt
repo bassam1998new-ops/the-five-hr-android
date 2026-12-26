@@ -41,8 +41,10 @@ import space.thefive.hr.core.auth.AuthTokenOwner
 import space.thefive.hr.core.auth.InMemoryRefreshTokenStore
 import space.thefive.hr.core.config.AppGateDecision
 import space.thefive.hr.core.network.ApiV1Client
+import space.thefive.hr.core.network.DinaSseClient
 import space.thefive.hr.feature.approvals.ApprovalsViewModel
 import space.thefive.hr.feature.auth.AuthViewModel
+import space.thefive.hr.feature.dina.DinaViewModel
 import space.thefive.hr.feature.home.HomeViewModel
 import space.thefive.hr.feature.leave.LeaveViewModel
 import space.thefive.hr.feature.shell.ShellApiStatus
@@ -597,6 +599,124 @@ class AppNavHostTest {
         composeRule.mainClock.advanceTimeBy(1_000)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("shell_title").assertIsDisplayed()
+        client.close()
+    }
+
+    @Test
+    fun homeMoreSheetAndPushRouteDirectlyToNativeDina() {
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore())
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            engine = MockEngine(
+                MockEngineConfig().apply {
+                    addHandler {
+                        respond(
+                            content = """{"ok":true,"data":{"pendingApprovalsCount":0,"unreadNotificationsCount":0,"recentActivity":[]}}""",
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    }
+                },
+            ),
+        )
+        val sseClient = DinaSseClient(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            apiClient = client,
+            engine = MockEngine { respond("", HttpStatusCode.OK) },
+        )
+
+        composeRule.setContent {
+            TheFiveHrTheme(isRtlOverride = false) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    AppNavHost(
+                        shellState = ShellUiState(
+                            isArabic = false,
+                            isStagingBuild = true,
+                            apiV1Url = "https://api.staging.thefive.space",
+                            apiStatus = ShellApiStatus.Live("req-live"),
+                        ),
+                        onToggleLanguage = {},
+                        onRetryStatus = {},
+                        initialRoute = NavRoute.Home,
+                        dependencies = AppNavDependencies(
+                            homeViewModel = { HomeViewModel(client) },
+                            dinaViewModel = { DinaViewModel(client, sseClient) },
+                        ),
+                    )
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("tab_more").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("more_open_dina").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("dina_title").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("dina_title").assertIsDisplayed()
+        composeRule.onNodeWithTag("dina_welcome_state").assertIsDisplayed()
+
+        sseClient.close()
+        client.close()
+    }
+
+    @Test
+    fun pushTypeDinaRoutesDirectlyToNativeDina() {
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore())
+        val client = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            languageProvider = { "en" },
+            engine = MockEngine {
+                respond(
+                    content = """{"ok":true,"data":{"pendingApprovalsCount":0,"unreadNotificationsCount":0,"recentActivity":[]}}""",
+                    status = HttpStatusCode.OK,
+                    headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                )
+            },
+        )
+        val sseClient = DinaSseClient(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            apiClient = client,
+            engine = MockEngine { respond("", HttpStatusCode.OK) },
+        )
+
+        composeRule.setContent {
+            TheFiveHrTheme(isRtlOverride = false) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    AppNavHost(
+                        shellState = ShellUiState(
+                            isArabic = false,
+                            isStagingBuild = false,
+                            apiV1Url = "https://api.thefive.space",
+                            apiStatus = ShellApiStatus.Live("req-live"),
+                        ),
+                        onToggleLanguage = {},
+                        onRetryStatus = {},
+                        pushId = "d-1",
+                        pushType = "dina",
+                        initialRoute = NavRoute.Home,
+                        dependencies = AppNavDependencies(
+                            homeViewModel = { HomeViewModel(client) },
+                            dinaViewModel = { DinaViewModel(client, sseClient) },
+                        ),
+                    )
+                }
+            }
+        }
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("dina_title").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("dina_title").assertIsDisplayed()
+
+        sseClient.close()
         client.close()
     }
 }

@@ -27,11 +27,12 @@ class DeepLinkRouterTest {
         assertEquals(PushTarget.Approvals, DeepLinkRouter.route("3", "access_request"))
         assertEquals(PushTarget.Approvals, DeepLinkRouter.route("23", "request"))
         assertEquals(PushTarget.Approvals, DeepLinkRouter.route("24", "requests"))
+        assertEquals(PushTarget.Dina, DeepLinkRouter.route("19", "dina"))
+        assertEquals(PushTarget.Dina, DeepLinkRouter.route("25", "assistant"))
     }
 
     @Test
     fun routesUnbuiltSlicesToLegacySections() {
-        assertEquals(PushTarget.Legacy("dina"), DeepLinkRouter.route("19", "dina"))
         assertEquals(PushTarget.Legacy("hiring"), DeepLinkRouter.route("20", "hiring"))
         assertEquals(PushTarget.Legacy("hiring"), DeepLinkRouter.route("21", "interview"))
         assertEquals(PushTarget.Legacy("company"), DeepLinkRouter.route("22", "company"))
