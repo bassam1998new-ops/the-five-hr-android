@@ -50,11 +50,19 @@ android {
         targetSdk = 36
         versionCode = buildVersionCode
         versionName = buildVersionName
-        // One switch for first-party error reporting. Off is a supported build: the app
+        // One switch for observability. Off is a supported build: the app
         // works exactly the same and nothing is recorded or sent.
         buildConfigField("boolean", "FIVEHR_TELEMETRY_ENABLED",
             (providers.environmentVariable("FIVEHR_TELEMETRY_ENABLED").orNull ?: "true")
                 .trim().lowercase().let { it == "true" || it == "1" }.toString())
+        fun escapeBuildConfigString(raw: String): String =
+            raw.replace("\\", "\\\\").replace("\"", "\\\"")
+        val sentryDsn = (providers.environmentVariable("FIVEHR_SENTRY_DSN").orNull ?: "").trim()
+        val postHogApiKey = (providers.environmentVariable("FIVEHR_POSTHOG_API_KEY").orNull ?: "").trim()
+        val proguardUuid = (providers.environmentVariable("FIVEHR_PROGUARD_UUID").orNull ?: "").trim()
+        buildConfigField("String", "FIVEHR_SENTRY_DSN", "\"${escapeBuildConfigString(sentryDsn)}\"")
+        buildConfigField("String", "FIVEHR_POSTHOG_API_KEY", "\"${escapeBuildConfigString(postHogApiKey)}\"")
+        buildConfigField("String", "FIVEHR_PROGUARD_UUID", "\"${escapeBuildConfigString(proguardUuid)}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // Two environments, two packages. A staging build can sit on the same phone as the
@@ -182,6 +190,11 @@ dependencies {
     // Push: FCM delivers; the Google Services plugin reads google-services.json at build time.
     implementation(libs.firebase.messaging)
 
+    // Observability & Play In-App Updates
+    implementation(libs.sentry.android)
+    implementation(libs.posthog.android)
+    implementation(libs.play.app.update.ktx)
+
     // AndroidX Core & Compose
     implementation(libs.androidx.core.ktx)
     implementation(platform(libs.androidx.compose.bom))
@@ -192,8 +205,6 @@ dependencies {
 
     // Unit tests
     testImplementation(libs.junit)
-    // Real org.json on the unit-test classpath so parsers can be tested without a device.
-    testImplementation(libs.org.json)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.ktor.client.mock)
     testImplementation(libs.koin.test)

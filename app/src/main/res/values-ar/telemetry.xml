@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="telemetry_screen_failed_title">هذه الصفحة لم تُفتح</string>
-    <string name="telemetry_screen_failed_body">حدث خطأ أثناء فتح الصفحة. بياناتك سليمة ولم يتغيّر شيء.</string>
-    <string name="telemetry_screen_failed_retry">حاول مرة أخرى</string>
-    <string name="telemetry_screen_failed_home">العودة إلى الرئيسية</string>
-</resources>

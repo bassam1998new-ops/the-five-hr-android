@@ -9,10 +9,11 @@ import space.thefive.hr.core.auth.KeystoreRefreshStore
 import space.thefive.hr.core.auth.RefreshTokenStore
 import space.thefive.hr.core.di.coreModule
 import space.thefive.hr.core.di.shellModule
+import space.thefive.hr.core.telemetry.ObservabilityTracker
 
 /**
  * Application entry point that initializes Koin DI with the sole Keystore-backed
- * refresh token store.
+ * refresh token store and core observability.
  */
 class FiveHrApplication : Application() {
     override fun onCreate() {
@@ -28,5 +29,6 @@ class FiveHrApplication : Application() {
                 modules(coreModule, platformAuthModule, shellModule)
             }
         }
+        GlobalContext.getOrNull()?.get<ObservabilityTracker>()
     }
 }

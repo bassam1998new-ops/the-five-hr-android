@@ -26,6 +26,8 @@ import kotlinx.serialization.json.JsonElement
 import space.thefive.hr.BuildConfig
 import space.thefive.hr.core.auth.AuthTokenOwner
 import space.thefive.hr.core.config.UpgradeRequiredSignal
+import space.thefive.hr.core.telemetry.NoOpObservabilityTracker
+import space.thefive.hr.core.telemetry.ObservabilityTracker
 import java.io.Closeable
 import java.util.UUID
 
@@ -133,6 +135,7 @@ class DinaSseClient(
     private val appVersionCode: Int = BuildConfig.VERSION_CODE,
     private val requestIdProvider: () -> String = { UUID.randomUUID().toString() },
     engine: HttpClientEngine = OkHttp.create(),
+    private val observability: ObservabilityTracker = NoOpObservabilityTracker,
 ) : Closeable {
 
     private val json: Json = DinaSseParser.defaultJson
@@ -240,6 +243,7 @@ class DinaSseClient(
         val language = resolveLanguage()
         val bearer = bearerOverride ?: tokenOwner.accessToken()
         val workplaceId = tokenOwner.workplaceId()
+        val startedAtNs = System.nanoTime()
 
         return try {
             val statement = httpClient.preparePost("$normalizedBaseUrl/v1/dina/stream") {
@@ -265,10 +269,24 @@ class DinaSseClient(
                 val statusCode = response.status.value
                 when {
                     statusCode == HTTP_UNAUTHORIZED -> {
+                        observability.recordApiBreadcrumb(
+                            method = "POST",
+                            path = "/v1/dina/stream",
+                            statusCode = statusCode,
+                            requestId = requestId,
+                            durationMs = ((System.nanoTime() - startedAtNs) / 1_000_000L).coerceAtLeast(0L),
+                        )
                         StreamAttemptOutcome.Unauthorized(usedBearer = bearer)
                     }
                     statusCode == HTTP_UPGRADE_REQUIRED -> {
                         upgradeRequiredSignal?.markUpgradeRequired()
+                        observability.recordApiBreadcrumb(
+                            method = "POST",
+                            path = "/v1/dina/stream",
+                            statusCode = statusCode,
+                            requestId = requestId,
+                            durationMs = ((System.nanoTime() - startedAtNs) / 1_000_000L).coerceAtLeast(0L),
+                        )
                         emit(
                             DinaStreamEvent.Failed(
                                 code = "upgrade_required",
@@ -279,6 +297,13 @@ class DinaSseClient(
                         StreamAttemptOutcome.Completed
                     }
                     statusCode == HTTP_FORBIDDEN -> {
+                        observability.recordApiBreadcrumb(
+                            method = "POST",
+                            path = "/v1/dina/stream",
+                            statusCode = statusCode,
+                            requestId = requestId,
+                            durationMs = ((System.nanoTime() - startedAtNs) / 1_000_000L).coerceAtLeast(0L),
+                        )
                         emit(
                             DinaStreamEvent.Failed(
                                 code = "forbidden",
@@ -290,6 +315,13 @@ class DinaSseClient(
                     }
                     statusCode !in 200..299 -> {
                         val (errCode, errMsg) = decodeErrorPair(response, statusCode)
+                        observability.recordApiBreadcrumb(
+                            method = "POST",
+                            path = "/v1/dina/stream",
+                            statusCode = statusCode,
+                            requestId = requestId,
+                            durationMs = ((System.nanoTime() - startedAtNs) / 1_000_000L).coerceAtLeast(0L),
+                        )
                         emit(
                             DinaStreamEvent.Failed(
                                 code = errCode,
@@ -314,6 +346,13 @@ class DinaSseClient(
                             }
                             emit(event)
                         }
+                        observability.recordApiBreadcrumb(
+                            method = "POST",
+                            path = "/v1/dina/stream",
+                            statusCode = statusCode,
+                            requestId = requestId,
+                            durationMs = ((System.nanoTime() - startedAtNs) / 1_000_000L).coerceAtLeast(0L),
+                        )
                         StreamAttemptOutcome.Completed
                     }
                 }
@@ -321,6 +360,13 @@ class DinaSseClient(
         } catch (ce: CancellationException) {
             throw ce
         } catch (t: Throwable) {
+            observability.recordApiBreadcrumb(
+                method = "POST",
+                path = "/v1/dina/stream",
+                statusCode = 0,
+                requestId = requestId,
+                durationMs = ((System.nanoTime() - startedAtNs) / 1_000_000L).coerceAtLeast(0L),
+            )
             emit(
                 DinaStreamEvent.Failed(
                     code = "network_error",

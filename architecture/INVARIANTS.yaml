@@ -68,6 +68,6 @@ invariants:
     statement: Crash and analytics payloads scrub PII, tokens, salaries, national IDs, and biometrics fail-closed and attach X-Request-Id breadcrumbs.
     domain: observability
     severity: high
-    status: partial
-    evidence: docs/OBSERVABILITY.md
-    enforced_by: Telemetry scrubber unit tests and target core-telemetry implementation.
+    status: enforced
+    evidence: docs/OBSERVABILITY.md; app/src/main/java/space/thefive/hr/core/telemetry/TelemetryPiiScrubber.kt; app/src/main/java/space/thefive/hr/core/telemetry/ObservabilityTracker.kt; app/src/main/java/space/thefive/hr/core/telemetry/CoreObservability.kt; app/src/test/java/space/thefive/hr/core/telemetry/TelemetryPiiScrubberTest.kt; app/src/test/java/space/thefive/hr/core/telemetry/CoreObservabilityTest.kt
+    enforced_by: TelemetryPiiScrubberTest, CoreObservabilityTest, CoreObservability beforeSend/beforeBreadcrumb hooks, and fail-closed R8 mapping upload in .github/workflows/release-production.yml.
