@@ -75,14 +75,24 @@ fun FiveGlyph(name: String, modifier: Modifier = Modifier.size(20.dp),
                     lines(4f,16f,15f,5f,19f,9f,8f,20f,3f,21f,4f,16f)
                     lines(13f,7f,17f,11f); lines(15f,5f,17f,3f,21f,7f,19f,9f)
                 }
-                "document" -> { lines(5f,3f,15f,3f,20f,8f,20f,21f,5f,21f,5f,3f); lines(15f,3f,15f,8f,20f,8f); lines(8f,12f,17f,12f); lines(8f,16f,17f,16f) }
+                "document", "file" -> { lines(5f,3f,15f,3f,20f,8f,20f,21f,5f,21f,5f,3f); lines(15f,3f,15f,8f,20f,8f); lines(8f,12f,17f,12f); lines(8f,16f,17f,16f) }
                 "calendar" -> { lines(3f,5f,21f,5f,21f,21f,3f,21f,3f,5f); lines(3f,10f,21f,10f); lines(8f,3f,8f,7f); lines(16f,3f,16f,7f) }
                 "camera" -> {
                     lines(3f,7f,8f,7f,10f,4f,14f,4f,16f,7f,21f,7f,21f,20f,3f,20f,3f,7f)
                     drawCircle(tint,4f*u,point(12f,13f),style=Stroke(1.8f*u))
                 }
                 "home" -> { lines(3f,11f,12f,3f,21f,11f); lines(6f,9f,6f,21f,18f,21f,18f,9f); lines(10f,21f,10f,15f,14f,15f,14f,21f) }
-                "people" -> { drawCircle(tint,3.5f*u,point(12f,7f),style=Stroke(1.8f*u)); lines(4f,21f,4f,18f,7f,14f,17f,14f,20f,18f,20f,21f) }
+                "people", "users" -> { drawCircle(tint,3.5f*u,point(12f,7f),style=Stroke(1.8f*u)); lines(4f,21f,4f,18f,7f,14f,17f,14f,20f,18f,20f,21f) }
+                "inbox" -> {
+                    lines(4f,5f,20f,5f,21f,13f,21f,19f,3f,19f,3f,13f,4f,5f)
+                    lines(3f,13f,8f,13f,10f,16f,14f,16f,16f,13f,21f,13f)
+                }
+                "list" -> {
+                    lines(8f,6f,20f,6f); lines(8f,12f,20f,12f); lines(8f,18f,20f,18f)
+                    drawCircle(tint,1.1f*u,point(4.5f,6f))
+                    drawCircle(tint,1.1f*u,point(4.5f,12f))
+                    drawCircle(tint,1.1f*u,point(4.5f,18f))
+                }
                 "briefcase" -> {
                     lines(3f,8f,21f,8f,21f,20f,3f,20f,3f,8f)
                     lines(9f,8f,9f,5f,15f,5f,15f,8f)

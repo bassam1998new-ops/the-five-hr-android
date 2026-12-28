@@ -185,7 +185,7 @@ fun PeopleDocumentsScreen(
                         selected = state.activeTab == PeopleDocumentsTab.Directory,
                         testTag = "ppl_tab_directory",
                         onClick = { onSelectTab(PeopleDocumentsTab.Directory) },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(if (state.activeTab == PeopleDocumentsTab.Directory) 1.25f else 1f),
                     )
                     PeopleDoorTabButton(
                         glyph = "inbox",
@@ -195,7 +195,7 @@ fun PeopleDocumentsScreen(
                         selected = state.activeTab == PeopleDocumentsTab.Requests,
                         testTag = "ppl_tab_requests",
                         onClick = { onSelectTab(PeopleDocumentsTab.Requests) },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(if (state.activeTab == PeopleDocumentsTab.Requests) 1.25f else 1f),
                     )
                     PeopleDoorTabButton(
                         glyph = "file",
@@ -205,7 +205,7 @@ fun PeopleDocumentsScreen(
                         selected = state.activeTab == PeopleDocumentsTab.Documents,
                         testTag = "ppl_tab_documents",
                         onClick = { onSelectTab(PeopleDocumentsTab.Documents) },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(if (state.activeTab == PeopleDocumentsTab.Documents) 1.25f else 1f),
                     )
                 }
             }
@@ -436,9 +436,9 @@ private fun PeopleDoorTabButton(
             .clip(RoundedCornerShape(12.dp))
             .background(if (selected) FiveHrPalette.Brand else FiveHrPalette.Surface)
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 8.dp)
+            .padding(horizontal = 6.dp, vertical = 8.dp)
             .testTag(testTag),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FiveGlyph(
@@ -448,6 +448,7 @@ private fun PeopleDoorTabButton(
         )
         Text(
             text = label,
+            modifier = Modifier.weight(1f, fill = false),
             style = FiveHrTheme.textStyles.smallBold,
             color = if (selected) FiveHrPalette.Surface else FiveHrPalette.Ink,
             maxLines = 1,
@@ -464,7 +465,7 @@ private fun PeopleDoorTabButton(
                             else -> FiveHrPalette.ProtoMutedSurface
                         },
                     )
-                    .padding(horizontal = 6.dp, vertical = 1.dp),
+                    .padding(horizontal = 5.dp, vertical = 1.dp),
             ) {
                 Text(
                     text = count.toString(),
@@ -475,6 +476,7 @@ private fun PeopleDoorTabButton(
                         else -> FiveHrPalette.TextQuiet
                     },
                     maxLines = 1,
+                    softWrap = false,
                 )
             }
         }

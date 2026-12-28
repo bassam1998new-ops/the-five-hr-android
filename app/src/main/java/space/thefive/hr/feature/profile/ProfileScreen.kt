@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import space.thefive.hr.R
@@ -765,6 +766,11 @@ private fun ProfileTextField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
+        textStyle = if (keyboardType == KeyboardType.Phone) {
+            FiveHrTheme.textStyles.body.copy(textDirection = TextDirection.Ltr)
+        } else {
+            FiveHrTheme.textStyles.body
+        },
         label = {
             Text(
                 text = label,
