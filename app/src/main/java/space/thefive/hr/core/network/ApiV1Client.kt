@@ -1232,6 +1232,53 @@ class ApiV1Client(
             idempotencyKey = idempotencyKey,
         )
 
+    /** Authenticated Dina daily/monthly limits against `/v1/dina/limits`. */
+    suspend fun fetchDinaLimits(): ApiResult<DinaLimitsData> =
+        getEnvelope(
+            path = "/v1/dina/limits",
+            serializer = DinaLimitsData.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated Dina automations list against `/v1/dina/automations`. */
+    suspend fun fetchDinaAutomations(): ApiResult<DinaAutomationsResponse> =
+        getEnvelope(
+            path = "/v1/dina/automations",
+            serializer = DinaAutomationsResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated Dina automation action against `/v1/dina/automations/{id}/actions`. */
+    suspend fun runDinaAutomationAction(
+        automationId: String,
+        action: String,
+        idempotencyKey: String? = null,
+    ): ApiResult<DinaAutomationActionResponse> =
+        postEnvelope(
+            path = "/v1/dina/automations/${encodePathSegment(automationId, "automationId")}/actions",
+            requestBody = DinaAutomationActionRequest(action = action),
+            requestSerializer = DinaAutomationActionRequest.serializer(),
+            responseSerializer = DinaAutomationActionResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated Dina artifacts list against `/v1/dina/artifacts`. */
+    suspend fun fetchDinaArtifacts(): ApiResult<DinaArtifactsResponse> =
+        getEnvelope(
+            path = "/v1/dina/artifacts",
+            serializer = DinaArtifactsResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated short-lived Dina artifact download URL against `/v1/dina/artifacts/{id}/download`. */
+    suspend fun fetchDinaArtifactDownloadUrl(artifactId: String): ApiResult<DinaArtifactDownloadResponse> =
+        getEnvelope(
+            path = "/v1/dina/artifacts/${encodePathSegment(artifactId, "artifactId")}/download",
+            serializer = DinaArtifactDownloadResponse.serializer(),
+            includeAuth = true,
+        )
+
     /** Authenticated hiring board read against `/v1/hiring/board` or `/v1/hiring/board?archived=true`. */
     suspend fun fetchHiringBoard(includeArchived: Boolean = false): ApiResult<HiringBoardResponse> {
         val path = if (includeArchived) "/v1/hiring/board?archived=true" else "/v1/hiring/board"
@@ -1315,6 +1362,61 @@ class ApiV1Client(
             idempotencyKey = idempotencyKey,
         )
     }
+
+    /** Authenticated candidate creation against `/v1/hiring/candidates`. */
+    suspend fun createHiringCandidate(
+        request: CreateHiringCandidateRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<CreateHiringCandidateResponse> =
+        postEnvelope(
+            path = "/v1/hiring/candidates",
+            requestBody = request,
+            requestSerializer = CreateHiringCandidateRequest.serializer(),
+            responseSerializer = CreateHiringCandidateResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated candidate notes list against `/v1/hiring/candidates/{id}/notes`. */
+    suspend fun fetchCandidateNotes(candidateId: String): ApiResult<HiringCandidateNotesResponse> =
+        getEnvelope(
+            path = "/v1/hiring/candidates/${encodePathSegment(candidateId, "candidateId")}/notes",
+            serializer = HiringCandidateNotesResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated candidate note creation against `/v1/hiring/candidates/{id}/notes`. */
+    suspend fun addCandidateNote(
+        candidateId: String,
+        body: String,
+        idempotencyKey: String? = null,
+    ): ApiResult<HiringCandidateNoteItem> =
+        postEnvelope(
+            path = "/v1/hiring/candidates/${encodePathSegment(candidateId, "candidateId")}/notes",
+            requestBody = CreateCandidateNoteRequest(body = body),
+            requestSerializer = CreateCandidateNoteRequest.serializer(),
+            responseSerializer = HiringCandidateNoteItem.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated short-lived CV signed URL against `/v1/hiring/candidates/{id}/cv/open`. */
+    suspend fun openCandidateCv(candidateId: String): ApiResult<HiringCandidateCvLinkResponse> =
+        postEnvelope(
+            path = "/v1/hiring/candidates/${encodePathSegment(candidateId, "candidateId")}/cv/open",
+            requestBody = null as Unit?,
+            requestSerializer = null,
+            responseSerializer = HiringCandidateCvLinkResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated offer status against `/v1/hiring/applications/{id}/offer-status`. */
+    suspend fun fetchApplicationOfferStatus(applicationId: String): ApiResult<HiringOfferStatusResponse> =
+        getEnvelope(
+            path = "/v1/hiring/applications/${encodePathSegment(applicationId, "applicationId")}/offer-status",
+            serializer = HiringOfferStatusResponse.serializer(),
+            includeAuth = true,
+        )
 
     /** Authenticated view-only billing overview against `/v1/billing/overview`. */
     suspend fun fetchBillingOverview(): ApiResult<BillingOverviewResponse> =

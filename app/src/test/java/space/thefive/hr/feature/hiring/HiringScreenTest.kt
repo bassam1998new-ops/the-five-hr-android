@@ -172,7 +172,7 @@ class HiringScreenTest {
         composeRule.onNodeWithTag("hir_candidate_c-1").assertIsDisplayed().performClick()
         assertEquals("c-1", clickedCandidate?.id)
         composeRule.onNodeWithTag("hir_candidate_c-pool").assertIsDisplayed()
-        composeRule.onNodeWithText("93% match").assertIsDisplayed()
+        composeRule.onNodeWithText("93% match").assertDoesNotExist()
     }
 
     @Test
@@ -189,7 +189,7 @@ class HiringScreenTest {
         composeRule.onNodeWithText("التوظيف").assertIsDisplayed()
         composeRule.onNodeWithText("مقابلة").assertIsDisplayed()
         composeRule.onNodeWithText("4 يوم").assertIsDisplayed()
-        composeRule.onNodeWithText("تطابق 93%").assertIsDisplayed()
+        composeRule.onNodeWithText("تطابق 93%").assertDoesNotExist()
     }
 
     @Test

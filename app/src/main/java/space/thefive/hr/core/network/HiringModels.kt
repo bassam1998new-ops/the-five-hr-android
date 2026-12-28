@@ -244,3 +244,64 @@ fun isSafeHiringLinkUrl(url: String?): Boolean {
     val uri = runCatching { URI(trimmed) }.getOrNull() ?: return false
     return uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank()
 }
+
+/** Staging `POST /v1/hiring/candidates` (`packages/contracts/src/hiring-candidates.ts`). */
+@Serializable
+data class CreateHiringCandidateRequest(
+    val name: String,
+    val title: String? = null,
+    val company: String? = null,
+    val city: String? = null,
+    val email: String? = null,
+    val phone: String? = null,
+    val source: String? = null,
+    val roleId: String? = null,
+)
+
+@Serializable
+data class CreateHiringCandidateResponse(
+    val id: String = "",
+    val application: String = "not_requested",
+)
+
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+data class HiringCandidateNoteItem(
+    val id: String = "",
+    @SerialName("body")
+    @JsonNames("note", "text", "content")
+    val body: String = "",
+    @SerialName("authorName")
+    @JsonNames("author_name")
+    val authorName: String? = null,
+    @SerialName("createdAt")
+    @JsonNames("created_at")
+    val createdAt: String = "",
+)
+
+@Serializable
+data class HiringCandidateNotesResponse(
+    val notes: List<HiringCandidateNoteItem> = emptyList(),
+)
+
+@Serializable
+data class CreateCandidateNoteRequest(
+    val body: String,
+)
+
+@Serializable
+data class HiringCandidateCvLinkResponse(
+    val url: String = "",
+    val kind: String = "pdf",
+    val expiresInSeconds: Int = 60,
+)
+
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+data class HiringOfferStatusResponse(
+    val status: String = "",
+    @SerialName("updatedAt")
+    @JsonNames("updated_at")
+    val updatedAt: String? = null,
+    val summary: String? = null,
+)

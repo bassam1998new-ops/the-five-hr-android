@@ -930,4 +930,33 @@
     <string name="v13_phr_step_pay">Pay</string>
     <string name="v13_phr_calculate_cta">Calculate run</string>
     <string name="v13_phr_calculating">Calculating…</string>
+
+    <!-- Prototype v13 Wave 3A: Hiring (No AI Score, Add Candidate, Notes, CV) & Dina (/, @, Limits, Automations, Artifacts) -->
+    <string name="v13_hir_add_candidate">Add candidate</string>
+    <string name="v13_hir_candidate_name">Full name</string>
+    <string name="v13_hir_candidate_headline">Role or headline</string>
+    <string name="v13_hir_candidate_source">Source</string>
+    <string name="v13_hir_save_candidate">Save candidate</string>
+    <string name="v13_hir_open_cv">Open CV</string>
+    <string name="v13_hir_notes_heading">Team notes</string>
+    <string name="v13_hir_add_note_placeholder">Add a note for the hiring team…</string>
+    <string name="v13_hir_add_note_cta">Add note</string>
+    <string name="v13_hir_offer_status">Offer status</string>
+    <string name="v13_dina_tools_cd">Automations and files</string>
+    <string name="v13_dina_tools_title">Automations &amp; files</string>
+    <string name="v13_dina_automations_heading">Automations</string>
+    <string name="v13_dina_automations_empty">No active automations yet.</string>
+    <string name="v13_dina_artifacts_heading">Files from Dina</string>
+    <string name="v13_dina_artifacts_empty">No generated files yet.</string>
+    <string name="v13_dina_action_pause">Pause</string>
+    <string name="v13_dina_action_resume">Resume</string>
+    <string name="v13_dina_action_run">Run now</string>
+    <string name="v13_dina_download_artifact">Open</string>
+    <string name="v13_dina_limit_reached">You reached your Dina limit for now. Try again later.</string>
+    <string name="v13_dina_limit_remaining">%1$d of %2$d Dina messages left today</string>
+    <string name="v13_dina_slash_leave">/leave</string>
+    <string name="v13_dina_slash_attendance">/attendance</string>
+    <string name="v13_dina_slash_payroll">/payroll</string>
+    <string name="v13_dina_slash_hiring">/hiring</string>
+    <string name="v13_dina_at_people">\@people</string>
 </resources>

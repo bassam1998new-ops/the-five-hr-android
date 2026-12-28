@@ -1065,6 +1065,15 @@ fun AppNavHost(
                             onOpenRequestAccessDialog = { dinaViewModel?.openRequestAccessDialog() },
                             onDismissRequestAccessDialog = { dinaViewModel?.dismissRequestAccessDialog() },
                             onSubmitAccessRequest = { dinaViewModel?.submitAccessRequest(it) },
+                            onOpenTools = { dinaViewModel?.openToolsSheet() },
+                            onDismissTools = { dinaViewModel?.dismissToolsSheet() },
+                            onRunAutomationAction = { id, action ->
+                                dinaViewModel?.runAutomationAction(id, action)
+                            },
+                            onDownloadArtifact = { id -> dinaViewModel?.openArtifactDownload(id) },
+                            onOpenArtifactUrl = onOpenPdfUrl,
+                            onArtifactUrlConsumed = { dinaViewModel?.consumePendingArtifactUrl() },
+                            onApplyQuickPrefix = { prefix -> dinaViewModel?.applyQuickPrefix(prefix) },
                         )
                     }
                     entry<NavRoute.Hiring> {
@@ -1126,6 +1135,16 @@ fun AppNavHost(
                             onOpenRequestAccessDialog = { hiringViewModel?.openRequestAccessDialog() },
                             onDismissRequestAccessDialog = { hiringViewModel?.dismissRequestAccessDialog() },
                             onSubmitAccessRequest = { hiringViewModel?.submitAccessRequest(it) },
+                            onOpenAddCandidate = { hiringViewModel?.openAddCandidateDialog() },
+                            onDismissAddCandidate = { hiringViewModel?.dismissAddCandidateDialog() },
+                            onSubmitAddCandidate = { name, headline, source ->
+                                hiringViewModel?.submitAddCandidate(name, headline, source)
+                            },
+                            onAddCandidateNote = { body ->
+                                hiringViewModel?.addNoteForSelectedCandidate(body)
+                            },
+                            onOpenCandidateCv = { hiringViewModel?.openSelectedCandidateCv() },
+                            onCvUrlConsumed = { hiringViewModel?.consumePendingCvUrl() },
                         )
                     }
                     entry<NavRoute.Company> {

@@ -11,12 +11,15 @@ import space.thefive.hr.core.network.ApiResult
 import space.thefive.hr.core.network.ApiV1Client
 import space.thefive.hr.core.network.ArchiveCandidateRequest
 import space.thefive.hr.core.network.CreateAccessRequestBody
+import space.thefive.hr.core.network.CreateHiringCandidateRequest
 import space.thefive.hr.core.network.HiringCandidateItem
+import space.thefive.hr.core.network.HiringCandidateNoteItem
 import space.thefive.hr.core.network.HiringInterviewItem
 import space.thefive.hr.core.network.HiringLinkItem
 import space.thefive.hr.core.network.HiringRoleItem
 import space.thefive.hr.core.network.HiringStageItem
 import space.thefive.hr.core.network.MoveCandidateStageRequest
+import space.thefive.hr.core.network.isSafeHiringLinkUrl
 import space.thefive.hr.core.ui.UndoClass
 import space.thefive.hr.core.ui.UndoController
 import java.util.UUID
@@ -64,6 +67,15 @@ data class HiringUiState(
     val interviewsLoaded: Boolean = false,
     val linksLoaded: Boolean = false,
     val archiveLoaded: Boolean = false,
+    // Wave 3A: Add Candidate, Candidate Notes, CV open, Offer status
+    val showAddCandidateDialog: Boolean = false,
+    val isCreatingCandidate: Boolean = false,
+    val addCandidateError: String? = null,
+    val candidateNotes: List<HiringCandidateNoteItem> = emptyList(),
+    val offerStatusText: String? = null,
+    val isSavingNote: Boolean = false,
+    val isOpeningCv: Boolean = false,
+    val pendingCvUrl: String? = null,
 ) {
     val filteredCandidates: List<HiringCandidateItem>
         get() {
@@ -938,5 +950,102 @@ class HiringViewModel(
         private const val HTTP_FORBIDDEN = 403
         private const val HTTP_CONFLICT = 409
         const val SECTION_KEY_HIRING = "hiring"
+    }
+
+    // ---- Wave 3A: Add Candidate, Notes, CV Open, Offer Status ----
+
+    fun openAddCandidateDialog() {
+        _uiState.update { it.copy(showAddCandidateDialog = true, addCandidateError = null) }
+    }
+
+    fun dismissAddCandidateDialog() {
+        _uiState.update { it.copy(showAddCandidateDialog = false, isCreatingCandidate = false, addCandidateError = null) }
+    }
+
+    fun submitAddCandidate(name: String, headline: String?, source: String?) {
+        val trimmedName = name.trim()
+        if (trimmedName.isEmpty() || _uiState.value.isCreatingCandidate) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isCreatingCandidate = true, addCandidateError = null) }
+            val res = apiClient.createHiringCandidate(
+                request = CreateHiringCandidateRequest(
+                    name = trimmedName,
+                    title = headline?.trim()?.ifBlank { null },
+                    source = source?.trim()?.ifBlank { null },
+                ),
+                idempotencyKey = UUID.randomUUID().toString(),
+            )
+            when (res) {
+                is ApiResult.Success -> {
+                    _uiState.update { it.copy(isCreatingCandidate = false, showAddCandidateDialog = false) }
+                    loadBoard()
+                }
+                is ApiResult.Failure -> {
+                    _uiState.update { it.copy(isCreatingCandidate = false, addCandidateError = res.message) }
+                }
+                is ApiResult.NetworkError -> {
+                    _uiState.update { it.copy(isCreatingCandidate = false, addCandidateError = res.message) }
+                }
+            }
+        }
+    }
+
+    fun addNoteForSelectedCandidate(body: String) {
+        val candidate = _uiState.value.selectedCandidate ?: return
+        val trimmed = body.trim()
+        if (trimmed.isEmpty() || _uiState.value.isSavingNote) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSavingNote = true, actionErrorMessage = null) }
+            when (
+                val res = apiClient.addCandidateNote(
+                    candidateId = candidate.id,
+                    body = trimmed,
+                    idempotencyKey = UUID.randomUUID().toString(),
+                )
+            ) {
+                is ApiResult.Success -> {
+                    _uiState.update { state ->
+                        state.copy(
+                            isSavingNote = false,
+                            candidateNotes = listOf(res.data) + state.candidateNotes,
+                        )
+                    }
+                }
+                is ApiResult.Failure -> {
+                    _uiState.update { it.copy(isSavingNote = false, actionErrorMessage = res.message) }
+                }
+                is ApiResult.NetworkError -> {
+                    _uiState.update { it.copy(isSavingNote = false, actionErrorMessage = res.message) }
+                }
+            }
+        }
+    }
+
+    fun openSelectedCandidateCv() {
+        val candidate = _uiState.value.selectedCandidate ?: return
+        if (_uiState.value.isOpeningCv) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isOpeningCv = true, actionErrorMessage = null) }
+            when (val res = apiClient.openCandidateCv(candidate.id)) {
+                is ApiResult.Success -> {
+                    val url = res.data.url.trim()
+                    if (isSafeHiringLinkUrl(url)) {
+                        _uiState.update { it.copy(isOpeningCv = false, pendingCvUrl = url) }
+                    } else {
+                        _uiState.update { it.copy(isOpeningCv = false, actionErrorMessage = HiringUiState.ERROR_GENERIC) }
+                    }
+                }
+                is ApiResult.Failure -> {
+                    _uiState.update { it.copy(isOpeningCv = false, actionErrorMessage = res.message) }
+                }
+                is ApiResult.NetworkError -> {
+                    _uiState.update { it.copy(isOpeningCv = false, actionErrorMessage = res.message) }
+                }
+            }
+        }
+    }
+
+    fun consumePendingCvUrl() {
+        _uiState.update { it.copy(pendingCvUrl = null) }
     }
 }

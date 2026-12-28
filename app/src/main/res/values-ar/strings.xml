@@ -930,4 +930,33 @@
     <string name="v13_phr_step_pay">الصرف</string>
     <string name="v13_phr_calculate_cta">احسب الكشف</string>
     <string name="v13_phr_calculating">جاري الحساب…</string>
+
+    <!-- Prototype v13 Wave 3A: Hiring (No AI Score, Add Candidate, Notes, CV) & Dina (/, @, Limits, Automations, Artifacts) -->
+    <string name="v13_hir_add_candidate">إضافة مرشح</string>
+    <string name="v13_hir_candidate_name">الاسم الكامل</string>
+    <string name="v13_hir_candidate_headline">المسمى أو التخصص</string>
+    <string name="v13_hir_candidate_source">المصدر</string>
+    <string name="v13_hir_save_candidate">حفظ المرشح</string>
+    <string name="v13_hir_open_cv">فتح السيرة الذاتية</string>
+    <string name="v13_hir_notes_heading">ملاحظات الفريق</string>
+    <string name="v13_hir_add_note_placeholder">أضف ملاحظة لفريق التوظيف…</string>
+    <string name="v13_hir_add_note_cta">إضافة ملاحظة</string>
+    <string name="v13_hir_offer_status">حالة العرض</string>
+    <string name="v13_dina_tools_cd">الأتمتة والملفات</string>
+    <string name="v13_dina_tools_title">الأتمتة والملفات</string>
+    <string name="v13_dina_automations_heading">الأتمتة</string>
+    <string name="v13_dina_automations_empty">لا توجد أتمتة نشطة بعد.</string>
+    <string name="v13_dina_artifacts_heading">ملفات دينا</string>
+    <string name="v13_dina_artifacts_empty">لا توجد ملفات مُنشأة بعد.</string>
+    <string name="v13_dina_action_pause">إيقاف</string>
+    <string name="v13_dina_action_resume">استئناف</string>
+    <string name="v13_dina_action_run">تشغيل الآن</string>
+    <string name="v13_dina_download_artifact">فتح</string>
+    <string name="v13_dina_limit_reached">وصلت للحد المسموح لدينا حالياً. حاول لاحقاً.</string>
+    <string name="v13_dina_limit_remaining">متبقي %1$d من %2$d رسالة لدينا اليوم</string>
+    <string name="v13_dina_slash_leave">/إجازة</string>
+    <string name="v13_dina_slash_attendance">/حضور</string>
+    <string name="v13_dina_slash_payroll">/رواتب</string>
+    <string name="v13_dina_slash_hiring">/توظيف</string>
+    <string name="v13_dina_at_people">\@موظفين</string>
 </resources>
