@@ -18,6 +18,8 @@ import space.thefive.hr.core.network.SignedUploadClient
 import space.thefive.hr.core.push.DataStoreDeviceIdStore
 import space.thefive.hr.core.push.DeviceIdStore
 import space.thefive.hr.core.push.PushTokenRegistrar
+import space.thefive.hr.core.settings.AppLockPreferencesStore
+import space.thefive.hr.core.settings.DataStoreAppLockPreferences
 import space.thefive.hr.core.settings.DataStoreLocalePreferences
 import space.thefive.hr.core.settings.DataStoreUpdateBannerPreferences
 import space.thefive.hr.core.settings.LocalePreferencesStore
@@ -56,6 +58,9 @@ val coreModule = module {
     }
     single<UpdateBannerPreferencesStore> {
         DataStoreUpdateBannerPreferences(androidContext().localePreferencesDataStore)
+    }
+    single<AppLockPreferencesStore> {
+        DataStoreAppLockPreferences(androidContext().localePreferencesDataStore)
     }
     single<RefreshTokenStore> {
         InMemoryRefreshTokenStore()

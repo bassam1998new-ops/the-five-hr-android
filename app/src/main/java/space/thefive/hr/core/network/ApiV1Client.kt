@@ -235,6 +235,56 @@ class ApiV1Client(
             idempotencyKey = idempotencyKey,
         )
 
+    /** Authenticated own personal details edit (preferredName, homeAddress, emergencyRelationship) against `/v1/profile`. */
+    suspend fun updateProfileOwnDetails(
+        request: ProfileOwnDetailsUpdateRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<ProfileUpdateOutcome> =
+        patchEnvelope(
+            path = "/v1/profile",
+            requestBody = request,
+            requestSerializer = ProfileOwnDetailsUpdateRequest.serializer(),
+            responseSerializer = ProfileUpdateOutcome.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated list of caller's own HR details-change requests against `/v1/requests/details`. */
+    suspend fun fetchMyDetailsRequests(): ApiResult<DetailsRequestsResponse> =
+        getEnvelope(
+            path = "/v1/requests/details",
+            serializer = DetailsRequestsResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated HR details-change request submission ("Ask HR to change") against `/v1/requests/details`. */
+    suspend fun createDetailsRequest(
+        request: CreateDetailsRequestBody,
+        idempotencyKey: String? = null,
+    ): ApiResult<RequestIdResponse> =
+        postEnvelope(
+            path = "/v1/requests/details",
+            requestBody = request,
+            requestSerializer = CreateDetailsRequestBody.serializer(),
+            responseSerializer = RequestIdResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated cancel of caller's own pending details-change request against `/v1/requests/details/{id}/cancel`. */
+    suspend fun cancelDetailsRequest(
+        requestId: String,
+        idempotencyKey: String? = null,
+    ): ApiResult<RequestIdResponse> =
+        postEnvelope(
+            path = "/v1/requests/details/${encodePathSegment(requestId, "requestId")}/cancel",
+            requestBody = null,
+            requestSerializer = null,
+            responseSerializer = RequestIdResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
     /** Authenticated active sessions list against `/v1/sessions`. */
     suspend fun fetchSessions(): ApiResult<SessionsListResponse> =
         getEnvelope(

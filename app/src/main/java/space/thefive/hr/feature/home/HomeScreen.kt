@@ -194,9 +194,17 @@ fun HomeScreen(
                 )
                 is HomeUiState.Loaded -> HomeLoadedContent(
                     data = state.data,
+                    role = effectiveRole,
                     isArabic = isArabic,
                     onOpenRequests = onOpenRequests,
                     onOpenAttendance = onOpenAttendance,
+                    onOpenLeave = onOpenLeave,
+                    onOpenPeople = onOpenPeople,
+                    onOpenHiring = onOpenHiring,
+                    onOpenPayrollHub = onOpenPayrollHub,
+                    onOpenPayslips = onOpenPayslips,
+                    onOpenDina = onOpenDina,
+                    onOpenCompany = onOpenCompany,
                 )
             }
         }
@@ -442,9 +450,17 @@ fun HomeScreen(
 @Composable
 private fun HomeLoadedContent(
     data: HomeDashboardData,
+    role: FiveHrRole,
     isArabic: Boolean,
     onOpenRequests: () -> Unit,
     onOpenAttendance: () -> Unit,
+    onOpenLeave: () -> Unit,
+    onOpenPeople: () -> Unit,
+    onOpenHiring: () -> Unit,
+    onOpenPayrollHub: () -> Unit,
+    onOpenPayslips: () -> Unit,
+    onOpenDina: () -> Unit,
+    onOpenCompany: () -> Unit,
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
@@ -462,50 +478,256 @@ private fun HomeLoadedContent(
         modifier = Modifier.testTag("home_title"),
     )
 
-    // Today's attendance card
+    // Role-specific hero card (`#2894` / prototype `home.js`)
     val today = data.todayAttendance
-    HomeCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+    val isCheckedIn = !today?.checkInTime.isNullOrBlank() && today?.checkOutTime.isNullOrBlank()
+    val isPersonalHero = role == FiveHrRole.EMPLOYEE || role == FiveHrRole.MANAGER
+
+    if (isPersonalHero) {
+        // Dark-blue personal check-in / check-out hero card (`emp:home`, `mgr:home`)
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("home_role_hero"),
+            shape = RoundedCornerShape(24.dp),
+            color = FiveHrPalette.Brand,
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.Space1)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(spacing.CardPadding),
+                verticalArrangement = Arrangement.spacedBy(spacing.Space3),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.home_today_attendance_title),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.Surface.copy(alpha = 0.82f),
+                    )
+                    if (!today?.checkInTime.isNullOrBlank()) {
+                        Text(
+                            text = stringResource(R.string.home_checked_in_at, today?.checkInTime.orEmpty()),
+                            style = textStyles.smallBold,
+                            color = FiveHrPalette.Surface.copy(alpha = 0.88f),
+                        )
+                    }
+                }
                 Text(
-                    text = stringResource(R.string.home_today_attendance_title),
-                    style = textStyles.smallBold,
-                    color = FiveHrPalette.TextQuiet,
-                )
-                Text(
-                    text = today?.status ?: stringResource(R.string.home_not_checked_in),
-                    style = textStyles.sectionTitle,
-                    color = FiveHrPalette.Ink,
+                    text = today?.workedMinutes?.takeIf { it > 0 }?.let { mins ->
+                        stringResource(
+                            R.string.v13_home_worked_duration,
+                            FiveTextRules.formatDuration(mins, isArabic = isArabic),
+                        )
+                    } ?: (today?.status ?: stringResource(R.string.home_not_checked_in)),
+                    style = textStyles.screenTitle,
+                    color = FiveHrPalette.Surface,
                     modifier = Modifier.testTag("home_today_status"),
                 )
-                if (!today?.checkInTime.isNullOrBlank()) {
+                Button(
+                    onClick = onOpenAttendance,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = spacing.ButtonHeightForm),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = FiveHrPalette.Surface,
+                        contentColor = FiveHrPalette.Brand,
+                    ),
+                ) {
                     Text(
-                        text = stringResource(R.string.home_checked_in_at, today?.checkInTime.orEmpty()),
+                        text = stringResource(
+                            if (isCheckedIn) R.string.home_check_out_cta else R.string.home_check_in_cta,
+                        ),
+                        style = textStyles.buttonLabelDense,
+                    )
+                }
+            }
+        }
+    } else {
+        // Role hero banner for Finance (Payroll) or Recruiter (Hiring)
+        if (role == FiveHrRole.FINANCE) {
+            HomeRoleHeroCard(
+                title = stringResource(R.string.v13_home_payroll_card_title),
+                subtitle = stringResource(R.string.v13_home_payroll_card_subtitle),
+                cta = stringResource(R.string.v13_home_payroll_open_cta),
+                onClick = onOpenPayrollHub,
+            )
+        } else if (role == FiveHrRole.RECRUITER) {
+            HomeRoleHeroCard(
+                title = stringResource(R.string.v13_home_hiring_card_title),
+                subtitle = stringResource(R.string.v13_home_hiring_card_subtitle),
+                cta = stringResource(R.string.v13_home_hiring_open_cta),
+                onClick = onOpenHiring,
+            )
+        }
+
+        // Today's attendance card
+        HomeCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.Space1)) {
+                    Text(
+                        text = stringResource(R.string.home_today_attendance_title),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.TextQuiet,
+                    )
+                    Text(
+                        text = today?.status ?: stringResource(R.string.home_not_checked_in),
+                        style = textStyles.sectionTitle,
+                        color = FiveHrPalette.Ink,
+                        modifier = Modifier.testTag("home_today_status"),
+                    )
+                    if (!today?.checkInTime.isNullOrBlank()) {
+                        Text(
+                            text = stringResource(R.string.home_checked_in_at, today?.checkInTime.orEmpty()),
+                            style = textStyles.small,
+                            color = FiveHrPalette.TextQuiet,
+                        )
+                    }
+                }
+                Button(
+                    onClick = onOpenAttendance,
+                    modifier = Modifier.heightIn(min = spacing.MinTouchTarget),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = FiveHrPalette.Brand,
+                        contentColor = FiveHrPalette.Surface,
+                    ),
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (isCheckedIn) R.string.home_check_out_cta else R.string.home_check_in_cta,
+                        ),
+                        style = textStyles.buttonLabelDense,
+                    )
+                }
+            }
+        }
+    }
+
+    // Role-tailored 4 quick-action circles (`home.js`)
+    val quickActions = when (role) {
+        FiveHrRole.OWNER, FiveHrRole.HR -> listOf(
+            Triple("people", stringResource(R.string.v13_tab_people), onOpenPeople),
+            Triple("palmtree", stringResource(R.string.v13_tab_leave), onOpenLeave),
+            Triple("briefcase", stringResource(R.string.v13_tab_hiring), onOpenHiring),
+            Triple("payroll", stringResource(R.string.v13_tab_payroll), onOpenPayrollHub),
+        )
+        FiveHrRole.FINANCE -> listOf(
+            Triple("payroll", stringResource(R.string.v13_tab_payroll), onOpenPayrollHub),
+            Triple("people", stringResource(R.string.v13_tab_people), onOpenPeople),
+            Triple("chart", stringResource(R.string.v13_tab_reports), onOpenCompany),
+            Triple("check", stringResource(R.string.home_tab_requests), onOpenRequests),
+        )
+        FiveHrRole.RECRUITER -> listOf(
+            Triple("briefcase", stringResource(R.string.v13_tab_hiring), onOpenHiring),
+            Triple("check", stringResource(R.string.home_tab_requests), onOpenRequests),
+            Triple("palmtree", stringResource(R.string.v13_tab_leave), onOpenLeave),
+            Triple("bell", stringResource(R.string.dina_more_row), onOpenDina),
+        )
+        FiveHrRole.MANAGER -> listOf(
+            Triple("people", stringResource(R.string.v13_tab_team), onOpenPeople),
+            Triple("palmtree", stringResource(R.string.v13_tab_leave), onOpenLeave),
+            Triple("payroll", stringResource(R.string.v13_tab_pay), onOpenPayslips),
+            Triple("check", stringResource(R.string.home_tab_requests), onOpenRequests),
+        )
+        FiveHrRole.EMPLOYEE -> listOf(
+            Triple("palmtree", stringResource(R.string.v13_tab_leave), onOpenLeave),
+            Triple("clock", stringResource(R.string.home_tab_attendance), onOpenAttendance),
+            Triple("check", stringResource(R.string.home_tab_requests), onOpenRequests),
+            Triple("payroll", stringResource(R.string.v13_tab_pay), onOpenPayslips),
+        )
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("home_quick_actions"),
+        horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+    ) {
+        quickActions.forEach { (glyph, label, action) ->
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(onClick = action)
+                    .padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(FiveHrPalette.Surface),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    FiveGlyph(glyph, Modifier.size(20.dp), FiveHrPalette.Brand)
+                }
+                Text(
+                    text = label,
+                    style = textStyles.small,
+                    color = FiveHrPalette.Ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+
+    // Waiting-for-you decision callout when pending items exist
+    if (data.pendingApprovalsCount > 0 && role != FiveHrRole.EMPLOYEE) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .clickable(onClick = onOpenRequests)
+                .testTag("home_waiting_card"),
+            shape = RoundedCornerShape(18.dp),
+            color = FiveHrPalette.Surface,
+            border = BorderStroke(1.dp, FiveHrPalette.Line),
+            shadowElevation = FiveHrTheme.elevation.Card,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.CardPadding, vertical = spacing.Space4),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(R.string.v13_home_waiting_card_title),
+                        style = textStyles.sectionTitle,
+                        color = FiveHrPalette.Ink,
+                    )
+                    Text(
+                        text = stringResource(R.string.home_pending_approvals_label),
                         style = textStyles.small,
                         color = FiveHrPalette.TextQuiet,
                     )
                 }
-            }
-            val isCheckedIn = !today?.checkInTime.isNullOrBlank() && today?.checkOutTime.isNullOrBlank()
-            Button(
-                onClick = onOpenAttendance,
-                modifier = Modifier.heightIn(min = spacing.MinTouchTarget),
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = FiveHrPalette.Brand,
-                    contentColor = FiveHrPalette.Surface,
-                ),
-            ) {
-                Text(
-                    text = stringResource(
-                        if (isCheckedIn) R.string.home_check_out_cta else R.string.home_check_in_cta,
+                Button(
+                    onClick = onOpenRequests,
+                    shape = RoundedCornerShape(20.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = FiveHrPalette.ProtoBlack,
+                        contentColor = FiveHrPalette.Surface,
                     ),
-                    style = textStyles.buttonLabelDense,
-                )
+                ) {
+                    Text(
+                        text = stringResource(R.string.v13_home_review_cta, data.pendingApprovalsCount),
+                        style = textStyles.buttonLabelDense,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
             }
         }
     }
@@ -777,6 +999,61 @@ private fun HomeErrorCard(
                 Text(
                     text = stringResource(R.string.gate_retry_button),
                     style = FiveHrTheme.textStyles.buttonLabelDense,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeRoleHeroCard(
+    title: String,
+    subtitle: String,
+    cta: String,
+    onClick: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("home_role_hero"),
+        shape = RoundedCornerShape(22.dp),
+        color = FiveHrPalette.Brand,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(FiveHrTheme.spacing.CardPadding),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = FiveHrTheme.textStyles.sectionTitle,
+                    color = FiveHrPalette.Surface,
+                )
+                Text(
+                    text = subtitle,
+                    style = FiveHrTheme.textStyles.small,
+                    color = FiveHrPalette.Surface.copy(alpha = 0.85f),
+                )
+            }
+            Button(
+                onClick = onClick,
+                shape = RoundedCornerShape(20.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = FiveHrPalette.Surface,
+                    contentColor = FiveHrPalette.Brand,
+                ),
+            ) {
+                Text(
+                    text = cta,
+                    style = FiveHrTheme.textStyles.buttonLabelDense,
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
         }

@@ -17,6 +17,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,14 +38,17 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.context.GlobalContext
 import space.thefive.hr.R
 import space.thefive.hr.core.config.AppGateDecision
 import space.thefive.hr.core.push.DeepLinkRouter
 import space.thefive.hr.core.push.PushTarget
+import space.thefive.hr.core.settings.AppLockPreferencesStore
 import space.thefive.hr.core.ui.UndoController
 import space.thefive.hr.core.ui.UndoToastHost
+import space.thefive.hr.feature.security.AppLockScreen
 import space.thefive.hr.feature.approvals.ApprovalsScreen
 import space.thefive.hr.feature.approvals.ApprovalsUiState
 import space.thefive.hr.feature.approvals.ApprovalsViewModel
@@ -122,6 +127,7 @@ data class AppNavDependencies(
     val hiringViewModel: (() -> HiringViewModel)? = null,
     val companyViewModel: (() -> CompanyViewModel)? = null,
     val billingViewModel: (() -> BillingViewModel)? = null,
+    val appLockStore: AppLockPreferencesStore? = null,
 )
 
 /**
@@ -211,6 +217,25 @@ fun AppNavHost(
     } else {
         FiveAppProduct.HR
     }
+    val appLockScope = rememberCoroutineScope()
+    val resolvedAppLockStore = remember(dependencies.appLockStore) {
+        dependencies.appLockStore ?: GlobalContext.getOrNull()?.getOrNull<AppLockPreferencesStore>()
+    }
+    var appLockEnabled by remember { mutableStateOf(false) }
+    var appLockUnlocked by rememberSaveable { mutableStateOf(false) }
+    var showAppLockSetup by rememberSaveable { mutableStateOf(false) }
+    var appLockError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(resolvedAppLockStore) {
+        if (resolvedAppLockStore != null) {
+            resolvedAppLockStore.isLockEnabled.collect { enabled ->
+                appLockEnabled = enabled
+                if (!enabled) {
+                    appLockUnlocked = false
+                    appLockError = null
+                }
+            }
+        }
+    }
 
     val authState = if (authViewModel != null) {
         val collected by authViewModel.uiState.collectAsStateWithLifecycle()
@@ -225,6 +250,9 @@ fun AppNavHost(
                 sessionStoreOwner.resetSessionStore()
                 sessionEpoch += 1
                 activeSpaceId = FiveAppProduct.HR.id
+                appLockUnlocked = false
+                showAppLockSetup = false
+                appLockScope.launch { resolvedAppLockStore?.disableLock() }
                 backStack.clear()
                 backStack.add(NavRoute.SignIn)
                 authViewModel?.onSessionExpired()
@@ -248,6 +276,9 @@ fun AppNavHost(
             sessionStoreOwner.resetSessionStore()
             sessionEpoch += 1
             activeSpaceId = FiveAppProduct.HR.id
+            appLockUnlocked = false
+            showAppLockSetup = false
+            appLockScope.launch { resolvedAppLockStore?.disableLock() }
         }
         backStack.clear()
         backStack.add(target)
@@ -451,6 +482,35 @@ fun AppNavHost(
                                 profileViewModel?.toggleLanguage() ?: onToggleLanguage()
                             },
                             onAvatarUploadClicked = { profileViewModel?.onAvatarUploadClicked() },
+                            onPreferredNameChanged = { profileViewModel?.onPreferredNameChanged(it) },
+                            onHomeAddressChanged = { profileViewModel?.onHomeAddressChanged(it) },
+                            onEmergencyRelationshipChanged = { profileViewModel?.onEmergencyRelationshipChanged(it) },
+                            onOpenSessions = { backStack.add(NavRoute.Sessions) },
+                            isAppLockEnabled = appLockEnabled,
+                            onOpenAppLockSetup = if (resolvedAppLockStore != null) {
+                                {
+                                    appLockError = null
+                                    showAppLockSetup = true
+                                }
+                            } else {
+                                null
+                            },
+                            onDisableAppLock = if (resolvedAppLockStore != null) {
+                                {
+                                    appLockScope.launch {
+                                        resolvedAppLockStore.disableLock()
+                                        appLockUnlocked = false
+                                    }
+                                }
+                            } else {
+                                null
+                            },
+                            onSubmitDetailsRequest = { field, value, reason ->
+                                profileViewModel?.submitDetailsRequest(field, value, reason)
+                            },
+                            onCancelDetailsRequest = { id ->
+                                profileViewModel?.cancelDetailsRequest(id)
+                            },
                         )
                     }
                     entry<NavRoute.Sessions> {
@@ -1179,6 +1239,54 @@ fun AppNavHost(
                             onToggleLanguage = onToggleLanguage,
                         )
                     }
+                },
+            )
+        }
+        val wrongPinLabel = fiveHrStringResource(R.string.v13_lock_wrong_pin)
+        val shouldShowLockGate = canHandlePush &&
+            resolvedAppLockStore != null &&
+            appLockEnabled &&
+            !appLockUnlocked &&
+            !showAppLockSetup
+
+        if (showAppLockSetup && resolvedAppLockStore != null) {
+            AppLockScreen(
+                isSetupMode = true,
+                errorMessage = appLockError,
+                onSubmitPin = { pin ->
+                    appLockScope.launch {
+                        resolvedAppLockStore.setPin(pin)
+                        appLockUnlocked = true
+                        showAppLockSetup = false
+                        appLockError = null
+                    }
+                },
+                onCancelSetup = {
+                    showAppLockSetup = false
+                    appLockError = null
+                },
+            )
+        } else if (shouldShowLockGate) {
+            AppLockScreen(
+                isSetupMode = false,
+                errorMessage = appLockError,
+                onSubmitPin = { pin ->
+                    appLockScope.launch {
+                        if (resolvedAppLockStore.verifyPin(pin)) {
+                            appLockUnlocked = true
+                            appLockError = null
+                        } else {
+                            appLockError = wrongPinLabel
+                        }
+                    }
+                },
+                onSignOut = if (authViewModel != null) {
+                    {
+                        appLockScope.launch { resolvedAppLockStore.disableLock() }
+                        authViewModel.signOut()
+                    }
+                } else {
+                    null
                 },
             )
         }

@@ -761,6 +761,9 @@ class AuthViewModel(
         "conflict",
         -> R.string.auth_error_email_in_use
         "weak_password" -> R.string.auth_error_password_short
+        "not_available",
+        "http_501",
+        -> R.string.v13_sign_up_hold_notice
         else -> R.string.auth_error_generic
     }
 

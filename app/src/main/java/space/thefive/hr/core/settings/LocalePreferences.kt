@@ -7,12 +7,14 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
+import java.security.MessageDigest
 
 val Context.localePreferencesDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "fivehr_locale_prefs",
@@ -96,5 +98,62 @@ class DataStoreUpdateBannerPreferences(
 
     companion object {
         val KEY_DISMISSED_RECOMMENDED_CODE = intPreferencesKey("dismissed_recommended_code")
+    }
+}
+
+/**
+ * Local-only app lock PIN store (`#2893` / prototype `gpin`).
+ * Stores only a salted SHA-256 digest of a 4-digit PIN (never plaintext); cleared on sign-out.
+ */
+interface AppLockPreferencesStore {
+    val isLockEnabled: Flow<Boolean>
+    suspend fun setPin(pin: String)
+    suspend fun verifyPin(pin: String): Boolean
+    suspend fun disableLock()
+}
+
+class DataStoreAppLockPreferences(
+    private val dataStore: DataStore<Preferences>,
+) : AppLockPreferencesStore {
+
+    override val isLockEnabled: Flow<Boolean> = dataStore.data
+        .catch { cause ->
+            if (cause is IOException) emit(emptyPreferences()) else throw cause
+        }
+        .map { prefs -> !prefs[KEY_PIN_HASH].isNullOrBlank() }
+
+    override suspend fun setPin(pin: String) {
+        val digest = hashPin(pin)
+        dataStore.edit { prefs ->
+            prefs[KEY_PIN_HASH] = digest
+        }
+    }
+
+    override suspend fun verifyPin(pin: String): Boolean {
+        val saved = dataStore.data
+            .catch { cause ->
+                if (cause is IOException) emit(emptyPreferences()) else throw cause
+            }
+            .map { prefs -> prefs[KEY_PIN_HASH] }
+            .first()
+        if (saved.isNullOrBlank()) return true
+        return saved == hashPin(pin)
+    }
+
+    override suspend fun disableLock() {
+        dataStore.edit { prefs ->
+            prefs.remove(KEY_PIN_HASH)
+        }
+    }
+
+    companion object {
+        val KEY_PIN_HASH = stringPreferencesKey("app_lock_pin_hash")
+        private const val PIN_SALT = "space.thefive.hr.lock.v1"
+
+        fun hashPin(pin: String): String {
+            val md = MessageDigest.getInstance("SHA-256")
+            val bytes = md.digest("$PIN_SALT:${pin.trim()}".toByteArray(Charsets.UTF_8))
+            return bytes.joinToString("") { "%02x".format(it) }
+        }
     }
 }

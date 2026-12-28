@@ -101,18 +101,39 @@ data class EmergencyContact(
 data class ProfileData(
     val id: String? = null,
     @SerialName("displayName")
-    @JsonNames("display_name", "full_name", "fullName")
+    @JsonNames("display_name", "full_name", "fullName", "name")
     val displayName: String = "",
     val email: String = "",
     val role: String = "",
     @SerialName("jobTitle")
-    @JsonNames("job_title")
+    @JsonNames("job_title", "position")
     val jobTitle: String? = null,
     val department: String? = null,
     @SerialName("employeeCode")
-    @JsonNames("employee_code")
+    @JsonNames("employee_code", "code")
     val employeeCode: String? = null,
+    @SerialName("managerName")
+    @JsonNames("manager_name")
+    val managerName: String? = null,
+    @SerialName("startDate")
+    @JsonNames("start_date")
+    val startDate: String? = null,
     val phone: String? = null,
+    @SerialName("preferredName")
+    @JsonNames("preferred_name")
+    val preferredName: String? = null,
+    @SerialName("homeAddress")
+    @JsonNames("home_address")
+    val homeAddress: String? = null,
+    @SerialName("emergencyRelationship")
+    @JsonNames("emergency_relationship")
+    val emergencyRelationship: String? = null,
+    @SerialName("paymentMethod")
+    @JsonNames("payment_method")
+    val paymentMethod: String? = null,
+    @SerialName("account")
+    @JsonNames("masked_account")
+    val maskedAccount: String? = null,
     @SerialName("emergencyContact")
     @JsonNames("emergency_contact")
     val emergencyContact: EmergencyContact? = null,
@@ -136,6 +157,63 @@ data class ProfileUpdateRequest(
     @SerialName("avatarStoragePath")
     @JsonNames("avatar_storage_path")
     val avatarStoragePath: String? = null,
+)
+
+/** Matches strict Zod union branch 3 of staging `PATCH /v1/profile` (`packages/contracts/src/profile.ts`). */
+@Serializable
+data class ProfileOwnDetailsUpdateRequest(
+    val preferredName: String? = null,
+    val homeAddress: String? = null,
+    val emergencyRelationship: String? = null,
+)
+
+@Serializable
+data class ProfileUpdateOutcome(
+    val changed: Boolean = true,
+)
+
+/** Matches staging `GET /v1/requests/details` & `POST /v1/requests/details` (`packages/contracts/src/requests.ts`). */
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+data class DetailsRequestItem(
+    val id: String,
+    val field: String,
+    val value: String = "",
+    val reason: String? = null,
+    val status: String = "pending",
+    val note: String? = null,
+    @SerialName("createdAt")
+    @JsonNames("created_at")
+    val createdAt: String = "",
+    @SerialName("decidedAt")
+    @JsonNames("decided_at")
+    val decidedAt: String? = null,
+    @SerialName("employeeName")
+    @JsonNames("employee_name")
+    val employeeName: String = "",
+    @SerialName("canCancel")
+    @JsonNames("can_cancel")
+    val canCancel: Boolean = false,
+    @SerialName("canDecide")
+    @JsonNames("can_decide")
+    val canDecide: Boolean = false,
+)
+
+@Serializable
+data class DetailsRequestsResponse(
+    val requests: List<DetailsRequestItem> = emptyList(),
+)
+
+@Serializable
+data class CreateDetailsRequestBody(
+    val field: String,
+    val value: String,
+    val reason: String? = null,
+)
+
+@Serializable
+data class RequestIdResponse(
+    val id: String = "",
 )
 
 @OptIn(ExperimentalSerializationApi::class)
