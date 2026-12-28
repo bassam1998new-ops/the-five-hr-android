@@ -897,4 +897,37 @@
     <string name="v13_att_shift_people">%1$d أشخاص</string>
     <string name="v13_att_workweek_heading">أسبوع العمل</string>
     <string name="v13_att_person_month_hours">إجمالي الساعات</string>
+
+    <!-- Prototype v13 Wave 2B: Leave Balance Dial & Q&A, Employee Pay Hero, HR Payroll 5-Step -->
+    <string name="v13_lv_of_left">من %1$s متبقية</string>
+    <string name="v13_lv_qa_heading">الرسائل</string>
+    <string name="v13_lv_reply_placeholder">اكتب ردك…</string>
+    <string name="v13_lv_question_placeholder">اسأل قبل اتخاذ القرار…</string>
+    <string name="v13_lv_send_reply">إرسال الرد</string>
+    <string name="v13_lv_send_question">اسأل</string>
+    <string name="v13_lv_unapprove_cta">التراجع عن الموافقة</string>
+    <string name="v13_pay_hide_amounts">إخفاء المبالغ</string>
+    <string name="v13_pay_show_amounts">إظهار المبالغ</string>
+    <string name="v13_pay_open_slip">افتح كشف الراتب</string>
+    <string name="v13_pay_ask_cta">استفسر عن هذا الراتب</string>
+    <string name="v13_pay_ask_title">استفسار عن راتبي</string>
+    <string name="v13_pay_ask_category">بخصوص</string>
+    <string name="v13_pay_cat_salary">الراتب</string>
+    <string name="v13_pay_cat_bonus">مكافأة</string>
+    <string name="v13_pay_cat_deduction">خصم</string>
+    <string name="v13_pay_cat_other">أخرى</string>
+    <string name="v13_pay_ask_message">السؤال</string>
+    <string name="v13_pay_ask_send">إرسال</string>
+    <string name="v13_pay_ask_sent">تم الإرسال لفريق الرواتب</string>
+    <string name="v13_pay_ytd_heading">هذا العام</string>
+    <string name="v13_pay_ytd_gross">إجمالي الراتب</string>
+    <string name="v13_pay_ytd_net">صافي المستلم</string>
+    <string name="v13_pay_ytd_deductions">الخصومات</string>
+    <string name="v13_phr_step_people">الموظفون</string>
+    <string name="v13_phr_step_earnings">المستحقات</string>
+    <string name="v13_phr_step_review">المراجعة</string>
+    <string name="v13_phr_step_approve">الاعتماد</string>
+    <string name="v13_phr_step_pay">الصرف</string>
+    <string name="v13_phr_calculate_cta">احسب الكشف</string>
+    <string name="v13_phr_calculating">جاري الحساب…</string>
 </resources>

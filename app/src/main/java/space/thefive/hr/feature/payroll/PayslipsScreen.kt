@@ -26,11 +26,17 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +53,7 @@ import space.thefive.hr.core.network.PayslipLineItem
 import space.thefive.hr.core.network.formatMinorUnits
 import space.thefive.hr.core.network.sanitizePayslipNotes
 import space.thefive.hr.core.ui.RequestAccessDialog
+import space.thefive.hr.ui.components.FiveGlyph
 import space.thefive.hr.ui.components.FiveHrIconBackButton
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
@@ -73,6 +80,10 @@ fun PayslipsScreen(
     onOpenRequestAccessDialog: () -> Unit,
     onDismissRequestAccessDialog: () -> Unit,
     onSubmitAccessRequest: (String) -> Unit,
+    onToggleHideAmounts: () -> Unit = {},
+    onOpenAskAboutPay: () -> Unit = {},
+    onDismissAskAboutPay: () -> Unit = {},
+    onSubmitAskAboutPay: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val spacing = FiveHrTheme.spacing
@@ -151,6 +162,14 @@ fun PayslipsScreen(
                 )
                 state.payslips.isEmpty() -> PayslipsEmptyCard(year = state.selectedYear)
                 else -> {
+                    // Prototype v13 Blue Pay Hero Card with privacy hide + interactive month bar selector
+                    PayslipHeroCard(
+                        payslips = state.payslips,
+                        hideAmounts = state.hideAmounts,
+                        onToggleHideAmounts = onToggleHideAmounts,
+                        onOpenPayslip = onPayslipClick,
+                    )
+
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -160,10 +179,17 @@ fun PayslipsScreen(
                         state.payslips.forEach { item ->
                             PayslipRowCard(
                                 item = item,
+                                hideAmounts = state.hideAmounts,
                                 onClick = { onPayslipClick(item) },
                             )
                         }
                     }
+
+                    // Prototype v13 This Year summary card (strictly summed from loaded server payslips)
+                    PayslipYearSummaryCard(
+                        payslips = state.payslips,
+                        hideAmounts = state.hideAmounts,
+                    )
                 }
             }
         }
@@ -176,9 +202,20 @@ fun PayslipsScreen(
             isPdfLoading = state.isPdfLoading,
             detailError = state.detailError,
             pdfError = state.pdfError,
+            payQuestionSent = state.payQuestionSent,
             isRtl = isRtl,
             onRequestPdf = { onRequestPdf(state.selectedPayslip.id) },
+            onAskAboutPay = onOpenAskAboutPay,
             onDismiss = onDismissDetail,
+        )
+    }
+
+    if (state.showAskAboutPayDialog && state.selectedPayslip != null) {
+        AskAboutPayDialog(
+            isSubmitting = state.isSubmittingPayQuestion,
+            errorMessage = state.payQuestionError,
+            onDismiss = onDismissAskAboutPay,
+            onSubmit = onSubmitAskAboutPay,
         )
     }
 
@@ -222,8 +259,169 @@ private fun PayslipYearChip(
 }
 
 @Composable
+private fun PayslipHeroCard(
+    payslips: List<PayslipItem>,
+    hideAmounts: Boolean,
+    onToggleHideAmounts: () -> Unit,
+    onOpenPayslip: (PayslipItem) -> Unit,
+) {
+    val recent = payslips.take(4)
+    var selectedId by remember(recent) { mutableStateOf(recent.firstOrNull()?.id.orEmpty()) }
+    val active = recent.firstOrNull { it.id == selectedId } ?: recent.firstOrNull() ?: return
+    val maxNet = recent.maxOfOrNull { it.netMinor }.takeIf { (it ?: 0L) > 0L } ?: 1L
+    val textStyles = FiveHrTheme.textStyles
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("ps_hero_card"),
+        shape = RoundedCornerShape(22.dp),
+        color = FiveHrPalette.Brand,
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = active.period.ifBlank { active.id },
+                    style = textStyles.smallBold.copy(textDirection = TextDirection.Ltr),
+                    color = FiveHrPalette.Surface.copy(alpha = 0.85f),
+                )
+                TextButton(
+                    onClick = onToggleHideAmounts,
+                    modifier = Modifier.testTag("ps_privacy_toggle"),
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (hideAmounts) R.string.v13_pay_show_amounts else R.string.v13_pay_hide_amounts,
+                        ),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.Surface,
+                    )
+                }
+            }
+            Text(
+                text = if (hideAmounts) "••••••" else formatMinorUnits(active.netMinor, active.currency),
+                style = textStyles.screenTitle.copy(textDirection = TextDirection.Ltr),
+                color = FiveHrPalette.Surface,
+                modifier = Modifier.testTag("ps_hero_amount"),
+            )
+            if (recent.size > 1) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    recent.reversed().forEach { slip ->
+                        val isOn = slip.id == active.id
+                        val ratio = if (hideAmounts) 0.55f else (slip.netMinor.toFloat() / maxNet.toFloat()).coerceIn(0.25f, 1f)
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { selectedId = slip.id }
+                                .padding(vertical = 4.dp)
+                                .testTag("ps_month_bar_${slip.id}"),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.55f)
+                                    .height((16 + ratio * 28).dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(
+                                        if (isOn) FiveHrPalette.Surface else FiveHrPalette.Surface.copy(alpha = 0.35f),
+                                    ),
+                            )
+                            Text(
+                                text = slip.period.takeLast(2),
+                                style = textStyles.small,
+                                color = if (isOn) FiveHrPalette.Surface else FiveHrPalette.Surface.copy(alpha = 0.72f),
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+            Button(
+                onClick = { onOpenPayslip(active) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = FiveHrTheme.spacing.ButtonHeightForm)
+                    .testTag("ps_hero_open_cta"),
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = FiveHrPalette.Surface,
+                    contentColor = FiveHrPalette.Brand,
+                ),
+            ) {
+                Text(
+                    text = stringResource(R.string.v13_pay_open_slip),
+                    style = textStyles.buttonLabelDense,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PayslipYearSummaryCard(
+    payslips: List<PayslipItem>,
+    hideAmounts: Boolean,
+) {
+    if (payslips.isEmpty()) return
+    val currency = payslips.first().currency
+    val totalGross = payslips.sumOf { it.grossMinor }
+    val totalNet = payslips.sumOf { it.netMinor }
+    val totalDed = payslips.sumOf { it.deductionsMinor }
+    val textStyles = FiveHrTheme.textStyles
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("ps_ytd_card"),
+        shape = RoundedCornerShape(16.dp),
+        color = FiveHrPalette.Surface,
+        border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
+    ) {
+        Column(
+            modifier = Modifier.padding(FiveHrTheme.spacing.CardPadding),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.v13_pay_ytd_heading),
+                style = textStyles.sectionTitle,
+                color = FiveHrPalette.Ink,
+            )
+            MoneySummaryRow(
+                label = stringResource(R.string.v13_pay_ytd_gross),
+                value = if (hideAmounts) "••••" else formatMinorUnits(totalGross, currency),
+                isEmphasized = false,
+            )
+            MoneySummaryRow(
+                label = stringResource(R.string.v13_pay_ytd_deductions),
+                value = if (hideAmounts) "••••" else formatMinorUnits(-totalDed, currency),
+                isEmphasized = false,
+            )
+            HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+            MoneySummaryRow(
+                label = stringResource(R.string.v13_pay_ytd_net),
+                value = if (hideAmounts) "••••" else formatMinorUnits(totalNet, currency),
+                isEmphasized = true,
+            )
+        }
+    }
+}
+
+@Composable
 private fun PayslipRowCard(
     item: PayslipItem,
+    hideAmounts: Boolean = false,
     onClick: () -> Unit,
 ) {
     val spacing = FiveHrTheme.spacing
@@ -275,7 +473,7 @@ private fun PayslipRowCard(
                 verticalArrangement = Arrangement.spacedBy(spacing.Space1),
             ) {
                 Text(
-                    text = formatMinorUnits(item.netMinor, item.currency),
+                    text = if (hideAmounts) "••••••" else formatMinorUnits(item.netMinor, item.currency),
                     style = textStyles.itemTitle.copy(textDirection = TextDirection.Ltr),
                     color = FiveHrPalette.BrandInk,
                     maxLines = 1,
@@ -319,8 +517,10 @@ private fun PayslipDetailDialog(
     isPdfLoading: Boolean,
     detailError: String?,
     pdfError: String?,
+    payQuestionSent: Boolean = false,
     isRtl: Boolean,
     onRequestPdf: () -> Unit,
+    onAskAboutPay: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val spacing = FiveHrTheme.spacing
@@ -526,6 +726,29 @@ private fun PayslipDetailDialog(
                         )
                     }
                 }
+                if (payQuestionSent) {
+                    Text(
+                        text = stringResource(R.string.v13_pay_ask_sent),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.Brand,
+                        modifier = Modifier.testTag("ps_ask_sent_badge"),
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onAskAboutPay,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = spacing.MinTouchTarget)
+                        .testTag("ps_ask_pay_cta"),
+                    shape = RoundedCornerShape(10.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.v13_pay_ask_cta),
+                        style = textStyles.buttonLabelDense,
+                        color = FiveHrPalette.Brand,
+                    )
+                }
             }
         },
         confirmButton = {
@@ -539,6 +762,112 @@ private fun PayslipDetailDialog(
                     text = stringResource(R.string.ps_close),
                     style = textStyles.buttonLabelDense,
                     color = FiveHrPalette.Brand,
+                )
+            }
+        },
+    )
+}
+
+@Composable
+private fun AskAboutPayDialog(
+    isSubmitting: Boolean,
+    errorMessage: String?,
+    onDismiss: () -> Unit,
+    onSubmit: (String, String) -> Unit,
+) {
+    var category by remember { mutableStateOf("salary") }
+    var message by remember { mutableStateOf("") }
+    val categories = listOf(
+        "salary" to R.string.v13_pay_cat_salary,
+        "bonus" to R.string.v13_pay_cat_bonus,
+        "deduction" to R.string.v13_pay_cat_deduction,
+        "other" to R.string.v13_pay_cat_other,
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = FiveHrPalette.Surface,
+        modifier = Modifier.testTag("ps_ask_pay_dialog"),
+        title = {
+            Text(
+                text = stringResource(R.string.v13_pay_ask_title),
+                style = FiveHrTheme.textStyles.sectionTitle,
+                color = FiveHrPalette.Ink,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(R.string.v13_pay_ask_category),
+                    style = FiveHrTheme.textStyles.smallBold,
+                    color = FiveHrPalette.TextQuiet,
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    categories.forEach { (key, labelRes) ->
+                        val on = category == key
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable { category = key }
+                                .testTag("ps_ask_cat_$key"),
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (on) FiveHrPalette.Brand else FiveHrPalette.ProtoMutedSurface,
+                        ) {
+                            Text(
+                                text = stringResource(labelRes),
+                                style = FiveHrTheme.textStyles.smallBold,
+                                color = if (on) FiveHrPalette.Surface else FiveHrPalette.Ink,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = message,
+                    onValueChange = { message = it },
+                    label = { Text(stringResource(R.string.v13_pay_ask_message)) },
+                    minLines = 2,
+                    maxLines = 4,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("ps_ask_message_input"),
+                )
+                if (!errorMessage.isNullOrBlank()) {
+                    Text(
+                        text = errorMessage,
+                        style = FiveHrTheme.textStyles.small,
+                        color = FiveHrPalette.Failed,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSubmit(category, message) },
+                enabled = !isSubmitting && message.isNotBlank(),
+                modifier = Modifier
+                    .heightIn(min = FiveHrTheme.spacing.MinTouchTarget)
+                    .testTag("ps_ask_submit_cta"),
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = FiveHrPalette.Brand,
+                    contentColor = FiveHrPalette.Surface,
+                ),
+            ) {
+                Text(
+                    text = stringResource(R.string.v13_pay_ask_send),
+                    style = FiveHrTheme.textStyles.buttonLabelDense,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(R.string.ppl_cancel),
+                    style = FiveHrTheme.textStyles.buttonLabelDense,
+                    color = FiveHrPalette.TextQuiet,
                 )
             }
         },

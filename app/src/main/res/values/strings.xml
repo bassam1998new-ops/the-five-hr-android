@@ -897,4 +897,37 @@
     <string name="v13_att_shift_people">%1$d people</string>
     <string name="v13_att_workweek_heading">Working week</string>
     <string name="v13_att_person_month_hours">Total hours</string>
+
+    <!-- Prototype v13 Wave 2B: Leave Balance Dial & Q&A, Employee Pay Hero, HR Payroll 5-Step -->
+    <string name="v13_lv_of_left">of %1$s left</string>
+    <string name="v13_lv_qa_heading">Messages</string>
+    <string name="v13_lv_reply_placeholder">Write a reply…</string>
+    <string name="v13_lv_question_placeholder">Ask a question before deciding…</string>
+    <string name="v13_lv_send_reply">Send reply</string>
+    <string name="v13_lv_send_question">Ask</string>
+    <string name="v13_lv_unapprove_cta">Take back approval</string>
+    <string name="v13_pay_hide_amounts">Hide amounts</string>
+    <string name="v13_pay_show_amounts">Show amounts</string>
+    <string name="v13_pay_open_slip">Open the payslip</string>
+    <string name="v13_pay_ask_cta">Ask about this pay</string>
+    <string name="v13_pay_ask_title">Ask about my pay</string>
+    <string name="v13_pay_ask_category">About</string>
+    <string name="v13_pay_cat_salary">Salary</string>
+    <string name="v13_pay_cat_bonus">Bonus</string>
+    <string name="v13_pay_cat_deduction">Deduction</string>
+    <string name="v13_pay_cat_other">Other</string>
+    <string name="v13_pay_ask_message">Question</string>
+    <string name="v13_pay_ask_send">Send</string>
+    <string name="v13_pay_ask_sent">Sent to payroll team</string>
+    <string name="v13_pay_ytd_heading">This year</string>
+    <string name="v13_pay_ytd_gross">Total gross</string>
+    <string name="v13_pay_ytd_net">You received</string>
+    <string name="v13_pay_ytd_deductions">Deductions</string>
+    <string name="v13_phr_step_people">People</string>
+    <string name="v13_phr_step_earnings">Earnings</string>
+    <string name="v13_phr_step_review">Review</string>
+    <string name="v13_phr_step_approve">Approve</string>
+    <string name="v13_phr_step_pay">Pay</string>
+    <string name="v13_phr_calculate_cta">Calculate run</string>
+    <string name="v13_phr_calculating">Calculating…</string>
 </resources>

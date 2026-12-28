@@ -737,6 +737,9 @@ fun AppNavHost(
                             onOpenRequestAccessDialog = { leaveViewModel?.openRequestAccessDialog() },
                             onDismissRequestAccessDialog = { leaveViewModel?.dismissRequestAccessDialog() },
                             onSubmitAccessRequest = { leaveViewModel?.submitTeamAccessRequest(it) },
+                            onAskQuestion = { id, msg -> leaveViewModel?.askQuestionOnRequest(id, msg) },
+                            onReplyQuestion = { id, msg -> leaveViewModel?.replyToQuestion(id, msg) },
+                            onUnapproveRequest = { id -> leaveViewModel?.unapproveLeaveRequest(id) },
                         )
                     }
                     entry<NavRoute.Payslips> {
@@ -774,6 +777,10 @@ fun AppNavHost(
                             onOpenRequestAccessDialog = { payslipsViewModel?.openRequestAccessDialog() },
                             onDismissRequestAccessDialog = { payslipsViewModel?.dismissRequestAccessDialog() },
                             onSubmitAccessRequest = { payslipsViewModel?.submitAccessRequest(it) },
+                            onToggleHideAmounts = { payslipsViewModel?.toggleHideAmounts() },
+                            onOpenAskAboutPay = { payslipsViewModel?.openAskAboutPayDialog() },
+                            onDismissAskAboutPay = { payslipsViewModel?.dismissAskAboutPayDialog() },
+                            onSubmitAskAboutPay = { cat, msg -> payslipsViewModel?.submitAskAboutPay(cat, msg) },
                         )
                     }
                     entry<NavRoute.PayrollHub> {
@@ -832,6 +839,7 @@ fun AppNavHost(
                             onOpenRequestAccessDialog = { payrollHubViewModel?.openRequestAccessDialog() },
                             onDismissRequestAccessDialog = { payrollHubViewModel?.dismissRequestAccessDialog() },
                             onSubmitAccessRequest = { payrollHubViewModel?.submitAccessRequest(it) },
+                            onCalculateRun = { payrollHubViewModel?.calculateCurrentRun() },
                         )
                     }
                     entry<NavRoute.People> {

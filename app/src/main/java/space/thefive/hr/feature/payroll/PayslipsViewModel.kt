@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import space.thefive.hr.core.network.ApiResult
 import space.thefive.hr.core.network.ApiV1Client
 import space.thefive.hr.core.network.CreateAccessRequestBody
+import space.thefive.hr.core.network.CreatePayslipProblemRequest
 import space.thefive.hr.core.network.PayslipDetailResponse
 import space.thefive.hr.core.network.PayslipItem
 import space.thefive.hr.core.network.isSafePdfUrl
@@ -39,6 +40,11 @@ data class PayslipsUiState(
     val grantorCount: Int = 0,
     val accessRequestPending: Boolean = false,
     val isSubmittingAccessRequest: Boolean = false,
+    val hideAmounts: Boolean = false,
+    val showAskAboutPayDialog: Boolean = false,
+    val isSubmittingPayQuestion: Boolean = false,
+    val payQuestionSent: Boolean = false,
+    val payQuestionError: String? = null,
 ) {
     companion object {
         val DEFAULT_YEAR: Int = Calendar.getInstance().get(Calendar.YEAR)
@@ -306,6 +312,68 @@ class PayslipsViewModel(
                 is ApiResult.NetworkError,
                 -> {
                     _uiState.update { it.copy(isSubmittingAccessRequest = false) }
+                }
+            }
+        }
+    }
+
+    /** Toggles privacy masking of pay figures on the Pay Hero card (`me.js` `tog:mph`). */
+    fun toggleHideAmounts() {
+        _uiState.update { it.copy(hideAmounts = !it.hideAmounts) }
+    }
+
+    fun openAskAboutPayDialog() {
+        _uiState.update {
+            it.copy(
+                showAskAboutPayDialog = true,
+                payQuestionSent = false,
+                payQuestionError = null,
+            )
+        }
+    }
+
+    fun dismissAskAboutPayDialog() {
+        _uiState.update {
+            it.copy(
+                showAskAboutPayDialog = false,
+                isSubmittingPayQuestion = false,
+                payQuestionError = null,
+            )
+        }
+    }
+
+    /** Submits an employee payslip question against `POST /v1/payslips/me/{id}/problem`. */
+    fun submitAskAboutPay(category: String, message: String) {
+        val payslipId = _uiState.value.selectedPayslip?.id ?: return
+        val trimmed = message.trim()
+        if (trimmed.isEmpty() || _uiState.value.isSubmittingPayQuestion) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmittingPayQuestion = true, payQuestionError = null) }
+            when (
+                val res = apiClient.submitPayslipProblem(
+                    payslipId = payslipId,
+                    request = CreatePayslipProblemRequest(category = category, message = trimmed),
+                    idempotencyKey = UUID.randomUUID().toString(),
+                )
+            ) {
+                is ApiResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmittingPayQuestion = false,
+                            showAskAboutPayDialog = false,
+                            payQuestionSent = true,
+                        )
+                    }
+                }
+                is ApiResult.Failure -> {
+                    _uiState.update {
+                        it.copy(isSubmittingPayQuestion = false, payQuestionError = res.message)
+                    }
+                }
+                is ApiResult.NetworkError -> {
+                    _uiState.update {
+                        it.copy(isSubmittingPayQuestion = false, payQuestionError = res.message)
+                    }
                 }
             }
         }

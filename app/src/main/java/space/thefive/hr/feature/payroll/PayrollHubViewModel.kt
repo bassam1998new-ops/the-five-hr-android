@@ -39,6 +39,7 @@ enum class PayrollCriticalAction {
 data class PayrollHubUiState(
     val isLoading: Boolean = true,
     val isBusy: Boolean = false,
+    val isCalculating: Boolean = false,
     val runs: List<PayrollRunSummary> = emptyList(),
     val selectedRunId: String? = null,
     val runDetail: PayrollRunDetailResponse? = null,
@@ -238,6 +239,43 @@ class PayrollHubViewModel(
 
     fun dismissCriticalAction() {
         _uiState.update { it.copy(pendingCriticalAction = null) }
+    }
+
+    /** Triggers server-side draft payroll calculation against `POST /v1/payroll/runs/{id}/calculate`. */
+    fun calculateCurrentRun() {
+        val current = _uiState.value
+        val runId = current.runDetail?.run?.id ?: return
+        if (current.isBusy || current.isCalculating || !current.canEditDraftItems) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isCalculating = true, errorMessage = null) }
+            when (
+                val res = apiClient.calculatePayrollRun(
+                    runId = runId,
+                    idempotencyKey = UUID.randomUUID().toString(),
+                )
+            ) {
+                is ApiResult.Success -> {
+                    _uiState.update { it.copy(isCalculating = false) }
+                    loadRunDetailInternal(runId)
+                }
+                is ApiResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            isCalculating = false,
+                            errorMessage = resolveFailureMarker(res),
+                        )
+                    }
+                }
+                is ApiResult.NetworkError -> {
+                    _uiState.update {
+                        it.copy(
+                            isCalculating = false,
+                            errorMessage = PayrollHubUiState.ERROR_NETWORK,
+                        )
+                    }
+                }
+            }
+        }
     }
 
     /**

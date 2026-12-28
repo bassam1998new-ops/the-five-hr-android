@@ -189,7 +189,7 @@ class PayrollHubScreenTest {
         composeRule.onNodeWithTag("phr_tile_headcount").assertTextContains("12", substring = true)
         composeRule.onNodeWithTag("phr_tile_adjustments").assertTextContains("—", substring = true)
         composeRule.onNodeWithTag("phr_tile_payday").assertTextContains("—", substring = true)
-        composeRule.onNodeWithTag("phr_blocker_b-att").assertIsDisplayed()
+        composeRule.onNodeWithTag("phr_blocker_b-att").performScrollTo().assertIsDisplayed()
 
         // Primary Approve CTA is disabled with blocker reason
         composeRule.onNodeWithTag("phr_primary_action_cta").performScrollTo().assertIsDisplayed()

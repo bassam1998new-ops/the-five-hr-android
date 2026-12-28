@@ -32,6 +32,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +49,8 @@ import space.thefive.hr.core.network.LeaveBalanceItem
 import space.thefive.hr.core.network.LeaveRequestItem
 import space.thefive.hr.core.ui.RequestAccessDialog
 import space.thefive.hr.ui.components.FiveHrIconBackButton
+import space.thefive.hr.ui.components.FiveHrProgressRing
+import space.thefive.hr.ui.components.FiveTextRules
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -81,6 +87,9 @@ fun LeaveScreen(
     onOpenRequestAccessDialog: () -> Unit,
     onDismissRequestAccessDialog: () -> Unit,
     onSubmitAccessRequest: (String) -> Unit,
+    onAskQuestion: (String, String) -> Unit = { _, _ -> },
+    onReplyQuestion: (String, String) -> Unit = { _, _ -> },
+    onUnapproveRequest: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val spacing = FiveHrTheme.spacing
@@ -318,6 +327,9 @@ fun LeaveScreen(
             canReview = state.activeScope == LeaveUiState.SCOPE_TEAM && state.canReviewTeam,
             selfApprovalBlocked = state.selfApprovalBlocked,
             isBusy = state.isBusy,
+            onAskQuestion = { msg -> onAskQuestion(selected.id, msg) },
+            onReplyQuestion = { msg -> onReplyQuestion(selected.id, msg) },
+            onUnapprove = { onUnapproveRequest(selected.id) },
             onDismiss = onDismissRequestDetail,
             onCancel = { onCancelLeaveRequest(selected.id) },
             onReview = { onOpenDecisionSheet(selected) },
@@ -378,33 +390,66 @@ private fun BalanceSummaryCard(
     } else {
         balance.leaveTypeName.ifBlank { balance.leaveTypeCode }
     }
+    val totalAllowance = balance.entitledDays.takeIf { it > 0.0 }
+        ?: (balance.usedDays + balance.pendingDays + balance.remainingDays).coerceAtLeast(1.0)
+    val remainingProgress = (balance.remainingDays / totalAllowance).toFloat().coerceIn(0f, 1f)
     LeaveCard(modifier = Modifier.testTag("lv_balance_${balance.leaveTypeCode.ifBlank { balance.leaveTypeId }}")) {
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.Space2)) {
-            Text(
-                text = title,
-                style = textStyles.itemTitle,
-                color = FiveHrPalette.Ink,
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            FiveHrProgressRing(
+                progress = remainingProgress,
+                centerText = formatDays(balance.remainingDays),
+                size = 64.dp,
+                activeColor = FiveHrPalette.Brand,
+                modifier = Modifier.testTag("lv_balance_dial_${balance.leaveTypeCode.ifBlank { balance.leaveTypeId }}"),
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(spacing.Space2),
             ) {
-                BalanceStat(
-                    label = stringResource(R.string.lv_balance_used),
-                    value = formatDays(balance.usedDays),
-                    modifier = Modifier.weight(1f),
-                )
-                BalanceStat(
-                    label = stringResource(R.string.lv_balance_pending),
-                    value = formatDays(balance.pendingDays),
-                    modifier = Modifier.weight(1f),
-                )
-                BalanceStat(
-                    label = stringResource(R.string.lv_balance_remaining),
-                    value = formatDays(balance.remainingDays),
-                    accent = true,
-                    modifier = Modifier.weight(1f),
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = title,
+                        style = textStyles.itemTitle,
+                        color = FiveHrPalette.Ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = stringResource(R.string.v13_lv_of_left, formatDays(totalAllowance)),
+                        style = textStyles.small,
+                        color = FiveHrPalette.TextQuiet,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+                ) {
+                    BalanceStat(
+                        label = stringResource(R.string.lv_balance_used),
+                        value = formatDays(balance.usedDays),
+                        modifier = Modifier.weight(1f),
+                    )
+                    BalanceStat(
+                        label = stringResource(R.string.lv_balance_pending),
+                        value = formatDays(balance.pendingDays),
+                        modifier = Modifier.weight(1f),
+                    )
+                    BalanceStat(
+                        label = stringResource(R.string.lv_balance_remaining),
+                        value = formatDays(balance.remainingDays),
+                        accent = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }
@@ -475,8 +520,9 @@ private fun LeaveRequestRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            val compactRange = FiveTextRules.formatDateRange(item.fromDate, item.toDate, isArabic = isRtl)
             Text(
-                text = "${item.fromDate} – ${item.toDate} • ${stringResource(R.string.lv_workdays_count, formatDays(item.workdays))}",
+                text = "$compactRange • ${stringResource(R.string.lv_workdays_count, formatDays(item.workdays))}",
                 style = textStyles.small,
                 color = FiveHrPalette.TextQuiet,
                 maxLines = 1,
@@ -561,6 +607,9 @@ private fun LeaveRequestDetailDialog(
     canReview: Boolean,
     selfApprovalBlocked: Boolean,
     isBusy: Boolean,
+    onAskQuestion: (String) -> Unit = {},
+    onReplyQuestion: (String) -> Unit = {},
+    onUnapprove: () -> Unit = {},
     onDismiss: () -> Unit,
     onCancel: () -> Unit,
     onReview: () -> Unit,
@@ -573,6 +622,8 @@ private fun LeaveRequestDetailDialog(
         item.leaveTypeName.ifBlank { item.leaveTypeCode }
     }
     val isPending = item.status.equals(LeaveUiState.FILTER_PENDING, ignoreCase = true)
+    val isMoreInfo = item.status.equals("more_info", ignoreCase = true)
+    var messageDraft by remember(item.id) { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -586,7 +637,10 @@ private fun LeaveRequestDetailDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.Space2)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(spacing.Space2),
+            ) {
                 Text(
                     text = typeLabel,
                     style = textStyles.itemTitle,
@@ -624,6 +678,87 @@ private fun LeaveRequestDetailDialog(
                         color = FiveHrPalette.AttentionInk,
                         modifier = Modifier.testTag("lv_detail_self_blocked"),
                     )
+                }
+                if (item.messages.isNotEmpty()) {
+                    HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                    Text(
+                        text = stringResource(R.string.v13_lv_qa_heading),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.Ink,
+                    )
+                    Column(
+                        modifier = Modifier.testTag("lv_qa_thread"),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        item.messages.forEach { msg ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (msg.kind == "question") FiveHrPalette.BrandTint else FiveHrPalette.ProtoMutedSurface,
+                            ) {
+                                Text(
+                                    text = msg.text,
+                                    style = textStyles.small,
+                                    color = FiveHrPalette.Ink,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+                if ((canReview && isPending && !selfApprovalBlocked) || (item.isOwn && (isPending || isMoreInfo))) {
+                    OutlinedTextField(
+                        value = messageDraft,
+                        onValueChange = { messageDraft = it },
+                        singleLine = true,
+                        placeholder = {
+                            Text(
+                                text = stringResource(
+                                    if (canReview) R.string.v13_lv_question_placeholder else R.string.v13_lv_reply_placeholder,
+                                ),
+                                style = textStyles.small,
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("lv_qa_input"),
+                        shape = RoundedCornerShape(10.dp),
+                    )
+                    TextButton(
+                        onClick = {
+                            val trimmed = messageDraft.trim()
+                            if (trimmed.isNotEmpty()) {
+                                if (canReview) onAskQuestion(trimmed) else onReplyQuestion(trimmed)
+                                messageDraft = ""
+                            }
+                        },
+                        enabled = !isBusy && messageDraft.isNotBlank(),
+                        modifier = Modifier.testTag("lv_qa_send"),
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (canReview) R.string.v13_lv_send_question else R.string.v13_lv_send_reply,
+                            ),
+                            style = textStyles.buttonLabelDense,
+                            color = FiveHrPalette.Brand,
+                        )
+                    }
+                }
+                if (item.canUndo && canReview && item.status.equals(LeaveUiState.FILTER_APPROVED, ignoreCase = true)) {
+                    OutlinedButton(
+                        onClick = onUnapprove,
+                        enabled = !isBusy,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = spacing.MinTouchTarget)
+                            .testTag("lv_unapprove_cta"),
+                        shape = RoundedCornerShape(10.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.v13_lv_unapprove_cta),
+                            style = textStyles.buttonLabelDense,
+                            color = FiveHrPalette.Failed,
+                        )
+                    }
                 }
             }
         },
@@ -912,7 +1047,10 @@ private fun LeaveDecisionDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.Space2)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(spacing.Space2),
+            ) {
                 if (!item.employeeName.isNullOrBlank()) {
                     Text(
                         text = item.employeeName,

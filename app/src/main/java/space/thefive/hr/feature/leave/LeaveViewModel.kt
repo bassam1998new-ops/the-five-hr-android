@@ -623,4 +623,83 @@ class LeaveViewModel(
 
     private fun isSelfOwned(item: LeaveRequestItem, currentUserId: String?): Boolean =
         item.isOwn || (!currentUserId.isNullOrBlank() && item.employeeId == currentUserId)
+
+    /** HR/manager follow-up question on a leave request (`POST /v1/leave/requests/{id}/question`). */
+    fun askQuestionOnRequest(requestId: String, message: String) {
+        val text = message.trim()
+        if (text.isEmpty() || _uiState.value.isBusy) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBusy = true, decisionError = null) }
+            when (
+                val res = apiClient.askLeaveQuestion(
+                    requestId = requestId,
+                    message = text,
+                    idempotencyKey = UUID.randomUUID().toString(),
+                )
+            ) {
+                is ApiResult.Success -> {
+                    _uiState.update { it.copy(isBusy = false, selectedRequest = null) }
+                    loadLeave()
+                }
+                is ApiResult.Failure -> {
+                    _uiState.update { it.copy(isBusy = false, decisionError = res.message) }
+                }
+                is ApiResult.NetworkError -> {
+                    _uiState.update { it.copy(isBusy = false, decisionError = res.message) }
+                }
+            }
+        }
+    }
+
+    /** Employee reply on a leave request (`POST /v1/leave/requests/{id}/reply`). */
+    fun replyToQuestion(requestId: String, message: String) {
+        val text = message.trim()
+        if (text.isEmpty() || _uiState.value.isBusy) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBusy = true, decisionError = null) }
+            when (
+                val res = apiClient.replyLeaveQuestion(
+                    requestId = requestId,
+                    message = text,
+                    idempotencyKey = UUID.randomUUID().toString(),
+                )
+            ) {
+                is ApiResult.Success -> {
+                    _uiState.update { it.copy(isBusy = false, selectedRequest = null) }
+                    loadLeave()
+                }
+                is ApiResult.Failure -> {
+                    _uiState.update { it.copy(isBusy = false, decisionError = res.message) }
+                }
+                is ApiResult.NetworkError -> {
+                    _uiState.update { it.copy(isBusy = false, decisionError = res.message) }
+                }
+            }
+        }
+    }
+
+    /** HR/manager unapprove action (`POST /v1/leave/requests/{id}/unapprove`). */
+    fun unapproveLeaveRequest(requestId: String) {
+        if (_uiState.value.isBusy) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBusy = true, decisionError = null) }
+            when (
+                val res = apiClient.unapproveLeaveRequest(
+                    requestId = requestId,
+                    idempotencyKey = UUID.randomUUID().toString(),
+                )
+            ) {
+                is ApiResult.Success -> {
+                    _uiState.update { it.copy(isBusy = false, selectedRequest = null) }
+                    loadLeave()
+                }
+                is ApiResult.Failure -> {
+                    _uiState.update { it.copy(isBusy = false, decisionError = res.message) }
+                }
+                is ApiResult.NetworkError -> {
+                    _uiState.update { it.copy(isBusy = false, decisionError = res.message) }
+                }
+            }
+        }
+    }
 }

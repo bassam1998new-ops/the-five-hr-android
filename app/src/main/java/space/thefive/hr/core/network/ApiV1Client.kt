@@ -617,6 +617,58 @@ class ApiV1Client(
             idempotencyKey = idempotencyKey,
         )
 
+    /** Authenticated HR follow-up question on a pending leave request against `/v1/leave/requests/{id}/question`. */
+    suspend fun askLeaveQuestion(
+        requestId: String,
+        message: String,
+        idempotencyKey: String? = null,
+    ): ApiResult<LeaveDecisionResponse> =
+        postEnvelope(
+            path = "/v1/leave/requests/${encodePathSegment(requestId, "requestId")}/question",
+            requestBody = LeaveMessageBody(message = message),
+            requestSerializer = LeaveMessageBody.serializer(),
+            responseSerializer = LeaveDecisionResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated employee reply on a leave request against `/v1/leave/requests/{id}/reply`. */
+    suspend fun replyLeaveQuestion(
+        requestId: String,
+        message: String,
+        idempotencyKey: String? = null,
+    ): ApiResult<LeaveDecisionResponse> =
+        postEnvelope(
+            path = "/v1/leave/requests/${encodePathSegment(requestId, "requestId")}/reply",
+            requestBody = LeaveMessageBody(message = message),
+            requestSerializer = LeaveMessageBody.serializer(),
+            responseSerializer = LeaveDecisionResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated HR withdrawal of an approval against `/v1/leave/requests/{id}/unapprove`. */
+    suspend fun unapproveLeaveRequest(
+        requestId: String,
+        idempotencyKey: String? = null,
+    ): ApiResult<LeaveDecisionResponse> =
+        postEnvelope(
+            path = "/v1/leave/requests/${encodePathSegment(requestId, "requestId")}/unapprove",
+            requestBody = null,
+            requestSerializer = null,
+            responseSerializer = LeaveDecisionResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated HR team leave balances against `/v1/leave/team/balances`. */
+    suspend fun fetchTeamLeaveBalances(): ApiResult<LeaveTeamBalancesResponse> =
+        getEnvelope(
+            path = "/v1/leave/team/balances",
+            serializer = LeaveTeamBalancesResponse.serializer(),
+            includeAuth = true,
+        )
+
     /** Authenticated employee payslips list against `/v1/payslips/me`. */
     suspend fun fetchMyPayslips(year: Int? = null): ApiResult<PayslipsListResponse> {
         val path = if (year != null) "/v1/payslips/me?year=$year" else "/v1/payslips/me"
@@ -643,6 +695,29 @@ class ApiV1Client(
             includeAuth = true,
         )
 
+    /** Authenticated payslip question thread against `/v1/payslips/me/{id}/problem`. */
+    suspend fun fetchPayslipProblem(payslipId: String): ApiResult<PayslipProblemResponse> =
+        getEnvelope(
+            path = "/v1/payslips/me/${encodePathSegment(payslipId, "payslipId")}/problem",
+            serializer = PayslipProblemResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated "Ask about pay" submission against `/v1/payslips/me/{id}/problem`. */
+    suspend fun submitPayslipProblem(
+        payslipId: String,
+        request: CreatePayslipProblemRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<CreatePayslipProblemResponse> =
+        postEnvelope(
+            path = "/v1/payslips/me/${encodePathSegment(payslipId, "payslipId")}/problem",
+            requestBody = request,
+            requestSerializer = CreatePayslipProblemRequest.serializer(),
+            responseSerializer = CreatePayslipProblemResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
     /** Authenticated list of HR payroll runs against `/v1/payroll/runs`. */
     suspend fun fetchPayrollRuns(): ApiResult<PayrollRunsResponse> =
         getEnvelope(
@@ -658,6 +733,22 @@ class ApiV1Client(
             path = "/v1/payroll/runs/$encodedRunId",
             serializer = PayrollRunDetailResponse.serializer(),
             includeAuth = true,
+        )
+    }
+
+    /** Authenticated draft payroll calculation trigger against `/v1/payroll/runs/{runId}/calculate`. */
+    suspend fun calculatePayrollRun(
+        runId: String,
+        idempotencyKey: String? = null,
+    ): ApiResult<CalculatePayrollRunResponse> {
+        val encodedRunId = encodePathSegment(runId, "runId")
+        return postEnvelope(
+            path = "/v1/payroll/runs/$encodedRunId/calculate",
+            requestBody = null,
+            requestSerializer = null,
+            responseSerializer = CalculatePayrollRunResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
         )
     }
 
