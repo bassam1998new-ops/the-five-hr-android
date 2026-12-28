@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
@@ -300,5 +301,113 @@ fun Modifier.fivePressScale(
     this.graphicsLayer {
         scaleX = scale
         scaleY = scale
+    }
+}
+
+/**
+ * Prototype v13 circular progress ring (`ringn` / Leave balance / Attendance 3 rings).
+ */
+@Composable
+fun FiveHrProgressRing(
+    progress: Float,
+    centerText: String,
+    size: Dp = 72.dp,
+    activeColor: Color = FiveHrPalette.Brand,
+    trackColor: Color = FiveHrPalette.Line,
+    modifier: Modifier = Modifier,
+) {
+    val clamped = progress.coerceIn(0f, 1f)
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.size(size)) {
+            val strokePx = 6.dp.toPx()
+            val inset = strokePx / 2f
+            val arcSize = androidx.compose.ui.geometry.Size(
+                this.size.width - strokePx,
+                this.size.height - strokePx,
+            )
+            val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
+            drawArc(
+                color = trackColor,
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round),
+            )
+            if (clamped > 0f) {
+                drawArc(
+                    color = activeColor,
+                    startAngle = -90f,
+                    sweepAngle = 360f * clamped,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                )
+            }
+        }
+        Text(
+            text = centerText,
+            style = FiveHrTheme.textStyles.itemTitle,
+            color = FiveHrPalette.Ink,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
+ * Prototype v13 segmented completeness / attendance dial ring (`dial` / `sgr`).
+ */
+@Composable
+fun FiveHrSegmentedRing(
+    segments: List<Boolean>,
+    size: Dp = 72.dp,
+    centerText: String = "",
+    activeColor: Color = FiveHrPalette.Brand,
+    inactiveColor: Color = FiveHrPalette.Line,
+    modifier: Modifier = Modifier,
+) {
+    val count = segments.size.coerceAtLeast(1)
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.size(size)) {
+            val strokePx = 6.dp.toPx()
+            val inset = strokePx / 2f
+            val arcSize = androidx.compose.ui.geometry.Size(
+                this.size.width - strokePx,
+                this.size.height - strokePx,
+            )
+            val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
+            val gapDeg = if (count == 1) 0f else 8f
+            val sweep = ((360f - gapDeg * count) / count).coerceAtLeast(4f)
+            segments.forEachIndexed { idx, ok ->
+                val startAngle = -90f + idx * (sweep + gapDeg)
+                drawArc(
+                    color = if (ok) activeColor else inactiveColor,
+                    startAngle = startAngle,
+                    sweepAngle = sweep,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                )
+            }
+        }
+        if (centerText.isNotBlank()) {
+            Text(
+                text = centerText,
+                style = FiveHrTheme.textStyles.smallBold,
+                color = FiveHrPalette.Ink,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+            )
+        }
     }
 }

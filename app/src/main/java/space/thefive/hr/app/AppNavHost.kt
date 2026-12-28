@@ -681,6 +681,14 @@ fun AppNavHost(
                             },
                             onDismissCameraRationale = { attendanceViewModel?.dismissCameraRationale() },
                             onOpenAppSettings = { openAppSettings() },
+                            onSelectSectionMode = { attendanceViewModel?.selectSectionMode(it) },
+                            onSelectTeamDayFilter = { attendanceViewModel?.selectTeamDayFilter(it) },
+                            onTeamPeopleQueryChanged = { attendanceViewModel?.onTeamPeopleQueryChanged(it) },
+                            onOpenPersonMonth = { attendanceViewModel?.openPersonMonth(it) },
+                            onDismissPersonMonth = { attendanceViewModel?.dismissPersonMonth() },
+                            onRetryTeamOrSetup = {
+                                attendanceViewModel?.selectSectionMode(attendanceState.sectionMode)
+                            },
                         )
                     }
                     entry<NavRoute.Leave> {
@@ -870,6 +878,20 @@ fun AppNavHost(
                             onOpenRequestAccessDialog = { peopleDocumentsViewModel?.openRequestAccessDialog() },
                             onDismissRequestAccessDialog = { peopleDocumentsViewModel?.dismissRequestAccessDialog() },
                             onSubmitAccessRequest = { peopleDocumentsViewModel?.submitAccessRequest(it) },
+                            onToggleViewMode = { peopleDocumentsViewModel?.toggleViewMode() },
+                            onOpenAddPerson = { peopleDocumentsViewModel?.openAddPersonSheet() },
+                            onDismissAddPerson = { peopleDocumentsViewModel?.dismissAddPersonSheet() },
+                            onAddDraftChanged = { peopleDocumentsViewModel?.onAddDraftChanged(it) },
+                            onSubmitAddPerson = { peopleDocumentsViewModel?.submitAddPerson() },
+                            onInvitePerson = { peopleDocumentsViewModel?.inviteSelectedPerson() },
+                            onResetPersonSignIn = { peopleDocumentsViewModel?.resetSelectedPersonSignIn() },
+                            onRemovePersonAccess = { peopleDocumentsViewModel?.removeSelectedPersonAccess() },
+                            onDecideDetailsRequest = { id, decision ->
+                                peopleDocumentsViewModel?.decideDetailsRequest(id, decision)
+                            },
+                            onDecideServiceRequest = { id, decision ->
+                                peopleDocumentsViewModel?.decideServiceRequest(id, decision)
+                            },
                         )
                     }
                     entry<NavRoute.Documents> {
@@ -920,6 +942,20 @@ fun AppNavHost(
                             onOpenRequestAccessDialog = { peopleDocumentsViewModel?.openRequestAccessDialog() },
                             onDismissRequestAccessDialog = { peopleDocumentsViewModel?.dismissRequestAccessDialog() },
                             onSubmitAccessRequest = { peopleDocumentsViewModel?.submitAccessRequest(it) },
+                            onToggleViewMode = { peopleDocumentsViewModel?.toggleViewMode() },
+                            onOpenAddPerson = { peopleDocumentsViewModel?.openAddPersonSheet() },
+                            onDismissAddPerson = { peopleDocumentsViewModel?.dismissAddPersonSheet() },
+                            onAddDraftChanged = { peopleDocumentsViewModel?.onAddDraftChanged(it) },
+                            onSubmitAddPerson = { peopleDocumentsViewModel?.submitAddPerson() },
+                            onInvitePerson = { peopleDocumentsViewModel?.inviteSelectedPerson() },
+                            onResetPersonSignIn = { peopleDocumentsViewModel?.resetSelectedPersonSignIn() },
+                            onRemovePersonAccess = { peopleDocumentsViewModel?.removeSelectedPersonAccess() },
+                            onDecideDetailsRequest = { id, decision ->
+                                peopleDocumentsViewModel?.decideDetailsRequest(id, decision)
+                            },
+                            onDecideServiceRequest = { id, decision ->
+                                peopleDocumentsViewModel?.decideServiceRequest(id, decision)
+                            },
                         )
                     }
                     entry<NavRoute.Approvals> {

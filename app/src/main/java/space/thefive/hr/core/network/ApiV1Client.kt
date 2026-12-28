@@ -462,6 +462,84 @@ class ApiV1Client(
             idempotencyKey = idempotencyKey,
         )
 
+    /** Authenticated HR/Manager team attendance day view against `/v1/attendance/team/day`. */
+    suspend fun fetchAttendanceTeamDay(date: String? = null): ApiResult<AttendanceTeamDayResponse> {
+        val path = if (date.isNullOrBlank()) {
+            "/v1/attendance/team/day"
+        } else {
+            "/v1/attendance/team/day?date=${java.net.URLEncoder.encode(date.trim(), Charsets.UTF_8.name())}"
+        }
+        return getEnvelope(
+            path = path,
+            serializer = AttendanceTeamDayResponse.serializer(),
+            includeAuth = true,
+        )
+    }
+
+    /** Authenticated HR/Manager attendance people roster against `/v1/attendance/team/people`. */
+    suspend fun fetchAttendanceTeamPeople(): ApiResult<AttendanceTeamPeopleResponse> =
+        getEnvelope(
+            path = "/v1/attendance/team/people",
+            serializer = AttendanceTeamPeopleResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated HR/Manager single-person monthly attendance against `/v1/attendance/team/people/{id}/month`. */
+    suspend fun fetchAttendancePersonMonth(
+        employeeId: String,
+        month: String? = null,
+    ): ApiResult<AttendancePersonMonthResponse> {
+        val safeId = encodePathSegment(employeeId, "employeeId")
+        val path = if (month.isNullOrBlank()) {
+            "/v1/attendance/team/people/$safeId/month"
+        } else {
+            "/v1/attendance/team/people/$safeId/month?month=${java.net.URLEncoder.encode(month.trim(), Charsets.UTF_8.name())}"
+        }
+        return getEnvelope(
+            path = path,
+            serializer = AttendancePersonMonthResponse.serializer(),
+            includeAuth = true,
+        )
+    }
+
+    /** Authenticated HR check-in places setup against `/v1/attendance/places/setup`. */
+    suspend fun fetchAttendancePlacesSetup(): ApiResult<AttendancePlacesSetupResponse> =
+        getEnvelope(
+            path = "/v1/attendance/places/setup",
+            serializer = AttendancePlacesSetupResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated HR place creation against `/v1/attendance/places`. */
+    suspend fun createAttendancePlace(
+        request: CreateAttendancePlaceRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<AttendancePlaceItem> =
+        postEnvelope(
+            path = "/v1/attendance/places",
+            requestBody = request,
+            requestSerializer = CreateAttendancePlaceRequest.serializer(),
+            responseSerializer = AttendancePlaceItem.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated HR work shifts list against `/v1/attendance/shifts`. */
+    suspend fun fetchAttendanceShifts(): ApiResult<AttendanceShiftsResponse> =
+        getEnvelope(
+            path = "/v1/attendance/shifts",
+            serializer = AttendanceShiftsResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated HR working days week against `/v1/attendance/working-days`. */
+    suspend fun fetchAttendanceWorkingDays(): ApiResult<WorkingDaysResponse> =
+        getEnvelope(
+            path = "/v1/attendance/working-days",
+            serializer = WorkingDaysResponse.serializer(),
+            includeAuth = true,
+        )
+
     /** Authenticated list of available leave types against `/v1/leave/types`. */
     suspend fun fetchLeaveTypes(): ApiResult<LeaveTypesResponse> =
         getEnvelope(
@@ -731,6 +809,125 @@ class ApiV1Client(
             requestBody = request,
             requestSerializer = UpdatePersonRequest.serializer(),
             responseSerializer = PersonDetail.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated HR options & capabilities against `/v1/people/options`. */
+    suspend fun fetchPeopleOptions(): ApiResult<PeopleOptionsResponse> =
+        getEnvelope(
+            path = "/v1/people/options",
+            serializer = PeopleOptionsResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated HR add person against `/v1/people`. */
+    suspend fun createPerson(
+        request: CreatePersonRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<CreatePersonResponse> =
+        postEnvelope(
+            path = "/v1/people",
+            requestBody = request,
+            requestSerializer = CreatePersonRequest.serializer(),
+            responseSerializer = CreatePersonResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated HR sign-in access state for a person against `/v1/people/{id}/sign-in`. */
+    suspend fun fetchPersonSignIn(personId: String): ApiResult<PersonSignInStatusResponse> =
+        getEnvelope(
+            path = "/v1/people/${encodePathSegment(personId, "personId")}/sign-in",
+            serializer = PersonSignInStatusResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated HR invite person against `/v1/people/{id}/invite`. */
+    suspend fun invitePerson(
+        personId: String,
+        request: InvitePersonRequest = InvitePersonRequest(send = "link"),
+        idempotencyKey: String? = null,
+    ): ApiResult<InvitePersonResponse> =
+        postEnvelope(
+            path = "/v1/people/${encodePathSegment(personId, "personId")}/invite",
+            requestBody = request,
+            requestSerializer = InvitePersonRequest.serializer(),
+            responseSerializer = InvitePersonResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated HR reset sign-in against `/v1/people/{id}/sign-in/reset`. */
+    suspend fun resetPersonSignIn(
+        personId: String,
+        idempotencyKey: String? = null,
+    ): ApiResult<ResetSignInResponse> =
+        postEnvelope(
+            path = "/v1/people/${encodePathSegment(personId, "personId")}/sign-in/reset",
+            requestBody = null,
+            requestSerializer = null,
+            responseSerializer = ResetSignInResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated HR remove sign-in access against `/v1/people/{id}/sign-in/remove`. */
+    suspend fun removePersonAccess(
+        personId: String,
+        idempotencyKey: String? = null,
+    ): ApiResult<RemoveAccessResponse> =
+        postEnvelope(
+            path = "/v1/people/${encodePathSegment(personId, "personId")}/sign-in/remove",
+            requestBody = null,
+            requestSerializer = null,
+            responseSerializer = RemoveAccessResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated waiting HR details-change requests against `/v1/requests/details/waiting`. */
+    suspend fun fetchWaitingDetailsRequests(): ApiResult<DetailsRequestsResponse> =
+        getEnvelope(
+            path = "/v1/requests/details/waiting",
+            serializer = DetailsRequestsResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated HR decision on a details-change request against `/v1/requests/details/{id}/decision`. */
+    suspend fun decideDetailsRequest(
+        requestId: String,
+        request: DecideDetailsRequestBody,
+        idempotencyKey: String? = null,
+    ): ApiResult<RequestIdResponse> =
+        postEnvelope(
+            path = "/v1/requests/details/${encodePathSegment(requestId, "requestId")}/decision",
+            requestBody = request,
+            requestSerializer = DecideDetailsRequestBody.serializer(),
+            responseSerializer = RequestIdResponse.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated waiting HR service requests against `/v1/requests/services/waiting`. */
+    suspend fun fetchWaitingServiceRequests(): ApiResult<ServiceRequestsResponse> =
+        getEnvelope(
+            path = "/v1/requests/services/waiting",
+            serializer = ServiceRequestsResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated HR decision on a service request against `/v1/requests/services/{id}/decision`. */
+    suspend fun decideServiceRequest(
+        requestId: String,
+        request: DecideServiceRequestBody,
+        idempotencyKey: String? = null,
+    ): ApiResult<RequestIdResponse> =
+        postEnvelope(
+            path = "/v1/requests/services/${encodePathSegment(requestId, "requestId")}/decision",
+            requestBody = request,
+            requestSerializer = DecideServiceRequestBody.serializer(),
+            responseSerializer = RequestIdResponse.serializer(),
             includeAuth = true,
             idempotencyKey = idempotencyKey,
         )

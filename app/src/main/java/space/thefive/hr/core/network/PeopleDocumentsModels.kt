@@ -78,8 +78,21 @@ data class PersonDetail(
     @JsonNames("manager_name")
     val managerName: String? = null,
     @SerialName("hireDate")
-    @JsonNames("hire_date", "start_date")
+    @JsonNames("hire_date", "start_date", "startDate")
     val hireDate: String? = null,
+    @SerialName("nationalId")
+    @JsonNames("national_id")
+    val nationalId: String? = null,
+    val branch: String? = null,
+    @SerialName("birthDate")
+    @JsonNames("birth_date")
+    val birthDate: String? = null,
+    @SerialName("preferredName")
+    @JsonNames("preferred_name")
+    val preferredName: String? = null,
+    @SerialName("homeAddress")
+    @JsonNames("home_address")
+    val homeAddress: String? = null,
     @SerialName("canEdit")
     @JsonNames("can_edit")
     val canEdit: Boolean = false,
@@ -199,3 +212,109 @@ fun isSafeDownloadUrl(url: String?): Boolean {
     val trimmed = url?.trim().orEmpty()
     return trimmed.startsWith("https://", ignoreCase = true) && trimmed.length > "https://".length
 }
+
+/** Staging `GET /v1/people/options` (`packages/contracts/src/people-manage.ts`). */
+@Serializable
+data class PeopleOptionsResponse(
+    val departments: List<String> = emptyList(),
+    val branches: List<String> = emptyList(),
+    val canAdd: Boolean = false,
+    val canInvite: Boolean = false,
+)
+
+/** Staging `POST /v1/people` (`packages/contracts/src/people-manage.ts`). */
+@Serializable
+data class CreatePersonRequest(
+    val name: String,
+    val email: String? = null,
+    val phone: String? = null,
+    val nationalId: String? = null,
+    val code: String? = null,
+    val department: String? = null,
+    val position: String? = null,
+    val branch: String? = null,
+    val startDate: String? = null,
+    val birthDate: String? = null,
+)
+
+@Serializable
+data class CreatePersonResponse(
+    val id: String = "",
+    val orgId: String? = null,
+)
+
+@Serializable
+data class PersonSignInCapabilities(
+    val invite: Boolean = false,
+    val resetSignIn: Boolean = false,
+    val removeAccess: Boolean = false,
+)
+
+/** Staging `GET /v1/people/:id/sign-in` (`packages/contracts/src/people-manage.ts`). */
+@Serializable
+data class PersonSignInStatusResponse(
+    val orgId: String? = null,
+    val employeeId: String = "",
+    val status: String = "not_invited",
+    val can: PersonSignInCapabilities = PersonSignInCapabilities(),
+)
+
+@Serializable
+data class InvitePersonRequest(
+    val send: String? = null,
+    val replace: Boolean? = null,
+)
+
+@Serializable
+data class InvitePersonResponse(
+    val orgId: String? = null,
+    val link: String? = null,
+    val email: String? = null,
+)
+
+@Serializable
+data class ResetSignInResponse(
+    val orgId: String? = null,
+    val sent: Boolean = true,
+)
+
+@Serializable
+data class RemoveAccessResponse(
+    val orgId: String? = null,
+    val removed: Boolean = true,
+)
+
+/** Staging `POST /v1/requests/details/:id/decision`. */
+@Serializable
+data class DecideDetailsRequestBody(
+    val decision: String,
+    val note: String? = null,
+)
+
+/** Staging `GET /v1/requests/services/waiting`. */
+@Serializable
+data class ServiceRequestItem(
+    val id: String = "",
+    val kind: String = "transportation",
+    val status: String = "pending",
+    val startDate: String = "",
+    val endDate: String = "",
+    val reason: String? = null,
+    val note: String? = null,
+    val createdAt: String = "",
+    val employeeName: String = "",
+    val proofName: String? = null,
+    val canCancel: Boolean = false,
+    val canDecide: Boolean = false,
+)
+
+@Serializable
+data class ServiceRequestsResponse(
+    val requests: List<ServiceRequestItem> = emptyList(),
+)
+
+@Serializable
+data class DecideServiceRequestBody(
+    val decision: String,
+    val note: String? = null,
+)
