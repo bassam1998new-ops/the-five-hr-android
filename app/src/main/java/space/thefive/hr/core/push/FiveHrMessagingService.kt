@@ -153,12 +153,25 @@ class FiveHrMessagingService : FirebaseMessagingService() {
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setGroup(GROUP_KEY_FIVE_HR)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        val summaryNotification = NotificationCompat.Builder(this, channelId)
+            .setSmallIcon(R.drawable.ic_push)
+            .setContentTitle(title)
+            .setContentText(localizedContext.getString(R.string.v13_push_group_summary))
+            .setGroup(GROUP_KEY_FIVE_HR)
+            .setGroupSummary(true)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .build()
 
         try {
-            NotificationManagerCompat.from(this).notify(requestCode, notification)
+            val nm = NotificationManagerCompat.from(this)
+            nm.notify(requestCode, notification)
+            nm.notify(GROUP_SUMMARY_ID, summaryNotification)
         } catch (_: SecurityException) {
             // Permission revoked between check and notify.
         }
@@ -209,6 +222,8 @@ class FiveHrMessagingService : FirebaseMessagingService() {
     private companion object {
         const val TOKEN_SYNC_TIMEOUT_MS = 10_000L
         const val LOCALE_READ_TIMEOUT_MS = 1_000L
+        const val GROUP_KEY_FIVE_HR = "space.thefive.hr.NOTIFICATIONS"
+        const val GROUP_SUMMARY_ID = 9001
 
         val CHANNELS = listOf(
             ChannelSpec(

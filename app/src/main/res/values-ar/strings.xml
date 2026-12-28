@@ -959,4 +959,25 @@
     <string name="v13_dina_slash_payroll">/رواتب</string>
     <string name="v13_dina_slash_hiring">/توظيف</string>
     <string name="v13_dina_at_people">\@موظفين</string>
+
+    <!-- Prototype v13 Wave 3B: Visual Reports & Android OS Surfaces -->
+    <string name="v13_rep_heading">التقارير المرئية</string>
+    <string name="v13_rep_ask_dina">اسأل دينا</string>
+    <string name="v13_rep_open_roles">الوظائف المفتوحة</string>
+    <string name="v13_rep_hiring_funnel">مسار التوظيف</string>
+    <string name="v13_rep_paid_payroll">الرواتب المصروفة</string>
+    <string name="v13_rep_attendance_days">حضور الشهر</string>
+    <string name="v13_rep_unavailable">تعذّر تحميل بعض التقارير حالياً.</string>
+    <string name="v13_os_shortcut_checkin_short">تسجيل الحضور</string>
+    <string name="v13_os_shortcut_checkin_long">فتح شاشة تسجيل الحضور</string>
+    <string name="v13_os_shortcut_dina_short">اسأل دينا</string>
+    <string name="v13_os_shortcut_dina_long">تحدث مع المساعدة دينا</string>
+    <string name="v13_os_shortcut_approvals_short">الموافقات</string>
+    <string name="v13_os_shortcut_approvals_long">مراجعة الطلبات المعلقة</string>
+    <string name="v13_os_tile_checkin">حضور الموارد البشرية</string>
+    <string name="v13_os_widget_desc">اختصارات سريعة للحضور ودينا</string>
+    <string name="v13_os_widget_title">The Five HR</string>
+    <string name="v13_os_widget_checkin">تسجيل الحضور</string>
+    <string name="v13_os_widget_dina">اسأل دينا</string>
+    <string name="v13_push_group_summary">تحديثات جديدة في The Five HR</string>
 </resources>

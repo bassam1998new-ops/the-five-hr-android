@@ -279,3 +279,74 @@ data class CompanyActionResponse(
     val id: String = "",
     val status: String = "ok",
 )
+
+/** Staging `GET /v1/reports/charts` (`packages/contracts/src/reports.ts`). */
+@Serializable
+data class AttendanceReportDay(
+    val date: String = "",
+    val present: Int = 0,
+    val late: Int = 0,
+    val missingCheckout: Int = 0,
+    val onLeave: Int = 0,
+    val expected: Int? = null,
+)
+
+@Serializable
+data class AttendanceReportData(
+    val month: String = "",
+    val days: List<AttendanceReportDay> = emptyList(),
+)
+
+@Serializable
+data class PaidPayrollMonthPoint(
+    val period: String = "",
+    val netMinor: Long = 0L,
+    val employerCostMinor: Long = 0L,
+    val payslips: Int = 0,
+)
+
+@Serializable
+data class PaidPayrollCurrencySeries(
+    val currency: String = "EGP",
+    val months: List<PaidPayrollMonthPoint> = emptyList(),
+)
+
+@Serializable
+data class PaidPayrollReportData(
+    val periods: List<String> = emptyList(),
+    val currencies: List<PaidPayrollCurrencySeries> = emptyList(),
+)
+
+@Serializable
+data class HiringFunnelStage(
+    val key: String = "",
+    val label: String = "",
+    val count: Int = 0,
+)
+
+@Serializable
+data class HiringFunnelReportData(
+    val stages: List<HiringFunnelStage> = emptyList(),
+)
+
+@Serializable
+data class OpenRolesRecruiter(
+    val id: String = "",
+    val name: String = "",
+    val openRoles: Int = 0,
+)
+
+@Serializable
+data class OpenRolesReportData(
+    val total: Int = 0,
+    val recruiters: List<OpenRolesRecruiter> = emptyList(),
+)
+
+@Serializable
+data class ReportsChartsResponse(
+    val attendance: AttendanceReportData? = null,
+    val paidPayroll: PaidPayrollReportData? = null,
+    val hiringFunnel: HiringFunnelReportData? = null,
+    val openRoles: OpenRolesReportData? = null,
+    val unavailable: List<String> = emptyList(),
+)

@@ -1444,6 +1444,14 @@ class ApiV1Client(
             includeAuth = true,
         )
 
+    /** Authenticated visual reports charts against `/v1/reports/charts`. */
+    suspend fun fetchReportsCharts(): ApiResult<ReportsChartsResponse> =
+        getEnvelope(
+            path = "/v1/reports/charts",
+            serializer = ReportsChartsResponse.serializer(),
+            includeAuth = true,
+        )
+
     /** Authenticated company notification preferences update against `/v1/company/preferences`. */
     suspend fun updateCompanyNotificationPrefs(
         request: UpdateCompanyNotificationPrefsRequest,

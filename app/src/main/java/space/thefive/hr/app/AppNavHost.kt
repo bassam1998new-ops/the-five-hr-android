@@ -1196,6 +1196,7 @@ fun AppNavHost(
                             onOpenRequestAccessDialog = { companyViewModel?.openRequestAccessDialog() },
                             onDismissRequestAccessDialog = { companyViewModel?.dismissRequestAccessDialog() },
                             onSubmitAccessRequest = { companyViewModel?.submitAccessRequest(it) },
+                            onOpenDina = { backStack.add(NavRoute.Dina) },
                         )
                     }
                     entry<NavRoute.Billing> {

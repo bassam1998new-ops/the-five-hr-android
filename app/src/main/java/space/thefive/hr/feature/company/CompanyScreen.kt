@@ -60,6 +60,7 @@ import space.thefive.hr.core.network.CompanyOperationsItem
 import space.thefive.hr.core.network.CompanySearchResult
 import space.thefive.hr.core.network.CompanySettingsOverview
 import space.thefive.hr.core.network.CompanyTaskItem
+import space.thefive.hr.core.network.ReportsChartsResponse
 import space.thefive.hr.core.network.formatMinorUnits
 import space.thefive.hr.core.ui.RequestAccessDialog
 import space.thefive.hr.ui.components.FiveHrGroupRow
@@ -104,6 +105,7 @@ fun CompanyScreen(
     onOpenRequestAccessDialog: () -> Unit,
     onDismissRequestAccessDialog: () -> Unit,
     onSubmitAccessRequest: (String) -> Unit,
+    onOpenDina: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val spacing = FiveHrTheme.spacing
@@ -214,7 +216,10 @@ fun CompanyScreen(
                     CompanySectionTab.Operations -> OperationsTabContent(
                         operations = state.filteredOperations,
                         selectedCategory = state.selectedOperationsCategory,
+                        reportsCharts = state.reportsCharts,
+                        isLoadingCharts = state.isLoadingCharts,
                         onSelectCategory = onSelectOperationsCategory,
+                        onOpenDina = onOpenDina,
                     )
                     CompanySectionTab.Support -> SupportTabContent(
                         subject = state.supportSubject,
@@ -821,7 +826,10 @@ private fun CompanyEventRow(event: CompanyCalendarEvent) {
 private fun OperationsTabContent(
     operations: List<CompanyOperationsItem>,
     selectedCategory: String,
+    reportsCharts: ReportsChartsResponse? = null,
+    isLoadingCharts: Boolean = false,
     onSelectCategory: (String) -> Unit,
+    onOpenDina: (() -> Unit)? = null,
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
@@ -858,11 +866,21 @@ private fun OperationsTabContent(
         }
     }
 
-    if (operations.isEmpty()) {
-        CompanyEmptyCard(
-            title = stringResource(R.string.cmp_ops_empty_title),
-            body = stringResource(R.string.cmp_ops_empty_body),
+    if (selectedCategory.equals("reports", ignoreCase = true) || reportsCharts != null) {
+        VisualReportsCard(
+            charts = reportsCharts,
+            isLoading = isLoadingCharts,
+            onOpenDina = onOpenDina,
         )
+    }
+
+    if (operations.isEmpty()) {
+        if (reportsCharts == null) {
+            CompanyEmptyCard(
+                title = stringResource(R.string.cmp_ops_empty_title),
+                body = stringResource(R.string.cmp_ops_empty_body),
+            )
+        }
     } else {
         Column(
             modifier = Modifier
@@ -1280,4 +1298,205 @@ private fun resolveCompanyErrorText(markerOrMessage: String): String = when (mar
     CompanyUiState.VALIDATION_SUBJECT_REQUIRED -> stringResource(R.string.cmp_support_validation_subject)
     CompanyUiState.VALIDATION_MESSAGE_REQUIRED -> stringResource(R.string.cmp_support_validation_message)
     else -> markerOrMessage
+}
+
+@Composable
+private fun VisualReportsCard(
+    charts: ReportsChartsResponse?,
+    isLoading: Boolean,
+    onOpenDina: (() -> Unit)?,
+) {
+    val textStyles = FiveHrTheme.textStyles
+    if (isLoading) {
+        CompanyCard(modifier = Modifier.testTag("cmp_reports_loading")) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = FiveHrPalette.Brand)
+                Text(text = stringResource(R.string.v13_rep_heading), style = textStyles.small, color = FiveHrPalette.TextQuiet)
+            }
+        }
+        return
+    }
+    if (charts == null) return
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("cmp_visual_reports_card"),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        // Blue Prototype Summary Header with Ask Dina CTA
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = FiveHrPalette.Brand,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(R.string.v13_rep_heading),
+                        style = textStyles.sectionTitle,
+                        color = FiveHrPalette.Surface,
+                    )
+                    charts.openRoles?.let { roles ->
+                        Text(
+                            text = "${stringResource(R.string.v13_rep_open_roles)}: ${roles.total}",
+                            style = textStyles.small,
+                            color = FiveHrPalette.Surface.copy(alpha = 0.88f),
+                        )
+                    }
+                }
+                if (onOpenDina != null) {
+                    Button(
+                        onClick = onOpenDina,
+                        modifier = Modifier
+                            .heightIn(min = 40.dp)
+                            .testTag("cmp_reports_ask_dina"),
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = FiveHrPalette.Surface,
+                            contentColor = FiveHrPalette.Brand,
+                        ),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.v13_rep_ask_dina),
+                            style = textStyles.smallBold,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Hiring funnel bar chart
+        charts.hiringFunnel?.stages?.takeIf { it.isNotEmpty() }?.let { stages ->
+            val maxCount = stages.maxOf { it.count }.coerceAtLeast(1)
+            CompanyCard(modifier = Modifier.testTag("cmp_chart_hiring_funnel")) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.v13_rep_hiring_funnel),
+                        style = textStyles.itemTitle,
+                        color = FiveHrPalette.Ink,
+                    )
+                    stages.forEach { st ->
+                        val ratio = (st.count.toFloat() / maxCount.toFloat()).coerceIn(0.06f, 1f)
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(text = st.label, style = textStyles.small, color = FiveHrPalette.Ink)
+                                Text(text = st.count.toString(), style = textStyles.smallBold, color = FiveHrPalette.Brand)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(FiveHrPalette.ProtoMutedSurface),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(ratio)
+                                        .height(8.dp)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(FiveHrPalette.Brand),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Paid payroll monthly bar chart
+        charts.paidPayroll?.currencies?.firstOrNull()?.let { series ->
+            if (series.months.isNotEmpty()) {
+                val maxNet = series.months.maxOf { it.netMinor }.coerceAtLeast(1L)
+                CompanyCard(modifier = Modifier.testTag("cmp_chart_payroll")) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "${stringResource(R.string.v13_rep_paid_payroll)} (${series.currency})",
+                            style = textStyles.itemTitle,
+                            color = FiveHrPalette.Ink,
+                        )
+                        series.months.takeLast(6).forEach { pt ->
+                            val ratio = (pt.netMinor.toFloat() / maxNet.toFloat()).coerceIn(0.08f, 1f)
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(text = pt.period, style = textStyles.small, color = FiveHrPalette.TextQuiet)
+                                    Text(
+                                        text = formatMinorUnits(pt.netMinor, series.currency),
+                                        style = textStyles.smallBold.copy(textDirection = TextDirection.Ltr),
+                                        color = FiveHrPalette.Ink,
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(8.dp)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(FiveHrPalette.ProtoMutedSurface),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(ratio)
+                                            .height(8.dp)
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(FiveHrPalette.Done),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Attendance summary
+        charts.attendance?.let { att ->
+            if (att.days.isNotEmpty()) {
+                val totalPresent = att.days.sumOf { it.present }
+                val totalLate = att.days.sumOf { it.late }
+                val totalLeave = att.days.sumOf { it.onLeave }
+                CompanyCard(modifier = Modifier.testTag("cmp_chart_attendance")) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "${stringResource(R.string.v13_rep_attendance_days)} · ${att.month}",
+                            style = textStyles.itemTitle,
+                            color = FiveHrPalette.Ink,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(text = "${stringResource(R.string.att_summary_present)}: $totalPresent", style = textStyles.smallBold, color = FiveHrPalette.Brand)
+                            Text(text = "${stringResource(R.string.att_summary_late)}: $totalLate", style = textStyles.smallBold, color = FiveHrPalette.AttentionInk)
+                            Text(text = "${stringResource(R.string.att_summary_leave)}: $totalLeave", style = textStyles.smallBold, color = FiveHrPalette.Done)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (charts.unavailable.isNotEmpty()) {
+            Text(
+                text = stringResource(R.string.v13_rep_unavailable),
+                style = textStyles.small,
+                color = FiveHrPalette.TextQuiet,
+                modifier = Modifier.testTag("cmp_reports_unavailable"),
+            )
+        }
+    }
 }

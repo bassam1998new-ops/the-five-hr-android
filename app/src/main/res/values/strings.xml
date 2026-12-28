@@ -959,4 +959,25 @@
     <string name="v13_dina_slash_payroll">/payroll</string>
     <string name="v13_dina_slash_hiring">/hiring</string>
     <string name="v13_dina_at_people">\@people</string>
+
+    <!-- Prototype v13 Wave 3B: Visual Reports & Android OS Surfaces -->
+    <string name="v13_rep_heading">Visual reports</string>
+    <string name="v13_rep_ask_dina">Ask Dina</string>
+    <string name="v13_rep_open_roles">Open roles</string>
+    <string name="v13_rep_hiring_funnel">Hiring funnel</string>
+    <string name="v13_rep_paid_payroll">Paid payroll</string>
+    <string name="v13_rep_attendance_days">Attendance month</string>
+    <string name="v13_rep_unavailable">Some reports could not be loaded right now.</string>
+    <string name="v13_os_shortcut_checkin_short">Check in</string>
+    <string name="v13_os_shortcut_checkin_long">Open Attendance check-in</string>
+    <string name="v13_os_shortcut_dina_short">Ask Dina</string>
+    <string name="v13_os_shortcut_dina_long">Chat with Dina HR assistant</string>
+    <string name="v13_os_shortcut_approvals_short">Approvals</string>
+    <string name="v13_os_shortcut_approvals_long">Review waiting approvals</string>
+    <string name="v13_os_tile_checkin">HR Check-in</string>
+    <string name="v13_os_widget_desc">Quick shortcuts for Check-in and Dina HR</string>
+    <string name="v13_os_widget_title">The Five HR</string>
+    <string name="v13_os_widget_checkin">Check in</string>
+    <string name="v13_os_widget_dina">Ask Dina</string>
+    <string name="v13_push_group_summary">New updates in The Five HR</string>
 </resources>

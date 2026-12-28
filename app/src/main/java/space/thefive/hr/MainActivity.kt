@@ -49,6 +49,14 @@ class MainActivity : ComponentActivity() {
     private lateinit var updateCoordinator: PlayInAppUpdateCoordinator
 
     private fun captureLaunchIntent(targetIntent: Intent?) {
+        if (targetIntent?.action == Intent.ACTION_SEND) {
+            // Share CV (PDF / DOCX) directly into Hiring candidate intake (`#2902`)
+            pushArea = "hiring"
+            pushId = null
+            pushType = null
+            deepLinkUri = null
+            return
+        }
         pushArea = targetIntent?.getStringExtra(EXTRA_PUSH_AREA)
         pushId = targetIntent?.getStringExtra(EXTRA_PUSH_ID)
         pushType = targetIntent?.getStringExtra(EXTRA_PUSH_TYPE)
