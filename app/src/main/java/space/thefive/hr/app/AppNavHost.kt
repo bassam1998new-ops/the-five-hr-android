@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -96,6 +97,7 @@ import space.thefive.hr.feature.profile.ProfileViewModel
 import space.thefive.hr.feature.security.SessionsScreen
 import space.thefive.hr.feature.security.SessionsUiState
 import space.thefive.hr.feature.security.SessionsViewModel
+import space.thefive.hr.feature.shell.FiveAppProduct
 import space.thefive.hr.feature.shell.ShellScreen
 import space.thefive.hr.feature.shell.ShellUiState
 import space.thefive.hr.ui.components.fiveHrStringResource
@@ -203,6 +205,12 @@ fun AppNavHost(
     val backStack = rememberNavBackStack(initialRoute)
     val sessionStoreOwner: SessionViewModelStoreOwner = viewModel { SessionViewModelStoreOwner() }
     var sessionEpoch by rememberSaveable { mutableIntStateOf(0) }
+    var activeSpaceId by rememberSaveable { mutableStateOf(FiveAppProduct.HR.id) }
+    val activeSpace = if (activeSpaceId == FiveAppProduct.MY_SPACE.id) {
+        FiveAppProduct.MY_SPACE
+    } else {
+        FiveAppProduct.HR
+    }
 
     val authState = if (authViewModel != null) {
         val collected by authViewModel.uiState.collectAsStateWithLifecycle()
@@ -216,6 +224,7 @@ fun AppNavHost(
             sessionExpiredEvents.collect {
                 sessionStoreOwner.resetSessionStore()
                 sessionEpoch += 1
+                activeSpaceId = FiveAppProduct.HR.id
                 backStack.clear()
                 backStack.add(NavRoute.SignIn)
                 authViewModel?.onSessionExpired()
@@ -238,6 +247,7 @@ fun AppNavHost(
         if (dest == AuthDestination.SignIn) {
             sessionStoreOwner.resetSessionStore()
             sessionEpoch += 1
+            activeSpaceId = FiveAppProduct.HR.id
         }
         backStack.clear()
         backStack.add(target)
@@ -398,6 +408,12 @@ fun AppNavHost(
                                 { backStack.add(NavRoute.ShellHome) }
                             } else {
                                 null
+                            },
+                            activeSpace = activeSpace,
+                            onSelectSpace = { target ->
+                                if (target == FiveAppProduct.HR || target == FiveAppProduct.MY_SPACE) {
+                                    activeSpaceId = target.id
+                                }
                             },
                         )
                     }

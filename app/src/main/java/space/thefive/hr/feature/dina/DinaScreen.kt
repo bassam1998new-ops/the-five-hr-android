@@ -2,7 +2,6 @@ package space.thefive.hr.feature.dina
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -66,7 +65,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -83,6 +81,7 @@ import space.thefive.hr.core.network.DinaProposal
 import space.thefive.hr.core.network.DinaThreadSummary
 import space.thefive.hr.core.ui.RequestAccessDialog
 import space.thefive.hr.ui.components.FiveGlyph
+import space.thefive.hr.ui.components.FiveHrDinaMark
 import space.thefive.hr.ui.components.FiveHrIconButton
 import space.thefive.hr.ui.components.FiveHrModalContent
 import space.thefive.hr.ui.components.fiveHrLatinDigits
@@ -461,14 +460,9 @@ private fun DinaTopBar(
                 enabled = true,
                 modifier = Modifier.testTag("dina_back"),
             )
-            Image(
-                painter = painterResource(R.drawable.dina_guide),
-                contentDescription = null,
-                modifier = Modifier
-                    .size(FiveHrSpacing.DinaChat)
-                    .clip(CircleShape)
-                    .border(1.5.dp, FiveHrPalette.Surface, CircleShape)
-                    .testTag("dina_portrait_badge"),
+            FiveHrDinaMark(
+                size = FiveHrSpacing.DinaChat,
+                modifier = Modifier.testTag("dina_portrait_badge"),
             )
             Text(
                 text = stringResource(R.string.dina_chat_title),
@@ -536,22 +530,9 @@ private fun DinaWelcomeState(
         verticalArrangement = Arrangement.spacedBy(spacing.Space4),
     ) {
         Spacer(modifier = Modifier.height(spacing.Space4))
-        Box(
-            modifier = Modifier
-                .size(104.dp)
-                .clip(CircleShape)
-                .background(FiveHrPalette.BrandTint),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painter = painterResource(R.drawable.dina_guide),
-                contentDescription = null,
-                modifier = Modifier
-                    .size(FiveHrSpacing.DinaWelcome)
-                    .clip(CircleShape)
-                    .border(2.dp, FiveHrPalette.Surface, CircleShape),
-            )
-        }
+        FiveHrDinaMark(
+            size = 96.dp,
+        )
         Text(
             text = stringResource(R.string.dina_chat_welcome_title),
             style = textStyles.sectionTitle,
@@ -633,12 +614,8 @@ private fun DinaAssistantTurn(
         horizontalArrangement = Arrangement.spacedBy(spacing.Space3),
         verticalAlignment = Alignment.Top,
     ) {
-        Image(
-            painter = painterResource(R.drawable.dina_guide),
-            contentDescription = null,
-            modifier = Modifier
-                .size(FiveHrSpacing.DinaChat)
-                .clip(CircleShape),
+        FiveHrDinaMark(
+            size = FiveHrSpacing.DinaChat,
         )
         Column(
             modifier = Modifier.weight(1f),
@@ -1233,12 +1210,8 @@ private fun DinaSettingsDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
                 ) {
-                    Image(
-                        painter = painterResource(R.drawable.dina_guide),
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(FiveHrSpacing.DinaMenu)
-                            .clip(CircleShape),
+                    FiveHrDinaMark(
+                        size = FiveHrSpacing.DinaMenu,
                     )
                     Text(
                         text = stringResource(R.string.dina_chat_settings_title),

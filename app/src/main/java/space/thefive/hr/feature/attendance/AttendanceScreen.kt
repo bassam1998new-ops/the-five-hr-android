@@ -44,6 +44,7 @@ import space.thefive.hr.core.network.AttendanceDayDetailResponse
 import space.thefive.hr.core.network.AttendanceDayItem
 import space.thefive.hr.core.network.AttendanceSummary
 import space.thefive.hr.core.network.CreateCheckinAttemptResponse
+import space.thefive.hr.ui.components.FiveHrIconBackButton
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -138,18 +139,11 @@ fun AttendanceScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                TextButton(
+                FiveHrIconBackButton(
                     onClick = onBack,
-                    modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("att_back"),
-                ) {
-                    Text(
-                        text = stringResource(R.string.att_back),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
-                    )
-                }
+                    description = stringResource(R.string.att_back),
+                    modifier = Modifier.testTag("att_back"),
+                )
                 Text(
                     text = stringResource(R.string.att_title),
                     style = textStyles.sectionTitle,

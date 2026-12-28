@@ -75,6 +75,7 @@ import space.thefive.hr.ui.components.FiveHrSafeConfirmButton
 import space.thefive.hr.ui.components.FiveHrSkeleton
 import space.thefive.hr.ui.components.FiveHrStatusMark
 import space.thefive.hr.ui.components.FivePrimaryButton
+import space.thefive.hr.ui.components.FiveHrIconBackButton
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -282,18 +283,11 @@ private fun PayrollHubTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.Space1),
         ) {
-            TextButton(
+            FiveHrIconBackButton(
                 onClick = onBack,
-                modifier = Modifier
-                    .heightIn(min = spacing.MinTouchTarget)
-                    .testTag("phr_back"),
-            ) {
-                Text(
-                    text = stringResource(R.string.phr_back),
-                    style = textStyles.buttonLabelDense,
-                    color = FiveHrPalette.Brand,
-                )
-            }
+                description = stringResource(R.string.phr_back),
+                modifier = Modifier.testTag("phr_back"),
+            )
             Text(
                 text = stringResource(R.string.phr_title),
                 style = textStyles.sectionTitle,

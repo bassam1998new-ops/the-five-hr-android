@@ -769,4 +769,35 @@
     <string name="cmp_support_submitted_banner">Your support request has been sent.</string>
     <string name="cmp_toast_task_updated">Task updated</string>
     <string name="cmp_toast_support_sent">Support request sent (cannot be undone)</string>
+
+    <!-- Prototype v13 Wave 0: Role-adaptive bottom bar, App Switcher, and Global Search -->
+    <string name="v13_tab_people">People</string>
+    <string name="v13_tab_hiring">Hiring</string>
+    <string name="v13_tab_payroll">Payroll</string>
+    <string name="v13_tab_candidates">Candidates</string>
+    <string name="v13_tab_interviews">Interviews</string>
+    <string name="v13_tab_reports">Reports</string>
+    <string name="v13_tab_team">Team</string>
+    <string name="v13_tab_leave">Leave</string>
+    <string name="v13_tab_pay">Pay</string>
+    <string name="v13_tab_me">Me</string>
+    <string name="v13_space_brand_prefix">The Five</string>
+    <string name="v13_space_hr">HR</string>
+    <string name="v13_space_my_space">My space</string>
+    <string name="v13_space_workplace">Workplace</string>
+    <string name="v13_space_finance">Finance</string>
+    <string name="v13_space_sales">Sales</string>
+    <string name="v13_switch_app_cd">%1$s. Switch app</string>
+    <string name="v13_space_soon">Soon</string>
+    <string name="v13_space_opens_spring">Opens this spring</string>
+    <string name="v13_space_tell_me">Tell me</string>
+    <string name="v13_space_will_tell">We will tell you</string>
+    <string name="v13_space_waiting_label">waiting</string>
+    <string name="v13_space_in_since">in since</string>
+    <string name="v13_space_workplace_open">Your team, in one place</string>
+    <string name="v13_space_workplace_add">Add Workplace</string>
+    <string name="v13_global_search_placeholder">People, pages or a question</string>
+    <string name="v13_global_search_pages">Pages</string>
+    <string name="v13_global_search_workspace_cta">Search workspace</string>
+    <string name="home_check_out_cta">Check out</string>
 </resources>

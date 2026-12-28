@@ -44,6 +44,7 @@ import space.thefive.hr.core.network.DocumentItem
 import space.thefive.hr.core.network.PersonDetail
 import space.thefive.hr.core.network.PersonSummary
 import space.thefive.hr.core.ui.RequestAccessDialog
+import space.thefive.hr.ui.components.FiveHrIconBackButton
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -115,18 +116,11 @@ fun PeopleDocumentsScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                TextButton(
+                FiveHrIconBackButton(
                     onClick = onBack,
-                    modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("ppl_back"),
-                ) {
-                    Text(
-                        text = stringResource(R.string.ppl_back),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
-                    )
-                }
+                    description = stringResource(R.string.ppl_back),
+                    modifier = Modifier.testTag("ppl_back"),
+                )
                 Text(
                     text = stringResource(R.string.ppl_title),
                     style = textStyles.sectionTitle,

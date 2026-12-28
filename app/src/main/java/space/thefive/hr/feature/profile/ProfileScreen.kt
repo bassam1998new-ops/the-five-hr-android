@@ -39,6 +39,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import space.thefive.hr.R
+import space.thefive.hr.ui.components.FiveHrIconBackButton
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -88,16 +89,10 @@ fun ProfileScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                TextButton(
+                FiveHrIconBackButton(
                     onClick = onBack,
-                    modifier = Modifier.heightIn(min = spacing.MinTouchTarget),
-                ) {
-                    Text(
-                        text = stringResource(R.string.auth_back),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
-                    )
-                }
+                    description = stringResource(R.string.auth_back),
+                )
                 Text(
                     text = stringResource(R.string.s2_profile_title),
                     style = textStyles.sectionTitle,

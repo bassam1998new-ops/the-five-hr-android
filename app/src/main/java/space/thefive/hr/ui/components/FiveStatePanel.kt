@@ -71,24 +71,38 @@ fun FiveHrStatePanel(
             else -> FiveCard {
                 val failed = state == StatePanelState.Error
                 val denied = state == StatePanelState.NoAccess
-                Box(Modifier.size(48.dp).background(if (failed) c.failedTint else c.groupSurface,
-                    FiveHrTheme.shapes.control), contentAlignment = Alignment.Center) {
-                    FiveGlyph(if (failed) "alert" else if (denied) "lock" else if (state == StatePanelState.Zero) "check" else "empty",
-                        Modifier.size(24.dp), if (failed) c.failedInk else c.textQuiet)
-                }
-                Text(message ?: fiveHrStringResource(when (state) {
-                    StatePanelState.Empty -> R.string.preview_empty
-                    StatePanelState.Zero -> R.string.review_zero_message
-                    StatePanelState.Error -> R.string.preview_load_failed
-                    else -> R.string.state_access_denied
-                }), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                when (state) {
-                    StatePanelState.Empty -> if (actionLabel != null && onAction != null)
-                        FivePrimaryButton(actionLabel, onAction)
-                    else if (onRetry != null) FivePrimaryButton(retry, onRetry)
-                    StatePanelState.Error -> if (onRetry != null) FiveSecondaryButton(retry, onRetry)
-                    StatePanelState.NoAccess -> FiveHrRequestAccess(grantors, onRequestAccess)
-                    else -> Unit
+                val glyph = if (failed) "alert" else if (denied) "lock" else if (state == StatePanelState.Zero) "check" else "empty"
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    FiveHrBlueRingMedallion(
+                        glyph = glyph,
+                        isError = failed,
+                        size = 76.dp,
+                    )
+                    Text(
+                        message ?: fiveHrStringResource(
+                            when (state) {
+                                StatePanelState.Empty -> R.string.preview_empty
+                                StatePanelState.Zero -> R.string.review_zero_message
+                                StatePanelState.Error -> R.string.preview_load_failed
+                                else -> R.string.state_access_denied
+                            },
+                        ),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                    when (state) {
+                        StatePanelState.Empty -> if (actionLabel != null && onAction != null) {
+                            FivePrimaryButton(actionLabel, onAction)
+                        } else if (onRetry != null) {
+                            FivePrimaryButton(retry, onRetry)
+                        }
+                        StatePanelState.Error -> if (onRetry != null) FiveSecondaryButton(retry, onRetry)
+                        StatePanelState.NoAccess -> FiveHrRequestAccess(grantors, onRequestAccess)
+                        else -> Unit
+                    }
                 }
             }
         }

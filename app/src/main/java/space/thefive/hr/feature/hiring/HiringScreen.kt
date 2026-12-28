@@ -53,6 +53,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import space.thefive.hr.R
 import space.thefive.hr.core.network.HiringCandidateItem
 import space.thefive.hr.core.network.HiringInterviewItem
@@ -64,6 +65,7 @@ import space.thefive.hr.core.ui.RequestAccessDialog
 import space.thefive.hr.ui.components.FiveHrAvatar
 import space.thefive.hr.ui.components.FiveHrModalContent
 import space.thefive.hr.ui.components.FiveHrSkeleton
+import space.thefive.hr.ui.components.FiveHrIconBackButton
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -136,18 +138,11 @@ fun HiringScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                TextButton(
+                FiveHrIconBackButton(
                     onClick = onBack,
-                    modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("hir_back"),
-                ) {
-                    Text(
-                        text = stringResource(R.string.hir_back),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
-                    )
-                }
+                    description = stringResource(R.string.hir_back),
+                    modifier = Modifier.testTag("hir_back"),
+                )
                 Text(
                     text = stringResource(R.string.hir_title),
                     style = textStyles.sectionTitle,
@@ -336,8 +331,8 @@ private fun HiringSectionTabBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(spacing.Space1),
-            horizontalArrangement = Arrangement.spacedBy(spacing.Space1),
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             tabs.forEach { (tab, labelRes, tag) ->
                 val selected = activeTab == tab
@@ -347,15 +342,16 @@ private fun HiringSectionTabBar(
                         .clip(RoundedCornerShape(10.dp))
                         .background(if (selected) FiveHrPalette.Brand else FiveHrPalette.Surface)
                         .clickable(role = Role.Tab) { onSelectTab(tab) }
-                        .padding(horizontal = spacing.Space3, vertical = spacing.Space2)
+                        .padding(horizontal = 10.dp, vertical = spacing.Space2)
                         .testTag(tag),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = stringResource(labelRes),
-                        style = textStyles.smallBold,
+                        style = textStyles.smallBold.copy(fontSize = 12.sp, lineHeight = 16.sp),
                         color = if (selected) FiveHrPalette.Surface else FiveHrPalette.TextQuiet,
                         maxLines = 1,
+                        softWrap = false,
                     )
                 }
             }

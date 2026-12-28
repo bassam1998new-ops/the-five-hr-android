@@ -39,21 +39,34 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import space.thefive.hr.R
 import space.thefive.hr.core.network.ActivityItem
 import space.thefive.hr.core.network.HomeDashboardData
+import space.thefive.hr.feature.shell.FiveAppProduct
+import space.thefive.hr.feature.shell.FiveAppSpaceLogic
+import space.thefive.hr.feature.shell.FiveHrRole
+import space.thefive.hr.feature.shell.FiveRootTab
+import space.thefive.hr.ui.components.FiveAppSwitcherSheet
+import space.thefive.hr.ui.components.FiveGlobalSearchSheet
+import space.thefive.hr.ui.components.FiveGlyph
+import space.thefive.hr.ui.components.FiveHrBlueRingMedallion
+import space.thefive.hr.ui.components.FiveHrPrototypeTopBar
+import space.thefive.hr.ui.components.FiveHrRoleBottomBar
+import space.thefive.hr.ui.components.FiveTextRules
+import space.thefive.hr.ui.components.QuickSearchShortcut
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
 
 /**
- * Main mobile shell Home screen following `design/screens/02-home.md`.
- * Uses Settings V85 light-only tokens, mirrors automatically in RTL, and provides a clean
- * 4-item bottom bar (Home, Attendance, Requests, More) with NO Teams Chat and NO old Workplace.
+ * Main mobile shell Home screen following Prototype v13 (`START-HERE.md` v4/v7/v12 + `TEXTS.md`).
+ * Uses light-only tokens, mirrors automatically in RTL, renders the icons-only 5-tab role-adaptive
+ * bottom bar (with long-press global search on More/Me), and hosts the blue `HR v` App Switcher.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,11 +90,62 @@ fun HomeScreen(
     onOpenAccountDeletion: () -> Unit = {},
     onSignOut: () -> Unit = {},
     onOpenDiagnostics: (() -> Unit)? = null,
+    activeSpace: FiveAppProduct = FiveAppProduct.HR,
+    workplaceEnabled: Boolean = false,
+    onSelectSpace: (FiveAppProduct) -> Unit = {},
+    roleOverride: FiveHrRole? = null,
     modifier: Modifier = Modifier,
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
+    val isArabic = LocalLayoutDirection.current == LayoutDirection.Rtl
     var showMoreSheet by remember { mutableStateOf(false) }
+    var showSwitcherSheet by remember { mutableStateOf(false) }
+    var showGlobalSearchSheet by remember { mutableStateOf(false) }
+    var localSpace by remember(activeSpace) { mutableStateOf(activeSpace) }
+
+    val loadedData = (state as? HomeUiState.Loaded)?.data
+    val rawRole = when (state) {
+        is HomeUiState.Loaded -> state.data.viewer?.role
+        is HomeUiState.Empty -> state.role
+        else -> null
+    }
+    val baseRole = roleOverride ?: rawRole?.let { FiveHrRole.fromApiRole(it) } ?: FiveHrRole.HR
+    val effectiveRole = FiveAppSpaceLogic.effectiveRole(baseRole = baseRole, activeSpace = localSpace)
+    val availableSpaces = FiveAppSpaceLogic.availableSpaces(
+        baseRole = baseRole,
+        workplaceEnabled = workplaceEnabled,
+    )
+    val tabs = FiveAppSpaceLogic.tabsForRole(effectiveRole)
+    val viewerName = loadedData?.viewer?.displayName
+        ?: (state as? HomeUiState.Empty)?.displayName
+        ?: ""
+    val companyName = loadedData?.viewer?.companyName
+        ?: (state as? HomeUiState.Empty)?.companyName
+        ?: ""
+    val pendingApprovals = loadedData?.pendingApprovalsCount ?: 0
+    val unreadCount = loadedData?.unreadNotificationsCount ?: 0
+
+    val tabBadges = buildMap {
+        if (pendingApprovals > 0) {
+            put(FiveRootTab.HOME, pendingApprovals)
+            put(FiveRootTab.MORE, pendingApprovals)
+        }
+    }
+
+    val openTab: (FiveRootTab) -> Unit = { tab ->
+        when (tab) {
+            FiveRootTab.HOME -> Unit
+            FiveRootTab.PEOPLE, FiveRootTab.TEAM -> onOpenPeople()
+            FiveRootTab.HIRING, FiveRootTab.CANDIDATES, FiveRootTab.INTERVIEWS -> onOpenHiring()
+            FiveRootTab.PAYROLL -> onOpenPayrollHub()
+            FiveRootTab.PAY -> onOpenPayslips()
+            FiveRootTab.ATTENDANCE -> onOpenAttendance()
+            FiveRootTab.LEAVE -> onOpenLeave()
+            FiveRootTab.REPORTS -> onOpenCompany()
+            FiveRootTab.MORE, FiveRootTab.ME -> showMoreSheet = true
+        }
+    }
 
     Scaffold(
         modifier = modifier
@@ -89,11 +153,12 @@ fun HomeScreen(
             .background(FiveHrPalette.Page),
         containerColor = FiveHrPalette.Page,
         bottomBar = {
-            HomeBottomBar(
-                onHomeClick = {},
-                onAttendanceClick = onOpenAttendance,
-                onRequestsClick = onOpenRequests,
-                onMoreClick = { showMoreSheet = true },
+            FiveHrRoleBottomBar(
+                tabs = tabs,
+                activeTab = FiveRootTab.HOME,
+                badges = tabBadges,
+                onSelectTab = openTab,
+                onLongPressMoreOrMe = { showGlobalSearchSheet = true },
             )
         },
     ) { innerPadding ->
@@ -103,81 +168,19 @@ fun HomeScreen(
                 .statusBarsPadding()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = spacing.PageEdgePhone, vertical = spacing.Space4),
+                .padding(horizontal = spacing.PageEdgePhone, vertical = spacing.Space3),
             verticalArrangement = Arrangement.spacedBy(spacing.CardGapPhone),
         ) {
-            // Top bar: brand label + unread notifications badge
-            val unreadCount = (state as? HomeUiState.Loaded)?.data?.unreadNotificationsCount ?: 0
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = spacing.MinTouchTarget),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
-            ) {
-                Text(
-                    text = stringResource(R.string.app_name),
-                    style = textStyles.sectionTitle,
-                    color = FiveHrPalette.Brand,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
-                ) {
-                    if (unreadCount > 0) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(FiveHrPalette.AttentionTint)
-                                .clickable(onClick = onOpenNotifications)
-                                .padding(horizontal = spacing.Space2, vertical = spacing.Space1)
-                                .testTag("home_unread_badge"),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.home_unread_count, unreadCount),
-                                style = textStyles.smallBold,
-                                color = FiveHrPalette.AttentionInk,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                        }
-                    } else {
-                        TextButton(
-                            onClick = onOpenNotifications,
-                            contentPadding = PaddingValues(horizontal = spacing.Space2, vertical = spacing.Space1),
-                            modifier = Modifier
-                                .heightIn(min = spacing.MinTouchTarget)
-                                .testTag("home_notifications_button"),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.notif_open_notifications),
-                                style = textStyles.buttonLabelDense,
-                                color = FiveHrPalette.Brand,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                        }
-                    }
-                    TextButton(
-                        onClick = onToggleLanguage,
-                        contentPadding = PaddingValues(horizontal = spacing.Space2, vertical = spacing.Space1),
-                        modifier = Modifier
-                            .heightIn(min = spacing.MinTouchTarget)
-                            .testTag("home_language_toggle"),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.shell_language_toggle),
-                            style = textStyles.buttonLabelDense,
-                            color = FiveHrPalette.Brand,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
-                }
-            }
+            FiveHrPrototypeTopBar(
+                activeSpace = localSpace,
+                showSwitcher = availableSpaces.isNotEmpty(),
+                viewerName = viewerName,
+                unreadAlertsCount = unreadCount,
+                onOpenSwitcher = { showSwitcherSheet = true },
+                onOpenDina = onOpenDina,
+                onOpenAlerts = onOpenNotifications,
+                onOpenProfile = onOpenProfile,
+            )
 
             when (state) {
                 HomeUiState.Loading -> HomeLoadingCard()
@@ -191,6 +194,7 @@ fun HomeScreen(
                 )
                 is HomeUiState.Loaded -> HomeLoadedContent(
                     data = state.data,
+                    isArabic = isArabic,
                     onOpenRequests = onOpenRequests,
                     onOpenAttendance = onOpenAttendance,
                 )
@@ -355,15 +359,90 @@ fun HomeScreen(
                         onSignOut()
                     },
                 )
+                Spacer(modifier = Modifier.height(spacing.Space2))
+                // Bottom Search bar inside More / Me (TEXTS.md rule: search lives at bottom of More/Me)
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = spacing.MinTouchTarget)
+                        .clip(RoundedCornerShape(24.dp))
+                        .clickable {
+                            showMoreSheet = false
+                            showGlobalSearchSheet = true
+                        }
+                        .testTag("more_bottom_search"),
+                    shape = RoundedCornerShape(24.dp),
+                    color = FiveHrPalette.ProtoMutedSurface,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        FiveGlyph("search", Modifier.size(18.dp), FiveHrPalette.ProtoMuted)
+                        Text(
+                            text = stringResource(R.string.v13_global_search_placeholder),
+                            style = textStyles.body,
+                            color = FiveHrPalette.TextQuiet,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(spacing.Space3))
             }
         }
+    }
+
+    if (showSwitcherSheet && availableSpaces.isNotEmpty()) {
+        FiveAppSwitcherSheet(
+            companyName = companyName,
+            activeSpace = localSpace,
+            availableSpaces = availableSpaces,
+            waitingCount = pendingApprovals,
+            checkedInTime = loadedData?.todayAttendance?.checkInTime,
+            workplaceEnabled = workplaceEnabled,
+            onSelectSpace = { target ->
+                if (target == FiveAppProduct.HR || target == FiveAppProduct.MY_SPACE) {
+                    localSpace = target
+                    onSelectSpace(target)
+                } else if (target == FiveAppProduct.WORKPLACE) {
+                    onSelectSpace(target)
+                    onOpenCompany()
+                }
+            },
+            onDismiss = { showSwitcherSheet = false },
+        )
+    }
+
+    if (showGlobalSearchSheet) {
+        val shortcuts = listOf(
+            QuickSearchShortcut("attendance", stringResource(R.string.home_tab_attendance), "clock", onOpenAttendance),
+            QuickSearchShortcut("leave", stringResource(R.string.v13_tab_leave), "palmtree", onOpenLeave),
+            QuickSearchShortcut("people", stringResource(R.string.v13_tab_people), "people", onOpenPeople),
+            QuickSearchShortcut("hiring", stringResource(R.string.v13_tab_hiring), "briefcase", onOpenHiring),
+            QuickSearchShortcut("payroll", stringResource(R.string.v13_tab_payroll), "payroll", onOpenPayrollHub),
+            QuickSearchShortcut("payslips", stringResource(R.string.v13_tab_pay), "payroll", onOpenPayslips),
+            QuickSearchShortcut("approvals", stringResource(R.string.home_tab_requests), "check", onOpenRequests),
+            QuickSearchShortcut("dina", stringResource(R.string.dina_more_row), "bell", onOpenDina),
+            QuickSearchShortcut("billing", stringResource(R.string.bil_more_row), "document", onOpenBilling),
+            QuickSearchShortcut("profile", stringResource(R.string.home_more_profile), "user", onOpenProfile),
+        )
+        FiveGlobalSearchSheet(
+            shortcuts = shortcuts,
+            onOpenWorkspaceSearch = onOpenCompany,
+            onDismiss = { showGlobalSearchSheet = false },
+        )
     }
 }
 
 @Composable
 private fun HomeLoadedContent(
     data: HomeDashboardData,
+    isArabic: Boolean,
     onOpenRequests: () -> Unit,
     onOpenAttendance: () -> Unit,
 ) {
@@ -411,6 +490,7 @@ private fun HomeLoadedContent(
                     )
                 }
             }
+            val isCheckedIn = !today?.checkInTime.isNullOrBlank() && today?.checkOutTime.isNullOrBlank()
             Button(
                 onClick = onOpenAttendance,
                 modifier = Modifier.heightIn(min = spacing.MinTouchTarget),
@@ -421,7 +501,9 @@ private fun HomeLoadedContent(
                 ),
             ) {
                 Text(
-                    text = stringResource(R.string.home_check_in_cta),
+                    text = stringResource(
+                        if (isCheckedIn) R.string.home_check_out_cta else R.string.home_check_in_cta,
+                    ),
                     style = textStyles.buttonLabelDense,
                 )
             }
@@ -479,7 +561,7 @@ private fun HomeLoadedContent(
                     if (index > 0) {
                         HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
                     }
-                    ActivityRow(item = item)
+                    ActivityRow(item = item, isArabic = isArabic)
                 }
             }
         }
@@ -487,7 +569,7 @@ private fun HomeLoadedContent(
 }
 
 @Composable
-private fun ActivityRow(item: ActivityItem) {
+private fun ActivityRow(item: ActivityItem, isArabic: Boolean) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
     Row(
@@ -531,9 +613,11 @@ private fun ActivityRow(item: ActivityItem) {
         }
         if (!item.timestamp.isNullOrBlank()) {
             Text(
-                text = item.timestamp,
+                text = FiveTextRules.formatShortWhen(item.timestamp, isArabic = isArabic),
                 style = textStyles.small,
                 color = FiveHrPalette.TextQuiet,
+                maxLines = 1,
+                softWrap = false,
             )
         }
     }
@@ -623,8 +707,10 @@ private fun HomeEmptyCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("home_empty"),
+            horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(FiveHrTheme.spacing.Space3),
         ) {
+            FiveHrBlueRingMedallion(glyph = "home", size = 76.dp)
             Text(
                 text = stringResource(R.string.home_empty_title),
                 style = FiveHrTheme.textStyles.sectionTitle,
@@ -638,9 +724,9 @@ private fun HomeEmptyCard(
             Button(
                 onClick = onOpenAttendance,
                 modifier = Modifier.heightIn(min = FiveHrTheme.spacing.MinTouchTarget),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = FiveHrPalette.Brand,
+                    containerColor = FiveHrPalette.ProtoBlack,
                     contentColor = FiveHrPalette.Surface,
                 ),
             ) {
@@ -663,8 +749,10 @@ private fun HomeErrorCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("home_error"),
+            horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(FiveHrTheme.spacing.Space3),
         ) {
+            FiveHrBlueRingMedallion(glyph = "alert", isError = true, size = 76.dp)
             Text(
                 text = stringResource(R.string.home_error_title),
                 style = FiveHrTheme.textStyles.sectionTitle,
@@ -680,9 +768,9 @@ private fun HomeErrorCard(
                 modifier = Modifier
                     .heightIn(min = FiveHrTheme.spacing.MinTouchTarget)
                     .testTag("home_retry_button"),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = FiveHrPalette.Brand,
+                    containerColor = FiveHrPalette.ProtoBlack,
                     contentColor = FiveHrPalette.Surface,
                 ),
             ) {
@@ -707,94 +795,6 @@ private fun HomeCard(content: @Composable () -> Unit) {
         Box(modifier = Modifier.padding(FiveHrTheme.spacing.CardPadding)) {
             content()
         }
-    }
-}
-
-@Composable
-private fun HomeBottomBar(
-    onHomeClick: () -> Unit,
-    onAttendanceClick: () -> Unit,
-    onRequestsClick: () -> Unit,
-    onMoreClick: () -> Unit,
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("home_bottom_bar"),
-        color = FiveHrPalette.Surface,
-        shadowElevation = FiveHrTheme.elevation.Card,
-        border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .heightIn(min = FiveHrTheme.spacing.BottomNavHeight)
-                .padding(horizontal = FiveHrTheme.spacing.Space2),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BottomBarTab(
-                label = stringResource(R.string.home_tab_home),
-                selected = true,
-                testTag = "tab_home",
-                onClick = onHomeClick,
-                modifier = Modifier.weight(1f),
-            )
-            BottomBarTab(
-                label = stringResource(R.string.home_tab_attendance),
-                selected = false,
-                testTag = "tab_attendance",
-                onClick = onAttendanceClick,
-                modifier = Modifier.weight(1f),
-            )
-            BottomBarTab(
-                label = stringResource(R.string.home_tab_requests),
-                selected = false,
-                testTag = "tab_requests",
-                onClick = onRequestsClick,
-                modifier = Modifier.weight(1f),
-            )
-            BottomBarTab(
-                label = stringResource(R.string.home_tab_more),
-                selected = false,
-                testTag = "tab_more",
-                onClick = onMoreClick,
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
-}
-
-@Composable
-private fun BottomBarTab(
-    label: String,
-    selected: Boolean,
-    testTag: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .heightIn(min = FiveHrTheme.spacing.MinTouchTarget)
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) FiveHrPalette.BrandTint else FiveHrPalette.Surface)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = FiveHrTheme.spacing.Space2)
-            .testTag(testTag),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = FiveHrTheme.textStyles.smallBold.copy(
-                fontSize = 11.sp,
-                lineHeight = 15.sp,
-            ),
-            color = if (selected) FiveHrPalette.Brand else FiveHrPalette.TextQuiet,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 

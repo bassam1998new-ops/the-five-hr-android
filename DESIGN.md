@@ -3,7 +3,13 @@
 The Android app uses the **exact existing web mobile UI** — never invent a new visual design.
 
 ## Visual Authority
-- **HR Product Screens:** **Settings V85** design language (matching the web app's mobile viewport tokens, spacing, typography, hierarchy, colors, empty/loading/error/denied states).
+- **Android Product Shell & Visual System (Prototype v13 Wave 0):** Light-only palette (`#F9F9F9`/`#F3F6FC` canvas, white cards, `#0011A8` primary blue, `#0D0D0D` primary pills, `#F47B20` orange strictly for late or action-needed items) with light system bars (`Theme.TheFiveHR`: `windowLightStatusBar = true`, `windowLightNavigationBar = true`).
+- **Role-Adaptive Navigation & App Switcher:**
+  - **Icons-only 5-tab bottom bar** (zero text labels under icons; TalkBack content descriptions localized EN/AR; numeric badges appear only on inactive tabs).
+  - Role tabs: Owner/HR (`Home · People · Hiring · Payroll · More`), Manager (`Home · Team · Leave · Pay · Me`), Recruiter (`Home · Hiring · Candidates · Interviews · More`), Finance (`Home · Payroll · People · Reports · More`), Employee (`Home · Attendance · Leave · Pay · Me`).
+  - Top bar: blue `HR` (or warm cream `My space`) App Switcher pill for multi-space roles (`HR`, `My space`, `Workplace`, `Finance`, `Sales`; `My space` switches role context to employee tabs while preserving identity; hidden for Manager/Employee or when Workplace is enabled), **blue Dina star mark (never a Dina portrait photo)**, Alerts bell with compact numeric badge, and user avatar.
+  - **No search in top bars:** global search lives at the bottom of `More`/`Me` and on **long-press of the `More`/`Me` bottom tab**.
+- **Row Text & Date Rules (`TEXTS.md` / `FiveTextRules`):** 4 short time forms (`10:10`, `Yesterday`, `Thu`, `20 Dec`), non-repeating job/team subtitles, standardized RTL-mirrored icon back arrows, and concentric blue-ring medallions for empty/offline/failed/no-access panels.
 - **Auth Entry Screens (Sign-in & Sign-up):** Keep the frozen entry board visual design and fonts (**GS**, **Inter**, and **Cairo** for Arabic).
 - **Product Fonts:** Cairo (Arabic), Poppins, Mulish, Spline Sans Mono.
 - **Target Phone Widths:** `360dp–412dp` with zero clipping, horizontal overflow, or overlapping bottom navigation.

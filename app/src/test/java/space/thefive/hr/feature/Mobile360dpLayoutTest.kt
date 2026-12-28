@@ -154,18 +154,18 @@ class Mobile360dpLayoutTest {
 
     @Test
     fun homeUnreadBadgeAndBottomBarFitOnOneLineAt360dpEn() {
-        verifyHome(arabic = false, labels = listOf("2 unread", "Home", "Attendance", "Requests", "More"))
+        verifyHome(arabic = false, switcherLabel = "HR")
     }
 
     @Test
     fun homeUnreadBadgeAndBottomBarFitOnOneLineAt360dpAr() {
-        verifyHome(arabic = true, labels = listOf("2 غير مقروءة", "الرئيسية", "الحضور", "الطلبات", "المزيد"))
+        verifyHome(arabic = true, switcherLabel = "الموارد البشرية")
     }
 
-    private fun verifyHome(arabic: Boolean, labels: List<String>) {
+    private fun verifyHome(arabic: Boolean, switcherLabel: String) {
         val state = HomeUiState.Loaded(
             HomeDashboardData(
-                viewer = HomeViewer(displayName = "Nadia Hassan"),
+                viewer = HomeViewer(displayName = "Nadia Hassan", role = "HR Manager"),
                 todayAttendance = TodayAttendance(status = "Checked in", checkInTime = "09:04"),
                 weekSummary = WeekSummary(daysPresent = 4, daysExpected = 5, totalMinutes = 1920),
                 pendingApprovalsCount = 3,
@@ -184,9 +184,12 @@ class Mobile360dpLayoutTest {
                 onToggleLanguage = {},
             )
         }
-        labels.forEach { text ->
-            composeRule.onNodeWithText(text, useUnmergedTree = true)
-                .assertSingleLineNoEllipsis("home[$text](ar=$arabic)")
+        composeRule.onNodeWithText(switcherLabel, useUnmergedTree = true)
+            .assertSingleLineNoEllipsis("home_switcher[$switcherLabel](ar=$arabic)")
+        composeRule.onNodeWithText("2", useUnmergedTree = true)
+            .assertSingleLineNoEllipsis("home_unread_badge(ar=$arabic)")
+        listOf("tab_home", "tab_people", "tab_hiring", "tab_payroll", "tab_more").forEach { tag ->
+            composeRule.onNodeWithTag(tag, useUnmergedTree = true).assertIsDisplayed()
         }
     }
 

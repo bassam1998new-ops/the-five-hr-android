@@ -47,6 +47,7 @@ import space.thefive.hr.core.network.PayslipLineItem
 import space.thefive.hr.core.network.formatMinorUnits
 import space.thefive.hr.core.network.sanitizePayslipNotes
 import space.thefive.hr.core.ui.RequestAccessDialog
+import space.thefive.hr.ui.components.FiveHrIconBackButton
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -108,18 +109,11 @@ fun PayslipsScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                TextButton(
+                FiveHrIconBackButton(
                     onClick = onBack,
-                    modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("ps_back"),
-                ) {
-                    Text(
-                        text = stringResource(R.string.ps_back),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
-                    )
-                }
+                    description = stringResource(R.string.ps_back),
+                    modifier = Modifier.testTag("ps_back"),
+                )
                 Text(
                     text = stringResource(R.string.ps_title),
                     style = textStyles.sectionTitle,

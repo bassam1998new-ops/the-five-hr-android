@@ -65,6 +65,7 @@ import space.thefive.hr.core.ui.RequestAccessDialog
 import space.thefive.hr.ui.components.FiveHrGroupRow
 import space.thefive.hr.ui.components.FiveHrGroupedList
 import space.thefive.hr.ui.components.FiveHrSkeleton
+import space.thefive.hr.ui.components.FiveHrIconBackButton
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -135,21 +136,11 @@ fun CompanyScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(spacing.Space1),
             ) {
-                TextButton(
+                FiveHrIconBackButton(
                     onClick = onBack,
-                    contentPadding = PaddingValues(horizontal = spacing.Space2, vertical = spacing.Space1),
-                    modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("cmp_back"),
-                ) {
-                    Text(
-                        text = stringResource(R.string.cmp_back),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
+                    description = stringResource(R.string.cmp_back),
+                    modifier = Modifier.testTag("cmp_back"),
+                )
                 Text(
                     text = stringResource(R.string.cmp_title),
                     style = textStyles.sectionTitle.copy(fontSize = 20.sp, lineHeight = 26.sp),
@@ -446,8 +437,8 @@ private fun CompanySectionTabBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(spacing.Space1),
-            horizontalArrangement = Arrangement.spacedBy(spacing.Space1),
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             tabs.forEach { (tab, labelRes, tag) ->
                 val selected = activeTab == tab
@@ -457,15 +448,16 @@ private fun CompanySectionTabBar(
                         .clip(RoundedCornerShape(10.dp))
                         .background(if (selected) FiveHrPalette.Brand else FiveHrPalette.Surface)
                         .clickable(role = Role.Tab) { onSelectTab(tab) }
-                        .padding(horizontal = spacing.Space3, vertical = spacing.Space2)
+                        .padding(horizontal = 10.dp, vertical = spacing.Space2)
                         .testTag(tag),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = stringResource(labelRes),
-                        style = textStyles.smallBold,
+                        style = textStyles.smallBold.copy(fontSize = 12.sp, lineHeight = 16.sp),
                         color = if (selected) FiveHrPalette.Surface else FiveHrPalette.TextQuiet,
                         maxLines = 1,
+                        softWrap = false,
                     )
                 }
             }

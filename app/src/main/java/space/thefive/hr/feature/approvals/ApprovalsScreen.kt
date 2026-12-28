@@ -52,6 +52,7 @@ import space.thefive.hr.ui.components.FiveHrAvatar
 import space.thefive.hr.ui.components.FiveHrDinaRowPortrait
 import space.thefive.hr.ui.components.FiveHrModalContent
 import space.thefive.hr.ui.components.FiveHrStatusMark
+import space.thefive.hr.ui.components.FiveHrIconBackButton
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -109,18 +110,11 @@ fun ApprovalsScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                TextButton(
+                FiveHrIconBackButton(
                     onClick = onBack,
-                    modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("appr_back"),
-                ) {
-                    Text(
-                        text = stringResource(R.string.appr_back),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
-                    )
-                }
+                    description = stringResource(R.string.appr_back),
+                    modifier = Modifier.testTag("appr_back"),
+                )
                 Text(
                     text = stringResource(R.string.appr_title),
                     style = textStyles.sectionTitle,

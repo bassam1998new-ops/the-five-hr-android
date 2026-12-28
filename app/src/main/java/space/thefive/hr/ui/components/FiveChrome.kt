@@ -1,7 +1,6 @@
 package space.thefive.hr.ui.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,7 +25,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
@@ -46,13 +44,25 @@ fun FiveGlyph(name: String, modifier: Modifier = Modifier.size(20.dp),
             for(i in 0 until xy.size-2 step 2) drawLine(tint,point(xy[i],xy[i+1]),
                 point(xy[i+2],xy[i+3]),1.8f*u,StrokeCap.Round)
         }
-        scale(if (rtl && name in listOf("back","chevron")) -1f else 1f,1f) {
+        scale(if (rtl && name in listOf("back","chevron","arrow_right")) -1f else 1f,1f) {
             when(name) {
                 "back" -> { lines(19f,12f,5f,12f); lines(12f,5f,5f,12f,12f,19f) }
+                "arrow_right" -> { lines(5f,12f,19f,12f); lines(12f,5f,19f,12f,12f,19f) }
                 "chevron" -> lines(9f,6f,15f,12f,9f,18f)
+                "chevrons_up_down" -> { lines(8f,9f,12f,5f,16f,9f); lines(8f,15f,12f,19f,16f,15f) }
                 "check" -> lines(5f,12f,10f,17f,19f,7f)
+                "plus" -> { lines(12f,5f,12f,19f); lines(5f,12f,19f,12f) }
+                "close" -> { lines(6f,6f,18f,18f); lines(18f,6f,6f,18f) }
+                "refresh" -> {
+                    drawArc(tint, -45f, 290f, false, topLeft = point(4f, 4f), size = Size(16f*u, 16f*u), style = Stroke(1.8f*u, cap = StrokeCap.Round))
+                    lines(16f, 4f, 20f, 4f, 20f, 8f)
+                }
                 "search" -> { drawCircle(tint,6f*u,point(10f,10f),style=Stroke(1.8f*u)); lines(15f,15f,21f,21f) }
                 "bell" -> { lines(4f,18f,6f,15f,6f,9f,8f,5f,12f,3f,16f,5f,18f,9f,18f,15f,20f,18f,4f,18f); lines(10f,21f,14f,21f) }
+                "bell_ring" -> {
+                    lines(5f,17f,7f,14f,7f,9f,9f,6f,12f,4f,15f,6f,17f,9f,17f,14f,19f,17f,5f,17f)
+                    lines(10f,20f,14f,20f); lines(3f,8f,4f,6f); lines(21f,8f,20f,6f)
+                }
                 "settings" -> {
                     drawCircle(tint,3.5f*u,point(12f,12f),style=Stroke(1.8f*u))
                     drawCircle(tint,8f*u,point(12f,12f),style=Stroke(1.8f*u))
@@ -73,6 +83,44 @@ fun FiveGlyph(name: String, modifier: Modifier = Modifier.size(20.dp),
                 }
                 "home" -> { lines(3f,11f,12f,3f,21f,11f); lines(6f,9f,6f,21f,18f,21f,18f,9f); lines(10f,21f,10f,15f,14f,15f,14f,21f) }
                 "people" -> { drawCircle(tint,3.5f*u,point(12f,7f),style=Stroke(1.8f*u)); lines(4f,21f,4f,18f,7f,14f,17f,14f,20f,18f,20f,21f) }
+                "briefcase" -> {
+                    lines(3f,8f,21f,8f,21f,20f,3f,20f,3f,8f)
+                    lines(9f,8f,9f,5f,15f,5f,15f,8f)
+                    lines(3f,13f,21f,13f)
+                }
+                "grid" -> {
+                    lines(4f,4f,10f,4f,10f,10f,4f,10f,4f,4f)
+                    lines(14f,4f,20f,4f,20f,10f,14f,10f,14f,4f)
+                    lines(4f,14f,10f,14f,10f,20f,4f,20f,4f,14f)
+                    lines(14f,14f,20f,14f,20f,20f,14f,20f,14f,14f)
+                }
+                "user" -> {
+                    drawCircle(tint,9f*u,point(12f,12f),style=Stroke(1.8f*u))
+                    drawCircle(tint,3f*u,point(12f,9.5f),style=Stroke(1.8f*u))
+                    lines(7.5f,18f,9.5f,15.5f,14.5f,15.5f,16.5f,18f)
+                }
+                "contact" -> {
+                    lines(5f,3f,19f,3f,19f,21f,5f,21f,5f,3f)
+                    drawCircle(tint,2.5f*u,point(12f,9.5f),style=Stroke(1.8f*u))
+                    lines(8.5f,17f,10f,14.5f,14f,14.5f,15.5f,17f)
+                }
+                "chart" -> { lines(4f,20f,20f,20f); lines(7f,20f,7f,13f); lines(12f,20f,12f,7f); lines(17f,20f,17f,10f) }
+                "palmtree" -> {
+                    lines(12f,21f,12f,10f)
+                    lines(12f,10f,6f,8f,4f,11f)
+                    lines(12f,10f,18f,8f,20f,11f)
+                    lines(12f,10f,8f,5f); lines(12f,10f,16f,5f)
+                }
+                "thermometer" -> {
+                    lines(10f,5f,10f,14f); lines(14f,5f,14f,14f)
+                    drawCircle(tint,3.2f*u,point(12f,17f),style=Stroke(1.8f*u))
+                    lines(12f,10f,12f,16f)
+                }
+                "mic" -> {
+                    lines(9f,5f,15f,5f,15f,12f,9f,12f,9f,5f)
+                    drawArc(tint, 0f, 180f, false, topLeft = point(6f, 8f), size = Size(12f*u, 9f*u), style = Stroke(1.8f*u, cap = StrokeCap.Round))
+                    lines(12f,17f,12f,21f); lines(9f,21f,15f,21f)
+                }
                 "clock" -> { drawCircle(tint,9f*u,point(12f,12f),style=Stroke(1.8f*u)); lines(12f,6f,12f,12f,16f,14f) }
                 "payroll" -> { lines(4f,6f,20f,6f,20f,18f,4f,18f,4f,6f); drawCircle(tint,3f*u,point(12f,12f),style=Stroke(1.8f*u)) }
                 "more" -> listOf(5f,12f,19f).forEach { drawCircle(tint,1.5f*u,point(it,12f)) }
@@ -119,15 +167,15 @@ fun FiveHrTopBarAction(label: String, onClick: () -> Unit, enabled: Boolean = tr
 @Composable
 fun FiveHrDinaPortrait(onClick: () -> Unit) {
     IconButton(onClick, modifier = Modifier.size(48.dp)) {
-        Image(painterResource(R.drawable.dina_guide), "Dina", Modifier.size(30.dp).clip(CircleShape))
+        FiveHrDinaMark(size = 34.dp, description = "Dina")
     }
 }
 
-/** Decorative portrait in a row that already owns its single click action. */
+/** Decorative Dina star mark in a row that already owns its single click action. */
 @Composable
 fun FiveHrDinaRowPortrait() {
     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-        Image(painterResource(R.drawable.dina_guide), null, Modifier.size(30.dp).clip(CircleShape))
+        FiveHrDinaMark(size = 34.dp)
     }
 }
 

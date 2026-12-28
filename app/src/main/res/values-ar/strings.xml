@@ -769,4 +769,35 @@
     <string name="cmp_support_submitted_banner">تم إرسال طلب الدعم بنجاح.</string>
     <string name="cmp_toast_task_updated">تم تحديث المهمة</string>
     <string name="cmp_toast_support_sent">تم إرسال طلب الدعم (لا يمكن التراجع)</string>
+
+    <!-- Prototype v13 Wave 0: Role-adaptive bottom bar, App Switcher, and Global Search -->
+    <string name="v13_tab_people">الأفراد</string>
+    <string name="v13_tab_hiring">التوظيف</string>
+    <string name="v13_tab_payroll">الرواتب</string>
+    <string name="v13_tab_candidates">المرشحون</string>
+    <string name="v13_tab_interviews">المقابلات</string>
+    <string name="v13_tab_reports">التقارير</string>
+    <string name="v13_tab_team">الفريق</string>
+    <string name="v13_tab_leave">الإجازات</string>
+    <string name="v13_tab_pay">الراتب</string>
+    <string name="v13_tab_me">حسابي</string>
+    <string name="v13_space_brand_prefix">ذا فايف</string>
+    <string name="v13_space_hr">الموارد البشرية</string>
+    <string name="v13_space_my_space">مساحتي</string>
+    <string name="v13_space_workplace">مكان العمل</string>
+    <string name="v13_space_finance">المالية</string>
+    <string name="v13_space_sales">المبيعات</string>
+    <string name="v13_switch_app_cd">%1$s. تبديل التطبيق</string>
+    <string name="v13_space_soon">قريباً</string>
+    <string name="v13_space_opens_spring">يفتح هذا الربيع</string>
+    <string name="v13_space_tell_me">أبلغني</string>
+    <string name="v13_space_will_tell">سنبلغك عند الإطلاق</string>
+    <string name="v13_space_waiting_label">بانتظارك</string>
+    <string name="v13_space_in_since">مسجل منذ</string>
+    <string name="v13_space_workplace_open">فريقك في مكان واحد</string>
+    <string name="v13_space_workplace_add">إضافة مكان العمل</string>
+    <string name="v13_global_search_placeholder">أشخاص أو صفحات أو سؤال</string>
+    <string name="v13_global_search_pages">الصفحات</string>
+    <string name="v13_global_search_workspace_cta">البحث في مساحة العمل</string>
+    <string name="home_check_out_cta">تسجيل انصراف</string>
 </resources>

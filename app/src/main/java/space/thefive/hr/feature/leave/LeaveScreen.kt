@@ -44,6 +44,7 @@ import space.thefive.hr.R
 import space.thefive.hr.core.network.LeaveBalanceItem
 import space.thefive.hr.core.network.LeaveRequestItem
 import space.thefive.hr.core.ui.RequestAccessDialog
+import space.thefive.hr.ui.components.FiveHrIconBackButton
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -110,18 +111,11 @@ fun LeaveScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                TextButton(
+                FiveHrIconBackButton(
                     onClick = onBack,
-                    modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("lv_back"),
-                ) {
-                    Text(
-                        text = stringResource(R.string.lv_back),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
-                    )
-                }
+                    description = stringResource(R.string.lv_back),
+                    modifier = Modifier.testTag("lv_back"),
+                )
                 Text(
                     text = stringResource(R.string.lv_title),
                     style = textStyles.sectionTitle,

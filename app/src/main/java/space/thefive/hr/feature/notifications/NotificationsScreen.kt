@@ -35,6 +35,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import space.thefive.hr.R
 import space.thefive.hr.core.network.NotificationItem
+import space.thefive.hr.ui.components.FiveHrIconBackButton
+import space.thefive.hr.ui.components.FiveHrIconButton
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -81,26 +83,22 @@ fun NotificationsScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                TextButton(
+                FiveHrIconBackButton(
                     onClick = onBack,
-                    modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("notif_back"),
-                ) {
-                    Text(
-                        text = stringResource(R.string.auth_back),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
-                    )
-                }
+                    description = stringResource(R.string.auth_back),
+                    modifier = Modifier.testTag("notif_back"),
+                )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+                    modifier = Modifier.weight(1f),
                 ) {
                     Text(
                         text = stringResource(R.string.notif_title),
                         style = textStyles.sectionTitle,
                         color = FiveHrPalette.Ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("notif_title"),
                     )
                     if (state.unreadCount > 0) {
@@ -115,23 +113,19 @@ fun NotificationsScreen(
                                 text = stringResource(R.string.notif_unread_badge, state.unreadCount),
                                 style = textStyles.smallBold,
                                 color = FiveHrPalette.AttentionInk,
+                                maxLines = 1,
+                                softWrap = false,
                             )
                         }
                     }
                 }
-                TextButton(
+                FiveHrIconButton(
+                    glyph = "refresh",
+                    description = stringResource(R.string.gate_retry_button),
                     onClick = onRetry,
                     enabled = !state.isLoading && !state.isBusy,
-                    modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("notif_refresh"),
-                ) {
-                    Text(
-                        text = stringResource(R.string.gate_retry_button),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
-                    )
-                }
+                    modifier = Modifier.testTag("notif_refresh"),
+                )
             }
 
             Row(
