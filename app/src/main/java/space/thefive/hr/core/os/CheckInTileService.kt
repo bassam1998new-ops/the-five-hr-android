@@ -1,5 +1,6 @@
 package space.thefive.hr.core.os
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
@@ -38,9 +39,14 @@ class CheckInTileService : TileService() {
             )
             startActivityAndCollapse(pi)
         } else {
-            @Suppress("DEPRECATION")
-            startActivityAndCollapse(intent)
+            launchPreApi34(intent)
         }
+    }
+
+    @Suppress("DEPRECATION")
+    @SuppressLint("StartActivityAndCollapseDeprecated")
+    private fun launchPreApi34(intent: Intent) {
+        startActivityAndCollapse(intent)
     }
 
     private companion object {
