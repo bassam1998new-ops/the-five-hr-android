@@ -1,5 +1,8 @@
 package space.thefive.hr.feature.auth
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,8 +22,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -28,16 +33,21 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -53,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import space.thefive.hr.R
 import space.thefive.hr.ui.components.FiveGlyph
 import space.thefive.hr.ui.components.FiveHrBottomSheet
@@ -309,7 +320,15 @@ fun SignInScreen(
                 }
             }
 
-            // 4. Clean bottom-anchored legal footer
+            // 4. Redesigned client quotes carousel positioned cleanly above the legal footer
+            Spacer(modifier = Modifier.height(14.dp))
+            SignInClientReviewsCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+            )
+
+            // 5. Clean bottom-anchored legal footer
             Spacer(modifier = Modifier.weight(1f, fill = true))
             AuthLegalFooter(
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
@@ -368,6 +387,175 @@ fun SignInScreen(
                 keyboardActions = KeyboardActions(onDone = { onSubmitPasswordReset() }),
                 fieldTestTag = "reset_email_field",
             )
+        }
+    }
+}
+
+private data class SignInClientReview(
+    val quoteResId: Int,
+    val nameResId: Int,
+    val markResId: Int,
+)
+
+/**
+ * Compact native Android client quotes carousel aligned to the Sign-In 20dp grid,
+ * using the webapp's dark teal desk backdrop, real customer quotes, and company marks.
+ */
+@Composable
+private fun SignInClientReviewsCard(
+    modifier: Modifier = Modifier,
+) {
+    val reviews = remember {
+        listOf(
+            SignInClientReview(
+                quoteResId = R.string.auth_review_1_quote,
+                nameResId = R.string.auth_review_1_name,
+                markResId = R.drawable.auth_mark_1,
+            ),
+            SignInClientReview(
+                quoteResId = R.string.auth_review_2_quote,
+                nameResId = R.string.auth_review_2_name,
+                markResId = R.drawable.auth_mark_2,
+            ),
+            SignInClientReview(
+                quoteResId = R.string.auth_review_3_quote,
+                nameResId = R.string.auth_review_3_name,
+                markResId = R.drawable.auth_mark_3,
+            ),
+        )
+    }
+    var reviewIndex by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(reviewIndex) {
+        delay(5_000L)
+        reviewIndex = (reviewIndex + 1) % reviews.size
+    }
+
+    val roleLabel = stringResource(R.string.auth_review_role)
+
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF06262E))
+            .clickable { reviewIndex = (reviewIndex + 1) % reviews.size }
+            .testTag("sign_in_reviews_carousel"),
+    ) {
+        Image(
+            painter = painterResource(R.drawable.auth_reviews_bg),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.matchParentSize(),
+        )
+
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to Color(0xA6051E26),
+                        1.0f to Color(0xD9051E26),
+                    ),
+                ),
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = stringResource(R.string.auth_trust_label),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.2.sp,
+                    color = Color.White.copy(alpha = 0.78f),
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    repeat(reviews.size) { index ->
+                        val active = index == reviewIndex
+                        Box(
+                            modifier = Modifier
+                                .width(if (active) 16.dp else 6.dp)
+                                .height(5.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (active) Color.White else Color.White.copy(alpha = 0.38f),
+                                ),
+                        )
+                    }
+                }
+            }
+
+            Crossfade(
+                targetState = reviewIndex,
+                animationSpec = tween(durationMillis = 550),
+                label = "signin_client_review",
+            ) { idx ->
+                val item = reviews[idx]
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = stringResource(item.quoteResId),
+                        fontSize = 13.sp,
+                        lineHeight = 18.5.sp,
+                        color = Color.White,
+                        minLines = 3,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Surface(
+                            modifier = Modifier
+                                .width(40.dp)
+                                .height(26.dp),
+                            shape = RoundedCornerShape(7.dp),
+                            color = Color.White,
+                            border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.4f)),
+                        ) {
+                            Image(
+                                painter = painterResource(item.markResId),
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                            )
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(
+                                text = stringResource(item.nameResId),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = roleLabel,
+                                fontSize = 11.5.sp,
+                                color = Color.White.copy(alpha = 0.72f),
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
