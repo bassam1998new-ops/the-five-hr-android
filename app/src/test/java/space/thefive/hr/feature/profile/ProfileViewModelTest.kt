@@ -359,6 +359,133 @@ class ProfileViewModelTest {
     }
 
     @Test
+    fun networkFailureDuringSaveThatActuallyCommittedRecoversAuthoritativeSavedState() = runTest(testDispatcher) {
+        var getCalls = 0
+        val client = buildClient { request ->
+            val path = request.url.encodedPath
+            when {
+                request.method == HttpMethod.Get && path == "/v1/profile" -> {
+                    getCalls++
+                    val phone = if (getCalls == 1) "+201000000001" else "+201099999999"
+                    respond(
+                        content = """{ "ok": true, "data": { "name": "Laila Hassan", "phone": "$phone" } }""",
+                        status = HttpStatusCode.OK,
+                        headers = jsonHeaders(),
+                    )
+                }
+                request.method == HttpMethod.Get && path == "/v1/requests/details" -> respond(
+                    content = """{ "ok": true, "data": { "requests": [] } }""",
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders(),
+                )
+                request.method == HttpMethod.Patch && path == "/v1/profile" -> {
+                    throw java.io.IOException("Connection reset after server commit")
+                }
+                else -> respond("{}", HttpStatusCode.NotFound, jsonHeaders())
+            }
+        }
+        val undoController = UndoController()
+        val vm = ProfileViewModel(client, FakeLocalePreferencesStore(), undoController)
+        vm.loadProfile()
+        advanceUntilIdle()
+
+        vm.onPhoneChanged("+201099999999")
+        vm.saveProfile()
+        advanceUntilIdle()
+
+        assertEquals(2, getCalls)
+        assertEquals(ProfileSaveOutcome.Saved, vm.uiState.value.saveOutcome)
+        assertEquals("+201099999999", vm.uiState.value.profile?.phone)
+        assertNull(vm.uiState.value.errorMessage)
+        assertNotNull(undoController.currentEvent.value)
+        client.close()
+    }
+
+    @Test
+    fun networkFailureDuringSaveWhenReloadAlsoFailsMarksUncertainWithoutFakeSaved() = runTest(testDispatcher) {
+        var getCalls = 0
+        val client = buildClient { request ->
+            val path = request.url.encodedPath
+            when {
+                request.method == HttpMethod.Get && path == "/v1/profile" -> {
+                    getCalls++
+                    if (getCalls == 1) {
+                        respond(
+                            content = """{ "ok": true, "data": { "name": "Laila Hassan", "phone": "+201000000001" } }""",
+                            status = HttpStatusCode.OK,
+                            headers = jsonHeaders(),
+                        )
+                    } else {
+                        throw java.io.IOException("Still offline")
+                    }
+                }
+                request.method == HttpMethod.Get && path == "/v1/requests/details" -> respond(
+                    content = """{ "ok": true, "data": { "requests": [] } }""",
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders(),
+                )
+                request.method == HttpMethod.Patch && path == "/v1/profile" -> {
+                    throw java.io.IOException("Socket timeout")
+                }
+                else -> respond("{}", HttpStatusCode.NotFound, jsonHeaders())
+            }
+        }
+        val undoController = UndoController()
+        val vm = ProfileViewModel(client, FakeLocalePreferencesStore(), undoController)
+        vm.loadProfile()
+        advanceUntilIdle()
+
+        vm.onPhoneChanged("+201099999999")
+        vm.saveProfile()
+        advanceUntilIdle()
+
+        assertEquals(ProfileSaveOutcome.Uncertain, vm.uiState.value.saveOutcome)
+        assertEquals("+201000000001", vm.uiState.value.profile?.phone)
+        assertEquals("+201099999999", vm.uiState.value.phoneInput)
+        assertTrue(vm.uiState.value.errorMessage.orEmpty().contains("could not confirm", ignoreCase = true))
+        assertNull(undoController.currentEvent.value)
+        client.close()
+    }
+
+    @Test
+    fun networkFailureDuringSaveWhenReloadShowsUncommittedMarksUncertainAndKeepsInput() = runTest(testDispatcher) {
+        val client = buildClient { request ->
+            val path = request.url.encodedPath
+            when {
+                request.method == HttpMethod.Get && path == "/v1/profile" -> respond(
+                    content = """{ "ok": true, "data": { "name": "Laila Hassan", "phone": "+201000000001" } }""",
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders(),
+                )
+                request.method == HttpMethod.Get && path == "/v1/requests/details" -> respond(
+                    content = """{ "ok": true, "data": { "requests": [] } }""",
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders(),
+                )
+                request.method == HttpMethod.Patch && path == "/v1/profile" -> {
+                    throw java.io.IOException("Connection dropped before commit")
+                }
+                else -> respond("{}", HttpStatusCode.NotFound, jsonHeaders())
+            }
+        }
+        val undoController = UndoController()
+        val vm = ProfileViewModel(client, FakeLocalePreferencesStore(), undoController)
+        vm.loadProfile()
+        advanceUntilIdle()
+
+        vm.onPhoneChanged("+201099999999")
+        vm.saveProfile()
+        advanceUntilIdle()
+
+        assertEquals(ProfileSaveOutcome.Uncertain, vm.uiState.value.saveOutcome)
+        assertEquals("+201000000001", vm.uiState.value.profile?.phone)
+        assertEquals("+201099999999", vm.uiState.value.phoneInput)
+        assertTrue(vm.uiState.value.errorMessage.orEmpty().contains("not saved", ignoreCase = true))
+        assertNull(undoController.currentEvent.value)
+        client.close()
+    }
+
+    @Test
     fun toggleLanguageFlipsArabicPreference() = runTest(testDispatcher) {
         val prefs = FakeLocalePreferencesStore()
         val client = buildClient { respond("{}", HttpStatusCode.NotFound, jsonHeaders()) }

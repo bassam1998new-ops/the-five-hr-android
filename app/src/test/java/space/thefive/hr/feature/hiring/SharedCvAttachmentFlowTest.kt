@@ -231,4 +231,92 @@ class SharedCvAttachmentFlowTest {
         uploader.close()
         apiClient.close()
     }
+
+    @Test
+    fun cvUploadStaysDisabledOnRightsFailureOrNetworkErrorAndNeverCallsSign() = runTest(testDispatcher) {
+        val candidateId = "11111111-1111-4111-8111-111111111111"
+        var signCalls = 0
+        var rightsMode = "network_error"
+
+        val apiEngine = MockEngine(
+            MockEngineConfig().apply {
+                dispatcher = testDispatcher
+                addHandler { req ->
+                    val path = req.url.encodedPath
+                    when {
+                        req.method == HttpMethod.Get && path == "/v1/hiring/candidates/$candidateId/cv" -> when (rightsMode) {
+                            "network_error" -> throw java.io.IOException("Offline")
+                            "server_500" -> respond(
+                                """{ "ok": false, "error": { "code": "unavailable", "message": "Service error" } }""",
+                                HttpStatusCode.InternalServerError,
+                                jsonHeaders(),
+                            )
+                            else -> respond(
+                                """{ "ok": true, "data": { "canUpload": false, "canOpen": true } }""",
+                                HttpStatusCode.OK,
+                                jsonHeaders(),
+                            )
+                        }
+                        path == "/v1/uploads/sign" -> {
+                            signCalls++
+                            respond("{}", HttpStatusCode.InternalServerError, jsonHeaders())
+                        }
+                        else -> respond("{}", HttpStatusCode.NotFound, jsonHeaders())
+                    }
+                }
+            },
+        )
+        val storageEngine = MockEngine(MockEngineConfig().apply { dispatcher = testDispatcher; addHandler { respond("", HttpStatusCode.OK) } })
+        val apiClient = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = AuthTokenOwner(InMemoryRefreshTokenStore()),
+            engine = apiEngine,
+        )
+        val uploader = SignedUploadClient(apiClient = apiClient, engine = storageEngine)
+        val vm = HiringViewModel(apiClient, null, uploader)
+        val shared = SharedCvAttachment(
+            uriString = "content://com.example.files/cv.pdf",
+            fileName = "CV.pdf",
+            mimeType = SharedCvAttachmentResolver.MIME_PDF,
+        )
+
+        // Default fail-closed state before any check runs
+        assertEquals(false, vm.uiState.value.selectedCandidateCanUploadCv)
+        assertEquals(false, vm.uiState.value.canAttachSharedCvNow)
+
+        // 1. Network error on rights check -> fail closed
+        vm.setPendingSharedCv(shared)
+        vm.openCandidateDetail(HiringCandidateItem(id = candidateId, name = "Nadia Hassan"))
+        advanceUntilIdle()
+        assertEquals(false, vm.uiState.value.selectedCandidateCanUploadCv)
+        assertEquals(false, vm.uiState.value.selectedCandidateCvRightsChecked)
+        assertEquals(false, vm.uiState.value.canAttachSharedCvNow)
+        vm.attachPendingCvToSelectedCandidate(readBytes = { Result.success("%PDF-1.4".toByteArray()) })
+        advanceUntilIdle()
+        assertEquals(0, signCalls)
+
+        // 2. HTTP 500 on rights check -> fail closed
+        rightsMode = "server_500"
+        vm.openCandidateDetail(HiringCandidateItem(id = candidateId, name = "Nadia Hassan"))
+        advanceUntilIdle()
+        assertEquals(false, vm.uiState.value.selectedCandidateCanUploadCv)
+        assertEquals(false, vm.uiState.value.canAttachSharedCvNow)
+        vm.attachPendingCvToSelectedCandidate(readBytes = { Result.success("%PDF-1.4".toByteArray()) })
+        advanceUntilIdle()
+        assertEquals(0, signCalls)
+
+        // 3. Explicit server denial (`canUpload = false`) -> stays disabled
+        rightsMode = "denied"
+        vm.openCandidateDetail(HiringCandidateItem(id = candidateId, name = "Nadia Hassan"))
+        advanceUntilIdle()
+        assertEquals(false, vm.uiState.value.selectedCandidateCanUploadCv)
+        assertEquals(true, vm.uiState.value.selectedCandidateCvRightsChecked)
+        assertEquals(false, vm.uiState.value.canAttachSharedCvNow)
+        vm.attachPendingCvToSelectedCandidate(readBytes = { Result.success("%PDF-1.4".toByteArray()) })
+        advanceUntilIdle()
+        assertEquals(0, signCalls)
+
+        uploader.close()
+        apiClient.close()
+    }
 }

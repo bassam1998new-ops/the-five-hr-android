@@ -29,6 +29,7 @@ enum class ProfileSaveOutcome {
     Saved,
     ReloadFailed,
     PartialFailure,
+    Uncertain,
     Failed,
 }
 
@@ -310,6 +311,7 @@ class ProfileViewModel(
             var anyChanged = false
             var failedBranch: ProfilePatchBranch? = null
             var failureMessage: String? = null
+            var uncertainNetworkFailure = false
 
             for ((index, step) in steps.withIndex()) {
                 val stepKey = if (index == 0) idempotencyKey else UUID.randomUUID().toString()
@@ -333,13 +335,14 @@ class ProfileViewModel(
                     is ApiResult.NetworkError -> {
                         failedBranch = step.branch
                         failureMessage = outcome.message
+                        uncertainNetworkFailure = true
                         break
                     }
                 }
             }
 
-            // Total failure before any PATCH succeeded: leave server baseline untouched and report error.
-            if (succeededBranches.isEmpty() && failedBranch != null) {
+            // Deterministic server refusal before any PATCH succeeded: leave baseline untouched.
+            if (succeededBranches.isEmpty() && failedBranch != null && !uncertainNetworkFailure) {
                 _uiState.update {
                     it.copy(
                         isSaving = false,
@@ -350,7 +353,8 @@ class ProfileViewModel(
                 return@launch
             }
 
-            // At least one PATCH succeeded: fetch authoritative profile from server (never fake locally).
+            // At least one PATCH succeeded OR a network failure made commit state uncertain:
+            // fetch authoritative profile from server (never fabricate local saved state).
             when (val refreshed = apiClient.fetchProfile()) {
                 is ApiResult.Success -> {
                     val authoritative = refreshed.data
@@ -377,31 +381,91 @@ class ProfileViewModel(
                             )
                         }
                     } else {
-                        // Partial success: update baseline from authoritative GET, sync only saved branches,
-                        // and keep user edits for the failed/unsaved branches so they can retry cleanly.
-                        val phoneSaved = ProfilePatchBranch.Phone in succeededBranches
-                        val emergencySaved = ProfilePatchBranch.EmergencyContact in succeededBranches
-                        val ownSaved = ProfilePatchBranch.OwnDetails in succeededBranches
-                        val savedSummary = succeededBranches.joinToString(", ") { it.label }
-                        val partialMsg = "Saved $savedSummary, but ${failedBranch.label} could not be saved: ${failureMessage.orEmpty()}"
-                        _uiState.update { state ->
-                            state.copy(
-                                isSaving = false,
-                                profile = authoritative,
-                                phoneInput = if (phoneSaved) authoritative.phone.orEmpty() else state.phoneInput,
-                                emergencyNameInput = if (emergencySaved) authoritative.emergencyContact?.name.orEmpty() else state.emergencyNameInput,
-                                emergencyPhoneInput = if (emergencySaved) authoritative.emergencyContact?.phone.orEmpty() else state.emergencyPhoneInput,
-                                preferredNameInput = if (ownSaved) authoritative.preferredName.orEmpty() else state.preferredNameInput,
-                                homeAddressInput = if (ownSaved) authoritative.homeAddress.orEmpty() else state.homeAddressInput,
-                                emergencyRelationshipInput = if (ownSaved) {
-                                    authoritative.emergencyRelationship
-                                        ?: authoritative.emergencyContact?.relationship.orEmpty()
-                                } else {
-                                    state.emergencyRelationshipInput
-                                },
-                                saveOutcome = ProfileSaveOutcome.PartialFailure,
-                                errorMessage = partialMsg,
+                        // Reconcile each branch against authoritative server truth:
+                        // an uncertain network-dropped PATCH may have actually committed on server.
+                        val confirmedBranches = succeededBranches.toMutableSet()
+                        if (uncertainNetworkFailure) {
+                            val failedStep = steps.firstOrNull { it.branch == failedBranch }
+                            val uncertainCommitted = when (failedStep) {
+                                is ProfilePatchStep.Phone ->
+                                    authoritative.phone.orEmpty().trim() == failedStep.request.phone
+                                is ProfilePatchStep.Emergency ->
+                                    authoritative.emergencyContact?.name.orEmpty().trim() == failedStep.request.emergencyContact.name &&
+                                        authoritative.emergencyContact?.phone.orEmpty().trim() == failedStep.request.emergencyContact.phone
+                                is ProfilePatchStep.OwnDetails -> {
+                                    val req = failedStep.request
+                                    (req.preferredName == null || authoritative.preferredName.orEmpty().trim() == req.preferredName) &&
+                                        (req.homeAddress == null || authoritative.homeAddress.orEmpty().trim() == req.homeAddress) &&
+                                        (req.emergencyRelationship == null ||
+                                            (authoritative.emergencyRelationship
+                                                ?: authoritative.emergencyContact?.relationship).orEmpty().trim() == req.emergencyRelationship)
+                                }
+                                null -> false
+                            }
+                            if (uncertainCommitted) {
+                                confirmedBranches.add(failedBranch)
+                            }
+                        }
+
+                        val allRequestedConfirmed = steps.all { it.branch in confirmedBranches }
+                        if (allRequestedConfirmed) {
+                            _uiState.update {
+                                it.copy(
+                                    isSaving = false,
+                                    profile = authoritative,
+                                    phoneInput = authoritative.phone.orEmpty(),
+                                    preferredNameInput = authoritative.preferredName.orEmpty(),
+                                    homeAddressInput = authoritative.homeAddress.orEmpty(),
+                                    emergencyNameInput = authoritative.emergencyContact?.name.orEmpty(),
+                                    emergencyRelationshipInput = authoritative.emergencyRelationship
+                                        ?: authoritative.emergencyContact?.relationship.orEmpty(),
+                                    emergencyPhoneInput = authoritative.emergencyContact?.phone.orEmpty(),
+                                    errorMessage = null,
+                                    saveOutcome = ProfileSaveOutcome.Saved,
+                                )
+                            }
+                            undoController?.show(
+                                message = savedMessage,
+                                undoClass = UndoClass.IRREVERSIBLE,
                             )
+                        } else {
+                            val phoneConfirmed = ProfilePatchBranch.Phone in confirmedBranches
+                            val emergencyConfirmed = ProfilePatchBranch.EmergencyContact in confirmedBranches
+                            val ownConfirmed = ProfilePatchBranch.OwnDetails in confirmedBranches
+                            val outcome = if (confirmedBranches.isNotEmpty()) {
+                                ProfileSaveOutcome.PartialFailure
+                            } else {
+                                ProfileSaveOutcome.Uncertain
+                            }
+                            val msg = if (confirmedBranches.isNotEmpty()) {
+                                val savedSummary = confirmedBranches.joinToString(", ") { it.label }
+                                if (uncertainNetworkFailure) {
+                                    "Saved $savedSummary, but connection dropped while saving ${failedBranch.label}. Reloaded your latest profile; unsaved changes remain in the form."
+                                } else {
+                                    "Saved $savedSummary, but ${failedBranch.label} could not be saved: ${failureMessage.orEmpty()}"
+                                }
+                            } else {
+                                "Connection dropped while saving ${failedBranch.label}. Checked your latest profile and the change was not saved — you can try again."
+                            }
+                            _uiState.update { state ->
+                                state.copy(
+                                    isSaving = false,
+                                    profile = authoritative,
+                                    phoneInput = if (phoneConfirmed) authoritative.phone.orEmpty() else state.phoneInput,
+                                    emergencyNameInput = if (emergencyConfirmed) authoritative.emergencyContact?.name.orEmpty() else state.emergencyNameInput,
+                                    emergencyPhoneInput = if (emergencyConfirmed) authoritative.emergencyContact?.phone.orEmpty() else state.emergencyPhoneInput,
+                                    preferredNameInput = if (ownConfirmed) authoritative.preferredName.orEmpty() else state.preferredNameInput,
+                                    homeAddressInput = if (ownConfirmed) authoritative.homeAddress.orEmpty() else state.homeAddressInput,
+                                    emergencyRelationshipInput = if (ownConfirmed) {
+                                        authoritative.emergencyRelationship
+                                            ?: authoritative.emergencyContact?.relationship.orEmpty()
+                                    } else {
+                                        state.emergencyRelationshipInput
+                                    },
+                                    saveOutcome = outcome,
+                                    errorMessage = msg,
+                                )
+                            }
                         }
                     }
                 }
@@ -414,21 +478,42 @@ class ProfileViewModel(
                         else -> ""
                     }
                     val savedSummary = succeededBranches.joinToString(", ") { it.label }
-                    if (failedBranch == null) {
-                        _uiState.update {
-                            it.copy(
-                                isSaving = false,
-                                saveOutcome = ProfileSaveOutcome.ReloadFailed,
-                                errorMessage = "Saved $savedSummary, but could not reload latest profile: $reloadErr",
-                            )
+                    when {
+                        failedBranch == null -> {
+                            _uiState.update {
+                                it.copy(
+                                    isSaving = false,
+                                    saveOutcome = ProfileSaveOutcome.ReloadFailed,
+                                    errorMessage = "Saved $savedSummary, but could not reload latest profile: $reloadErr",
+                                )
+                            }
                         }
-                    } else {
-                        _uiState.update {
-                            it.copy(
-                                isSaving = false,
-                                saveOutcome = ProfileSaveOutcome.PartialFailure,
-                                errorMessage = "Saved $savedSummary, but ${failedBranch.label} failed (${failureMessage.orEmpty()}) and latest profile could not be reloaded: $reloadErr",
-                            )
+                        uncertainNetworkFailure && succeededBranches.isEmpty() -> {
+                            _uiState.update {
+                                it.copy(
+                                    isSaving = false,
+                                    saveOutcome = ProfileSaveOutcome.Uncertain,
+                                    errorMessage = "Connection dropped while saving ${failedBranch.label}. We could not confirm whether it was saved — refresh your profile before trying again.",
+                                )
+                            }
+                        }
+                        uncertainNetworkFailure -> {
+                            _uiState.update {
+                                it.copy(
+                                    isSaving = false,
+                                    saveOutcome = ProfileSaveOutcome.Uncertain,
+                                    errorMessage = "Saved $savedSummary, but connection dropped while saving ${failedBranch.label} and your latest profile could not be reloaded. Refresh before trying again.",
+                                )
+                            }
+                        }
+                        else -> {
+                            _uiState.update {
+                                it.copy(
+                                    isSaving = false,
+                                    saveOutcome = ProfileSaveOutcome.PartialFailure,
+                                    errorMessage = "Saved $savedSummary, but ${failedBranch.label} failed (${failureMessage.orEmpty()}) and latest profile could not be reloaded: $reloadErr",
+                                )
+                            }
                         }
                     }
                 }

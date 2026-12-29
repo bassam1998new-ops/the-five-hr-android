@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -178,6 +179,7 @@ class Wave3BFeaturesTest {
                 mimeType = SharedCvAttachmentResolver.MIME_PDF,
             ),
             selectedCandidateCanUploadCv = true,
+            selectedCandidateCvRightsChecked = true,
         )
         render {
             HiringScreen(
@@ -208,5 +210,55 @@ class Wave3BFeaturesTest {
         composeRule.onNodeWithTag("hir_shared_cv_banner").assertIsDisplayed()
         composeRule.onNodeWithTag("hir_attach_shared_cv_cta").performScrollTo().performClick()
         assertTrue(attached)
+    }
+
+    @Test
+    fun hiringAttachCvButtonStaysDisabledUntilPermissionIsConfirmed() {
+        val candidate = HiringCandidateItem(
+            id = "11111111-1111-4111-8111-111111111111",
+            name = "Nadia Hassan",
+            stageKey = "applied",
+            stageLabel = "Applied",
+        )
+        val unconfirmedState = HiringUiState(
+            isLoading = false,
+            stages = listOf(HiringStageItem(key = "applied", label = "Applied")),
+            candidates = listOf(candidate),
+            selectedCandidate = candidate,
+            pendingSharedCv = SharedCvAttachment(
+                uriString = "content://demo/Nadia_CV.pdf",
+                fileName = "Nadia_CV.pdf",
+                mimeType = SharedCvAttachmentResolver.MIME_PDF,
+            ),
+            selectedCandidateCanUploadCv = false,
+            selectedCandidateCvRightsChecked = false,
+            isCheckingCvRights = true,
+        )
+        render {
+            HiringScreen(
+                state = unconfirmedState,
+                onBack = {},
+                onRetry = {},
+                onSelectTab = {},
+                onSearchQueryChanged = {},
+                onSelectStage = {},
+                onCandidateClick = {},
+                onDismissCandidate = {},
+                onOpenMoveStageSheet = {},
+                onDismissMoveStageSheet = {},
+                onMoveNoteChanged = {},
+                onMoveCandidateToStage = { _, _, _ -> },
+                onRequestArchiveCandidate = {},
+                onDismissArchiveCandidate = {},
+                onArchiveReasonChanged = {},
+                onConfirmArchiveCandidate = {},
+                onRestoreCandidate = { _, _ -> },
+                onOpenRequestAccessDialog = {},
+                onDismissRequestAccessDialog = {},
+                onSubmitAccessRequest = {},
+            )
+        }
+
+        composeRule.onNodeWithTag("hir_attach_shared_cv_cta").performScrollTo().assertIsNotEnabled()
     }
 }

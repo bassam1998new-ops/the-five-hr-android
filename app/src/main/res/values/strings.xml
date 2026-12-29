@@ -948,6 +948,9 @@
     <string name="v13_hir_shared_cv_hint">Open a candidate to attach this CV.</string>
     <string name="v13_hir_attach_shared_cv">Attach CV: %1$s</string>
     <string name="v13_hir_cv_uploading">Uploading CV…</string>
+    <string name="v13_hir_cv_checking_permission">Checking permission…</string>
+    <string name="v13_hir_cv_upload_denied">You do not have permission to upload a CV for this candidate.</string>
+    <string name="v13_hir_cv_permission_unconfirmed">CV upload stays disabled until permission is confirmed.</string>
     <string name="v13_hir_cv_attached_toast">CV attached</string>
     <string name="v13_hir_notes_heading">Team notes</string>
     <string name="v13_hir_add_note_placeholder">Add a note for the hiring team…</string>
