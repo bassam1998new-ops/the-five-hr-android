@@ -100,6 +100,11 @@ class Wave1FeaturesTest {
         composeRule.onNodeWithTag("app_lock_key_2").performClick()
         composeRule.onNodeWithTag("app_lock_key_3").performClick()
         composeRule.onNodeWithTag("app_lock_key_4").performClick()
+        // Setup mode requires 2-step confirmation (Prototype v13 mylock)
+        composeRule.onNodeWithTag("app_lock_key_1").performClick()
+        composeRule.onNodeWithTag("app_lock_key_2").performClick()
+        composeRule.onNodeWithTag("app_lock_key_3").performClick()
+        composeRule.onNodeWithTag("app_lock_key_4").performClick()
 
         assertEquals("1234", submittedPin)
     }
@@ -171,7 +176,8 @@ class Wave1FeaturesTest {
             )
         }
         composeRule.onNodeWithTag("home_role_hero").assertIsDisplayed()
-        composeRule.onNodeWithText("Check out").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_slide_checkin_bar").assertIsDisplayed()
+        composeRule.onNodeWithText("Slide to check out").assertIsDisplayed()
         composeRule.onNodeWithText("4 h 5 min today").assertIsDisplayed()
     }
 

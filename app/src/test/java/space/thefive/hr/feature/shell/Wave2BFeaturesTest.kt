@@ -15,6 +15,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -149,9 +150,9 @@ class Wave2BFeaturesTest {
         }
 
         composeRule.onNodeWithTag("lv_balance_dial_annual").assertIsDisplayed()
-        composeRule.onNodeWithTag("lv_qa_thread").assertIsDisplayed()
-        composeRule.onNodeWithTag("lv_qa_input").performTextInput("Lina will cover")
-        composeRule.onNodeWithTag("lv_qa_send").performClick()
+        composeRule.onNodeWithTag("lv_qa_thread").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("lv_qa_input").performScrollTo().performTextInput("Lina will cover")
+        composeRule.onNodeWithTag("lv_qa_send").performScrollTo().performClick()
         assertEquals("lv-10", repliedId)
         assertEquals("Lina will cover", repliedText)
     }

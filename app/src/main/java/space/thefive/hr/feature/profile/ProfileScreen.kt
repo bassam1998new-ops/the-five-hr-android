@@ -73,7 +73,6 @@ fun ProfileScreen(
     onEmergencyPhoneChanged: (String) -> Unit,
     onSave: () -> Unit,
     onToggleLanguage: () -> Unit,
-    onAvatarUploadClicked: () -> Unit = {},
     onPreferredNameChanged: (String) -> Unit = {},
     onHomeAddressChanged: (String) -> Unit = {},
     onEmergencyRelationshipChanged: (String) -> Unit = {},

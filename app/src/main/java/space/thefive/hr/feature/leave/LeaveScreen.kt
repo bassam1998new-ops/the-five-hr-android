@@ -824,23 +824,24 @@ private fun LeaveRequestDetailDialog(
                     }
                 }
             }
-            if ((canReview && isPending && !selfApprovalBlocked) || (item.isOwn && (isPending || isMoreInfo))) {
+            val isReviewerAsking = canReview && isPending && !selfApprovalBlocked && !item.isOwn
+            if (isReviewerAsking || (item.isOwn && (isPending || isMoreInfo))) {
                 FiveProtoField(
                     value = messageDraft,
                     onValueChange = { messageDraft = it },
                     placeholder = stringResource(
-                        if (canReview) R.string.v13_lv_question_placeholder else R.string.v13_lv_reply_placeholder,
+                        if (isReviewerAsking) R.string.v13_lv_question_placeholder else R.string.v13_lv_reply_placeholder,
                     ),
                     inputTestTag = "lv_qa_input",
                 )
                 FiveProtoPillButton(
                     label = stringResource(
-                        if (canReview) R.string.v13_lv_send_question else R.string.v13_lv_send_reply,
+                        if (isReviewerAsking) R.string.v13_lv_send_question else R.string.v13_lv_send_reply,
                     ),
                     onClick = {
                         val trimmed = messageDraft.trim()
                         if (trimmed.isNotEmpty()) {
-                            if (canReview) onAskQuestion(trimmed) else onReplyQuestion(trimmed)
+                            if (isReviewerAsking) onAskQuestion(trimmed) else onReplyQuestion(trimmed)
                             messageDraft = ""
                         }
                     },

@@ -630,12 +630,19 @@ private fun ApprovalQueueRow(
             FiveHrAvatar(name = avatarSeed, size = 36.dp)
         }
 
+        val kindLabel = kindBadgeLabel(item.kind)
+        val displayTitle = item.title.takeIf { it.isNotBlank() }
+            ?: item.detail?.takeIf { it.isNotBlank() }
+            ?: item.requesterName?.takeIf { it.isNotBlank() }?.let { "$it • $kindLabel" }
+            ?: item.number?.takeIf { it.isNotBlank() }?.let { "$kindLabel #$it" }
+            ?: kindLabel
+
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
-                text = item.title,
+                text = displayTitle,
                 style = textStyles.itemTitle,
                 color = FiveHrPalette.Ink,
                 maxLines = 2,

@@ -15,6 +15,9 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
@@ -186,8 +189,10 @@ class Mobile360dpLayoutTest {
         }
         composeRule.onNodeWithText(switcherLabel, useUnmergedTree = true)
             .assertSingleLineNoEllipsis("home_switcher[$switcherLabel](ar=$arabic)")
-        composeRule.onNodeWithText("2", useUnmergedTree = true)
-            .assertSingleLineNoEllipsis("home_unread_badge(ar=$arabic)")
+        composeRule.onNode(
+            hasText("2") and hasAnyAncestor(hasTestTag("home_unread_badge")),
+            useUnmergedTree = true,
+        ).assertSingleLineNoEllipsis("home_unread_badge(ar=$arabic)")
         listOf("tab_home", "tab_people", "tab_hiring", "tab_payroll", "tab_more").forEach { tag ->
             composeRule.onNodeWithTag(tag, useUnmergedTree = true).assertIsDisplayed()
         }
