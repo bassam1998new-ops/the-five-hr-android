@@ -31,8 +31,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -69,10 +67,16 @@ import space.thefive.hr.core.network.HiringStageItem
 import space.thefive.hr.core.network.isSafeHiringLinkUrl
 import space.thefive.hr.core.ui.RequestAccessDialog
 import space.thefive.hr.ui.components.FiveHrAvatar
+import space.thefive.hr.ui.components.FiveHrBottomSheet
 import space.thefive.hr.ui.components.FiveHrIconButton
 import space.thefive.hr.ui.components.FiveHrModalContent
 import space.thefive.hr.ui.components.FiveHrSkeleton
 import space.thefive.hr.ui.components.FiveHrIconBackButton
+import space.thefive.hr.ui.components.FiveProtoButtonVariant
+import space.thefive.hr.ui.components.FiveProtoField
+import space.thefive.hr.ui.components.FiveProtoGroupedCard
+import space.thefive.hr.ui.components.FiveProtoPillButton
+import space.thefive.hr.ui.components.FiveProtoSearchBar
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -243,34 +247,16 @@ fun HiringScreen(
                 onSelectTab = onSelectTab,
             )
 
-            // Search input on Pipeline and Archive tabs
+            // Search input on Pipeline and Archive tabs (`FiveProtoSearchBar`)
             val showSearch = !state.isDenied &&
                 (state.activeTab == HiringSectionTab.Pipeline || state.activeTab == HiringSectionTab.Archive)
             if (showSearch) {
-                OutlinedTextField(
-                    value = state.searchQuery,
-                    onValueChange = onSearchQueryChanged,
-                    singleLine = true,
-                    placeholder = {
-                        Text(
-                            text = stringResource(R.string.hir_search_placeholder),
-                            style = textStyles.small,
-                            color = FiveHrPalette.TextQuiet,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = FiveHrPalette.Brand,
-                        unfocusedBorderColor = FiveHrPalette.LineStrong,
-                        focusedContainerColor = FiveHrPalette.Surface,
-                        unfocusedContainerColor = FiveHrPalette.Surface,
-                    ),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = spacing.FieldHeight)
-                        .testTag("hir_search_input"),
+                FiveProtoSearchBar(
+                    query = state.searchQuery,
+                    onQueryChange = onSearchQueryChanged,
+                    placeholder = stringResource(R.string.hir_search_placeholder),
+                    clearDescription = stringResource(R.string.hir_cancel),
+                    inputTestTag = "hir_search_input",
                 )
             }
 
@@ -1133,59 +1119,126 @@ private fun CandidateDetailDialog(
     val stageText = resolveCandidateStageBadge(candidate, stages, isArabic)
     var noteDraft by remember(candidate.id) { mutableStateOf("") }
 
-    AlertDialog(
-        onDismissRequest = { if (!isBusy) onDismiss() },
-        containerColor = FiveHrPalette.Surface,
-        modifier = Modifier.testTag("hir_candidate_dialog"),
-        title = {
-            FiveHrModalContent {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    FiveHrBottomSheet(
+        title = candidate.name.ifBlank { candidate.id },
+        onDismiss = { if (!isBusy) onDismiss() },
+        canDismiss = { !isBusy },
+        footer = {
+            FiveProtoPillButton(
+                label = stringResource(R.string.hir_close),
+                onClick = onDismiss,
+                enabled = !isBusy,
+                variant = FiveProtoButtonVariant.MutedGrey,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("hir_candidate_close"),
+            )
+        },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("hir_candidate_dialog"),
+            verticalArrangement = Arrangement.spacedBy(spacing.Space3),
+        ) {
+            if (!candidate.headline.isNullOrBlank()) {
+                Text(
+                    text = candidate.headline,
+                    style = textStyles.small,
+                    color = FiveHrPalette.TextQuiet,
+                )
+            }
+            if (!actionErrorText.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(FiveHrPalette.FailedTint)
+                        .padding(spacing.Space2)
+                        .testTag("hir_candidate_action_error"),
+                ) {
                     Text(
-                        text = candidate.name.ifBlank { candidate.id },
-                        style = textStyles.sectionTitle,
-                        color = FiveHrPalette.Ink,
+                        text = actionErrorText,
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.DangerInk,
                     )
-                    if (!candidate.headline.isNullOrBlank()) {
-                        Text(
-                            text = candidate.headline,
-                            style = textStyles.small,
-                            color = FiveHrPalette.TextQuiet,
+                }
+            }
+
+            FiveProtoGroupedCard {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(spacing.Space3),
+                    verticalArrangement = Arrangement.spacedBy(spacing.Space2),
+                ) {
+                    if (stageText.isNotBlank()) {
+                        CandidateDetailField(
+                            label = stringResource(R.string.hir_candidate_stage_label),
+                            value = stageText,
+                        )
+                    }
+                    candidate.roleTitle?.takeIf { it.isNotBlank() }?.let { role ->
+                        CandidateDetailField(
+                            label = stringResource(R.string.hir_candidate_role_label),
+                            value = role,
+                        )
+                    }
+                    candidate.source?.takeIf { it.isNotBlank() }?.let { source ->
+                        CandidateDetailField(
+                            label = stringResource(R.string.hir_candidate_source_label),
+                            value = source,
+                        )
+                    }
+                    candidate.email?.takeIf { it.isNotBlank() }?.let { email ->
+                        CandidateDetailField(
+                            label = stringResource(R.string.hir_candidate_email_label),
+                            value = email,
+                            ltrValue = true,
+                        )
+                    }
+                    candidate.phone?.takeIf { it.isNotBlank() }?.let { phone ->
+                        CandidateDetailField(
+                            label = stringResource(R.string.hir_candidate_phone_label),
+                            value = phone,
+                            ltrValue = true,
+                        )
+                    }
+                    candidate.notes?.takeIf { it.isNotBlank() }?.let { notes ->
+                        CandidateDetailField(
+                            label = stringResource(R.string.hir_candidate_notes_label),
+                            value = notes,
+                        )
+                    }
+                    offerStatusText?.takeIf { it.isNotBlank() }?.let { offer ->
+                        CandidateDetailField(
+                            label = stringResource(R.string.v13_hir_offer_status),
+                            value = offer,
                         )
                     }
                 }
             }
-        },
-        text = {
-            FiveHrModalContent {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 420.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(spacing.Space3),
-                ) {
-                    if (!actionErrorText.isNullOrBlank()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(FiveHrPalette.FailedTint)
-                                .padding(spacing.Space2)
-                                .testTag("hir_candidate_action_error"),
-                        ) {
-                            Text(
-                                text = actionErrorText,
-                                style = textStyles.smallBold,
-                                color = FiveHrPalette.DangerInk,
-                            )
-                        }
-                    }
 
+            if (!candidate.inPool) {
+                if (!showMoveStageSheet && availableTargets.isNotEmpty()) {
+                    FiveProtoPillButton(
+                        label = stringResource(R.string.hir_move_stage_cta),
+                        onClick = onOpenMoveStageSheet,
+                        enabled = !isBusy,
+                        variant = FiveProtoButtonVariant.PrimaryBlack,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("hir_move_stage_cta"),
+                    )
+                }
+
+                if (showMoveStageSheet && availableTargets.isNotEmpty()) {
                     Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        color = FiveHrPalette.Page,
-                        border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("hir_move_stage_sheet"),
+                        shape = RoundedCornerShape(16.dp),
+                        color = FiveHrPalette.Group,
                     ) {
                         Column(
                             modifier = Modifier
@@ -1193,306 +1246,147 @@ private fun CandidateDetailDialog(
                                 .padding(spacing.Space3),
                             verticalArrangement = Arrangement.spacedBy(spacing.Space2),
                         ) {
-                            if (stageText.isNotBlank()) {
-                                CandidateDetailField(
-                                    label = stringResource(R.string.hir_candidate_stage_label),
-                                    value = stageText,
-                                )
-                            }
-                            candidate.roleTitle?.takeIf { it.isNotBlank() }?.let { role ->
-                                CandidateDetailField(
-                                    label = stringResource(R.string.hir_candidate_role_label),
-                                    value = role,
-                                )
-                            }
-                            candidate.source?.takeIf { it.isNotBlank() }?.let { source ->
-                                CandidateDetailField(
-                                    label = stringResource(R.string.hir_candidate_source_label),
-                                    value = source,
-                                )
-                            }
-                            candidate.email?.takeIf { it.isNotBlank() }?.let { email ->
-                                CandidateDetailField(
-                                    label = stringResource(R.string.hir_candidate_email_label),
-                                    value = email,
-                                    ltrValue = true,
-                                )
-                            }
-                            candidate.phone?.takeIf { it.isNotBlank() }?.let { phone ->
-                                CandidateDetailField(
-                                    label = stringResource(R.string.hir_candidate_phone_label),
-                                    value = phone,
-                                    ltrValue = true,
-                                )
-                            }
-                            candidate.notes?.takeIf { it.isNotBlank() }?.let { notes ->
-                                CandidateDetailField(
-                                    label = stringResource(R.string.hir_candidate_notes_label),
-                                    value = notes,
-                                )
-                            }
-                            offerStatusText?.takeIf { it.isNotBlank() }?.let { offer ->
-                                CandidateDetailField(
-                                    label = stringResource(R.string.v13_hir_offer_status),
-                                    value = offer,
-                                )
-                            }
-                        }
-                    }
-
-                    if (!candidate.inPool) {
-                        if (!showMoveStageSheet && availableTargets.isNotEmpty()) {
-                            Button(
-                                onClick = onOpenMoveStageSheet,
+                            Text(
+                                text = stringResource(R.string.hir_move_stage_title),
+                                style = textStyles.smallBold,
+                                color = FiveHrPalette.Ink,
+                            )
+                            FiveProtoField(
+                                value = moveNote,
+                                onValueChange = onMoveNoteChanged,
                                 enabled = !isBusy,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = spacing.MinTouchTarget)
-                                    .testTag("hir_move_stage_cta"),
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = FiveHrPalette.Brand,
-                                    contentColor = FiveHrPalette.Surface,
-                                ),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.hir_move_stage_cta),
-                                    style = textStyles.buttonLabelDense,
-                                )
-                            }
-                        }
-
-                        if (showMoveStageSheet && availableTargets.isNotEmpty()) {
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("hir_move_stage_sheet"),
-                                shape = RoundedCornerShape(12.dp),
-                                color = FiveHrPalette.Group,
-                            ) {
-                                Column(
+                                label = stringResource(R.string.hir_move_note_label),
+                                inputTestTag = "hir_move_note_input",
+                            )
+                            availableTargets.forEach { target ->
+                                FiveProtoPillButton(
+                                    label = localizedStageLabel(target, isArabic),
+                                    onClick = { onMoveToStage(target.key) },
+                                    enabled = !isBusy,
+                                    variant = FiveProtoButtonVariant.BrandBlue,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(spacing.Space3),
-                                    verticalArrangement = Arrangement.spacedBy(spacing.Space2),
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.hir_move_stage_title),
-                                        style = textStyles.smallBold,
-                                        color = FiveHrPalette.Ink,
-                                    )
-                                    OutlinedTextField(
-                                        value = moveNote,
-                                        onValueChange = onMoveNoteChanged,
-                                        enabled = !isBusy,
-                                        singleLine = true,
-                                        label = {
-                                            Text(
-                                                text = stringResource(R.string.hir_move_note_label),
-                                                style = textStyles.small,
-                                            )
-                                        },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("hir_move_note_input"),
-                                        shape = RoundedCornerShape(10.dp),
-                                        colors = OutlinedTextFieldDefaults.colors(
-                                            focusedBorderColor = FiveHrPalette.Brand,
-                                            unfocusedBorderColor = FiveHrPalette.LineStrong,
-                                            focusedContainerColor = FiveHrPalette.Surface,
-                                            unfocusedContainerColor = FiveHrPalette.Surface,
-                                        ),
-                                    )
-                                    availableTargets.forEach { target ->
-                                        OutlinedButton(
-                                            onClick = { onMoveToStage(target.key) },
-                                            enabled = !isBusy,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .heightIn(min = spacing.MinTouchTarget)
-                                                .testTag("hir_move_stage_option_${target.key}"),
-                                            shape = RoundedCornerShape(10.dp),
-                                        ) {
-                                            Text(
-                                                text = localizedStageLabel(target, isArabic),
-                                                style = textStyles.buttonLabelDense,
-                                                color = FiveHrPalette.Brand,
-                                            )
-                                        }
-                                    }
-                                    TextButton(
-                                        onClick = onDismissMoveStageSheet,
-                                        enabled = !isBusy,
-                                        modifier = Modifier
-                                            .align(Alignment.End)
-                                            .heightIn(min = spacing.MinTouchTarget)
-                                            .testTag("hir_move_stage_cancel"),
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.hir_cancel),
-                                            style = textStyles.buttonLabelDense,
-                                            color = FiveHrPalette.TextQuiet,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        OutlinedButton(
-                            onClick = onRequestArchive,
-                            enabled = !isBusy,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = spacing.MinTouchTarget)
-                                .testTag("hir_archive_cta"),
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, FiveHrPalette.Failed),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.hir_archive_cta),
-                                style = textStyles.buttonLabelDense,
-                                color = FiveHrPalette.Failed,
-                            )
-                        }
-                    }
-
-                    if (pendingSharedCv != null) {
-                        val attachEnabled = cvRightsChecked && canUploadCv && !isCheckingCvRights && !isUploadingCv && !isBusy
-                        Button(
-                            onClick = onAttachSharedCv,
-                            enabled = attachEnabled,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = spacing.MinTouchTarget)
-                                .testTag("hir_attach_shared_cv_cta"),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = FiveHrPalette.Brand,
-                                contentColor = FiveHrPalette.Surface,
-                            ),
-                        ) {
-                            Text(
-                                text = when {
-                                    isUploadingCv -> stringResource(R.string.v13_hir_cv_uploading)
-                                    isCheckingCvRights -> stringResource(R.string.v13_hir_cv_checking_permission)
-                                    else -> stringResource(R.string.v13_hir_attach_shared_cv, pendingSharedCv.fileName)
-                                },
-                                style = textStyles.buttonLabelDense,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        if (!isCheckingCvRights && (!cvRightsChecked || !canUploadCv)) {
-                            Text(
-                                text = stringResource(
-                                    if (cvRightsChecked) {
-                                        R.string.v13_hir_cv_upload_denied
-                                    } else {
-                                        R.string.v13_hir_cv_permission_unconfirmed
-                                    },
-                                ),
-                                style = textStyles.small,
-                                color = FiveHrPalette.TextQuiet,
-                                modifier = Modifier.testTag("hir_attach_cv_disabled_reason"),
-                            )
-                        }
-                    }
-
-                    OutlinedButton(
-                        onClick = onOpenCv,
-                        enabled = !isOpeningCv && !isBusy,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = spacing.MinTouchTarget)
-                            .testTag("hir_open_cv_cta"),
-                        shape = RoundedCornerShape(10.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.v13_hir_open_cv),
-                            style = textStyles.buttonLabelDense,
-                            color = FiveHrPalette.Brand,
-                        )
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = stringResource(R.string.v13_hir_notes_heading),
-                            style = textStyles.smallBold,
-                            color = FiveHrPalette.Ink,
-                        )
-                        teamNotes.forEach { n ->
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = FiveHrPalette.Page,
-                            ) {
-                                Text(
-                                    text = n.body,
-                                    style = textStyles.small,
-                                    color = FiveHrPalette.Ink,
-                                    modifier = Modifier.padding(8.dp),
+                                        .testTag("hir_move_stage_option_${target.key}"),
                                 )
                             }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            OutlinedTextField(
-                                value = noteDraft,
-                                onValueChange = { noteDraft = it },
-                                singleLine = true,
-                                placeholder = {
-                                    Text(
-                                        text = stringResource(R.string.v13_hir_add_note_placeholder),
-                                        style = textStyles.small,
-                                    )
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("hir_note_input"),
-                                shape = RoundedCornerShape(10.dp),
-                            )
                             TextButton(
-                                onClick = {
-                                    val t = noteDraft.trim()
-                                    if (t.isNotEmpty()) {
-                                        onAddNote(t)
-                                        noteDraft = ""
-                                    }
-                                },
-                                enabled = !isSavingNote && noteDraft.isNotBlank(),
-                                modifier = Modifier.testTag("hir_note_submit"),
+                                onClick = onDismissMoveStageSheet,
+                                enabled = !isBusy,
+                                modifier = Modifier
+                                    .align(Alignment.End)
+                                    .heightIn(min = spacing.MinTouchTarget)
+                                    .testTag("hir_move_stage_cancel"),
                             ) {
                                 Text(
-                                    text = stringResource(R.string.v13_hir_add_note_cta),
-                                    style = textStyles.smallBold,
-                                    color = FiveHrPalette.Brand,
+                                    text = stringResource(R.string.hir_cancel),
+                                    style = textStyles.buttonLabelDense,
+                                    color = FiveHrPalette.TextQuiet,
                                 )
                             }
                         }
                     }
                 }
-            }
-        },
-        confirmButton = {
-            FiveHrModalContent {
-                TextButton(
-                    onClick = onDismiss,
+
+                FiveProtoPillButton(
+                    label = stringResource(R.string.hir_archive_cta),
+                    onClick = onRequestArchive,
                     enabled = !isBusy,
+                    variant = FiveProtoButtonVariant.Danger,
                     modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("hir_candidate_close"),
-                ) {
+                        .fillMaxWidth()
+                        .testTag("hir_archive_cta"),
+                )
+            }
+
+            if (pendingSharedCv != null) {
+                val attachEnabled = cvRightsChecked && canUploadCv && !isCheckingCvRights && !isUploadingCv && !isBusy
+                FiveProtoPillButton(
+                    label = when {
+                        isUploadingCv -> stringResource(R.string.v13_hir_cv_uploading)
+                        isCheckingCvRights -> stringResource(R.string.v13_hir_cv_checking_permission)
+                        else -> stringResource(R.string.v13_hir_attach_shared_cv, pendingSharedCv.fileName)
+                    },
+                    onClick = onAttachSharedCv,
+                    enabled = attachEnabled,
+                    variant = FiveProtoButtonVariant.BrandBlue,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("hir_attach_shared_cv_cta"),
+                )
+                if (!isCheckingCvRights && (!cvRightsChecked || !canUploadCv)) {
                     Text(
-                        text = stringResource(R.string.hir_close),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
+                        text = stringResource(
+                            if (cvRightsChecked) {
+                                R.string.v13_hir_cv_upload_denied
+                            } else {
+                                R.string.v13_hir_cv_permission_unconfirmed
+                            },
+                        ),
+                        style = textStyles.small,
+                        color = FiveHrPalette.TextQuiet,
+                        modifier = Modifier.testTag("hir_attach_cv_disabled_reason"),
                     )
                 }
             }
-        },
-    )
+
+            FiveProtoPillButton(
+                label = stringResource(R.string.v13_hir_open_cv),
+                onClick = onOpenCv,
+                enabled = !isOpeningCv && !isBusy,
+                variant = FiveProtoButtonVariant.MutedGrey,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("hir_open_cv_cta"),
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.v13_hir_notes_heading),
+                    style = textStyles.smallBold,
+                    color = FiveHrPalette.Ink,
+                )
+                teamNotes.forEach { n ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = FiveHrPalette.Page,
+                    ) {
+                        Text(
+                            text = n.body,
+                            style = textStyles.small,
+                            color = FiveHrPalette.Ink,
+                            modifier = Modifier.padding(10.dp),
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FiveProtoField(
+                        value = noteDraft,
+                        onValueChange = { noteDraft = it },
+                        placeholder = stringResource(R.string.v13_hir_add_note_placeholder),
+                        inputTestTag = "hir_note_input",
+                        modifier = Modifier.weight(1f),
+                    )
+                    FiveProtoPillButton(
+                        label = stringResource(R.string.v13_hir_add_note_cta),
+                        onClick = {
+                            val t = noteDraft.trim()
+                            if (t.isNotEmpty()) {
+                                onAddNote(t)
+                                noteDraft = ""
+                            }
+                        },
+                        enabled = !isSavingNote && noteDraft.isNotBlank(),
+                        variant = FiveProtoButtonVariant.BrandBlue,
+                        modifier = Modifier.testTag("hir_note_submit"),
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -1535,27 +1429,12 @@ private fun ArchiveConfirmDialog(
                         style = textStyles.body,
                         color = FiveHrPalette.Text,
                     )
-                    OutlinedTextField(
+                    FiveProtoField(
                         value = reason,
                         onValueChange = onReasonChanged,
                         enabled = !isBusy,
-                        singleLine = true,
-                        label = {
-                            Text(
-                                text = stringResource(R.string.hir_archive_reason_label),
-                                style = textStyles.small,
-                            )
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("hir_archive_reason_input"),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = FiveHrPalette.Brand,
-                            unfocusedBorderColor = FiveHrPalette.LineStrong,
-                            focusedContainerColor = FiveHrPalette.Surface,
-                            unfocusedContainerColor = FiveHrPalette.Surface,
-                        ),
+                        label = stringResource(R.string.hir_archive_reason_label),
+                        inputTestTag = "hir_archive_reason_input",
                     )
                     if (!actionErrorText.isNullOrBlank()) {
                         Text(
@@ -1895,93 +1774,63 @@ private fun AddCandidateDialog(
     var headline by remember { mutableStateOf("") }
     var source by remember { mutableStateOf("") }
     val textStyles = FiveHrTheme.textStyles
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = FiveHrPalette.Surface,
-        modifier = Modifier.testTag("hir_add_candidate_dialog"),
-        title = {
-            FiveHrModalContent {
-                Text(
-                    text = stringResource(R.string.v13_hir_add_candidate),
-                    style = textStyles.sectionTitle,
-                    color = FiveHrPalette.Ink,
+    FiveHrBottomSheet(
+        title = stringResource(R.string.v13_hir_add_candidate),
+        onDismiss = onDismiss,
+        footer = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FiveProtoPillButton(
+                    label = stringResource(R.string.hir_cancel),
+                    onClick = onDismiss,
+                    variant = FiveProtoButtonVariant.MutedGrey,
+                    modifier = Modifier.weight(1f),
+                )
+                FiveProtoPillButton(
+                    label = stringResource(R.string.v13_hir_save_candidate),
+                    onClick = { onSubmit(name, headline.ifBlank { null }, source.ifBlank { null }) },
+                    enabled = !isSaving && name.isNotBlank(),
+                    variant = FiveProtoButtonVariant.PrimaryBlack,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("hir_add_submit"),
                 )
             }
         },
-        text = {
-            FiveHrModalContent {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        singleLine = true,
-                        label = { Text(stringResource(R.string.v13_hir_candidate_name)) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("hir_add_name"),
-                    )
-                    OutlinedTextField(
-                        value = headline,
-                        onValueChange = { headline = it },
-                        singleLine = true,
-                        label = { Text(stringResource(R.string.v13_hir_candidate_headline)) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("hir_add_headline"),
-                    )
-                    OutlinedTextField(
-                        value = source,
-                        onValueChange = { source = it },
-                        singleLine = true,
-                        label = { Text(stringResource(R.string.v13_hir_candidate_source)) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("hir_add_source"),
-                    )
-                    if (!errorMessage.isNullOrBlank()) {
-                        Text(
-                            text = errorMessage,
-                            style = textStyles.small,
-                            color = FiveHrPalette.Failed,
-                        )
-                    }
-                }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("hir_add_candidate_dialog"),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            FiveProtoField(
+                value = name,
+                onValueChange = { name = it },
+                label = stringResource(R.string.v13_hir_candidate_name),
+                inputTestTag = "hir_add_name",
+            )
+            FiveProtoField(
+                value = headline,
+                onValueChange = { headline = it },
+                label = stringResource(R.string.v13_hir_candidate_headline),
+                inputTestTag = "hir_add_headline",
+            )
+            FiveProtoField(
+                value = source,
+                onValueChange = { source = it },
+                label = stringResource(R.string.v13_hir_candidate_source),
+                inputTestTag = "hir_add_source",
+            )
+            if (!errorMessage.isNullOrBlank()) {
+                Text(
+                    text = errorMessage,
+                    style = textStyles.smallBold,
+                    color = FiveHrPalette.Failed,
+                )
             }
-        },
-        confirmButton = {
-            FiveHrModalContent {
-                Button(
-                    onClick = { onSubmit(name, headline.ifBlank { null }, source.ifBlank { null }) },
-                    enabled = !isSaving && name.isNotBlank(),
-                    modifier = Modifier
-                        .heightIn(min = FiveHrTheme.spacing.MinTouchTarget)
-                        .testTag("hir_add_submit"),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = FiveHrPalette.Brand,
-                        contentColor = FiveHrPalette.Surface,
-                    ),
-                ) {
-                    Text(
-                        text = stringResource(R.string.v13_hir_save_candidate),
-                        style = textStyles.buttonLabelDense,
-                    )
-                }
-            }
-        },
-        dismissButton = {
-            FiveHrModalContent {
-                TextButton(onClick = onDismiss) {
-                    Text(
-                        text = stringResource(R.string.hir_cancel),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.TextQuiet,
-                    )
-                }
-            }
-        },
-    )
+        }
+    }
 }
