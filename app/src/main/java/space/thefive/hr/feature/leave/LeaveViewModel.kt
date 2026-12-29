@@ -14,8 +14,10 @@ import space.thefive.hr.core.network.CreateLeaveRequestBody
 import space.thefive.hr.core.network.LeaveBalanceItem
 import space.thefive.hr.core.network.LeaveDecisionBody
 import space.thefive.hr.core.network.LeaveRequestItem
+import space.thefive.hr.core.network.LeaveTeamBalanceRow
 import space.thefive.hr.core.network.LeaveTypeItem
 import space.thefive.hr.core.network.LeaveWorkdaysPreviewResponse
+import space.thefive.hr.core.network.SignedUploadClient
 import space.thefive.hr.core.ui.UndoClass
 import space.thefive.hr.core.ui.UndoController
 import java.util.Locale
@@ -27,12 +29,15 @@ import java.util.UUID
  */
 data class LeaveUiState(
     val isLoading: Boolean = true,
+    val isRefreshing: Boolean = false,
     val isBusy: Boolean = false,
     val errorMessage: String? = null,
     val activeScope: String = SCOPE_ME,
     val statusFilter: String = FILTER_ALL,
     val types: List<LeaveTypeItem> = emptyList(),
     val balances: List<LeaveBalanceItem> = emptyList(),
+    val teamBalances: List<LeaveTeamBalanceRow> = emptyList(),
+    val isTeamBalancesLoading: Boolean = false,
     val requests: List<LeaveRequestItem> = emptyList(),
     val canReviewTeam: Boolean = false,
     val teamAccessDenied: Boolean = false,
@@ -47,6 +52,9 @@ data class LeaveUiState(
     val formToDate: String = "",
     val formReason: String = "",
     val formAttachmentPath: String? = null,
+    val formAttachmentName: String? = null,
+    val isUploadingAttachment: Boolean = false,
+    val formAttachmentError: String? = null,
     val formIdempotencyKey: String = UUID.randomUUID().toString(),
     val workdaysPreview: LeaveWorkdaysPreviewResponse? = null,
     val isWorkdaysLoading: Boolean = false,
@@ -72,6 +80,7 @@ data class LeaveUiState(
         const val SCOPE_TEAM = "team"
         const val FILTER_ALL = "all"
         const val FILTER_PENDING = "pending"
+        const val FILTER_MORE_INFO = "more_info"
         const val FILTER_APPROVED = "approved"
         const val FILTER_REJECTED = "rejected"
         const val FILTER_CANCELLED = "cancelled"
@@ -88,6 +97,7 @@ data class LeaveUiState(
 class LeaveViewModel(
     private val apiClient: ApiV1Client,
     private val undoController: UndoController? = null,
+    private val signedUploadClient: SignedUploadClient? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LeaveUiState())
@@ -96,16 +106,18 @@ class LeaveViewModel(
     private val isoDateRegex = Regex("""^\d{4}-\d{2}-\d{2}$""")
 
     /** Loads leave types, balances, and requests for the requested scope. */
-    fun loadLeave(scope: String = _uiState.value.activeScope) {
+    fun loadLeave(scope: String = _uiState.value.activeScope, isRefresh: Boolean = false) {
         val safeScope = if (scope.equals(LeaveUiState.SCOPE_TEAM, ignoreCase = true)) {
             LeaveUiState.SCOPE_TEAM
         } else {
             LeaveUiState.SCOPE_ME
         }
         viewModelScope.launch {
+            val keepExisting = isRefresh && !_uiState.value.isLoading && _uiState.value.errorMessage == null
             _uiState.update {
                 it.copy(
-                    isLoading = true,
+                    isLoading = !keepExisting,
+                    isRefreshing = keepExisting,
                     activeScope = safeScope,
                     errorMessage = null,
                 )
@@ -125,6 +137,7 @@ class LeaveViewModel(
                     _uiState.update { state ->
                         state.copy(
                             isLoading = false,
+                            isRefreshing = false,
                             types = loadedTypes,
                             balances = loadedBalances,
                             requests = data.items,
@@ -135,12 +148,16 @@ class LeaveViewModel(
                             formTypeId = state.formTypeId.ifBlank { loadedTypes.firstOrNull()?.id.orEmpty() },
                         )
                     }
+                    if (safeScope == LeaveUiState.SCOPE_TEAM && !denied) {
+                        loadTeamBalances()
+                    }
                 }
                 is ApiResult.Failure -> {
                     if (requestsResult.statusCode == 403 && safeScope == LeaveUiState.SCOPE_TEAM) {
                         _uiState.update { state ->
                             state.copy(
                                 isLoading = false,
+                                isRefreshing = false,
                                 types = loadedTypes,
                                 balances = loadedBalances,
                                 requests = emptyList(),
@@ -155,6 +172,7 @@ class LeaveViewModel(
                         _uiState.update { state ->
                             state.copy(
                                 isLoading = false,
+                                isRefreshing = false,
                                 types = loadedTypes,
                                 balances = loadedBalances,
                                 errorMessage = requestsResult.message,
@@ -167,6 +185,7 @@ class LeaveViewModel(
                     _uiState.update { state ->
                         state.copy(
                             isLoading = false,
+                            isRefreshing = false,
                             types = loadedTypes,
                             balances = loadedBalances,
                             errorMessage = requestsResult.message,
@@ -175,6 +194,118 @@ class LeaveViewModel(
                     }
                 }
             }
+        }
+    }
+
+    /** Loads team leave balances (`GET /v1/leave/team-balances`) for the HR "Days left" tab. */
+    fun loadTeamBalances() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isTeamBalancesLoading = true) }
+            when (val res = apiClient.fetchTeamLeaveBalances()) {
+                is ApiResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isTeamBalancesLoading = false,
+                            teamBalances = res.data.employees,
+                        )
+                    }
+                }
+                is ApiResult.Failure,
+                is ApiResult.NetworkError,
+                -> {
+                    _uiState.update { it.copy(isTeamBalancesLoading = false) }
+                }
+            }
+        }
+    }
+
+    /** Uploads a doctor's note / supporting file via `SignedUploadClient` (`purpose = "leave_attachment"`). */
+    fun uploadLeaveAttachment(
+        fileName: String,
+        contentType: String,
+        bytes: ByteArray,
+    ) {
+        val uploader = signedUploadClient
+        if (uploader == null || bytes.isEmpty()) {
+            _uiState.update {
+                it.copy(
+                    isUploadingAttachment = false,
+                    formAttachmentError = "Attachment upload is unavailable right now.",
+                )
+            }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isUploadingAttachment = true,
+                    formAttachmentError = null,
+                )
+            }
+            when (
+                val res = uploader.upload(
+                    purpose = "leave_attachment",
+                    fileName = fileName,
+                    contentType = contentType,
+                    bytes = bytes,
+                    requestKey = _uiState.value.formIdempotencyKey,
+                )
+            ) {
+                is ApiResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isUploadingAttachment = false,
+                            formAttachmentPath = res.data.storagePath,
+                            formAttachmentName = fileName,
+                            formAttachmentError = null,
+                        )
+                    }
+                }
+                is ApiResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            isUploadingAttachment = false,
+                            formAttachmentError = res.message,
+                        )
+                    }
+                }
+                is ApiResult.NetworkError -> {
+                    _uiState.update {
+                        it.copy(
+                            isUploadingAttachment = false,
+                            formAttachmentError = res.message,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun clearLeaveAttachment() {
+        _uiState.update {
+            it.copy(
+                formAttachmentPath = null,
+                formAttachmentName = null,
+                formAttachmentError = null,
+            )
+        }
+    }
+
+    fun onFormDateRangeSelected(fromDate: String, toDate: String) {
+        val from = fromDate.trim()
+        val to = toDate.trim()
+        _uiState.update {
+            it.copy(
+                formFromDate = from,
+                formToDate = to,
+                formValidationError = null,
+                workdaysError = null,
+            )
+        }
+        if (isValidRange(from, to)) {
+            refreshWorkdaysPreview(from, to)
+        } else {
+            _uiState.update { it.copy(workdaysPreview = null) }
         }
     }
 

@@ -1051,6 +1051,13 @@ fun AppNavHost(
                                 }
                             },
                             onRetry = { attendanceViewModel?.loadAttendance() },
+                            onRefresh = { attendanceViewModel?.loadAttendance(isRefresh = true) },
+                            onSelectMonth = { month -> attendanceViewModel?.loadAttendance(month = month) },
+                            showTeamTabs = effectiveShellRole != FiveHrRole.EMPLOYEE,
+                            onCorrectionOutTimeChanged = { attendanceViewModel?.onCorrectionOutTimeChanged(it) },
+                            onOpenRequestAccessDialog = { attendanceViewModel?.openRequestAccessDialog() },
+                            onDismissRequestAccessDialog = { attendanceViewModel?.dismissRequestAccessDialog() },
+                            onSubmitAccessRequest = { attendanceViewModel?.submitAccessRequest(it) },
                             onStartCheckin = { action -> attendanceViewModel?.requestGpsCheckin(action = action) },
                             onCommitCheckin = { attendanceViewModel?.commitCheckinAttempt() },
                             onRefuseBiometricConsent = { attendanceViewModel?.recordBiometricConsentRefusal() },
@@ -1131,6 +1138,7 @@ fun AppNavHost(
                                 }
                             },
                             onRetry = { leaveViewModel?.loadLeave() },
+                            onRefresh = { leaveViewModel?.loadLeave(isRefresh = true) },
                             onSelectScope = { leaveViewModel?.selectScope(it) },
                             onSelectStatusFilter = { leaveViewModel?.selectStatusFilter(it) },
                             onOpenRequestDialog = { leaveViewModel?.openRequestDialog() },
@@ -1138,7 +1146,12 @@ fun AppNavHost(
                             onFormTypeChanged = { leaveViewModel?.onFormTypeChanged(it) },
                             onFormFromDateChanged = { leaveViewModel?.onFormFromDateChanged(it) },
                             onFormToDateChanged = { leaveViewModel?.onFormToDateChanged(it) },
+                            onFormDateRangeSelected = { f, t -> leaveViewModel?.onFormDateRangeSelected(f, t) },
                             onFormReasonChanged = { leaveViewModel?.onFormReasonChanged(it) },
+                            onUploadAttachment = { name, mime, bytes ->
+                                leaveViewModel?.uploadLeaveAttachment(name, mime, bytes)
+                            },
+                            onClearAttachment = { leaveViewModel?.clearLeaveAttachment() },
                             onSubmitLeaveRequest = { leaveViewModel?.submitLeaveRequest() },
                             onRequestClick = { leaveViewModel?.openRequestDetail(it) },
                             onDismissRequestDetail = { leaveViewModel?.dismissRequestDetail() },

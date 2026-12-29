@@ -21,6 +21,7 @@ import space.thefive.hr.core.network.AttendanceTeamDayResponse
 import space.thefive.hr.core.network.AttendanceTeamPersonSummary
 import space.thefive.hr.core.network.CommitCheckinAttemptRequest
 import space.thefive.hr.core.network.CommitCheckinAttemptResponse
+import space.thefive.hr.core.network.CreateAccessRequestBody
 import space.thefive.hr.core.network.CreateCheckinAttemptRequest
 import space.thefive.hr.core.network.CreateCheckinAttemptResponse
 import space.thefive.hr.core.network.CreateCorrectionRequest
@@ -57,6 +58,7 @@ enum class AttendanceSectionMode {
 data class AttendanceUiState(
     val sectionMode: AttendanceSectionMode = AttendanceSectionMode.MyAttendance,
     val isLoading: Boolean = true,
+    val isRefreshing: Boolean = false,
     val isBusy: Boolean = false,
     val month: String = defaultCurrentMonth(),
     val summary: AttendanceSummary? = null,
@@ -77,10 +79,14 @@ data class AttendanceUiState(
     val correctionDate: String = "",
     val correctionType: String = CORRECTION_CHECK_IN,
     val correctionRequestedTime: String = "",
+    val correctionRequestedOutTime: String = "",
     val correctionReason: String = "",
     val correctionValidationError: String? = null,
     val correctionSubmitError: String? = null,
     val correctionSubmittedSuccess: Boolean = false,
+    val showRequestAccessDialog: Boolean = false,
+    val accessRequestPending: Boolean = false,
+    val isSubmittingAccessRequest: Boolean = false,
     val isReadingLocation: Boolean = false,
     val lastLocationFix: LocationFix? = null,
     val locationError: LocationErrorKind? = null,
@@ -145,17 +151,19 @@ class AttendanceViewModel(
     val uiState: StateFlow<AttendanceUiState> = _uiState.asStateFlow()
 
     /** Loads the monthly attendance log and the employee's pending corrections. */
-    fun loadAttendance(month: String = _uiState.value.month) {
-        loadMonth(month)
+    fun loadAttendance(month: String = _uiState.value.month, isRefresh: Boolean = false) {
+        loadMonth(month, isRefresh = isRefresh)
         loadCorrections()
     }
 
     /** Loads `/v1/attendance/month` for the requested `YYYY-MM` period. */
-    fun loadMonth(month: String = _uiState.value.month) {
+    fun loadMonth(month: String = _uiState.value.month, isRefresh: Boolean = false) {
         viewModelScope.launch {
+            val keepExisting = isRefresh && !_uiState.value.isLoading && _uiState.value.errorMessage == null
             _uiState.update {
                 it.copy(
-                    isLoading = true,
+                    isLoading = !keepExisting,
+                    isRefreshing = keepExisting,
                     month = month,
                     errorMessage = null,
                 )
@@ -166,6 +174,7 @@ class AttendanceViewModel(
                     _uiState.update { state ->
                         state.copy(
                             isLoading = false,
+                            isRefreshing = false,
                             month = data.month.ifBlank { month },
                             summary = data.summary,
                             days = data.days,
@@ -177,6 +186,7 @@ class AttendanceViewModel(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
+                            isRefreshing = false,
                             errorMessage = result.message,
                         )
                     }
@@ -185,6 +195,7 @@ class AttendanceViewModel(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
+                            isRefreshing = false,
                             errorMessage = result.message,
                         )
                     }
@@ -725,6 +736,7 @@ class AttendanceViewModel(
                 correctionDate = defaultDate.ifBlank { it.selectedDay?.date.orEmpty() },
                 correctionType = AttendanceUiState.CORRECTION_CHECK_IN,
                 correctionRequestedTime = "",
+                correctionRequestedOutTime = "",
                 correctionReason = "",
                 correctionValidationError = null,
                 correctionSubmitError = null,
@@ -755,6 +767,47 @@ class AttendanceViewModel(
         _uiState.update { it.copy(correctionRequestedTime = value, correctionValidationError = null) }
     }
 
+    fun onCorrectionOutTimeChanged(value: String) {
+        _uiState.update { it.copy(correctionRequestedOutTime = value, correctionValidationError = null) }
+    }
+
+    fun openRequestAccessDialog() {
+        _uiState.update { it.copy(showRequestAccessDialog = true) }
+    }
+
+    fun dismissRequestAccessDialog() {
+        _uiState.update { it.copy(showRequestAccessDialog = false) }
+    }
+
+    fun submitAccessRequest(reason: String) {
+        if (_uiState.value.isSubmittingAccessRequest) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmittingAccessRequest = true) }
+            val result = apiClient.createAccessRequest(
+                request = CreateAccessRequestBody(
+                    sectionKey = "attendance",
+                    reason = reason.takeIf { it.isNotBlank() },
+                ),
+                idempotencyKey = UUID.randomUUID().toString(),
+            )
+            when (result) {
+                is ApiResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isSubmittingAccessRequest = false,
+                            accessRequestPending = true,
+                        )
+                    }
+                }
+                is ApiResult.Failure,
+                is ApiResult.NetworkError,
+                -> {
+                    _uiState.update { it.copy(isSubmittingAccessRequest = false) }
+                }
+            }
+        }
+    }
+
     fun onCorrectionReasonChanged(value: String) {
         _uiState.update { it.copy(correctionReason = value, correctionValidationError = null) }
     }
@@ -766,9 +819,15 @@ class AttendanceViewModel(
     ) {
         val current = _uiState.value
         val date = current.correctionDate.trim()
-        val time = current.correctionRequestedTime.trim()
+        val timeIn = current.correctionRequestedTime.trim()
+        val timeOut = current.correctionRequestedOutTime.trim()
+        val time = if (current.correctionType == AttendanceUiState.CORRECTION_BOTH && timeOut.isNotBlank()) {
+            "$timeIn - $timeOut"
+        } else {
+            timeIn
+        }
         val reason = current.correctionReason.trim()
-        if (date.isBlank() || time.isBlank() || reason.isBlank()) {
+        if (date.isBlank() || timeIn.isBlank() || reason.isBlank()) {
             _uiState.update {
                 it.copy(correctionValidationError = "required")
             }

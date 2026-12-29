@@ -203,6 +203,7 @@ val shellModule = module {
         LeaveViewModel(
             apiClient = get(),
             undoController = get(),
+            signedUploadClient = get(),
         )
     }
     viewModel {
