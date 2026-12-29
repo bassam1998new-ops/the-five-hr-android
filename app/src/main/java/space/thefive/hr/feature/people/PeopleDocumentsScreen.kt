@@ -20,17 +20,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -55,8 +53,14 @@ import space.thefive.hr.core.ui.RequestAccessDialog
 import space.thefive.hr.ui.components.FiveGlyph
 import space.thefive.hr.ui.components.FiveHrAvatar
 import space.thefive.hr.ui.components.FiveHrBlueRingMedallion
+import space.thefive.hr.ui.components.FiveHrBottomSheet
 import space.thefive.hr.ui.components.FiveHrIconBackButton
 import space.thefive.hr.ui.components.FiveHrIconButton
+import space.thefive.hr.ui.components.FiveProtoButtonVariant
+import space.thefive.hr.ui.components.FiveProtoField
+import space.thefive.hr.ui.components.FiveProtoGroupedCard
+import space.thefive.hr.ui.components.FiveProtoPillButton
+import space.thefive.hr.ui.components.FiveProtoSearchBar
 import space.thefive.hr.ui.components.FiveTextRules
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
@@ -246,27 +250,14 @@ fun PeopleDocumentsScreen(
                     horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OutlinedTextField(
-                        value = state.searchQuery,
-                        onValueChange = onSearchQueryChanged,
-                        singleLine = true,
-                        placeholder = {
-                            Text(
-                                text = stringResource(R.string.ppl_search_placeholder),
-                                style = textStyles.small,
-                                color = FiveHrPalette.TextQuiet,
-                            )
-                        },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = FiveHrPalette.Brand,
-                            unfocusedBorderColor = FiveHrPalette.Line,
-                            focusedContainerColor = FiveHrPalette.Surface,
-                            unfocusedContainerColor = FiveHrPalette.Surface,
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("ppl_search_input"),
+                    FiveProtoSearchBar(
+                        query = state.searchQuery,
+                        onQueryChange = onSearchQueryChanged,
+                        placeholder = stringResource(R.string.ppl_search_placeholder),
+                        clearDescription = stringResource(R.string.ppl_cancel),
+                        onSubmit = onSubmitSearch,
+                        inputTestTag = "ppl_search_input",
+                        modifier = Modifier.weight(1f),
                     )
                     FiveHrIconButton(
                         glyph = if (state.viewMode == PeopleViewMode.List) "grid" else "list",
@@ -281,22 +272,12 @@ fun PeopleDocumentsScreen(
                         enabled = true,
                         modifier = Modifier.testTag("ppl_view_toggle"),
                     )
-                    Button(
+                    FiveProtoPillButton(
+                        label = stringResource(R.string.ppl_search_cta),
                         onClick = onSubmitSearch,
-                        modifier = Modifier
-                            .heightIn(min = spacing.MinTouchTarget)
-                            .testTag("ppl_search_submit"),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = FiveHrPalette.Brand,
-                            contentColor = FiveHrPalette.Surface,
-                        ),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.ppl_search_cta),
-                            style = textStyles.buttonLabelDense,
-                        )
-                    }
+                        variant = FiveProtoButtonVariant.BrandBlue,
+                        modifier = Modifier.testTag("ppl_search_submit"),
+                    )
                 }
             }
 
@@ -1022,37 +1003,50 @@ private fun PersonDetailDialog(
     } else {
         person.fullName.ifBlank { person.id }
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = FiveHrPalette.Surface,
-        modifier = Modifier.testTag("ppl_detail_dialog"),
-        title = {
+    FiveHrBottomSheet(
+        title = displayName,
+        onDismiss = onDismiss,
+        footer = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+            ) {
+                if (person.canEdit) {
+                    FiveProtoPillButton(
+                        label = stringResource(R.string.ppl_edit_cta),
+                        onClick = onOpenEdit,
+                        variant = FiveProtoButtonVariant.PrimaryBlack,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("ppl_edit_cta"),
+                    )
+                }
+                FiveProtoPillButton(
+                    label = stringResource(R.string.ppl_close),
+                    onClick = onDismiss,
+                    variant = FiveProtoButtonVariant.MutedGrey,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("ppl_detail_close"),
+                )
+            }
+        },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("ppl_detail_dialog"),
+            verticalArrangement = Arrangement.spacedBy(spacing.Space3),
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = displayName,
-                    style = textStyles.sectionTitle,
-                    color = FiveHrPalette.Ink,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(modifier = Modifier.size(spacing.Space2))
                 PersonStatusPill(status = person.status)
-            }
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(spacing.Space2),
-            ) {
                 if (isLoading) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(spacing.Space2, Alignment.CenterHorizontally),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         CircularProgressIndicator(
@@ -1067,168 +1061,117 @@ private fun PersonDetailDialog(
                         )
                     }
                 }
-                person.jobTitle?.takeIf { it.isNotBlank() }?.let {
-                    DetailRow(label = stringResource(R.string.ppl_field_job_title), value = it)
-                }
-                person.department?.takeIf { it.isNotBlank() }?.let {
-                    DetailRow(label = stringResource(R.string.ppl_field_department), value = it)
-                }
-                person.email?.takeIf { it.isNotBlank() }?.let {
-                    DetailRow(label = stringResource(R.string.ppl_field_email), value = it)
-                }
-                person.phone?.takeIf { it.isNotBlank() }?.let {
-                    DetailRow(label = stringResource(R.string.ppl_field_phone), value = it)
-                }
-                person.managerName?.takeIf { it.isNotBlank() }?.let {
-                    DetailRow(label = stringResource(R.string.ppl_field_manager), value = it)
-                }
-                person.hireDate?.takeIf { it.isNotBlank() }?.let {
-                    DetailRow(label = stringResource(R.string.ppl_field_hire_date), value = it)
-                }
-                if (signInStatus != null) {
-                    val statusLabel = when (signInStatus.status) {
-                        "connected" -> stringResource(R.string.v13_ppl_signin_connected)
-                        "invited_pending" -> stringResource(R.string.v13_ppl_signin_pending)
-                        "revoked" -> stringResource(R.string.v13_ppl_signin_revoked)
-                        else -> stringResource(R.string.v13_ppl_signin_not_invited)
-                    }
-                    DetailRow(
-                        label = stringResource(R.string.v13_ppl_signin_heading),
-                        value = statusLabel,
-                    )
-                    if (!generatedInviteLink.isNullOrBlank()) {
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("ppl_invite_link_box"),
-                            shape = RoundedCornerShape(10.dp),
-                            color = FiveHrPalette.BrandTint,
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.v13_ppl_invite_link_ready),
-                                    style = textStyles.smallBold,
-                                    color = FiveHrPalette.BrandInk,
-                                )
-                                Text(
-                                    text = generatedInviteLink,
-                                    style = textStyles.small,
-                                    color = FiveHrPalette.Ink,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    } else if (!signInMessage.isNullOrBlank()) {
-                        Text(
-                            text = signInMessage,
-                            style = textStyles.small,
-                            color = FiveHrPalette.TextQuiet,
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        if (signInStatus.can.invite) {
-                            OutlinedButton(
-                                onClick = onInvite,
-                                enabled = !isSignInBusy,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = spacing.MinTouchTarget)
-                                    .testTag("ppl_invite_cta"),
-                                shape = RoundedCornerShape(10.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.v13_ppl_invite_link_cta),
-                                    style = textStyles.smallBold,
-                                    color = FiveHrPalette.Brand,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                        if (signInStatus.can.resetSignIn) {
-                            OutlinedButton(
-                                onClick = onResetSignIn,
-                                enabled = !isSignInBusy,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = spacing.MinTouchTarget)
-                                    .testTag("ppl_reset_signin_cta"),
-                                shape = RoundedCornerShape(10.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.v13_ppl_reset_signin_cta),
-                                    style = textStyles.smallBold,
-                                    color = FiveHrPalette.Ink,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                        if (signInStatus.can.removeAccess) {
-                            OutlinedButton(
-                                onClick = onRemoveAccess,
-                                enabled = !isSignInBusy,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = spacing.MinTouchTarget)
-                                    .testTag("ppl_remove_access_cta"),
-                                shape = RoundedCornerShape(10.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.v13_ppl_remove_access_cta),
-                                    style = textStyles.smallBold,
-                                    color = FiveHrPalette.Failed,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                }
             }
-        },
-        confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.Space2)) {
-                if (person.canEdit) {
-                    Button(
-                        onClick = onOpenEdit,
-                        modifier = Modifier
-                            .heightIn(min = spacing.MinTouchTarget)
-                            .testTag("ppl_edit_cta"),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = FiveHrPalette.Brand,
-                            contentColor = FiveHrPalette.Surface,
-                        ),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.ppl_edit_cta),
-                            style = textStyles.buttonLabelDense,
-                        )
-                    }
-                }
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("ppl_detail_close"),
+            FiveProtoGroupedCard {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(spacing.Space2),
                 ) {
-                    Text(
-                        text = stringResource(R.string.ppl_close),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
-                    )
+                    person.jobTitle?.takeIf { it.isNotBlank() }?.let {
+                        DetailRow(label = stringResource(R.string.ppl_field_job_title), value = it)
+                    }
+                    person.department?.takeIf { it.isNotBlank() }?.let {
+                        DetailRow(label = stringResource(R.string.ppl_field_department), value = it)
+                    }
+                    person.email?.takeIf { it.isNotBlank() }?.let {
+                        DetailRow(label = stringResource(R.string.ppl_field_email), value = it)
+                    }
+                    person.phone?.takeIf { it.isNotBlank() }?.let {
+                        DetailRow(label = stringResource(R.string.ppl_field_phone), value = it)
+                    }
+                    person.managerName?.takeIf { it.isNotBlank() }?.let {
+                        DetailRow(label = stringResource(R.string.ppl_field_manager), value = it)
+                    }
+                    person.hireDate?.takeIf { it.isNotBlank() }?.let {
+                        DetailRow(label = stringResource(R.string.ppl_field_hire_date), value = it)
+                    }
                 }
             }
-        },
-    )
+            if (signInStatus != null) {
+                val statusLabel = when (signInStatus.status) {
+                    "connected" -> stringResource(R.string.v13_ppl_signin_connected)
+                    "invited_pending" -> stringResource(R.string.v13_ppl_signin_pending)
+                    "revoked" -> stringResource(R.string.v13_ppl_signin_revoked)
+                    else -> stringResource(R.string.v13_ppl_signin_not_invited)
+                }
+                DetailRow(
+                    label = stringResource(R.string.v13_ppl_signin_heading),
+                    value = statusLabel,
+                )
+                if (!generatedInviteLink.isNullOrBlank()) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("ppl_invite_link_box"),
+                        shape = RoundedCornerShape(14.dp),
+                        color = FiveHrPalette.BrandTint,
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.v13_ppl_invite_link_ready),
+                                style = textStyles.smallBold,
+                                color = FiveHrPalette.BrandInk,
+                            )
+                            Text(
+                                text = generatedInviteLink,
+                                style = textStyles.small,
+                                color = FiveHrPalette.Ink,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                } else if (!signInMessage.isNullOrBlank()) {
+                    Text(
+                        text = signInMessage,
+                        style = textStyles.small,
+                        color = FiveHrPalette.TextQuiet,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (signInStatus.can.invite) {
+                        FiveProtoPillButton(
+                            label = stringResource(R.string.v13_ppl_invite_link_cta),
+                            onClick = onInvite,
+                            enabled = !isSignInBusy,
+                            variant = FiveProtoButtonVariant.BrandBlue,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("ppl_invite_cta"),
+                        )
+                    }
+                    if (signInStatus.can.resetSignIn) {
+                        FiveProtoPillButton(
+                            label = stringResource(R.string.v13_ppl_reset_signin_cta),
+                            onClick = onResetSignIn,
+                            enabled = !isSignInBusy,
+                            variant = FiveProtoButtonVariant.MutedGrey,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("ppl_reset_signin_cta"),
+                        )
+                    }
+                    if (signInStatus.can.removeAccess) {
+                        FiveProtoPillButton(
+                            label = stringResource(R.string.v13_ppl_remove_access_cta),
+                            onClick = onRemoveAccess,
+                            enabled = !isSignInBusy,
+                            variant = FiveProtoButtonVariant.Danger,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("ppl_remove_access_cta"),
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -1245,108 +1188,79 @@ private fun PersonEditDialog(
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = FiveHrPalette.Surface,
-        modifier = Modifier.testTag("ppl_edit_dialog"),
-        title = {
-            Text(
-                text = stringResource(R.string.ppl_edit_title),
-                style = textStyles.sectionTitle,
-                color = FiveHrPalette.Ink,
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(spacing.Space2),
+    FiveHrBottomSheet(
+        title = stringResource(R.string.ppl_edit_title),
+        onDismiss = onDismiss,
+        footer = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
             ) {
-                OutlinedTextField(
-                    value = draft.fullName,
-                    onValueChange = onFullNameChanged,
-                    label = { Text(stringResource(R.string.ppl_field_full_name)) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("ppl_edit_name"),
-                )
-                OutlinedTextField(
-                    value = draft.jobTitle,
-                    onValueChange = onJobTitleChanged,
-                    label = { Text(stringResource(R.string.ppl_field_job_title)) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("ppl_edit_job_title"),
-                )
-                OutlinedTextField(
-                    value = draft.department,
-                    onValueChange = onDepartmentChanged,
-                    label = { Text(stringResource(R.string.ppl_field_department)) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("ppl_edit_department"),
-                )
-                OutlinedTextField(
-                    value = draft.phone,
-                    onValueChange = onPhoneChanged,
-                    label = { Text(stringResource(R.string.ppl_field_phone)) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("ppl_edit_phone"),
-                )
-                if (!errorMessage.isNullOrBlank()) {
-                    Text(
-                        text = errorMessage,
-                        style = textStyles.small,
-                        color = FiveHrPalette.Failed,
-                        modifier = Modifier.testTag("ppl_edit_error"),
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.Space2)) {
-                TextButton(
+                FiveProtoPillButton(
+                    label = stringResource(R.string.ppl_cancel),
                     onClick = onDismiss,
+                    variant = FiveProtoButtonVariant.MutedGrey,
                     modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
+                        .weight(1f)
                         .testTag("ppl_edit_cancel"),
-                ) {
-                    Text(
-                        text = stringResource(R.string.ppl_cancel),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.TextQuiet,
-                    )
-                }
-                Button(
+                )
+                FiveProtoPillButton(
+                    label = if (isSaving) {
+                        stringResource(R.string.ppl_saving)
+                    } else {
+                        stringResource(R.string.ppl_save)
+                    },
                     onClick = onSave,
                     enabled = !isSaving,
+                    variant = FiveProtoButtonVariant.PrimaryBlack,
                     modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
+                        .weight(1f)
                         .testTag("ppl_edit_save"),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = FiveHrPalette.Brand,
-                        contentColor = FiveHrPalette.Surface,
-                    ),
-                ) {
-                    Text(
-                        text = if (isSaving) {
-                            stringResource(R.string.ppl_saving)
-                        } else {
-                            stringResource(R.string.ppl_save)
-                        },
-                        style = textStyles.buttonLabelDense,
-                    )
-                }
+                )
             }
         },
-    )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("ppl_edit_dialog"),
+            verticalArrangement = Arrangement.spacedBy(spacing.Space3),
+        ) {
+            FiveProtoField(
+                value = draft.fullName,
+                onValueChange = onFullNameChanged,
+                label = stringResource(R.string.ppl_field_full_name),
+                inputTestTag = "ppl_edit_name",
+            )
+            FiveProtoField(
+                value = draft.jobTitle,
+                onValueChange = onJobTitleChanged,
+                label = stringResource(R.string.ppl_field_job_title),
+                inputTestTag = "ppl_edit_job_title",
+            )
+            FiveProtoField(
+                value = draft.department,
+                onValueChange = onDepartmentChanged,
+                label = stringResource(R.string.ppl_field_department),
+                inputTestTag = "ppl_edit_department",
+            )
+            FiveProtoField(
+                value = draft.phone,
+                onValueChange = onPhoneChanged,
+                label = stringResource(R.string.ppl_field_phone),
+                keyboardType = KeyboardType.Phone,
+                inputTestTag = "ppl_edit_phone",
+            )
+            if (!errorMessage.isNullOrBlank()) {
+                Text(
+                    text = errorMessage,
+                    style = textStyles.smallBold,
+                    color = FiveHrPalette.Failed,
+                    modifier = Modifier.testTag("ppl_edit_error"),
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -1408,126 +1322,92 @@ private fun AddPersonDialog(
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = FiveHrPalette.Surface,
-        modifier = Modifier.testTag("ppl_add_dialog"),
-        title = {
-            Text(
-                text = stringResource(R.string.v13_ppl_add_person),
-                style = textStyles.sectionTitle,
-                color = FiveHrPalette.Ink,
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(spacing.Space2),
+    FiveHrBottomSheet(
+        title = stringResource(R.string.v13_ppl_add_person),
+        onDismiss = onDismiss,
+        footer = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
             ) {
-                OutlinedTextField(
-                    value = draft.fullName,
-                    onValueChange = { v -> onDraftChanged { it.copy(fullName = v) } },
-                    label = { Text(stringResource(R.string.ppl_field_full_name)) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("ppl_add_name"),
-                )
-                OutlinedTextField(
-                    value = draft.email,
-                    onValueChange = { v -> onDraftChanged { it.copy(email = v) } },
-                    label = { Text(stringResource(R.string.v13_ppl_email_label)) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("ppl_add_email"),
-                )
-                OutlinedTextField(
-                    value = draft.phone,
-                    onValueChange = { v -> onDraftChanged { it.copy(phone = v) } },
-                    label = { Text(stringResource(R.string.ppl_field_phone)) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("ppl_add_phone"),
-                )
-                OutlinedTextField(
-                    value = draft.jobTitle,
-                    onValueChange = { v -> onDraftChanged { it.copy(jobTitle = v) } },
-                    label = { Text(stringResource(R.string.ppl_field_job_title)) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("ppl_add_job_title"),
-                )
-                OutlinedTextField(
-                    value = draft.department,
-                    onValueChange = { v -> onDraftChanged { it.copy(department = v) } },
-                    label = { Text(stringResource(R.string.ppl_field_department)) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("ppl_add_department"),
-                )
-                OutlinedTextField(
-                    value = draft.code,
-                    onValueChange = { v -> onDraftChanged { it.copy(code = v) } },
-                    label = { Text(stringResource(R.string.v13_ppl_code_label)) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("ppl_add_code"),
-                )
-                if (!errorMessage.isNullOrBlank()) {
-                    Text(
-                        text = errorMessage,
-                        style = textStyles.small,
-                        color = FiveHrPalette.Failed,
-                        modifier = Modifier.testTag("ppl_add_error"),
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.Space2)) {
-                TextButton(
+                FiveProtoPillButton(
+                    label = stringResource(R.string.ppl_cancel),
                     onClick = onDismiss,
+                    variant = FiveProtoButtonVariant.MutedGrey,
                     modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
+                        .weight(1f)
                         .testTag("ppl_add_cancel"),
-                ) {
-                    Text(
-                        text = stringResource(R.string.ppl_cancel),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.TextQuiet,
-                    )
-                }
-                Button(
+                )
+                FiveProtoPillButton(
+                    label = if (isSaving) {
+                        stringResource(R.string.ppl_saving)
+                    } else {
+                        stringResource(R.string.v13_ppl_add_submit)
+                    },
                     onClick = onSave,
                     enabled = !isSaving && draft.fullName.isNotBlank(),
+                    variant = FiveProtoButtonVariant.PrimaryBlack,
                     modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
+                        .weight(1f)
                         .testTag("ppl_add_submit"),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = FiveHrPalette.Brand,
-                        contentColor = FiveHrPalette.Surface,
-                    ),
-                ) {
-                    Text(
-                        text = if (isSaving) {
-                            stringResource(R.string.ppl_saving)
-                        } else {
-                            stringResource(R.string.v13_ppl_add_submit)
-                        },
-                        style = textStyles.buttonLabelDense,
-                    )
-                }
+                )
             }
         },
-    )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("ppl_add_dialog"),
+            verticalArrangement = Arrangement.spacedBy(spacing.Space3),
+        ) {
+            FiveProtoField(
+                value = draft.fullName,
+                onValueChange = { v -> onDraftChanged { it.copy(fullName = v) } },
+                label = stringResource(R.string.ppl_field_full_name),
+                inputTestTag = "ppl_add_name",
+            )
+            FiveProtoField(
+                value = draft.email,
+                onValueChange = { v -> onDraftChanged { it.copy(email = v) } },
+                label = stringResource(R.string.v13_ppl_email_label),
+                keyboardType = KeyboardType.Email,
+                inputTestTag = "ppl_add_email",
+            )
+            FiveProtoField(
+                value = draft.phone,
+                onValueChange = { v -> onDraftChanged { it.copy(phone = v) } },
+                label = stringResource(R.string.ppl_field_phone),
+                keyboardType = KeyboardType.Phone,
+                inputTestTag = "ppl_add_phone",
+            )
+            FiveProtoField(
+                value = draft.jobTitle,
+                onValueChange = { v -> onDraftChanged { it.copy(jobTitle = v) } },
+                label = stringResource(R.string.ppl_field_job_title),
+                inputTestTag = "ppl_add_job_title",
+            )
+            FiveProtoField(
+                value = draft.department,
+                onValueChange = { v -> onDraftChanged { it.copy(department = v) } },
+                label = stringResource(R.string.ppl_field_department),
+                inputTestTag = "ppl_add_department",
+            )
+            FiveProtoField(
+                value = draft.code,
+                onValueChange = { v -> onDraftChanged { it.copy(code = v) } },
+                label = stringResource(R.string.v13_ppl_code_label),
+                inputTestTag = "ppl_add_code",
+            )
+            if (!errorMessage.isNullOrBlank()) {
+                Text(
+                    text = errorMessage,
+                    style = textStyles.smallBold,
+                    color = FiveHrPalette.Failed,
+                    modifier = Modifier.testTag("ppl_add_error"),
+                )
+            }
+        }
+    }
 }
 
 @Composable

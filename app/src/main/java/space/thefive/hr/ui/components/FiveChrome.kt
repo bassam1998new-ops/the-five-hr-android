@@ -264,8 +264,13 @@ fun FiveHrScreenScaffold(topBar: @Composable ()->Unit, bottomBar: @Composable ()
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FiveHrBottomSheet(title: String,onDismiss:()->Unit,
-    canDismiss: () -> Boolean = { true }, content:@Composable ColumnScope.()->Unit) {
+fun FiveHrBottomSheet(
+    title: String,
+    onDismiss: () -> Unit,
+    canDismiss: () -> Boolean = { true },
+    footer: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val dismissGuard = rememberUpdatedState(canDismiss)
     ModalBottomSheet(onDismissRequest=onDismiss,
         sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true,
@@ -273,10 +278,21 @@ fun FiveHrBottomSheet(title: String,onDismiss:()->Unit,
         containerColor=FiveHrTheme.colors.surface,
         shape=FiveHrTheme.shapes.bottomSheet,scrimColor=FiveHrTheme.colors.scrimOverlay) {
         FiveHrModalContent {
-            Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
+            Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text(title,style=FiveHrTheme.textStyles.sectionTitle)
-                content()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    content()
+                }
+                if (footer != null) {
+                    footer()
+                }
             }
         }
     }
