@@ -1,6 +1,7 @@
 package space.thefive.hr.feature.auth
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -10,9 +11,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -34,7 +37,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -44,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import space.thefive.hr.R
@@ -53,6 +59,25 @@ import space.thefive.hr.ui.components.fivePressScale
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
 
+/** Exact colors from web app `components/auth/auth.module.css` frozen entry styles. */
+internal object WebAuthColors {
+    val Paper = Color(0xFFFFFFFF)
+    val Ink = Color(0xFF171C35)
+    val SignupInk = Color(0xFF171B29)
+    val Muted = Color(0xFF4B5368)
+    val SignupMuted = Color(0xFF545968)
+    val Line = Color(0xFFD8DDEB)
+    val SignupLine = Color(0xFFD8DBE4)
+    val LangBorder = Color(0xFFE0E5ED)
+    val IconTint = Color(0xFF4E5157)
+    val Brand = Color(0xFF0011A8)
+    val HeroTitle = Color(0xFF111B60)
+    val HeroText = Color(0xFF323C66)
+    val DangerBorder = Color(0xFFAA312C)
+    val CtaText = Color(0xFFF9FAFB)
+    val ReviewsBg = Color(0xFF081338)
+}
+
 internal enum class AuthBannerTone {
     Failed,
     Attention,
@@ -60,76 +85,81 @@ internal enum class AuthBannerTone {
     Done,
 }
 
+/** Real web app handwritten `The five` blue wordmark (`e016d5de5dec39f0.png`). */
+@Composable
+internal fun WebAuthWordmark(
+    width: Dp = 121.dp,
+    modifier: Modifier = Modifier,
+) {
+    Image(
+        painter = painterResource(R.drawable.auth_wordmark),
+        contentDescription = stringResource(R.string.app_name),
+        contentScale = ContentScale.Fit,
+        modifier = modifier
+            .width(width)
+            .height(32.dp)
+            .testTag("auth_wordmark"),
+    )
+}
+
+/** Exact web app `.entrySwitcher .langButton` white pill switcher (`#0011A8` text, `#E0E5ED` border, `9.dp` radius). */
+@Composable
+internal fun WebAuthLanguageButton(
+    onToggleLanguage: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    Box(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onToggleLanguage,
+            )
+            .testTag("auth_language_toggle"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            modifier = Modifier
+                .heightIn(min = 38.dp)
+                .fivePressScale(interactionSource),
+            shape = RoundedCornerShape(9.dp),
+            color = WebAuthColors.Paper,
+            border = BorderStroke(1.dp, WebAuthColors.LangBorder),
+        ) {
+            Box(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.shell_language_toggle),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = WebAuthColors.Brand,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** Compact top bar kept for secondary auth flows (MFA, Terms, Account Deletion). */
 @Composable
 internal fun AuthTopBar(
     onToggleLanguage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val spacing = FiveHrTheme.spacing
-    val textStyles = FiveHrTheme.textStyles
-    val langInteraction = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = spacing.MinTouchTarget),
+            .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.weight(1f),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(FiveHrPalette.Brand),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "5",
-                    color = FiveHrPalette.Surface,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                )
-            }
-            Text(
-                text = stringResource(R.string.app_name),
-                style = textStyles.itemTitle.copy(fontWeight = FontWeight.ExtraBold),
-                color = FiveHrPalette.Ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Surface(
-            modifier = Modifier
-                .heightIn(min = spacing.MinTouchTarget)
-                .clip(RoundedCornerShape(999.dp))
-                .fivePressScale(langInteraction)
-                .clickable(
-                    interactionSource = langInteraction,
-                    indication = null,
-                    role = Role.Button,
-                    onClick = onToggleLanguage,
-                )
-                .testTag("auth_language_toggle"),
-            shape = RoundedCornerShape(999.dp),
-            color = FiveHrPalette.Surface,
-            border = BorderStroke(1.dp, FiveHrPalette.Line),
-        ) {
-            Box(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(R.string.shell_language_toggle),
-                    style = textStyles.smallBold,
-                    color = FiveHrPalette.Ink,
-                    maxLines = 1,
-                )
-            }
-        }
+        WebAuthWordmark(width = 112.dp)
+        WebAuthLanguageButton(onToggleLanguage = onToggleLanguage)
     }
 }
 
@@ -140,15 +170,14 @@ internal fun AuthCard(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = FiveHrPalette.Surface,
-        shadowElevation = FiveHrTheme.elevation.Card,
-        border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
+        shape = RoundedCornerShape(16.dp),
+        color = WebAuthColors.Paper,
+        border = BorderStroke(1.dp, WebAuthColors.Line),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 22.dp, vertical = 24.dp),
+                .padding(horizontal = 20.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             content()
@@ -168,7 +197,7 @@ internal fun AuthMessageBanner(
     val (bg, border, ink) = when (tone) {
         AuthBannerTone.Failed -> Triple(
             FiveHrPalette.FailedTint,
-            FiveHrPalette.Failed.copy(alpha = 0.25f),
+            WebAuthColors.DangerBorder.copy(alpha = 0.25f),
             FiveHrPalette.DangerInk,
         )
         AuthBannerTone.Attention -> Triple(
@@ -197,18 +226,18 @@ internal fun AuthMessageBanner(
                     Modifier
                 },
             ),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(8.dp),
         color = bg,
         border = BorderStroke(1.dp, border),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = spacing.Space3, vertical = spacing.Space3),
+            modifier = Modifier.padding(horizontal = spacing.Space3, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             FiveGlyph(
                 name = if (tone == AuthBannerTone.Done) "check" else "alert",
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(16.dp),
                 tint = ink,
             )
             Text(
@@ -221,6 +250,7 @@ internal fun AuthMessageBanner(
     }
 }
 
+/** Exact web app `.entryField` / `.entryInput`: crisp `#FFFFFF` `8.dp`-radius `1.dp #D8DDEB` input with leading icon. */
 @Composable
 internal fun AuthLabeledTextField(
     label: String,
@@ -241,66 +271,68 @@ internal fun AuthLabeledTextField(
     textStyleOverride: TextStyle? = null,
     fieldTestTag: String = "",
 ) {
-    val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
     var focused by remember { mutableStateOf(false) }
 
-    val baseStyle = textStyleOverride ?: textStyles.body
+    val baseStyle = textStyleOverride ?: textStyles.body.copy(fontSize = 15.sp, lineHeight = 20.sp)
     val resolvedStyle = baseStyle.copy(
-        color = if (enabled) FiveHrPalette.Ink else FiveHrPalette.OffText,
+        color = if (enabled) WebAuthColors.Ink else FiveHrPalette.OffText,
         textDirection = if (forceLtrText) TextDirection.Ltr else TextDirection.Unspecified,
     )
     val borderColor = when {
-        isError -> FiveHrPalette.Failed
-        focused -> FiveHrPalette.Brand
-        else -> FiveHrPalette.Line
+        isError -> WebAuthColors.DangerBorder
+        focused -> WebAuthColors.Brand
+        else -> WebAuthColors.Line
     }
     val borderWidth = if (focused || isError) 1.5.dp else 1.dp
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Text(
             text = label,
-            style = textStyles.smallBold,
-            color = FiveHrPalette.Ink,
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            fontWeight = FontWeight.Normal,
+            color = WebAuthColors.Muted,
         )
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 52.dp),
-            shape = RoundedCornerShape(14.dp),
-            color = if (enabled) FiveHrPalette.ProtoMutedSurface else FiveHrPalette.OffFill,
+                .heightIn(min = 46.dp),
+            shape = RoundedCornerShape(8.dp),
+            color = if (enabled) WebAuthColors.Paper else FiveHrPalette.OffFill,
+            shadowElevation = 0.5.dp,
             border = BorderStroke(borderWidth, borderColor),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
-                        start = 14.dp,
-                        end = if (trailingIcon != null) 4.dp else 14.dp,
+                        start = 11.dp,
+                        end = if (trailingIcon != null) 2.dp else 12.dp,
                     ),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
             ) {
                 if (!leadingGlyph.isNullOrBlank()) {
                     FiveGlyph(
                         name = leadingGlyph,
-                        modifier = Modifier.size(18.dp),
-                        tint = if (focused) FiveHrPalette.Brand else FiveHrPalette.TextQuiet,
+                        modifier = Modifier.size(16.dp),
+                        tint = WebAuthColors.IconTint,
                     )
                 }
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(vertical = 14.dp),
+                        .padding(vertical = 12.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     if (value.isEmpty() && !placeholder.isNullOrEmpty()) {
                         Text(
                             text = placeholder,
-                            style = resolvedStyle.copy(color = FiveHrPalette.TextQuiet),
+                            style = resolvedStyle.copy(color = WebAuthColors.Muted),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -311,7 +343,7 @@ internal fun AuthLabeledTextField(
                         enabled = enabled,
                         singleLine = singleLine,
                         textStyle = resolvedStyle,
-                        cursorBrush = SolidColor(FiveHrPalette.Brand),
+                        cursorBrush = SolidColor(WebAuthColors.Brand),
                         visualTransformation = visualTransformation,
                         keyboardOptions = keyboardOptions,
                         keyboardActions = keyboardActions,
@@ -330,12 +362,13 @@ internal fun AuthLabeledTextField(
             Text(
                 text = supportingText,
                 style = textStyles.small,
-                color = if (isError) FiveHrPalette.Failed else FiveHrPalette.TextQuiet,
+                color = if (isError) WebAuthColors.DangerBorder else WebAuthColors.Muted,
             )
         }
     }
 }
 
+/** Exact web app `.entryCta` button: `#0011A8` fill, `8.dp` radius, `#F9FAFB` Medium text. */
 @Composable
 internal fun AuthPrimaryButton(
     text: String,
@@ -343,11 +376,9 @@ internal fun AuthPrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     busy: Boolean = false,
-    containerColor: Color = FiveHrPalette.Brand,
-    contentColor: Color = FiveHrPalette.Surface,
+    containerColor: Color = WebAuthColors.Brand,
+    contentColor: Color = WebAuthColors.CtaText,
 ) {
-    val spacing = FiveHrTheme.spacing
-    val textStyles = FiveHrTheme.textStyles
     val interactionSource = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
@@ -355,15 +386,15 @@ internal fun AuthPrimaryButton(
         interactionSource = interactionSource,
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = spacing.ButtonHeightPhone)
+            .heightIn(min = 48.dp)
             .fivePressScale(interactionSource),
-        shape = RoundedCornerShape(24.dp),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+        shape = RoundedCornerShape(8.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor,
-            disabledContainerColor = FiveHrPalette.OffFill,
-            disabledContentColor = FiveHrPalette.OffText,
+            disabledContainerColor = containerColor.copy(alpha = 0.65f),
+            disabledContentColor = contentColor,
         ),
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -376,7 +407,8 @@ internal fun AuthPrimaryButton(
             }
             Text(
                 text = text,
-                style = textStyles.buttonLabel,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
                 modifier = Modifier.alpha(if (busy) 0f else 1f),
             )
         }
@@ -390,8 +422,6 @@ internal fun AuthSecondaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val spacing = FiveHrTheme.spacing
-    val textStyles = FiveHrTheme.textStyles
     val interactionSource = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
@@ -399,19 +429,21 @@ internal fun AuthSecondaryButton(
         interactionSource = interactionSource,
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = spacing.ButtonHeightForm)
+            .heightIn(min = 48.dp)
             .fivePressScale(interactionSource),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, WebAuthColors.Line),
         colors = ButtonDefaults.buttonColors(
-            containerColor = FiveHrPalette.ProtoMutedSurface,
-            contentColor = FiveHrPalette.Ink,
+            containerColor = WebAuthColors.Paper,
+            contentColor = WebAuthColors.Ink,
             disabledContainerColor = FiveHrPalette.OffFill,
             disabledContentColor = FiveHrPalette.OffText,
         ),
     ) {
         Text(
             text = text,
-            style = textStyles.buttonLabel,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
         )
     }
 }

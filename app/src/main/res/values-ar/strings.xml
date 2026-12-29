@@ -68,8 +68,29 @@
     <string name="auth_reset_sent">إذا كان هناك حساب مرتبط بهذا البريد، فقد تم إرسال رابط إعادة التعيين.</string>
 
     <!-- Sign Up -->
-    <string name="auth_sign_up_title">أنشئ مساحة عملك</string>
-    <string name="auth_sign_up_subtitle">جهّز فريقك على ذا فايف HR.</string>
+    <string name="auth_sign_up_title">أهلًا، أنا دينا</string>
+    <string name="auth_sign_up_subtitle">سأساعدك في إعداد مساحة عملك. ما بريدك الإلكتروني للعمل؟</string>
+    <string name="auth_signup_work_email_placeholder">بريدك الإلكتروني للعمل</string>
+    <string name="auth_signup_go_cta">متابعة</string>
+    <string name="auth_signup_change_email">تغيير البريد الإلكتروني</string>
+    <string name="auth_signup_step2_title">أنشئ كلمة المرور</string>
+    <string name="auth_signup_scene_prefix">وفّر وقتًا</string>
+    <string name="auth_signup_scene_word_1">لفريقك</string>
+    <string name="auth_signup_scene_word_2">لأعمالك</string>
+    <string name="auth_signup_scene_word_3">لقراراتك</string>
+    <string name="auth_hero_title">وفّر وقتًا لفريقك</string>
+    <string name="auth_hero_body">دع الذكاء الاصطناعي يساعدك في إدارة العمل اليومي لفريقك</string>
+    <string name="auth_trust_label">فرق تستخدم The Five</string>
+    <string name="auth_legal_terms">الشروط</string>
+    <string name="auth_legal_privacy">الخصوصية</string>
+    <string name="auth_legal_support">الدعم</string>
+    <string name="auth_review_role">عميل</string>
+    <string name="auth_review_1_quote">«نتابع المرشح من أول مقابلة حتى أول يوم عمل. ونجد كل ملاحظات التوظيف عندما يحين وقت انضمامه.»</string>
+    <string name="auth_review_1_name">بلو إيجنسي</string>
+    <string name="auth_review_2_quote">«نرى طلب الإجازة والقرار في مكان واحد، فنستطيع الرد على الفريق بوضوح.»</string>
+    <string name="auth_review_2_name">حق للمحاماة</string>
+    <string name="auth_review_3_quote">«يبدأ عملنا مبكرًا. نراجع حضور الفريق ونلاحظ أي تسجيل ناقص قبل احتساب الرواتب.»</string>
+    <string name="auth_review_3_name">مخبز مازارين</string>
     <string name="auth_full_name_label">الاسم الكامل</string>
     <string name="auth_company_name_label">اسم الشركة</string>
     <string name="auth_sign_up_terms_label">أوافق على شروط الخدمة وسياسة الخصوصية.</string>

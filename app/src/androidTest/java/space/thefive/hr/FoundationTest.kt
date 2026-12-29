@@ -36,7 +36,7 @@ class FoundationTest {
                 }.getOrDefault(false)
             }
         }
-        compose.onNodeWithText(testText(R.string.app_name)).assertIsDisplayed()
+        compose.onNodeWithTag("auth_wordmark").assertIsDisplayed()
         compose.onNodeWithTag("sign_in_title")
             .assertIsDisplayed()
             .assertTextEquals(expectedSignInTitle)
