@@ -21,14 +21,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,10 +48,14 @@ import space.thefive.hr.core.ui.RequestAccessDialog
 import space.thefive.hr.ui.components.FiveGlyph
 import space.thefive.hr.ui.components.FiveHrAvatar
 import space.thefive.hr.ui.components.FiveHrBlueRingMedallion
+import space.thefive.hr.ui.components.FiveHrBottomSheet
 import space.thefive.hr.ui.components.FiveHrDinaRowPortrait
 import space.thefive.hr.ui.components.FiveHrModalContent
 import space.thefive.hr.ui.components.FiveHrStatusMark
 import space.thefive.hr.ui.components.FiveHrIconBackButton
+import space.thefive.hr.ui.components.FiveProtoButtonVariant
+import space.thefive.hr.ui.components.FiveProtoField
+import space.thefive.hr.ui.components.FiveProtoPillButton
 import space.thefive.hr.ui.components.FiveTextRules
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
@@ -497,316 +498,289 @@ private fun ApprovalDetailDialog(
     val isResolved = item.bucket.equals(ApprovalsBucket.Resolved.apiValue, ignoreCase = true)
     val isActionable = isDetailValidated && !item.isStale && item.canDecide && !isResolved
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = FiveHrPalette.Surface,
+    FiveHrBottomSheet(
+        title = item.title,
+        onDismiss = onDismiss,
         modifier = Modifier.testTag("appr_detail_dialog"),
-        title = {
-            FiveHrModalContent {
-                Column(verticalArrangement = Arrangement.spacedBy(spacing.Space1)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(FiveHrPalette.BrandTint)
-                                .padding(horizontal = spacing.Space2, vertical = 2.dp),
-                        ) {
-                            Text(
-                                text = kindBadgeLabel(item.kind),
-                                style = textStyles.smallBold,
-                                color = FiveHrPalette.Brand,
-                            )
-                        }
-                        ApprovalStatusPill(status = item.status, isStale = item.isStale)
-                    }
-                    Text(
-                        text = item.title,
-                        style = textStyles.sectionTitle,
-                        color = FiveHrPalette.Ink,
-                    )
-                }
-            }
-        },
-        text = {
-            FiveHrModalContent {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(spacing.Space2),
+        footer = {
+            if (!isDetailValidated && !isDetailLoading && !item.isStale && item.canDecide && !isResolved) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
                 ) {
-                    if (isDetailLoading) {
-                        Row(
-                            modifier = Modifier.testTag("appr_detail_loading"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                                color = FiveHrPalette.Brand,
-                            )
-                            Text(
-                                text = stringResource(R.string.appr_detail_loading),
-                                style = textStyles.small,
-                                color = FiveHrPalette.TextQuiet,
-                            )
-                        }
-                    }
-
-                    val meta = listOfNotNull(
-                        item.requesterName?.takeIf { it.isNotBlank() },
-                        item.number?.takeIf { it.isNotBlank() },
-                        FiveTextRules.formatShortWhen(item.raisedAt).takeIf { it.isNotBlank() },
-                    ).joinToString(" • ")
-                    if (meta.isNotEmpty()) {
-                        Text(
-                            text = meta,
-                            style = textStyles.small.copy(textDirection = TextDirection.Content),
-                            color = FiveHrPalette.TextQuiet,
-                        )
-                    }
-
-                    item.detail?.takeIf { it.isNotBlank() }?.let { detailText ->
-                        Text(
-                            text = detailText,
-                            style = textStyles.body,
-                            color = FiveHrPalette.Ink,
-                        )
-                    }
-
-                    item.reason?.takeIf { it.isNotBlank() }?.let { reasonText ->
-                        Text(
-                            text = "${stringResource(R.string.appr_detail_reason_label)}: $reasonText",
-                            style = textStyles.small,
-                            color = FiveHrPalette.Ink,
-                        )
-                    }
-
-                    if (!item.beforeSummary.isNullOrBlank() || !item.afterSummary.isNullOrBlank()) {
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("appr_detail_diff"),
-                            shape = RoundedCornerShape(12.dp),
-                            color = FiveHrPalette.Group,
-                            border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(spacing.Space3),
-                                verticalArrangement = Arrangement.spacedBy(spacing.Space2),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.appr_diff_heading),
-                                    style = textStyles.smallBold,
-                                    color = FiveHrPalette.Ink,
-                                )
-                                item.beforeSummary?.takeIf { it.isNotBlank() }?.let { before ->
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(
-                                            text = stringResource(R.string.appr_diff_before),
-                                            style = textStyles.smallBold,
-                                            color = FiveHrPalette.TextQuiet,
-                                        )
-                                        Text(
-                                            text = before,
-                                            style = textStyles.small,
-                                            color = FiveHrPalette.Ink,
-                                        )
-                                    }
-                                }
-                                item.afterSummary?.takeIf { it.isNotBlank() }?.let { after ->
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(
-                                            text = stringResource(R.string.appr_diff_after),
-                                            style = textStyles.smallBold,
-                                            color = FiveHrPalette.Brand,
-                                        )
-                                        Text(
-                                            text = after,
-                                            style = textStyles.smallBold,
-                                            color = FiveHrPalette.Ink,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    if (item.isStale) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(FiveHrPalette.AttentionTint)
-                                .padding(spacing.Space3)
-                                .semantics { liveRegion = LiveRegionMode.Polite }
-                                .testTag("appr_detail_stale_warning"),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.appr_stale_warning),
-                                style = textStyles.smallBold,
-                                color = FiveHrPalette.AttentionInk,
-                            )
-                        }
-                    } else if (isActionable) {
-                        OutlinedTextField(
-                            value = decisionNote,
-                            onValueChange = onNoteChanged,
-                            label = {
-                                Text(
-                                    text = stringResource(R.string.appr_note_label),
-                                    style = textStyles.small,
-                                )
-                            },
-                            supportingText = {
-                                Text(
-                                    text = "${decisionNote.length}/${ApprovalsUiState.MAX_NOTE_LENGTH}",
-                                    style = textStyles.small,
-                                    color = FiveHrPalette.TextQuiet,
-                                )
-                            },
-                            minLines = 2,
-                            maxLines = 4,
-                            enabled = !isBusy,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("appr_decision_note"),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = FiveHrPalette.Brand,
-                                unfocusedBorderColor = FiveHrPalette.LineStrong,
-                                focusedContainerColor = FiveHrPalette.Surface,
-                                unfocusedContainerColor = FiveHrPalette.Surface,
-                            ),
-                        )
-                    }
-
-                    if (detailError != null) {
-                        val resolvedError = if (detailError == ApprovalsUiState.CONFLICT_MARKER) {
-                            stringResource(R.string.appr_conflict_error)
-                        } else {
-                            detailError
-                        }
-                        Text(
-                            text = resolvedError,
-                            style = textStyles.smallBold,
-                            color = FiveHrPalette.Failed,
-                            modifier = Modifier
-                                .semantics { liveRegion = LiveRegionMode.Polite }
-                                .testTag("appr_detail_error"),
-                        )
-                    } else if (!isDetailValidated && !isDetailLoading && !item.isStale && item.canDecide && !isResolved) {
-                        Text(
-                            text = stringResource(R.string.appr_detail_unvalidated),
-                            style = textStyles.smallBold,
-                            color = FiveHrPalette.AttentionInk,
-                            modifier = Modifier
-                                .semantics { liveRegion = LiveRegionMode.Polite }
-                                .testTag("appr_detail_unvalidated"),
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            FiveHrModalContent {
-                if (!isDetailValidated && !isDetailLoading && !item.isStale && item.canDecide && !isResolved) {
-                    OutlinedButton(
+                    FiveProtoPillButton(
+                        label = stringResource(R.string.appr_close),
+                        onClick = onDismiss,
+                        variant = FiveProtoButtonVariant.MutedGrey,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("appr_close_cta"),
+                    )
+                    FiveProtoPillButton(
+                        label = stringResource(R.string.appr_retry),
                         onClick = onRetryValidation,
                         enabled = !isBusy,
+                        variant = FiveProtoButtonVariant.BrandBlue,
                         modifier = Modifier
-                            .heightIn(min = spacing.MinTouchTarget)
+                            .weight(1f)
                             .testTag("appr_retry_detail_cta"),
-                        shape = RoundedCornerShape(10.dp),
+                    )
+                }
+            } else if (isActionable) {
+                if (item.requiresManualCheck) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
                     ) {
-                        Text(
-                            text = stringResource(R.string.appr_retry),
-                            style = textStyles.buttonLabelDense,
-                            color = FiveHrPalette.Brand,
+                        FiveProtoPillButton(
+                            label = stringResource(R.string.appr_close),
+                            onClick = onDismiss,
+                            variant = FiveProtoButtonVariant.MutedGrey,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("appr_close_cta"),
                         )
-                    }
-                } else if (isActionable) {
-                    if (item.requiresManualCheck) {
-                        Button(
+                        FiveProtoPillButton(
+                            label = stringResource(R.string.appr_manual_check_cta),
                             onClick = onMarkReceiptChecked,
                             enabled = !isBusy && !isDetailLoading,
+                            variant = FiveProtoButtonVariant.PrimaryBlack,
                             modifier = Modifier
-                                .heightIn(min = spacing.MinTouchTarget)
+                                .weight(1f)
                                 .testTag("appr_manual_check_cta"),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = FiveHrPalette.Brand,
-                                contentColor = FiveHrPalette.Surface,
-                            ),
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(spacing.Space2),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
                         ) {
-                            Text(
-                                text = stringResource(R.string.appr_manual_check_cta),
-                                style = textStyles.buttonLabelDense,
-                            )
-                        }
-                    } else {
-                        Row(horizontalArrangement = Arrangement.spacedBy(spacing.Space2)) {
-                            OutlinedButton(
+                            FiveProtoPillButton(
+                                label = stringResource(R.string.appr_decline_cta),
                                 onClick = { onSubmitDecision("declined") },
                                 enabled = !isBusy && !isDetailLoading,
+                                variant = FiveProtoButtonVariant.Danger,
                                 modifier = Modifier
-                                    .heightIn(min = spacing.MinTouchTarget)
+                                    .weight(1f)
                                     .testTag("appr_decline_cta"),
-                                shape = RoundedCornerShape(10.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.appr_decline_cta),
-                                    style = textStyles.buttonLabelDense,
-                                    color = FiveHrPalette.Failed,
-                                )
-                            }
-                            Button(
+                            )
+                            FiveProtoPillButton(
+                                label = stringResource(
+                                    if (isDina) R.string.appr_confirm_cta else R.string.appr_approve_cta,
+                                ),
                                 onClick = {
                                     onSubmitDecision(if (isDina) "confirmed" else "approved")
                                 },
                                 enabled = !isBusy && !isDetailLoading,
+                                variant = FiveProtoButtonVariant.PrimaryBlack,
                                 modifier = Modifier
-                                    .heightIn(min = spacing.MinTouchTarget)
+                                    .weight(1f)
                                     .testTag("appr_confirm_cta"),
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = FiveHrPalette.Brand,
-                                    contentColor = FiveHrPalette.Surface,
-                                ),
-                            ) {
+                            )
+                        }
+                        FiveProtoPillButton(
+                            label = stringResource(R.string.appr_close),
+                            onClick = onDismiss,
+                            variant = FiveProtoButtonVariant.MutedGrey,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("appr_close_cta"),
+                        )
+                    }
+                }
+            } else {
+                FiveProtoPillButton(
+                    label = stringResource(R.string.appr_close),
+                    onClick = onDismiss,
+                    variant = FiveProtoButtonVariant.MutedGrey,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("appr_close_cta"),
+                )
+            }
+        },
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(spacing.Space2),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(FiveHrPalette.BrandTint)
+                        .padding(horizontal = spacing.Space2, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = kindBadgeLabel(item.kind),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.Brand,
+                    )
+                }
+                ApprovalStatusPill(status = item.status, isStale = item.isStale)
+            }
+
+            if (detailError != null) {
+                val resolvedError = if (detailError == ApprovalsUiState.CONFLICT_MARKER) {
+                    stringResource(R.string.appr_conflict_error)
+                } else {
+                    detailError
+                }
+                Text(
+                    text = resolvedError,
+                    style = textStyles.smallBold,
+                    color = FiveHrPalette.Failed,
+                    modifier = Modifier
+                        .semantics { liveRegion = LiveRegionMode.Polite }
+                        .testTag("appr_detail_error"),
+                )
+            } else if (!isDetailValidated && !isDetailLoading && !item.isStale && item.canDecide && !isResolved) {
+                Text(
+                    text = stringResource(R.string.appr_detail_unvalidated),
+                    style = textStyles.smallBold,
+                    color = FiveHrPalette.AttentionInk,
+                    modifier = Modifier
+                        .semantics { liveRegion = LiveRegionMode.Polite }
+                        .testTag("appr_detail_unvalidated"),
+                )
+            }
+
+            if (isDetailLoading) {
+                Row(
+                    modifier = Modifier.testTag("appr_detail_loading"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = FiveHrPalette.Brand,
+                    )
+                    Text(
+                        text = stringResource(R.string.appr_detail_loading),
+                        style = textStyles.small,
+                        color = FiveHrPalette.TextQuiet,
+                    )
+                }
+            }
+
+            val meta = listOfNotNull(
+                item.requesterName?.takeIf { it.isNotBlank() },
+                item.number?.takeIf { it.isNotBlank() },
+                FiveTextRules.formatShortWhen(item.raisedAt).takeIf { it.isNotBlank() },
+            ).joinToString(" • ")
+            if (meta.isNotEmpty()) {
+                Text(
+                    text = meta,
+                    style = textStyles.small.copy(textDirection = TextDirection.Content),
+                    color = FiveHrPalette.TextQuiet,
+                )
+            }
+
+            item.detail?.takeIf { it.isNotBlank() }?.let { detailText ->
+                Text(
+                    text = detailText,
+                    style = textStyles.body,
+                    color = FiveHrPalette.Ink,
+                )
+            }
+
+            item.reason?.takeIf { it.isNotBlank() }?.let { reasonText ->
+                Text(
+                    text = "${stringResource(R.string.appr_detail_reason_label)}: $reasonText",
+                    style = textStyles.small,
+                    color = FiveHrPalette.Ink,
+                )
+            }
+
+            if (!item.beforeSummary.isNullOrBlank() || !item.afterSummary.isNullOrBlank()) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("appr_detail_diff"),
+                    shape = RoundedCornerShape(12.dp),
+                    color = FiveHrPalette.Group,
+                    border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(spacing.Space3),
+                        verticalArrangement = Arrangement.spacedBy(spacing.Space2),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.appr_diff_heading),
+                            style = textStyles.smallBold,
+                            color = FiveHrPalette.Ink,
+                        )
+                        item.beforeSummary?.takeIf { it.isNotBlank() }?.let { before ->
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = stringResource(
-                                        if (isDina) R.string.appr_confirm_cta else R.string.appr_approve_cta,
-                                    ),
-                                    style = textStyles.buttonLabelDense,
+                                    text = stringResource(R.string.appr_diff_before),
+                                    style = textStyles.smallBold,
+                                    color = FiveHrPalette.TextQuiet,
+                                )
+                                Text(
+                                    text = before,
+                                    style = textStyles.small,
+                                    color = FiveHrPalette.Ink,
+                                )
+                            }
+                        }
+                        item.afterSummary?.takeIf { it.isNotBlank() }?.let { after ->
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = stringResource(R.string.appr_diff_after),
+                                    style = textStyles.smallBold,
+                                    color = FiveHrPalette.Brand,
+                                )
+                                Text(
+                                    text = after,
+                                    style = textStyles.smallBold,
+                                    color = FiveHrPalette.Ink,
                                 )
                             }
                         }
                     }
                 }
             }
-        },
-        dismissButton = {
-            FiveHrModalContent {
-                TextButton(
-                    onClick = onDismiss,
+
+            if (item.isStale) {
+                Box(
                     modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("appr_close_cta"),
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(FiveHrPalette.AttentionTint)
+                        .padding(spacing.Space3)
+                        .semantics { liveRegion = LiveRegionMode.Polite }
+                        .testTag("appr_detail_stale_warning"),
                 ) {
                     Text(
-                        text = stringResource(R.string.appr_close),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
+                        text = stringResource(R.string.appr_stale_warning),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.AttentionInk,
                     )
                 }
+            } else if (isActionable) {
+                FiveProtoField(
+                    value = decisionNote,
+                    onValueChange = onNoteChanged,
+                    label = stringResource(R.string.appr_note_label),
+                    helperText = "${decisionNote.length}/${ApprovalsUiState.MAX_NOTE_LENGTH}",
+                    singleLine = false,
+                    enabled = !isBusy,
+                    inputTestTag = "appr_decision_note",
+                )
             }
-        },
-    )
+        }
+    }
 }
 
 @Composable
