@@ -38,6 +38,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.Image
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.ui.res.painterResource
+import java.time.LocalDate
 import space.thefive.hr.R
 import space.thefive.hr.core.network.NotificationItem
 import space.thefive.hr.ui.components.FiveHrBlueRingMedallion
@@ -243,7 +248,11 @@ fun NotificationsScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(spacing.Space3),
                         ) {
-                            FiveHrBlueRingMedallion(glyph = "bell", size = 76.dp)
+                            Image(
+                                painter = painterResource(R.drawable.proto_illu_caught_up),
+                                contentDescription = null,
+                                modifier = Modifier.size(116.dp),
+                            )
                             Text(
                                 text = if (state.filter == NotificationsFilter.UNREAD) {
                                     stringResource(R.string.notif_empty_unread)

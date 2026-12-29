@@ -78,6 +78,7 @@ import space.thefive.hr.ui.components.FiveHrIconBackButton
 import space.thefive.hr.ui.components.FiveProtoButtonVariant
 import space.thefive.hr.ui.components.FiveProtoField
 import space.thefive.hr.ui.components.FiveProtoPillButton
+import space.thefive.hr.ui.components.FiveProtoSearchBar
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -122,6 +123,7 @@ fun PayrollHubScreen(
     onDismissRequestAccessDialog: () -> Unit,
     onSubmitAccessRequest: (String) -> Unit,
     onCalculateRun: () -> Unit = {},
+    onOpenSalaryCalculator: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val spacing = FiveHrTheme.spacing
@@ -160,6 +162,23 @@ fun PayrollHubScreen(
                 onOpenPeriodPicker = onOpenPeriodPicker,
                 onOpenSettings = onOpenSettings,
             )
+
+            if (onOpenSalaryCalculator != null && !state.isDenied) {
+                OutlinedButton(
+                    onClick = onOpenSalaryCalculator,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = spacing.MinTouchTarget)
+                        .testTag("phr_open_salary_calc_cta"),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.v13_calc_open_cta),
+                        style = textStyles.buttonLabelDense,
+                        color = FiveHrPalette.Brand,
+                    )
+                }
+            }
 
             when {
                 state.isLoading -> PayrollHubLoadingCard()
@@ -804,6 +823,14 @@ private fun EmployeesInRunCard(
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
+    var employeeQuery by remember { mutableStateOf("") }
+    val filteredEmployees = remember(employees, employeeQuery) {
+        val q = employeeQuery.trim().lowercase(Locale.US)
+        if (q.isEmpty()) employees else employees.filter { emp ->
+            emp.name.lowercase(Locale.US).contains(q) ||
+                emp.role.orEmpty().lowercase(Locale.US).contains(q)
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -819,13 +846,23 @@ private fun EmployeesInRunCard(
             style = textStyles.smallBold,
             color = FiveHrPalette.Ink,
         )
+        if (employees.size > 3) {
+            FiveProtoSearchBar(
+                query = employeeQuery,
+                onQueryChange = { employeeQuery = it },
+                placeholder = stringResource(R.string.v13_phr_search_employees),
+                clearDescription = stringResource(R.string.ppl_close),
+                inputTestTag = "phr_employees_search",
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
             color = FiveHrPalette.Surface,
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                if (employees.isEmpty()) {
+                if (filteredEmployees.isEmpty()) {
                     Text(
                         text = stringResource(R.string.phr_employees_empty),
                         style = textStyles.body,
@@ -835,7 +872,7 @@ private fun EmployeesInRunCard(
                             .testTag("phr_employees_empty"),
                     )
                 } else {
-                    employees.forEachIndexed { index, emp ->
+                    filteredEmployees.forEachIndexed { index, emp ->
                         if (index > 0) {
                             HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
                         }

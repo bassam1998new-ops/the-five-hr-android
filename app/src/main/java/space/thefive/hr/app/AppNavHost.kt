@@ -110,6 +110,7 @@ import space.thefive.hr.feature.payroll.PayrollHubViewModel
 import space.thefive.hr.feature.payroll.PayslipsScreen
 import space.thefive.hr.feature.payroll.PayslipsUiState
 import space.thefive.hr.feature.payroll.PayslipsViewModel
+import space.thefive.hr.feature.payroll.SalaryCalculatorScreen
 import space.thefive.hr.feature.people.PeopleDocumentsScreen
 import space.thefive.hr.feature.people.PeopleDocumentsTab
 import space.thefive.hr.feature.people.PeopleDocumentsUiState
@@ -984,6 +985,7 @@ fun AppNavHost(
                             }
                             notificationsViewModel?.consumeTarget()
                         }
+                        val allMarkedToast = fiveHrStringResource(R.string.v13_notif_all_marked_read)
                         NotificationsScreen(
                             state = notificationsState,
                             onBack = {
@@ -996,7 +998,7 @@ fun AppNavHost(
                             onRetry = { notificationsViewModel?.loadNotifications() },
                             onSelectFilter = { notificationsViewModel?.selectFilter(it) },
                             onNotificationClick = { notificationsViewModel?.onNotificationClicked(it) },
-                            onMarkAllRead = { notificationsViewModel?.markAllRead() },
+                            onMarkAllRead = { notificationsViewModel?.markAllRead(toastMessage = allMarkedToast) },
                         )
                     }
                     entry<NavRoute.Attendance> {
@@ -1266,6 +1268,18 @@ fun AppNavHost(
                             onDismissRequestAccessDialog = { payrollHubViewModel?.dismissRequestAccessDialog() },
                             onSubmitAccessRequest = { payrollHubViewModel?.submitAccessRequest(it) },
                             onCalculateRun = { payrollHubViewModel?.calculateCurrentRun() },
+                            onOpenSalaryCalculator = { backStack.add(NavRoute.SalaryCalculator) },
+                        )
+                    }
+                    entry<NavRoute.SalaryCalculator> {
+                        SalaryCalculatorScreen(
+                            onBack = {
+                                if (backStack.size > 1) {
+                                    backStack.removeAt(backStack.lastIndex)
+                                } else {
+                                    backStack.add(NavRoute.Home)
+                                }
+                            },
                         )
                     }
                     entry<NavRoute.People> {
@@ -1692,6 +1706,19 @@ fun AppNavHost(
                             onDismissRequestAccessDialog = { companyViewModel?.dismissRequestAccessDialog() },
                             onSubmitAccessRequest = { companyViewModel?.submitAccessRequest(it) },
                             onOpenDina = { backStack.add(NavRoute.Dina) },
+                            onClickSearchResult = { hit ->
+                                when (hit.kind.trim().lowercase()) {
+                                    "person", "employee", "people" -> backStack.add(NavRoute.People)
+                                    "document", "doc" -> backStack.add(NavRoute.Documents)
+                                    "candidate", "role", "interview", "hiring" -> backStack.add(NavRoute.Hiring)
+                                    "leave" -> backStack.add(NavRoute.Leave)
+                                    "attendance" -> backStack.add(NavRoute.Attendance)
+                                    "payroll", "payslip" -> backStack.add(NavRoute.PayrollHub)
+                                    "approval", "request" -> backStack.add(NavRoute.Approvals)
+                                    "billing", "invoice" -> backStack.add(NavRoute.Billing)
+                                    else -> backStack.add(NavRoute.People)
+                                }
+                            },
                         )
                     }
                     entry<NavRoute.Billing> {

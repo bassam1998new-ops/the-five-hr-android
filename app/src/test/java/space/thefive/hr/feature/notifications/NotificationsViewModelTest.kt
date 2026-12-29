@@ -208,7 +208,7 @@ class NotificationsViewModelTest {
         assertEquals(0, vm.uiState.value.unreadCount)
         val toast = undoController.currentEvent.value
         assertNotNull(toast)
-        assertEquals(UndoClass.SERVER_COMPENSATING, toast?.undoClass)
+        assertEquals(UndoClass.IRREVERSIBLE, toast?.undoClass)
         assertEquals("Marked all read", toast?.message)
         client.close()
     }

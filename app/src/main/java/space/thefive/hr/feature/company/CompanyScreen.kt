@@ -108,6 +108,7 @@ fun CompanyScreen(
     onDismissRequestAccessDialog: () -> Unit,
     onSubmitAccessRequest: (String) -> Unit,
     onOpenDina: (() -> Unit)? = null,
+    onClickSearchResult: ((CompanySearchResult) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val spacing = FiveHrTheme.spacing
@@ -172,6 +173,7 @@ fun CompanyScreen(
                 CompanySearchResultsCard(
                     results = state.searchResults,
                     isSearching = state.isSearching,
+                    onClickResult = onClickSearchResult,
                 )
             }
 
@@ -293,6 +295,7 @@ private fun CompanySearchBar(
 private fun CompanySearchResultsCard(
     results: List<CompanySearchResult>,
     isSearching: Boolean,
+    onClickResult: ((CompanySearchResult) -> Unit)? = null,
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
@@ -330,7 +333,14 @@ private fun CompanySearchResultsCard(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = spacing.Space1)
+                                .then(
+                                    if (onClickResult != null) {
+                                        Modifier.clickable(role = Role.Button) { onClickResult(item) }
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                                .padding(vertical = spacing.Space2)
                                 .testTag("cmp_search_result_${item.id}"),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
@@ -821,7 +831,7 @@ private fun OperationsTabContent(
         }
     }
 
-    if (selectedCategory.equals("reports", ignoreCase = true) || reportsCharts != null) {
+    if (selectedCategory.equals("reports", ignoreCase = true)) {
         VisualReportsCard(
             charts = reportsCharts,
             isLoading = isLoadingCharts,
@@ -830,7 +840,7 @@ private fun OperationsTabContent(
     }
 
     if (operations.isEmpty()) {
-        if (reportsCharts == null) {
+        if (!selectedCategory.equals("reports", ignoreCase = true) || reportsCharts == null) {
             CompanyEmptyCard(
                 title = stringResource(R.string.cmp_ops_empty_title),
                 body = stringResource(R.string.cmp_ops_empty_body),

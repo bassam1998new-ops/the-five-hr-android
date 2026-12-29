@@ -31,6 +31,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import space.thefive.hr.ui.components.FiveHrBottomSheet
+import space.thefive.hr.ui.components.FiveProtoButtonVariant
+import space.thefive.hr.ui.components.FiveProtoPillButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -179,6 +186,36 @@ private fun BillingOverviewContent(
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
+    var showComparePlans by remember { mutableStateOf(false) }
+
+    // Play-compliant read-only status banners (`trial`, `grace`/`past_due`, `read_only`, seat full)
+    val normPlanStatus = overview.planStatus.trim().lowercase(Locale.US)
+    val seatLimit = overview.seatLimit ?: 0
+    val edgeBannerRes: Int? = when {
+        normPlanStatus == "trial" || normPlanStatus == "trialing" -> R.string.v13_bil_edge_trial
+        normPlanStatus == "grace" || normPlanStatus == "past_due" -> R.string.v13_bil_edge_grace
+        normPlanStatus == "read_only" || normPlanStatus == "readonly" || normPlanStatus == "suspended" || normPlanStatus == "ended" ->
+            R.string.v13_bil_edge_readonly
+        seatLimit > 0 && overview.activeSeats >= seatLimit -> R.string.v13_bil_edge_seat_full
+        else -> null
+    }
+    if (edgeBannerRes != null) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("bil_edge_banner"),
+            shape = RoundedCornerShape(14.dp),
+            color = FiveHrPalette.AttentionTint,
+            border = BorderStroke(1.dp, FiveHrPalette.AttentionInk.copy(alpha = 0.25f)),
+        ) {
+            Text(
+                text = stringResource(edgeBannerRes),
+                style = textStyles.smallBold,
+                color = FiveHrPalette.AttentionInk,
+                modifier = Modifier.padding(12.dp),
+            )
+        }
+    }
 
     // Plan summary card
     BillingCard(modifier = Modifier.testTag("bil_plan_card")) {
@@ -219,6 +256,62 @@ private fun BillingOverviewContent(
                     color = FiveHrPalette.TextQuiet,
                     modifier = Modifier.testTag("bil_plan_renewal"),
                 )
+            }
+            OutlinedButton(
+                onClick = { showComparePlans = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("bil_compare_plans_cta"),
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.v13_bil_compare_plans_cta),
+                    style = textStyles.smallBold,
+                    color = FiveHrPalette.Brand,
+                )
+            }
+        }
+    }
+
+    if (showComparePlans) {
+        FiveHrBottomSheet(
+            title = stringResource(R.string.v13_bil_compare_plans_title),
+            onDismiss = { showComparePlans = false },
+            modifier = Modifier.testTag("bil_compare_plans_sheet"),
+            footer = {
+                FiveProtoPillButton(
+                    label = stringResource(R.string.ppl_close),
+                    onClick = { showComparePlans = false },
+                    variant = FiveProtoButtonVariant.MutedGrey,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(R.string.v13_bil_compare_plans_note),
+                    style = textStyles.small,
+                    color = FiveHrPalette.TextQuiet,
+                )
+                listOf(
+                    "Starter" to "Core HR, Attendance, Leave, Payslips",
+                    "Growth" to "Payroll Hub, Hiring pipeline, Dina HR assistant",
+                    "Scale" to "Multi-office shifts, custom reports & priority support",
+                ).forEach { (tier, summary) ->
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = FiveHrPalette.ProtoMutedSurface,
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(text = tier, style = textStyles.itemTitle, color = FiveHrPalette.Ink)
+                            Text(text = summary, style = textStyles.small, color = FiveHrPalette.TextQuiet)
+                        }
+                    }
+                }
             }
         }
     }

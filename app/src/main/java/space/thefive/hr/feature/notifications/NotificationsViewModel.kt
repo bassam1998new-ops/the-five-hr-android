@@ -163,16 +163,7 @@ class NotificationsViewModel(
                     }
                     undoController?.show(
                         message = toastMessage,
-                        undoClass = UndoClass.SERVER_COMPENSATING,
-                        onUndo = {
-                            _uiState.update { state ->
-                                state.copy(
-                                    items = snapshotItems,
-                                    unreadCount = snapshotUnread,
-                                )
-                            }
-                            loadNotifications(_uiState.value.filter)
-                        },
+                        undoClass = UndoClass.IRREVERSIBLE,
                     )
                 }
                 is ApiResult.Failure -> {
