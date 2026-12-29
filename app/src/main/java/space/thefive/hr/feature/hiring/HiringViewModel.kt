@@ -77,12 +77,21 @@ data class HiringUiState(
     val isSavingNote: Boolean = false,
     val isOpeningCv: Boolean = false,
     val pendingCvUrl: String? = null,
-    // Share CV (`ACTION_SEND`) preserved attachment & canonical upload state
+    // Share CV (`ACTION_SEND`) preserved attachment & fail-closed canonical upload state
     val pendingSharedCv: SharedCvAttachment? = null,
     val isUploadingCv: Boolean = false,
-    val selectedCandidateCanUploadCv: Boolean = true,
+    val isCheckingCvRights: Boolean = false,
+    val selectedCandidateCanUploadCv: Boolean = false,
     val selectedCandidateCvRightsChecked: Boolean = false,
 ) {
+    /** True only after server permission (`GET /v1/hiring/candidates/{id}/cv`) explicitly confirms `canUpload == true`. */
+    val canAttachSharedCvNow: Boolean
+        get() = pendingSharedCv != null &&
+            selectedCandidateCvRightsChecked &&
+            selectedCandidateCanUploadCv &&
+            !isCheckingCvRights &&
+            !isUploadingCv &&
+            !isBusy
     val filteredCandidates: List<HiringCandidateItem>
         get() {
             val needle = searchQuery.trim()
@@ -244,7 +253,8 @@ class HiringViewModel(
                 showMoveStageSheet = false,
                 moveNote = "",
                 actionErrorMessage = null,
-                selectedCandidateCanUploadCv = !hasSharedCv,
+                isCheckingCvRights = hasSharedCv,
+                selectedCandidateCanUploadCv = false,
                 selectedCandidateCvRightsChecked = false,
             )
         }
@@ -260,6 +270,7 @@ class HiringViewModel(
                     _uiState.update { state ->
                         if (state.selectedCandidate?.id == candidateId) {
                             state.copy(
+                                isCheckingCvRights = false,
                                 selectedCandidateCanUploadCv = res.data.canUpload,
                                 selectedCandidateCvRightsChecked = true,
                             )
@@ -269,11 +280,13 @@ class HiringViewModel(
                     }
                 }
                 is ApiResult.Failure -> {
+                    // Fail closed: never allow CV upload unless server explicitly confirms `canUpload == true`.
                     _uiState.update { state ->
                         if (state.selectedCandidate?.id == candidateId) {
                             state.copy(
-                                selectedCandidateCanUploadCv = res.statusCode != HTTP_FORBIDDEN,
-                                selectedCandidateCvRightsChecked = true,
+                                isCheckingCvRights = false,
+                                selectedCandidateCanUploadCv = false,
+                                selectedCandidateCvRightsChecked = res.statusCode == HTTP_FORBIDDEN,
                             )
                         } else {
                             state
@@ -281,10 +294,12 @@ class HiringViewModel(
                     }
                 }
                 is ApiResult.NetworkError -> {
+                    // Fail closed on network failure until permission is confirmed.
                     _uiState.update { state ->
                         if (state.selectedCandidate?.id == candidateId) {
                             state.copy(
-                                selectedCandidateCanUploadCv = true,
+                                isCheckingCvRights = false,
+                                selectedCandidateCanUploadCv = false,
                                 selectedCandidateCvRightsChecked = false,
                             )
                         } else {
@@ -298,13 +313,16 @@ class HiringViewModel(
 
     /** Preserves an incoming shared PDF/DOCX CV URI until attached to a candidate or dismissed. */
     fun setPendingSharedCv(attachment: SharedCvAttachment) {
+        val selected = _uiState.value.selectedCandidate
         _uiState.update {
             it.copy(
                 pendingSharedCv = attachment,
                 actionErrorMessage = null,
+                isCheckingCvRights = selected != null,
+                selectedCandidateCanUploadCv = false,
+                selectedCandidateCvRightsChecked = false,
             )
         }
-        val selected = _uiState.value.selectedCandidate
         if (selected != null) {
             loadCandidateCvRightsSilently(selected.id)
         }
@@ -316,6 +334,9 @@ class HiringViewModel(
             it.copy(
                 pendingSharedCv = null,
                 isUploadingCv = false,
+                isCheckingCvRights = false,
+                selectedCandidateCanUploadCv = false,
+                selectedCandidateCvRightsChecked = false,
                 actionErrorMessage = null,
             )
         }
@@ -324,9 +345,10 @@ class HiringViewModel(
     /**
      * Attaches the preserved shared CV URI to the currently selected candidate via the real
      * deployed canonical 3-step pipeline:
-     * 1. Read bounded file bytes from the preserved URI (never fakes bytes).
-     * 2. `POST /v1/uploads/sign` (`purpose = "candidate_cv"`, `candidateId`) + HTTPS `PUT` bytes.
-     * 3. `POST /v1/hiring/candidates/{id}/cv` (`{ storagePath }`).
+     * 1. Require confirmed server upload permission (`selectedCandidateCvRightsChecked && selectedCandidateCanUploadCv`).
+     * 2. Read bounded file bytes from the preserved URI (never fakes bytes).
+     * 3. `POST /v1/uploads/sign` (`purpose = "candidate_cv"`, `candidateId`) + HTTPS `PUT` bytes.
+     * 4. `POST /v1/hiring/candidates/{id}/cv` (`{ storagePath }`).
      * Preserves `pendingSharedCv` and surfaces truthful error on any failure.
      */
     fun attachPendingCvToSelectedCandidate(
@@ -337,7 +359,20 @@ class HiringViewModel(
         val current = _uiState.value
         val candidate = current.selectedCandidate ?: return
         val attachment = current.pendingSharedCv ?: return
-        if (current.isUploadingCv) return
+        if (current.isUploadingCv || current.isCheckingCvRights) return
+
+        if (!current.selectedCandidateCvRightsChecked || !current.selectedCandidateCanUploadCv) {
+            _uiState.update {
+                it.copy(
+                    actionErrorMessage = if (current.selectedCandidateCvRightsChecked) {
+                        "You do not have permission to upload a CV for this candidate."
+                    } else {
+                        "CV upload permission could not be confirmed."
+                    },
+                )
+            }
+            return
+        }
 
         val uploader = signedUploadClient
         if (uploader == null) {

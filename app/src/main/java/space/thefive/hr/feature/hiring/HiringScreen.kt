@@ -344,7 +344,9 @@ fun HiringScreen(
             isOpeningCv = state.isOpeningCv,
             pendingSharedCv = state.pendingSharedCv,
             isUploadingCv = state.isUploadingCv,
+            isCheckingCvRights = state.isCheckingCvRights,
             canUploadCv = state.selectedCandidateCanUploadCv,
+            cvRightsChecked = state.selectedCandidateCvRightsChecked,
             showMoveStageSheet = state.showMoveStageSheet,
             moveNote = state.moveNote,
             actionErrorText = state.actionErrorMessage?.let { resolveHiringErrorText(it) },
@@ -1108,7 +1110,9 @@ private fun CandidateDetailDialog(
     isOpeningCv: Boolean = false,
     pendingSharedCv: SharedCvAttachment? = null,
     isUploadingCv: Boolean = false,
-    canUploadCv: Boolean = true,
+    isCheckingCvRights: Boolean = false,
+    canUploadCv: Boolean = false,
+    cvRightsChecked: Boolean = false,
     showMoveStageSheet: Boolean,
     moveNote: String,
     actionErrorText: String?,
@@ -1353,9 +1357,10 @@ private fun CandidateDetailDialog(
                     }
 
                     if (pendingSharedCv != null) {
+                        val attachEnabled = cvRightsChecked && canUploadCv && !isCheckingCvRights && !isUploadingCv && !isBusy
                         Button(
                             onClick = onAttachSharedCv,
-                            enabled = canUploadCv && !isUploadingCv && !isBusy,
+                            enabled = attachEnabled,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = spacing.MinTouchTarget)
@@ -1367,14 +1372,28 @@ private fun CandidateDetailDialog(
                             ),
                         ) {
                             Text(
-                                text = if (isUploadingCv) {
-                                    stringResource(R.string.v13_hir_cv_uploading)
-                                } else {
-                                    stringResource(R.string.v13_hir_attach_shared_cv, pendingSharedCv.fileName)
+                                text = when {
+                                    isUploadingCv -> stringResource(R.string.v13_hir_cv_uploading)
+                                    isCheckingCvRights -> stringResource(R.string.v13_hir_cv_checking_permission)
+                                    else -> stringResource(R.string.v13_hir_attach_shared_cv, pendingSharedCv.fileName)
                                 },
                                 style = textStyles.buttonLabelDense,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (!isCheckingCvRights && (!cvRightsChecked || !canUploadCv)) {
+                            Text(
+                                text = stringResource(
+                                    if (cvRightsChecked) {
+                                        R.string.v13_hir_cv_upload_denied
+                                    } else {
+                                        R.string.v13_hir_cv_permission_unconfirmed
+                                    },
+                                ),
+                                style = textStyles.small,
+                                color = FiveHrPalette.TextQuiet,
+                                modifier = Modifier.testTag("hir_attach_cv_disabled_reason"),
                             )
                         }
                     }

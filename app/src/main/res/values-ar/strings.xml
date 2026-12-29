@@ -948,6 +948,9 @@
     <string name="v13_hir_shared_cv_hint">افتح ملف مرشح لإرفاق هذه السيرة الذاتية.</string>
     <string name="v13_hir_attach_shared_cv">إرفاق السيرة: %1$s</string>
     <string name="v13_hir_cv_uploading">جارٍ رفع السيرة الذاتية…</string>
+    <string name="v13_hir_cv_checking_permission">جارٍ التحقق من الصلاحية…</string>
+    <string name="v13_hir_cv_upload_denied">ليس لديك صلاحية رفع سيرة ذاتية لهذا المرشح.</string>
+    <string name="v13_hir_cv_permission_unconfirmed">يظل رفع السيرة الذاتية معطلاً حتى يتم تأكيد الصلاحية.</string>
     <string name="v13_hir_cv_attached_toast">تم إرفاق السيرة الذاتية</string>
     <string name="v13_hir_notes_heading">ملاحظات الفريق</string>
     <string name="v13_hir_add_note_placeholder">أضف ملاحظة لفريق التوظيف…</string>
