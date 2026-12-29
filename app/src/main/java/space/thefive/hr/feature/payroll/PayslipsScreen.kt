@@ -21,13 +21,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,7 +52,11 @@ import space.thefive.hr.core.network.formatMinorUnits
 import space.thefive.hr.core.network.sanitizePayslipNotes
 import space.thefive.hr.core.ui.RequestAccessDialog
 import space.thefive.hr.ui.components.FiveGlyph
+import space.thefive.hr.ui.components.FiveHrBottomSheet
 import space.thefive.hr.ui.components.FiveHrIconBackButton
+import space.thefive.hr.ui.components.FiveProtoButtonVariant
+import space.thefive.hr.ui.components.FiveProtoField
+import space.thefive.hr.ui.components.FiveProtoPillButton
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -527,30 +529,29 @@ private fun PayslipDetailDialog(
     val textStyles = FiveHrTheme.textStyles
     val cleanNotes = sanitizePayslipNotes(detail.notes)
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = FiveHrPalette.Surface,
+    FiveHrBottomSheet(
+        title = stringResource(R.string.ps_detail_title, detail.period.ifBlank { detail.id }),
+        onDismiss = onDismiss,
         modifier = Modifier.testTag("ps_detail_dialog"),
-        title = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = stringResource(R.string.ps_detail_title, detail.period.ifBlank { detail.id }),
-                    style = textStyles.sectionTitle,
-                    color = FiveHrPalette.Ink,
-                )
-                PayslipStatusPill(status = detail.status)
-            }
-        },
-        text = {
-            Column(
+        footer = {
+            FiveProtoPillButton(
+                label = stringResource(R.string.ps_close),
+                onClick = onDismiss,
+                variant = FiveProtoButtonVariant.MutedGrey,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(spacing.Space3),
+                    .testTag("ps_detail_close"),
+            )
+        },
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(spacing.Space3),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (!detail.paidAt.isNullOrBlank()) {
                     Text(
@@ -558,214 +559,188 @@ private fun PayslipDetailDialog(
                         style = textStyles.small,
                         color = FiveHrPalette.TextQuiet,
                     )
+                } else {
+                    Spacer(Modifier.size(1.dp))
                 }
+                PayslipStatusPill(status = detail.status)
+            }
 
-                // Summary totals
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    color = FiveHrPalette.Page,
-                    border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(spacing.Space3),
-                        verticalArrangement = Arrangement.spacedBy(spacing.Space2),
-                    ) {
-                        MoneySummaryRow(
-                            label = stringResource(R.string.ps_gross_label),
-                            value = formatMinorUnits(detail.grossMinor, detail.currency),
-                            isEmphasized = false,
-                        )
-                        MoneySummaryRow(
-                            label = stringResource(R.string.ps_deductions_label),
-                            value = formatMinorUnits(-detail.deductionsMinor, detail.currency),
-                            isEmphasized = false,
-                        )
-                        HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
-                        MoneySummaryRow(
-                            label = stringResource(R.string.ps_net_label),
-                            value = formatMinorUnits(detail.netMinor, detail.currency),
-                            isEmphasized = true,
-                        )
-                    }
-                }
-
-                if (isLoading) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = spacing.Space2),
-                        horizontalArrangement = Arrangement.spacedBy(spacing.Space2, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = FiveHrPalette.Brand,
-                        )
-                        Text(
-                            text = stringResource(R.string.ps_detail_loading),
-                            style = textStyles.small,
-                            color = FiveHrPalette.TextQuiet,
-                        )
-                    }
-                }
-
-                if (!detailError.isNullOrBlank()) {
-                    Text(
-                        text = detailError,
-                        style = textStyles.small,
-                        color = FiveHrPalette.Failed,
-                        modifier = Modifier.testTag("ps_detail_error"),
-                    )
-                }
-
-                if (detail.earnings.isNotEmpty()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("ps_earnings_section"),
-                        verticalArrangement = Arrangement.spacedBy(spacing.Space1),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.ps_earnings_heading),
-                            style = textStyles.smallBold,
-                            color = FiveHrPalette.Ink,
-                        )
-                        detail.earnings.forEach { line ->
-                            PayslipBreakdownRow(
-                                line = line,
-                                currency = detail.currency,
-                                isRtl = isRtl,
-                                isDeduction = false,
-                            )
-                        }
-                    }
-                }
-
-                if (detail.deductions.isNotEmpty()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("ps_deductions_section"),
-                        verticalArrangement = Arrangement.spacedBy(spacing.Space1),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.ps_deductions_heading),
-                            style = textStyles.smallBold,
-                            color = FiveHrPalette.Ink,
-                        )
-                        detail.deductions.forEach { line ->
-                            PayslipBreakdownRow(
-                                line = line,
-                                currency = detail.currency,
-                                isRtl = isRtl,
-                                isDeduction = true,
-                            )
-                        }
-                    }
-                }
-
-                if (cleanNotes != null) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("ps_notes_section"),
-                        verticalArrangement = Arrangement.spacedBy(spacing.Space1),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.ps_notes_heading),
-                            style = textStyles.smallBold,
-                            color = FiveHrPalette.Ink,
-                        )
-                        Text(
-                            text = cleanNotes,
-                            style = textStyles.small,
-                            color = FiveHrPalette.TextQuiet,
-                        )
-                    }
-                }
-
-                if (!pdfError.isNullOrBlank()) {
-                    val pdfErrorText = when (pdfError) {
-                        PayslipsUiState.PDF_NOT_AVAILABLE -> stringResource(R.string.ps_pdf_unavailable)
-                        PayslipsUiState.PDF_INVALID_URL -> stringResource(R.string.ps_pdf_error_generic)
-                        else -> pdfError
-                    }
-                    Text(
-                        text = pdfErrorText,
-                        style = textStyles.small,
-                        color = FiveHrPalette.Failed,
-                        modifier = Modifier.testTag("ps_pdf_error"),
-                    )
-                }
-
-                if (detail.hasPdf) {
-                    Button(
-                        onClick = onRequestPdf,
-                        enabled = !isPdfLoading,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = spacing.MinTouchTarget)
-                            .testTag("ps_view_pdf_cta"),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = FiveHrPalette.Brand,
-                            contentColor = FiveHrPalette.Surface,
-                        ),
-                    ) {
-                        Text(
-                            text = if (isPdfLoading) {
-                                stringResource(R.string.ps_pdf_loading)
-                            } else {
-                                stringResource(R.string.ps_view_pdf_cta)
-                            },
-                            style = textStyles.buttonLabelDense,
-                        )
-                    }
-                }
-                if (payQuestionSent) {
-                    Text(
-                        text = stringResource(R.string.v13_pay_ask_sent),
-                        style = textStyles.smallBold,
-                        color = FiveHrPalette.Brand,
-                        modifier = Modifier.testTag("ps_ask_sent_badge"),
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = onAskAboutPay,
+            // Summary totals
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                color = FiveHrPalette.Page,
+                border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
+            ) {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("ps_ask_pay_cta"),
-                    shape = RoundedCornerShape(10.dp),
+                        .padding(spacing.Space3),
+                    verticalArrangement = Arrangement.spacedBy(spacing.Space2),
                 ) {
-                    Text(
-                        text = stringResource(R.string.v13_pay_ask_cta),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
+                    MoneySummaryRow(
+                        label = stringResource(R.string.ps_gross_label),
+                        value = formatMinorUnits(detail.grossMinor, detail.currency),
+                        isEmphasized = false,
+                    )
+                    MoneySummaryRow(
+                        label = stringResource(R.string.ps_deductions_label),
+                        value = formatMinorUnits(-detail.deductionsMinor, detail.currency),
+                        isEmphasized = false,
+                    )
+                    HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                    MoneySummaryRow(
+                        label = stringResource(R.string.ps_net_label),
+                        value = formatMinorUnits(detail.netMinor, detail.currency),
+                        isEmphasized = true,
                     )
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier
-                    .heightIn(min = spacing.MinTouchTarget)
-                    .testTag("ps_detail_close"),
-            ) {
+
+            if (isLoading) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = spacing.Space2),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.Space2, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = FiveHrPalette.Brand,
+                    )
+                    Text(
+                        text = stringResource(R.string.ps_detail_loading),
+                        style = textStyles.small,
+                        color = FiveHrPalette.TextQuiet,
+                    )
+                }
+            }
+
+            if (!detailError.isNullOrBlank()) {
                 Text(
-                    text = stringResource(R.string.ps_close),
-                    style = textStyles.buttonLabelDense,
-                    color = FiveHrPalette.Brand,
+                    text = detailError,
+                    style = textStyles.small,
+                    color = FiveHrPalette.Failed,
+                    modifier = Modifier.testTag("ps_detail_error"),
                 )
             }
-        },
-    )
+
+            if (detail.earnings.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("ps_earnings_section"),
+                    verticalArrangement = Arrangement.spacedBy(spacing.Space1),
+                ) {
+                    Text(
+                        text = stringResource(R.string.ps_earnings_heading),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.Ink,
+                    )
+                    detail.earnings.forEach { line ->
+                        PayslipBreakdownRow(
+                            line = line,
+                            currency = detail.currency,
+                            isRtl = isRtl,
+                            isDeduction = false,
+                        )
+                    }
+                }
+            }
+
+            if (detail.deductions.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("ps_deductions_section"),
+                    verticalArrangement = Arrangement.spacedBy(spacing.Space1),
+                ) {
+                    Text(
+                        text = stringResource(R.string.ps_deductions_heading),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.Ink,
+                    )
+                    detail.deductions.forEach { line ->
+                        PayslipBreakdownRow(
+                            line = line,
+                            currency = detail.currency,
+                            isRtl = isRtl,
+                            isDeduction = true,
+                        )
+                    }
+                }
+            }
+
+            if (cleanNotes != null) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("ps_notes_section"),
+                    verticalArrangement = Arrangement.spacedBy(spacing.Space1),
+                ) {
+                    Text(
+                        text = stringResource(R.string.ps_notes_heading),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.Ink,
+                    )
+                    Text(
+                        text = cleanNotes,
+                        style = textStyles.small,
+                        color = FiveHrPalette.TextQuiet,
+                    )
+                }
+            }
+
+            if (!pdfError.isNullOrBlank()) {
+                val pdfErrorText = when (pdfError) {
+                    PayslipsUiState.PDF_NOT_AVAILABLE -> stringResource(R.string.ps_pdf_unavailable)
+                    PayslipsUiState.PDF_INVALID_URL -> stringResource(R.string.ps_pdf_error_generic)
+                    else -> pdfError
+                }
+                Text(
+                    text = pdfErrorText,
+                    style = textStyles.small,
+                    color = FiveHrPalette.Failed,
+                    modifier = Modifier.testTag("ps_pdf_error"),
+                )
+            }
+
+            if (detail.hasPdf) {
+                FiveProtoPillButton(
+                    label = if (isPdfLoading) {
+                        stringResource(R.string.ps_pdf_loading)
+                    } else {
+                        stringResource(R.string.ps_view_pdf_cta)
+                    },
+                    onClick = onRequestPdf,
+                    enabled = !isPdfLoading,
+                    variant = FiveProtoButtonVariant.PrimaryBlack,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("ps_view_pdf_cta"),
+                )
+            }
+            if (payQuestionSent) {
+                Text(
+                    text = stringResource(R.string.v13_pay_ask_sent),
+                    style = textStyles.smallBold,
+                    color = FiveHrPalette.Brand,
+                    modifier = Modifier.testTag("ps_ask_sent_badge"),
+                )
+            }
+
+            FiveProtoPillButton(
+                label = stringResource(R.string.v13_pay_ask_cta),
+                onClick = onAskAboutPay,
+                variant = FiveProtoButtonVariant.BrandBlue,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("ps_ask_pay_cta"),
+            )
+        }
+    }
 }
 
 @Composable
@@ -783,95 +758,78 @@ private fun AskAboutPayDialog(
         "deduction" to R.string.v13_pay_cat_deduction,
         "other" to R.string.v13_pay_cat_other,
     )
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = FiveHrPalette.Surface,
+    FiveHrBottomSheet(
+        title = stringResource(R.string.v13_pay_ask_title),
+        onDismiss = onDismiss,
         modifier = Modifier.testTag("ps_ask_pay_dialog"),
-        title = {
-            Text(
-                text = stringResource(R.string.v13_pay_ask_title),
-                style = FiveHrTheme.textStyles.sectionTitle,
-                color = FiveHrPalette.Ink,
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = stringResource(R.string.v13_pay_ask_category),
-                    style = FiveHrTheme.textStyles.smallBold,
-                    color = FiveHrPalette.TextQuiet,
+        footer = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(FiveHrTheme.spacing.Space2),
+            ) {
+                FiveProtoPillButton(
+                    label = stringResource(R.string.ppl_cancel),
+                    onClick = onDismiss,
+                    variant = FiveProtoButtonVariant.MutedGrey,
+                    modifier = Modifier.weight(1f),
                 )
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    categories.forEach { (key, labelRes) ->
-                        val on = category == key
-                        Surface(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .clickable { category = key }
-                                .testTag("ps_ask_cat_$key"),
-                            shape = RoundedCornerShape(999.dp),
-                            color = if (on) FiveHrPalette.Brand else FiveHrPalette.ProtoMutedSurface,
-                        ) {
-                            Text(
-                                text = stringResource(labelRes),
-                                style = FiveHrTheme.textStyles.smallBold,
-                                color = if (on) FiveHrPalette.Surface else FiveHrPalette.Ink,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            )
-                        }
+                FiveProtoPillButton(
+                    label = stringResource(R.string.v13_pay_ask_send),
+                    onClick = { onSubmit(category, message) },
+                    enabled = !isSubmitting && message.isNotBlank(),
+                    variant = FiveProtoButtonVariant.PrimaryBlack,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("ps_ask_submit_cta"),
+                )
+            }
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                text = stringResource(R.string.v13_pay_ask_category),
+                style = FiveHrTheme.textStyles.smallBold,
+                color = FiveHrPalette.TextQuiet,
+            )
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                categories.forEach { (key, labelRes) ->
+                    val on = category == key
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable { category = key }
+                            .testTag("ps_ask_cat_$key"),
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (on) FiveHrPalette.Brand else FiveHrPalette.ProtoMutedSurface,
+                    ) {
+                        Text(
+                            text = stringResource(labelRes),
+                            style = FiveHrTheme.textStyles.smallBold,
+                            color = if (on) FiveHrPalette.Surface else FiveHrPalette.Ink,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
                     }
                 }
-                OutlinedTextField(
-                    value = message,
-                    onValueChange = { message = it },
-                    label = { Text(stringResource(R.string.v13_pay_ask_message)) },
-                    minLines = 2,
-                    maxLines = 4,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("ps_ask_message_input"),
-                )
-                if (!errorMessage.isNullOrBlank()) {
-                    Text(
-                        text = errorMessage,
-                        style = FiveHrTheme.textStyles.small,
-                        color = FiveHrPalette.Failed,
-                    )
-                }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSubmit(category, message) },
-                enabled = !isSubmitting && message.isNotBlank(),
-                modifier = Modifier
-                    .heightIn(min = FiveHrTheme.spacing.MinTouchTarget)
-                    .testTag("ps_ask_submit_cta"),
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = FiveHrPalette.Brand,
-                    contentColor = FiveHrPalette.Surface,
-                ),
-            ) {
+            FiveProtoField(
+                value = message,
+                onValueChange = { message = it },
+                label = stringResource(R.string.v13_pay_ask_message),
+                singleLine = false,
+                inputTestTag = "ps_ask_message_input",
+            )
+            if (!errorMessage.isNullOrBlank()) {
                 Text(
-                    text = stringResource(R.string.v13_pay_ask_send),
-                    style = FiveHrTheme.textStyles.buttonLabelDense,
+                    text = errorMessage,
+                    style = FiveHrTheme.textStyles.small,
+                    color = FiveHrPalette.Failed,
                 )
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = stringResource(R.string.ppl_cancel),
-                    style = FiveHrTheme.textStyles.buttonLabelDense,
-                    color = FiveHrPalette.TextQuiet,
-                )
-            }
-        },
-    )
+        }
+    }
 }
 
 @Composable

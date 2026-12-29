@@ -32,8 +32,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -70,12 +68,16 @@ import space.thefive.hr.core.ui.RequestAccessDialog
 import space.thefive.hr.ui.components.ButtonFeedbackStatus
 import space.thefive.hr.ui.components.FiveGlyph
 import space.thefive.hr.ui.components.FiveHrAvatar
+import space.thefive.hr.ui.components.FiveHrBottomSheet
 import space.thefive.hr.ui.components.FiveHrModalContent
 import space.thefive.hr.ui.components.FiveHrSafeConfirmButton
 import space.thefive.hr.ui.components.FiveHrSkeleton
 import space.thefive.hr.ui.components.FiveHrStatusMark
 import space.thefive.hr.ui.components.FivePrimaryButton
 import space.thefive.hr.ui.components.FiveHrIconBackButton
+import space.thefive.hr.ui.components.FiveProtoButtonVariant
+import space.thefive.hr.ui.components.FiveProtoField
+import space.thefive.hr.ui.components.FiveProtoPillButton
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -972,94 +974,71 @@ private fun PeriodPickerDialog(
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = FiveHrPalette.Surface,
+    FiveHrBottomSheet(
+        title = stringResource(R.string.phr_period_picker_title),
+        onDismiss = onDismiss,
         modifier = Modifier.testTag("phr_period_picker_dialog"),
-        title = {
-            FiveHrModalContent {
-                Text(
-                    text = stringResource(R.string.phr_period_picker_title),
-                    style = textStyles.sectionTitle,
-                    color = FiveHrPalette.Ink,
-                )
-            }
+        footer = {
+            FiveProtoPillButton(
+                label = stringResource(R.string.phr_close),
+                onClick = onDismiss,
+                variant = FiveProtoButtonVariant.MutedGrey,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("phr_period_picker_close"),
+            )
         },
-        text = {
-            FiveHrModalContent {
-                Column(
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            runs.forEachIndexed { index, run ->
+                if (index > 0) {
+                    HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                }
+                val isSelected = run.id == selectedRunId
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 360.dp)
-                        .verticalScroll(rememberScrollState()),
+                        .heightIn(min = spacing.RowMinHeight)
+                        .clickable(role = Role.Button, onClick = { onSelectRun(run.id) })
+                        .padding(horizontal = spacing.Space2, vertical = spacing.Space2)
+                        .testTag("phr_period_option_${run.id}"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    runs.forEachIndexed { index, run ->
-                        if (index > 0) {
-                            HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = run.period.ifBlank { run.id },
+                            style = textStyles.itemTitle.copy(textDirection = TextDirection.Ltr),
+                            color = FiveHrPalette.Ink,
+                        )
+                        run.netMinor?.let { net ->
+                            Text(
+                                text = formatMinorUnits(net, run.currency),
+                                style = textStyles.small.copy(textDirection = TextDirection.Ltr),
+                                color = FiveHrPalette.TextQuiet,
+                            )
                         }
-                        val isSelected = run.id == selectedRunId
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = spacing.RowMinHeight)
-                                .clickable(role = Role.Button, onClick = { onSelectRun(run.id) })
-                                .padding(horizontal = spacing.Space2, vertical = spacing.Space2)
-                                .testTag("phr_period_option_${run.id}"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
-                                Text(
-                                    text = run.period.ifBlank { run.id },
-                                    style = textStyles.itemTitle.copy(textDirection = TextDirection.Ltr),
-                                    color = FiveHrPalette.Ink,
-                                )
-                                run.netMinor?.let { net ->
-                                    Text(
-                                        text = formatMinorUnits(net, run.currency),
-                                        style = textStyles.small.copy(textDirection = TextDirection.Ltr),
-                                        color = FiveHrPalette.TextQuiet,
-                                    )
-                                }
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
-                            ) {
-                                PayrollRunStatusPill(status = run.status)
-                                if (isSelected) {
-                                    FiveGlyph(
-                                        name = "check",
-                                        modifier = Modifier.size(18.dp),
-                                        tint = FiveHrPalette.Brand,
-                                    )
-                                }
-                            }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+                    ) {
+                        PayrollRunStatusPill(status = run.status)
+                        if (isSelected) {
+                            FiveGlyph(
+                                name = "check",
+                                modifier = Modifier.size(18.dp),
+                                tint = FiveHrPalette.Brand,
+                            )
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            FiveHrModalContent {
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("phr_period_picker_close"),
-                ) {
-                    Text(
-                        text = stringResource(R.string.phr_close),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
-                    )
-                }
-            }
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -1172,41 +1151,138 @@ private fun EmployeeBreakdownDialog(
     val cleanNotes = sanitizePayslipNotes(employee.notes)
     var showRemoveInlineConfirm by remember(employee.id) { mutableStateOf(false) }
 
-    AlertDialog(
-        onDismissRequest = { if (!isBusy) onDismiss() },
-        containerColor = FiveHrPalette.Surface,
+    FiveHrBottomSheet(
+        title = employee.name.ifBlank { employee.id },
+        onDismiss = { if (!isBusy) onDismiss() },
+        canDismiss = { !isBusy },
         modifier = Modifier.testTag("phr_employee_dialog"),
-        title = {
-            FiveHrModalContent {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = employee.name.ifBlank { employee.id },
-                        style = textStyles.sectionTitle,
-                        color = FiveHrPalette.Ink,
-                    )
-                    if (!employee.role.isNullOrBlank()) {
-                        Text(
-                            text = employee.role,
-                            style = textStyles.small,
-                            color = FiveHrPalette.TextQuiet,
-                        )
-                    }
-                }
-            }
+        footer = {
+            FiveProtoPillButton(
+                label = stringResource(R.string.phr_close),
+                onClick = onDismiss,
+                enabled = !isBusy,
+                variant = FiveProtoButtonVariant.MutedGrey,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("phr_employee_close"),
+            )
         },
-        text = {
-            FiveHrModalContent {
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(spacing.Space3),
+        ) {
+            if (!employee.role.isNullOrBlank()) {
+                Text(
+                    text = employee.role,
+                    style = textStyles.small,
+                    color = FiveHrPalette.TextQuiet,
+                )
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                color = FiveHrPalette.Page,
+                border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(spacing.Space3),
+                        .padding(spacing.Space3),
+                    verticalArrangement = Arrangement.spacedBy(spacing.Space2),
                 ) {
+                    BreakdownLineRow(
+                        label = stringResource(R.string.phr_emp_base),
+                        value = employee.baseMinor?.let { formatMinorUnits(it, currency) } ?: "—",
+                        emphasized = false,
+                        isDeduction = false,
+                    )
+                    BreakdownLineRow(
+                        label = stringResource(R.string.phr_emp_bonuses),
+                        value = employee.bonusesMinor?.let { formatMinorUnits(it, currency) } ?: "—",
+                        emphasized = false,
+                        isDeduction = false,
+                    )
+                    BreakdownLineRow(
+                        label = stringResource(R.string.phr_emp_deductions),
+                        value = employee.deductionsMinor?.let { minor ->
+                            val signed = if (minor > 0L) -minor else minor
+                            formatMinorUnits(signed, currency)
+                        } ?: "—",
+                        emphasized = false,
+                        isDeduction = (employee.deductionsMinor ?: 0L) > 0L,
+                    )
+                    BreakdownLineRow(
+                        label = stringResource(R.string.phr_emp_loans),
+                        value = employee.loansMinor?.let { minor ->
+                            val signed = if (minor > 0L) -minor else minor
+                            formatMinorUnits(signed, currency)
+                        } ?: "—",
+                        emphasized = false,
+                        isDeduction = (employee.loansMinor ?: 0L) > 0L,
+                    )
+                    HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                    BreakdownLineRow(
+                        label = stringResource(R.string.phr_emp_net),
+                        value = employee.netMinor?.let { formatMinorUnits(it, currency) } ?: "—",
+                        emphasized = true,
+                        isDeduction = false,
+                    )
+                }
+            }
+
+            if (employee.deliveryStatus.isNotBlank()) {
+                Text(
+                    text = stringResource(R.string.phr_emp_delivery, employee.deliveryStatus),
+                    style = textStyles.small,
+                    color = FiveHrPalette.TextQuiet,
+                )
+            }
+
+            if (cleanNotes != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = stringResource(R.string.phr_emp_notes),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.Ink,
+                    )
+                    Text(
+                        text = cleanNotes,
+                        style = textStyles.small,
+                        color = FiveHrPalette.TextQuiet,
+                    )
+                }
+            }
+
+            if (canEditDraftItems) {
+                FiveProtoPillButton(
+                    label = stringResource(R.string.phr_add_adjustment_cta),
+                    onClick = onOpenAdjustment,
+                    enabled = !isBusy,
+                    variant = FiveProtoButtonVariant.PrimaryBlack,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("phr_add_adjustment_cta"),
+                )
+
+                if (!showRemoveInlineConfirm) {
+                    FiveProtoPillButton(
+                        label = stringResource(R.string.phr_remove_employee_cta),
+                        onClick = { showRemoveInlineConfirm = true },
+                        enabled = !isBusy,
+                        variant = FiveProtoButtonVariant.Danger,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("phr_remove_employee_cta"),
+                    )
+                } else {
                     Surface(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("phr_remove_inline_confirm"),
                         shape = RoundedCornerShape(12.dp),
-                        color = FiveHrPalette.Page,
-                        border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
+                        color = FiveHrPalette.FailedTint,
+                        border = BorderStroke(1.dp, FiveHrPalette.Failed),
                     ) {
                         Column(
                             modifier = Modifier
@@ -1214,189 +1290,39 @@ private fun EmployeeBreakdownDialog(
                                 .padding(spacing.Space3),
                             verticalArrangement = Arrangement.spacedBy(spacing.Space2),
                         ) {
-                            BreakdownLineRow(
-                                label = stringResource(R.string.phr_emp_base),
-                                value = employee.baseMinor?.let { formatMinorUnits(it, currency) } ?: "—",
-                                emphasized = false,
-                                isDeduction = false,
-                            )
-                            BreakdownLineRow(
-                                label = stringResource(R.string.phr_emp_bonuses),
-                                value = employee.bonusesMinor?.let { formatMinorUnits(it, currency) } ?: "—",
-                                emphasized = false,
-                                isDeduction = false,
-                            )
-                            BreakdownLineRow(
-                                label = stringResource(R.string.phr_emp_deductions),
-                                value = employee.deductionsMinor?.let { minor ->
-                                    val signed = if (minor > 0L) -minor else minor
-                                    formatMinorUnits(signed, currency)
-                                } ?: "—",
-                                emphasized = false,
-                                isDeduction = (employee.deductionsMinor ?: 0L) > 0L,
-                            )
-                            BreakdownLineRow(
-                                label = stringResource(R.string.phr_emp_loans),
-                                value = employee.loansMinor?.let { minor ->
-                                    val signed = if (minor > 0L) -minor else minor
-                                    formatMinorUnits(signed, currency)
-                                } ?: "—",
-                                emphasized = false,
-                                isDeduction = (employee.loansMinor ?: 0L) > 0L,
-                            )
-                            HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
-                            BreakdownLineRow(
-                                label = stringResource(R.string.phr_emp_net),
-                                value = employee.netMinor?.let { formatMinorUnits(it, currency) } ?: "—",
-                                emphasized = true,
-                                isDeduction = false,
-                            )
-                        }
-                    }
-
-                    if (employee.deliveryStatus.isNotBlank()) {
-                        Text(
-                            text = stringResource(R.string.phr_emp_delivery, employee.deliveryStatus),
-                            style = textStyles.small,
-                            color = FiveHrPalette.TextQuiet,
-                        )
-                    }
-
-                    if (cleanNotes != null) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                text = stringResource(R.string.phr_emp_notes),
+                                text = stringResource(
+                                    R.string.phr_remove_confirm_question,
+                                    employee.name.ifBlank { employee.id },
+                                ),
                                 style = textStyles.smallBold,
-                                color = FiveHrPalette.Ink,
+                                color = FiveHrPalette.DangerInk,
                             )
-                            Text(
-                                text = cleanNotes,
-                                style = textStyles.small,
-                                color = FiveHrPalette.TextQuiet,
-                            )
-                        }
-                    }
-
-                    if (canEditDraftItems) {
-                        Button(
-                            onClick = onOpenAdjustment,
-                            enabled = !isBusy,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = spacing.MinTouchTarget)
-                                .testTag("phr_add_adjustment_cta"),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = FiveHrPalette.Brand,
-                                contentColor = FiveHrPalette.Surface,
-                            ),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.phr_add_adjustment_cta),
-                                style = textStyles.buttonLabelDense,
-                            )
-                        }
-
-                        if (!showRemoveInlineConfirm) {
-                            OutlinedButton(
-                                onClick = { showRemoveInlineConfirm = true },
-                                enabled = !isBusy,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = spacing.MinTouchTarget)
-                                    .testTag("phr_remove_employee_cta"),
-                                shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(1.dp, FiveHrPalette.Failed),
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(spacing.Space2, Alignment.End),
                             ) {
-                                Text(
-                                    text = stringResource(R.string.phr_remove_employee_cta),
-                                    style = textStyles.buttonLabelDense,
-                                    color = FiveHrPalette.Failed,
+                                FiveProtoPillButton(
+                                    label = stringResource(R.string.phr_remove_confirm_no),
+                                    onClick = { showRemoveInlineConfirm = false },
+                                    enabled = !isBusy,
+                                    variant = FiveProtoButtonVariant.MutedGrey,
+                                    modifier = Modifier.testTag("phr_remove_confirm_no"),
+                                )
+                                FiveProtoPillButton(
+                                    label = stringResource(R.string.phr_remove_confirm_yes),
+                                    onClick = onConfirmRemove,
+                                    enabled = !isBusy,
+                                    variant = FiveProtoButtonVariant.Danger,
+                                    modifier = Modifier.testTag("phr_remove_confirm_yes"),
                                 )
                             }
-                        } else {
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("phr_remove_inline_confirm"),
-                                shape = RoundedCornerShape(12.dp),
-                                color = FiveHrPalette.FailedTint,
-                                border = BorderStroke(1.dp, FiveHrPalette.Failed),
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(spacing.Space3),
-                                    verticalArrangement = Arrangement.spacedBy(spacing.Space2),
-                                ) {
-                                    Text(
-                                        text = stringResource(
-                                            R.string.phr_remove_confirm_question,
-                                            employee.name.ifBlank { employee.id },
-                                        ),
-                                        style = textStyles.smallBold,
-                                        color = FiveHrPalette.DangerInk,
-                                    )
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(spacing.Space2, Alignment.End),
-                                    ) {
-                                        TextButton(
-                                            onClick = { showRemoveInlineConfirm = false },
-                                            enabled = !isBusy,
-                                            modifier = Modifier
-                                                .heightIn(min = spacing.MinTouchTarget)
-                                                .testTag("phr_remove_confirm_no"),
-                                        ) {
-                                            Text(
-                                                text = stringResource(R.string.phr_remove_confirm_no),
-                                                style = textStyles.buttonLabelDense,
-                                                color = FiveHrPalette.Ink,
-                                            )
-                                        }
-                                        Button(
-                                            onClick = onConfirmRemove,
-                                            enabled = !isBusy,
-                                            modifier = Modifier
-                                                .heightIn(min = spacing.MinTouchTarget)
-                                                .testTag("phr_remove_confirm_yes"),
-                                            shape = RoundedCornerShape(10.dp),
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = FiveHrPalette.Failed,
-                                                contentColor = FiveHrPalette.Surface,
-                                            ),
-                                        ) {
-                                            Text(
-                                                text = stringResource(R.string.phr_remove_confirm_yes),
-                                                style = textStyles.buttonLabelDense,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            FiveHrModalContent {
-                TextButton(
-                    onClick = onDismiss,
-                    enabled = !isBusy,
-                    modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("phr_employee_close"),
-                ) {
-                    Text(
-                        text = stringResource(R.string.phr_close),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
-                    )
-                }
-            }
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -1447,147 +1373,92 @@ private fun AddAdjustmentDialog(
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
-    AlertDialog(
-        onDismissRequest = { if (!isBusy) onDismiss() },
-        containerColor = FiveHrPalette.Surface,
+    FiveHrBottomSheet(
+        title = stringResource(R.string.phr_adj_dialog_title),
+        onDismiss = { if (!isBusy) onDismiss() },
+        canDismiss = { !isBusy },
         modifier = Modifier.testTag("phr_adjustment_dialog"),
-        title = {
-            FiveHrModalContent {
-                Text(
-                    text = stringResource(R.string.phr_adj_dialog_title),
-                    style = textStyles.sectionTitle,
-                    color = FiveHrPalette.Ink,
+        footer = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+            ) {
+                FiveProtoPillButton(
+                    label = stringResource(R.string.phr_cancel),
+                    onClick = onDismiss,
+                    enabled = !isBusy,
+                    variant = FiveProtoButtonVariant.MutedGrey,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("phr_adj_cancel"),
+                )
+                FiveProtoPillButton(
+                    label = stringResource(R.string.phr_adj_submit),
+                    onClick = onSubmit,
+                    enabled = !isBusy,
+                    variant = FiveProtoButtonVariant.PrimaryBlack,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("phr_adj_submit"),
                 )
             }
         },
-        text = {
-            FiveHrModalContent {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(spacing.Space3),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
-                    ) {
-                        AdjustmentKindPill(
-                            label = stringResource(R.string.phr_adj_kind_bonus),
-                            selected = kind == PayrollHubUiState.KIND_BONUS,
-                            enabled = !isBusy,
-                            testTag = "phr_adj_kind_bonus",
-                            onClick = { onKindChanged(PayrollHubUiState.KIND_BONUS) },
-                            modifier = Modifier.weight(1f),
-                        )
-                        AdjustmentKindPill(
-                            label = stringResource(R.string.phr_adj_kind_deduction),
-                            selected = kind == PayrollHubUiState.KIND_DEDUCTION,
-                            enabled = !isBusy,
-                            testTag = "phr_adj_kind_deduction",
-                            onClick = { onKindChanged(PayrollHubUiState.KIND_DEDUCTION) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-
-                    OutlinedTextField(
-                        value = label,
-                        onValueChange = onLabelChanged,
-                        enabled = !isBusy,
-                        singleLine = true,
-                        label = {
-                            Text(
-                                text = stringResource(R.string.phr_adj_label_field),
-                                style = textStyles.small,
-                            )
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = spacing.FieldHeight)
-                            .testTag("phr_adj_label_input"),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = FiveHrPalette.Brand,
-                            unfocusedBorderColor = FiveHrPalette.LineStrong,
-                            focusedContainerColor = FiveHrPalette.Surface,
-                            unfocusedContainerColor = FiveHrPalette.Surface,
-                        ),
-                    )
-
-                    OutlinedTextField(
-                        value = amountInput,
-                        onValueChange = onAmountChanged,
-                        enabled = !isBusy,
-                        singleLine = true,
-                        textStyle = textStyles.body.copy(textDirection = TextDirection.Ltr),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        label = {
-                            Text(
-                                text = stringResource(R.string.phr_adj_amount_field, currency),
-                                style = textStyles.small,
-                            )
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = spacing.FieldHeight)
-                            .testTag("phr_adj_amount_input"),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = FiveHrPalette.Brand,
-                            unfocusedBorderColor = FiveHrPalette.LineStrong,
-                            focusedContainerColor = FiveHrPalette.Surface,
-                            unfocusedContainerColor = FiveHrPalette.Surface,
-                        ),
-                    )
-
-                    if (!validationError.isNullOrBlank()) {
-                        Text(
-                            text = validationError,
-                            style = textStyles.smallBold,
-                            color = FiveHrPalette.Failed,
-                            modifier = Modifier.testTag("phr_adj_error"),
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            FiveHrModalContent {
-                Button(
-                    onClick = onSubmit,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(spacing.Space3),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+            ) {
+                AdjustmentKindPill(
+                    label = stringResource(R.string.phr_adj_kind_bonus),
+                    selected = kind == PayrollHubUiState.KIND_BONUS,
                     enabled = !isBusy,
-                    modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("phr_adj_submit"),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = FiveHrPalette.Brand,
-                        contentColor = FiveHrPalette.Surface,
-                    ),
-                ) {
-                    Text(
-                        text = stringResource(R.string.phr_adj_submit),
-                        style = textStyles.buttonLabelDense,
-                    )
-                }
-            }
-        },
-        dismissButton = {
-            FiveHrModalContent {
-                TextButton(
-                    onClick = onDismiss,
+                    testTag = "phr_adj_kind_bonus",
+                    onClick = { onKindChanged(PayrollHubUiState.KIND_BONUS) },
+                    modifier = Modifier.weight(1f),
+                )
+                AdjustmentKindPill(
+                    label = stringResource(R.string.phr_adj_kind_deduction),
+                    selected = kind == PayrollHubUiState.KIND_DEDUCTION,
                     enabled = !isBusy,
-                    modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("phr_adj_cancel"),
-                ) {
-                    Text(
-                        text = stringResource(R.string.phr_cancel),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.TextQuiet,
-                    )
-                }
+                    testTag = "phr_adj_kind_deduction",
+                    onClick = { onKindChanged(PayrollHubUiState.KIND_DEDUCTION) },
+                    modifier = Modifier.weight(1f),
+                )
             }
-        },
-    )
+
+            FiveProtoField(
+                value = label,
+                onValueChange = onLabelChanged,
+                enabled = !isBusy,
+                singleLine = true,
+                label = stringResource(R.string.phr_adj_label_field),
+                inputTestTag = "phr_adj_label_input",
+            )
+
+            FiveProtoField(
+                value = amountInput,
+                onValueChange = onAmountChanged,
+                enabled = !isBusy,
+                singleLine = true,
+                keyboardType = KeyboardType.Decimal,
+                label = stringResource(R.string.phr_adj_amount_field, currency),
+                inputTestTag = "phr_adj_amount_input",
+            )
+
+            if (!validationError.isNullOrBlank()) {
+                Text(
+                    text = validationError,
+                    style = textStyles.smallBold,
+                    color = FiveHrPalette.Failed,
+                    modifier = Modifier.testTag("phr_adj_error"),
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -1635,210 +1506,184 @@ private fun PayrollSettingsDialog(
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = FiveHrPalette.Surface,
+    FiveHrBottomSheet(
+        title = stringResource(R.string.phr_settings_title),
+        onDismiss = onDismiss,
         modifier = Modifier.testTag("phr_settings_dialog"),
-        title = {
-            FiveHrModalContent {
-                Text(
-                    text = stringResource(R.string.phr_settings_title),
-                    style = textStyles.sectionTitle,
-                    color = FiveHrPalette.Ink,
-                )
-            }
+        footer = {
+            FiveProtoPillButton(
+                label = stringResource(R.string.phr_close),
+                onClick = onDismiss,
+                variant = FiveProtoButtonVariant.MutedGrey,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("phr_settings_close"),
+            )
         },
-        text = {
-            FiveHrModalContent {
-                Column(
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(spacing.Space3),
+        ) {
+            if (!errorText.isNullOrBlank()) {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 420.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(spacing.Space3),
-                ) {
-                    if (!errorText.isNullOrBlank()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(FiveHrPalette.FailedTint)
-                                .padding(spacing.Space2)
-                                .testTag("phr_settings_error"),
-                        ) {
-                            Text(
-                                text = errorText,
-                                style = textStyles.smallBold,
-                                color = FiveHrPalette.DangerInk,
-                            )
-                        }
-                    }
-
-                    when {
-                        isLoading && settings == null -> {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = spacing.Space3)
-                                    .testTag("phr_settings_loading"),
-                                horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                    color = FiveHrPalette.Brand,
-                                )
-                                Text(
-                                    text = stringResource(R.string.phr_settings_loading),
-                                    style = textStyles.body,
-                                    color = FiveHrPalette.TextQuiet,
-                                )
-                            }
-                        }
-                        settings == null -> {
-                            OutlinedButton(
-                                onClick = onRetry,
-                                modifier = Modifier.heightIn(min = spacing.MinTouchTarget),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.phr_retry),
-                                    style = textStyles.buttonLabelDense,
-                                    color = FiveHrPalette.Brand,
-                                )
-                            }
-                        }
-                        else -> {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                color = FiveHrPalette.Group,
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(spacing.Space3),
-                                    verticalArrangement = Arrangement.spacedBy(spacing.Space2),
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(min = spacing.MinTouchTarget),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.phr_settings_currency),
-                                            style = textStyles.body,
-                                            color = FiveHrPalette.Ink,
-                                        )
-                                        Text(
-                                            text = settings.defaultCurrency,
-                                            style = textStyles.itemTitle,
-                                            color = FiveHrPalette.BrandInk,
-                                            modifier = Modifier.testTag("phr_settings_currency"),
-                                        )
-                                    }
-
-                                    HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
-
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(min = spacing.MinTouchTarget),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.phr_settings_payday),
-                                            style = textStyles.body,
-                                            color = FiveHrPalette.Ink,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(spacing.Space1),
-                                        ) {
-                                            val decCd = stringResource(R.string.phr_settings_payday_dec)
-                                            val incCd = stringResource(R.string.phr_settings_payday_inc)
-                                            OutlinedButton(
-                                                onClick = { onUpdatePaydayOfMonth(settings.paydayOfMonth - 1) },
-                                                enabled = !isSaving && settings.paydayOfMonth > PayrollHubUiState.MIN_PAYDAY_OF_MONTH,
-                                                modifier = Modifier
-                                                    .size(spacing.MinTouchTarget)
-                                                    .semantics { contentDescription = decCd }
-                                                    .testTag("phr_settings_payday_dec"),
-                                                shape = RoundedCornerShape(10.dp),
-                                                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                                            ) {
-                                                Text(text = "-", style = textStyles.itemTitle)
-                                            }
-                                            Text(
-                                                text = settings.paydayOfMonth.toString(),
-                                                style = textStyles.itemTitle.copy(textDirection = TextDirection.Ltr),
-                                                color = FiveHrPalette.Ink,
-                                                modifier = Modifier
-                                                    .padding(horizontal = spacing.Space2)
-                                                    .testTag("phr_settings_payday_value"),
-                                            )
-                                            OutlinedButton(
-                                                onClick = { onUpdatePaydayOfMonth(settings.paydayOfMonth + 1) },
-                                                enabled = !isSaving && settings.paydayOfMonth < PayrollHubUiState.MAX_PAYDAY_OF_MONTH,
-                                                modifier = Modifier
-                                                    .size(spacing.MinTouchTarget)
-                                                    .semantics { contentDescription = incCd }
-                                                    .testTag("phr_settings_payday_inc"),
-                                                shape = RoundedCornerShape(10.dp),
-                                                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                                            ) {
-                                                Text(text = "+", style = textStyles.itemTitle)
-                                            }
-                                        }
-                                    }
-
-                                    HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
-
-                                    PayrollSettingSwitchRow(
-                                        label = stringResource(R.string.phr_settings_auto_email),
-                                        checked = settings.autoEmailPayslips,
-                                        enabled = !isSaving,
-                                        testTag = "phr_settings_auto_email",
-                                        onCheckedChange = onToggleAutoEmailPayslips,
-                                    )
-
-                                    HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
-
-                                    PayrollSettingSwitchRow(
-                                        label = stringResource(R.string.phr_settings_attendance_sync),
-                                        checked = settings.requireAttendanceSync,
-                                        enabled = !isSaving,
-                                        testTag = "phr_settings_attendance_sync",
-                                        onCheckedChange = onToggleRequireAttendanceSync,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            FiveHrModalContent {
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("phr_settings_close"),
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(FiveHrPalette.FailedTint)
+                        .padding(spacing.Space2)
+                        .testTag("phr_settings_error"),
                 ) {
                     Text(
-                        text = stringResource(R.string.phr_close),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
+                        text = errorText,
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.DangerInk,
                     )
                 }
             }
-        },
-    )
+
+            when {
+                isLoading && settings == null -> {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = spacing.Space3)
+                            .testTag("phr_settings_loading"),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = FiveHrPalette.Brand,
+                        )
+                        Text(
+                            text = stringResource(R.string.phr_settings_loading),
+                            style = textStyles.body,
+                            color = FiveHrPalette.TextQuiet,
+                        )
+                    }
+                }
+                settings == null -> {
+                    FiveProtoPillButton(
+                        label = stringResource(R.string.phr_retry),
+                        onClick = onRetry,
+                        variant = FiveProtoButtonVariant.BrandBlue,
+                    )
+                }
+                else -> {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = FiveHrPalette.Group,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(spacing.Space3),
+                            verticalArrangement = Arrangement.spacedBy(spacing.Space2),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = spacing.MinTouchTarget),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.phr_settings_currency),
+                                    style = textStyles.body,
+                                    color = FiveHrPalette.Ink,
+                                )
+                                Text(
+                                    text = settings.defaultCurrency,
+                                    style = textStyles.itemTitle,
+                                    color = FiveHrPalette.BrandInk,
+                                    modifier = Modifier.testTag("phr_settings_currency"),
+                                )
+                            }
+
+                            HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = spacing.MinTouchTarget),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.phr_settings_payday),
+                                    style = textStyles.body,
+                                    color = FiveHrPalette.Ink,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(spacing.Space1),
+                                ) {
+                                    val decCd = stringResource(R.string.phr_settings_payday_dec)
+                                    val incCd = stringResource(R.string.phr_settings_payday_inc)
+                                    OutlinedButton(
+                                        onClick = { onUpdatePaydayOfMonth(settings.paydayOfMonth - 1) },
+                                        enabled = !isSaving && settings.paydayOfMonth > PayrollHubUiState.MIN_PAYDAY_OF_MONTH,
+                                        modifier = Modifier
+                                            .size(spacing.MinTouchTarget)
+                                            .semantics { contentDescription = decCd }
+                                            .testTag("phr_settings_payday_dec"),
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                                    ) {
+                                        Text(text = "-", style = textStyles.itemTitle)
+                                    }
+                                    Text(
+                                        text = settings.paydayOfMonth.toString(),
+                                        style = textStyles.itemTitle.copy(textDirection = TextDirection.Ltr),
+                                        color = FiveHrPalette.Ink,
+                                        modifier = Modifier
+                                            .padding(horizontal = spacing.Space2)
+                                            .testTag("phr_settings_payday_value"),
+                                    )
+                                    OutlinedButton(
+                                        onClick = { onUpdatePaydayOfMonth(settings.paydayOfMonth + 1) },
+                                        enabled = !isSaving && settings.paydayOfMonth < PayrollHubUiState.MAX_PAYDAY_OF_MONTH,
+                                        modifier = Modifier
+                                            .size(spacing.MinTouchTarget)
+                                            .semantics { contentDescription = incCd }
+                                            .testTag("phr_settings_payday_inc"),
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                                    ) {
+                                        Text(text = "+", style = textStyles.itemTitle)
+                                    }
+                                }
+                            }
+
+                            HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+
+                            PayrollSettingSwitchRow(
+                                label = stringResource(R.string.phr_settings_auto_email),
+                                checked = settings.autoEmailPayslips,
+                                enabled = !isSaving,
+                                testTag = "phr_settings_auto_email",
+                                onCheckedChange = onToggleAutoEmailPayslips,
+                            )
+
+                            HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+
+                            PayrollSettingSwitchRow(
+                                label = stringResource(R.string.phr_settings_attendance_sync),
+                                checked = settings.requireAttendanceSync,
+                                enabled = !isSaving,
+                                testTag = "phr_settings_attendance_sync",
+                                onCheckedChange = onToggleRequireAttendanceSync,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
