@@ -1,6 +1,8 @@
 package space.thefive.hr.feature.auth
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -53,6 +55,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -108,11 +111,9 @@ fun SignUpScreen(
     var emailStepError by rememberSaveable { mutableStateOf(false) }
     var sceneIndex by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(7_000L)
-            sceneIndex = (sceneIndex + 1) % 3
-        }
+    LaunchedEffect(sceneIndex) {
+        delay(4_500L)
+        sceneIndex = (sceneIndex + 1) % 3
     }
 
     val showPasswordLabel = stringResource(R.string.auth_show_password)
@@ -164,25 +165,39 @@ fun SignUpScreen(
                 },
             )
 
-            // 2. Wide 16:9 Cairo office card with clean framing and bottom scrim caption
+            // 2. Wide 16:9 Cairo office card with smooth webapp-style playback, subtle Ken Burns zoom & tap-to-advance
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 4.dp)
                     .aspectRatio(16f / 9f)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(Color(0xFF182653)),
+                    .background(Color(0xFF182653))
+                    .clickable { sceneIndex = (sceneIndex + 1) % scenes.size }
+                    .testTag("sign_up_scene_card"),
             ) {
                 Crossfade(
                     targetState = sceneIndex,
                     animationSpec = tween(durationMillis = 700),
                     label = "signup_scene",
                 ) { idx ->
+                    val zoom = remember(idx) { Animatable(1.0f) }
+                    LaunchedEffect(idx) {
+                        zoom.animateTo(
+                            targetValue = 1.06f,
+                            animationSpec = tween(durationMillis = 3_800, easing = LinearEasing),
+                        )
+                    }
                     Image(
                         painter = painterResource(scenes[idx].first),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = zoom.value
+                                scaleY = zoom.value
+                            },
                     )
                 }
 
