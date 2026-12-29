@@ -94,6 +94,7 @@ import space.thefive.hr.feature.hiring.HiringSectionTab
 import space.thefive.hr.feature.hiring.HiringUiState
 import space.thefive.hr.feature.hiring.HiringViewModel
 import space.thefive.hr.feature.hiring.SharedCvAttachment
+import space.thefive.hr.feature.home.HomePersonalReminder
 import space.thefive.hr.feature.home.HomeScreen
 import space.thefive.hr.feature.home.HomeUiState
 import space.thefive.hr.feature.home.HomeViewModel
@@ -268,6 +269,8 @@ fun AppNavHost(
     var autoLockMinutes by remember { mutableIntStateOf(0) }
     var notifiedSoonProducts by remember { mutableStateOf<Set<String>>(emptySet()) }
     var avatarColorIndex by remember { mutableIntStateOf(0) }
+    var homeShortcutsCsv by remember { mutableStateOf<String?>(null) }
+    var personalReminders by remember { mutableStateOf<List<HomePersonalReminder>>(emptyList()) }
     var appLockUnlocked by rememberSaveable { mutableStateOf(false) }
     var appLockOverlayMode by rememberSaveable { mutableStateOf<String?>(null) }
     var appLockError by remember { mutableStateOf<String?>(null) }
@@ -303,6 +306,14 @@ fun AppNavHost(
             }
             launch {
                 resolvedAppLockStore.profileAvatarColorIndex.collect { avatarColorIndex = it }
+            }
+            launch {
+                resolvedAppLockStore.homeShortcutsCsv.collect { homeShortcutsCsv = it }
+            }
+            launch {
+                resolvedAppLockStore.personalReminders.collect { rawSet ->
+                    personalReminders = rawSet.mapNotNull { HomePersonalReminder.decode(it) }
+                }
             }
         }
     }
@@ -610,9 +621,46 @@ fun AppNavHost(
                             }
                         }
                         val recommendedGate = shellState.gateDecision as? AppGateDecision.RecommendedUpdate
+                        val homeRefreshing = if (homeViewModel != null) {
+                            val r by homeViewModel.isRefreshing.collectAsStateWithLifecycle()
+                            r
+                        } else {
+                            false
+                        }
+                        val sharedApprovalsVm = resolveEntryViewModel(dependencies.approvalsViewModel)
+                        val homeWaitingItems = if (sharedApprovalsVm != null) {
+                            val aq by sharedApprovalsVm.uiState.collectAsStateWithLifecycle()
+                            aq.items.filter { it.bucket.equals("needs_you", ignoreCase = true) }
+                        } else {
+                            emptyList()
+                        }
                         HomeScreen(
                             state = homeState,
                             onRetry = { homeViewModel?.loadHome() },
+                            isRefreshing = homeRefreshing,
+                            onRefresh = { homeViewModel?.loadHome(isRefresh = true) },
+                            waitingItems = homeWaitingItems,
+                            onOpenApprovalItem = { item ->
+                                sharedApprovalsVm?.openDetail(item)
+                                backStack.add(NavRoute.Approvals)
+                            },
+                            savedShortcutsCsv = homeShortcutsCsv,
+                            onSaveShortcutsCsv = { csv ->
+                                homeShortcutsCsv = csv
+                                appLockScope.launch { resolvedAppLockStore?.setHomeShortcutsCsv(csv) }
+                            },
+                            personalReminders = personalReminders,
+                            onAddPersonalReminder = { rem ->
+                                personalReminders = personalReminders + rem
+                                appLockScope.launch { resolvedAppLockStore?.addPersonalReminder(rem.encode()) }
+                            },
+                            onDeletePersonalReminder = { rem ->
+                                personalReminders = personalReminders - rem
+                                appLockScope.launch { resolvedAppLockStore?.removePersonalReminder(rem.encode()) }
+                            },
+                            onOpenDocuments = {
+                                backStack.add(NavRoute.Documents)
+                            },
                             onOpenProfile = {
                                 backStack.add(NavRoute.ProfileHub)
                             },
@@ -1348,6 +1396,8 @@ fun AppNavHost(
                             ApprovalsUiState(isLoading = false)
                         }
                         val savedToastLabel = fiveHrStringResource(R.string.appr_saved_toast)
+                        val batchAllFmt = fiveHrStringResource(R.string.v13_appr_batch_result, 0)
+                        val batchPartialFmt = fiveHrStringResource(R.string.v13_appr_batch_partial, 0, 0)
                         ApprovalsScreen(
                             state = approvalsState,
                             onBack = {
@@ -1358,6 +1408,7 @@ fun AppNavHost(
                                 }
                             },
                             onRetry = { approvalsViewModel?.loadQueue() },
+                            onRefresh = { approvalsViewModel?.loadQueue(isRefresh = true) },
                             onSelectBucket = { approvalsViewModel?.selectBucket(it) },
                             onSelectKind = { approvalsViewModel?.selectKind(it) },
                             onItemClick = { approvalsViewModel?.openDetail(it) },
@@ -1371,6 +1422,24 @@ fun AppNavHost(
                             },
                             onMarkReceiptChecked = {
                                 approvalsViewModel?.markReceiptChecked(savedMessage = savedToastLabel)
+                            },
+                            onToggleBatchMode = { approvalsViewModel?.toggleBatchMode() },
+                            onToggleBatchItem = { approvalsViewModel?.toggleBatchItem(it) },
+                            onApproveSelectedBatch = {
+                                approvalsViewModel?.approveSelectedBatch { ok, skipped ->
+                                    if (skipped == 0) {
+                                        batchAllFmt.replace("0", ok.toString())
+                                    } else {
+                                        batchPartialFmt.replaceFirst("0", ok.toString()).replaceFirst("0", skipped.toString())
+                                    }
+                                }
+                            },
+                            onOpenRelatedSection = { sectionKind ->
+                                when (sectionKind) {
+                                    "leave" -> backStack.add(NavRoute.Leave)
+                                    "attendance" -> backStack.add(NavRoute.Attendance)
+                                    "payroll" -> backStack.add(NavRoute.PayrollHub)
+                                }
                             },
                             onOpenRequestAccessDialog = { approvalsViewModel?.openRequestAccessDialog() },
                             onDismissRequestAccessDialog = { approvalsViewModel?.dismissRequestAccessDialog() },

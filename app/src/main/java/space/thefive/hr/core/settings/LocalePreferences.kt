@@ -114,6 +114,8 @@ interface AppLockPreferencesStore {
     val activeSpaceId: Flow<String> get() = flowOf("hr")
     val notifiedSoonProducts: Flow<Set<String>> get() = flowOf(emptySet())
     val profileAvatarColorIndex: Flow<Int> get() = flowOf(0)
+    val homeShortcutsCsv: Flow<String?> get() = flowOf(null)
+    val personalReminders: Flow<Set<String>> get() = flowOf(emptySet())
     suspend fun setPin(pin: String)
     suspend fun verifyPin(pin: String): Boolean
     suspend fun disableLock()
@@ -122,6 +124,9 @@ interface AppLockPreferencesStore {
     suspend fun setActiveSpaceId(spaceId: String) {}
     suspend fun markSoonNotified(productId: String) {}
     suspend fun setProfileAvatarColorIndex(index: Int) {}
+    suspend fun setHomeShortcutsCsv(csv: String) {}
+    suspend fun addPersonalReminder(encoded: String) {}
+    suspend fun removePersonalReminder(encoded: String) {}
 }
 
 class DataStoreAppLockPreferences(
@@ -163,6 +168,18 @@ class DataStoreAppLockPreferences(
             if (cause is IOException) emit(emptyPreferences()) else throw cause
         }
         .map { prefs -> prefs[KEY_AVATAR_COLOR_INDEX] ?: 0 }
+
+    override val homeShortcutsCsv: Flow<String?> = dataStore.data
+        .catch { cause ->
+            if (cause is IOException) emit(emptyPreferences()) else throw cause
+        }
+        .map { prefs -> prefs[KEY_HOME_SHORTCUTS_CSV] }
+
+    override val personalReminders: Flow<Set<String>> = dataStore.data
+        .catch { cause ->
+            if (cause is IOException) emit(emptyPreferences()) else throw cause
+        }
+        .map { prefs -> prefs[KEY_PERSONAL_REMINDERS] ?: emptySet() }
 
     override suspend fun setPin(pin: String) {
         val digest = hashPin(pin)
@@ -221,6 +238,26 @@ class DataStoreAppLockPreferences(
         }
     }
 
+    override suspend fun setHomeShortcutsCsv(csv: String) {
+        dataStore.edit { prefs ->
+            prefs[KEY_HOME_SHORTCUTS_CSV] = csv
+        }
+    }
+
+    override suspend fun addPersonalReminder(encoded: String) {
+        dataStore.edit { prefs ->
+            val current = prefs[KEY_PERSONAL_REMINDERS] ?: emptySet()
+            prefs[KEY_PERSONAL_REMINDERS] = current + encoded
+        }
+    }
+
+    override suspend fun removePersonalReminder(encoded: String) {
+        dataStore.edit { prefs ->
+            val current = prefs[KEY_PERSONAL_REMINDERS] ?: emptySet()
+            prefs[KEY_PERSONAL_REMINDERS] = current - encoded
+        }
+    }
+
     companion object {
         val KEY_PIN_HASH = stringPreferencesKey("app_lock_pin_hash")
         val KEY_BIOMETRIC_ENABLED = booleanPreferencesKey("app_lock_biometric")
@@ -228,6 +265,8 @@ class DataStoreAppLockPreferences(
         val KEY_ACTIVE_SPACE_ID = stringPreferencesKey("active_space_id")
         val KEY_NOTIFIED_SOON = stringSetPreferencesKey("notified_soon_products")
         val KEY_AVATAR_COLOR_INDEX = intPreferencesKey("profile_avatar_color_index")
+        val KEY_HOME_SHORTCUTS_CSV = stringPreferencesKey("home_shortcuts_csv")
+        val KEY_PERSONAL_REMINDERS = stringSetPreferencesKey("personal_reminders_v1")
         private const val PIN_SALT = "space.thefive.hr.lock.v1"
 
         fun hashPin(pin: String): String {

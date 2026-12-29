@@ -19,20 +19,31 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -70,6 +81,7 @@ import java.util.Locale
  * >= 56dp approval rows, >= 48dp controls, live detail re-validation,
  * and strict AI-001 stale-proposal protection (hides Confirm/Approve/Decline).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ApprovalsScreen(
     state: ApprovalsUiState,
@@ -85,17 +97,26 @@ fun ApprovalsScreen(
     onOpenRequestAccessDialog: () -> Unit,
     onDismissRequestAccessDialog: () -> Unit,
     onSubmitAccessRequest: (String) -> Unit,
+    onRefresh: (() -> Unit)? = null,
+    onToggleBatchMode: () -> Unit = {},
+    onToggleBatchItem: (String) -> Unit = {},
+    onApproveSelectedBatch: () -> Unit = {},
+    onOpenRelatedSection: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
+    var openDeclineReasonOnDetail by remember { mutableStateOf(false) }
 
-    Box(
+    PullToRefreshBox(
+        isRefreshing = state.isRefreshing,
+        onRefresh = { onRefresh?.invoke() ?: onRetry() },
         modifier = modifier
             .fillMaxSize()
             .background(FiveHrPalette.Page)
             .statusBarsPadding()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .testTag("appr_pull_refresh"),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(
@@ -125,22 +146,45 @@ fun ApprovalsScreen(
                     color = FiveHrPalette.Ink,
                     modifier = Modifier.testTag("appr_title"),
                 )
-                if (state.pendingCount > 0) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(FiveHrPalette.AttentionTint)
-                            .padding(horizontal = spacing.Space2, vertical = spacing.Space1)
-                            .testTag("appr_pending_badge"),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.appr_pending_count, state.pendingCount),
-                            style = textStyles.smallBold,
-                            color = FiveHrPalette.AttentionInk,
-                        )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    val canBatch = state.selectedBucket == ApprovalsBucket.NeedsYou &&
+                        state.batchEligibleItems.size >= 2 &&
+                        !state.isLoading &&
+                        state.errorMessage == null &&
+                        !state.isDenied
+                    if (canBatch || state.isBatchMode) {
+                        TextButton(
+                            onClick = onToggleBatchMode,
+                            modifier = Modifier.testTag("appr_batch_toggle"),
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (state.isBatchMode) R.string.v13_appr_cancel_select else R.string.v13_appr_select,
+                                ),
+                                style = textStyles.smallBold,
+                                color = FiveHrPalette.Brand,
+                            )
+                        }
+                    } else if (state.pendingCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(FiveHrPalette.AttentionTint)
+                                .padding(horizontal = spacing.Space2, vertical = spacing.Space1)
+                                .testTag("appr_pending_badge"),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.appr_pending_count, state.pendingCount),
+                                style = textStyles.smallBold,
+                                color = FiveHrPalette.AttentionInk,
+                            )
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.size(spacing.MinTouchTarget))
                     }
-                } else {
-                    Spacer(modifier = Modifier.size(spacing.MinTouchTarget))
                 }
             }
 
@@ -221,6 +265,35 @@ fun ApprovalsScreen(
                 )
                 state.filteredItems.isEmpty() -> ApprovalsZeroCard()
                 else -> {
+                    if (state.isBatchMode) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("appr_batch_banner"),
+                            shape = RoundedCornerShape(14.dp),
+                            color = FiveHrPalette.BrandTint,
+                            border = BorderStroke(1.dp, FiveHrPalette.Brand.copy(alpha = 0.25f)),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.v13_appr_batch_title),
+                                    style = textStyles.itemTitle,
+                                    color = FiveHrPalette.Ink,
+                                )
+                                Text(
+                                    text = stringResource(R.string.v13_appr_batch_note),
+                                    style = textStyles.small,
+                                    color = FiveHrPalette.TextQuiet,
+                                )
+                            }
+                        }
+                    }
+
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -235,12 +308,92 @@ fun ApprovalsScreen(
                                 if (index > 0) {
                                     HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
                                 }
-                                ApprovalQueueRow(
-                                    item = item,
-                                    onClick = { onItemClick(item) },
-                                )
+                                val eligibleForBatch = ApprovalsUiState.isBatchEligible(item)
+                                val swipeAllowed = !state.isBatchMode &&
+                                    state.selectedBucket == ApprovalsBucket.NeedsYou &&
+                                    !item.isStale &&
+                                    item.canDecide
+                                if (swipeAllowed) {
+                                    val dismissState = rememberSwipeToDismissBoxState(
+                                        confirmValueChange = { value ->
+                                            when (value) {
+                                                SwipeToDismissBoxValue.StartToEnd -> {
+                                                    openDeclineReasonOnDetail = false
+                                                    onItemClick(item)
+                                                }
+                                                SwipeToDismissBoxValue.EndToStart -> {
+                                                    openDeclineReasonOnDetail = true
+                                                    onItemClick(item)
+                                                }
+                                                SwipeToDismissBoxValue.Settled -> Unit
+                                            }
+                                            false // Always bounce back after opening live-validated detail (AI-001)
+                                        },
+                                    )
+                                    SwipeToDismissBox(
+                                        state = dismissState,
+                                        backgroundContent = {
+                                            val isApproveSwipe = dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .background(
+                                                        if (isApproveSwipe) FiveHrPalette.DoneTint else FiveHrPalette.FailedTint,
+                                                    )
+                                                    .padding(horizontal = 20.dp),
+                                                contentAlignment = if (isApproveSwipe) Alignment.CenterStart else Alignment.CenterEnd,
+                                            ) {
+                                                Text(
+                                                    text = stringResource(
+                                                        if (isApproveSwipe) R.string.v13_appr_swipe_approve else R.string.v13_appr_swipe_decline,
+                                                    ),
+                                                    style = textStyles.smallBold,
+                                                    color = if (isApproveSwipe) FiveHrPalette.Done else FiveHrPalette.Failed,
+                                                )
+                                            }
+                                        },
+                                    ) {
+                                        ApprovalQueueRow(
+                                            item = item,
+                                            isBatchMode = false,
+                                            isBatchEligible = eligibleForBatch,
+                                            isBatchSelected = false,
+                                            onClick = {
+                                                openDeclineReasonOnDetail = false
+                                                onItemClick(item)
+                                            },
+                                        )
+                                    }
+                                } else {
+                                    ApprovalQueueRow(
+                                        item = item,
+                                        isBatchMode = state.isBatchMode,
+                                        isBatchEligible = eligibleForBatch,
+                                        isBatchSelected = item.id in state.selectedBatchIds,
+                                        onClick = {
+                                            if (state.isBatchMode && eligibleForBatch) {
+                                                onToggleBatchItem(item.id)
+                                            } else {
+                                                openDeclineReasonOnDetail = false
+                                                onItemClick(item)
+                                            }
+                                        },
+                                    )
+                                }
                             }
                         }
+                    }
+
+                    if (state.isBatchMode) {
+                        FiveProtoPillButton(
+                            label = stringResource(R.string.v13_appr_batch_cta, state.selectedBatchIds.size),
+                            onClick = onApproveSelectedBatch,
+                            enabled = state.selectedBatchIds.isNotEmpty() && !state.isBusy,
+                            variant = FiveProtoButtonVariant.PrimaryBlack,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("appr_batch_approve_cta"),
+                        )
                     }
                 }
             }
@@ -259,11 +412,19 @@ fun ApprovalsScreen(
             isBusy = state.isBusy,
             decisionNote = state.decisionNote,
             detailError = state.detailError,
-            onDismiss = onDismissDetail,
+            startWithDeclinePicker = openDeclineReasonOnDetail,
+            onDismiss = {
+                openDeclineReasonOnDetail = false
+                onDismissDetail()
+            },
             onRetryValidation = { onItemClick(detail) },
             onNoteChanged = onDecisionNoteChanged,
-            onSubmitDecision = onSubmitDecision,
+            onSubmitDecision = { decision ->
+                openDeclineReasonOnDetail = false
+                onSubmitDecision(decision)
+            },
             onMarkReceiptChecked = onMarkReceiptChecked,
+            onOpenRelatedSection = onOpenRelatedSection,
         )
     }
 
@@ -405,6 +566,9 @@ private fun ApprovalsPartialBanner(
 @Composable
 private fun ApprovalQueueRow(
     item: ApprovalQueueItem,
+    isBatchMode: Boolean = false,
+    isBatchEligible: Boolean = false,
+    isBatchSelected: Boolean = false,
     onClick: () -> Unit,
 ) {
     val spacing = FiveHrTheme.spacing
@@ -422,6 +586,7 @@ private fun ApprovalQueueRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .background(FiveHrPalette.Surface)
             .heightIn(min = 56.dp)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = spacing.RowPaddingHorizontal, vertical = spacing.Space3)
@@ -429,6 +594,35 @@ private fun ApprovalQueueRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.Space3),
     ) {
+        if (isBatchMode) {
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(
+                        when {
+                            !isBatchEligible -> FiveHrPalette.ProtoMutedSurface
+                            isBatchSelected -> FiveHrPalette.Brand
+                            else -> FiveHrPalette.Surface
+                        },
+                    )
+                    .then(
+                        if (!isBatchSelected) {
+                            Modifier.clip(CircleShape)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .testTag("appr_batch_check_${item.id}"),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isBatchSelected) {
+                    FiveGlyph("check", Modifier.size(14.dp), Color.White)
+                } else if (!isBatchEligible) {
+                    FiveGlyph("lock", Modifier.size(12.dp), FiveHrPalette.TextQuiet)
+                }
+            }
+        }
         if (isDina) {
             FiveHrDinaRowPortrait()
         } else {
@@ -486,17 +680,28 @@ private fun ApprovalDetailDialog(
     isBusy: Boolean,
     decisionNote: String,
     detailError: String?,
+    startWithDeclinePicker: Boolean = false,
     onDismiss: () -> Unit,
     onRetryValidation: () -> Unit,
     onNoteChanged: (String) -> Unit,
     onSubmitDecision: (String) -> Unit,
     onMarkReceiptChecked: () -> Unit,
+    onOpenRelatedSection: ((String) -> Unit)? = null,
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
     val isDina = item.kind.equals("dina", ignoreCase = true)
     val isResolved = item.bucket.equals(ApprovalsBucket.Resolved.apiValue, ignoreCase = true)
     val isActionable = isDetailValidated && !item.isStale && item.canDecide && !isResolved
+    var showDeclineReasons by remember(item.id, startWithDeclinePicker) {
+        mutableStateOf(startWithDeclinePicker)
+    }
+    val presetReasons = listOf(
+        stringResource(R.string.v13_appr_decline_reason_busy),
+        stringResource(R.string.v13_appr_decline_reason_coverage),
+        stringResource(R.string.v13_appr_decline_reason_details),
+        stringResource(R.string.v13_appr_decline_reason_policy),
+    )
 
     FiveHrBottomSheet(
         title = item.title,
@@ -628,19 +833,42 @@ private fun ApprovalDetailDialog(
             }
 
             if (detailError != null) {
-                val resolvedError = if (detailError == ApprovalsUiState.CONFLICT_MARKER) {
-                    stringResource(R.string.appr_conflict_error)
+                if (detailError == ApprovalsUiState.CONFLICT_MARKER) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics { liveRegion = LiveRegionMode.Polite }
+                            .testTag("appr_detail_error"),
+                        shape = RoundedCornerShape(12.dp),
+                        color = FiveHrPalette.AttentionTint,
+                        border = BorderStroke(1.dp, FiveHrPalette.AttentionInk.copy(alpha = 0.25f)),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.v13_appr_answered_first_title),
+                                style = textStyles.smallBold,
+                                color = FiveHrPalette.AttentionInk,
+                            )
+                            Text(
+                                text = stringResource(R.string.v13_appr_answered_first_body),
+                                style = textStyles.small,
+                                color = FiveHrPalette.AttentionInk,
+                            )
+                        }
+                    }
                 } else {
-                    detailError
+                    Text(
+                        text = detailError,
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.Failed,
+                        modifier = Modifier
+                            .semantics { liveRegion = LiveRegionMode.Polite }
+                            .testTag("appr_detail_error"),
+                    )
                 }
-                Text(
-                    text = resolvedError,
-                    style = textStyles.smallBold,
-                    color = FiveHrPalette.Failed,
-                    modifier = Modifier
-                        .semantics { liveRegion = LiveRegionMode.Polite }
-                        .testTag("appr_detail_error"),
-                )
             } else if (!isDetailValidated && !isDetailLoading && !item.isStale && item.canDecide && !isResolved) {
                 Text(
                     text = stringResource(R.string.appr_detail_unvalidated),
@@ -769,15 +997,74 @@ private fun ApprovalDetailDialog(
                     )
                 }
             } else if (isActionable) {
-                FiveProtoField(
-                    value = decisionNote,
-                    onValueChange = onNoteChanged,
-                    label = stringResource(R.string.appr_note_label),
-                    helperText = "${decisionNote.length}/${ApprovalsUiState.MAX_NOTE_LENGTH}",
-                    singleLine = false,
-                    enabled = !isBusy,
-                    inputTestTag = "appr_decision_note",
-                )
+                // Quick preset decline reason chips (`home.js` / `appr`)
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (showDeclineReasons) {
+                        Text(
+                            text = stringResource(R.string.v13_appr_decline_reason_title),
+                            style = textStyles.smallBold,
+                            color = FiveHrPalette.Ink,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .testTag("appr_decline_preset_chips"),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        presetReasons.forEachIndexed { idx, preset ->
+                            val selected = decisionNote.trim() == preset
+                            Surface(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable(enabled = !isBusy) { onNoteChanged(preset) }
+                                    .testTag("appr_decline_preset_$idx"),
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (selected) FiveHrPalette.BrandTint else FiveHrPalette.ProtoMutedSurface,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (selected) FiveHrPalette.Brand else FiveHrPalette.Line,
+                                ),
+                            ) {
+                                Text(
+                                    text = preset,
+                                    style = textStyles.small,
+                                    color = if (selected) FiveHrPalette.Brand else FiveHrPalette.Ink,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                )
+                            }
+                        }
+                    }
+                    FiveProtoField(
+                        value = decisionNote,
+                        onValueChange = onNoteChanged,
+                        label = stringResource(R.string.appr_note_label),
+                        helperText = "${decisionNote.length}/${ApprovalsUiState.MAX_NOTE_LENGTH}",
+                        singleLine = false,
+                        enabled = !isBusy,
+                        inputTestTag = "appr_decision_note",
+                    )
+                }
+            }
+
+            if (onOpenRelatedSection != null && item.kind.lowercase(Locale.US) in setOf("leave", "attendance", "payroll")) {
+                TextButton(
+                    onClick = {
+                        onDismiss()
+                        onOpenRelatedSection(item.kind.lowercase(Locale.US))
+                    },
+                    modifier = Modifier.testTag("appr_open_related_section"),
+                ) {
+                    Text(
+                        text = stringResource(R.string.v13_appr_open_related, kindBadgeLabel(item.kind)),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.Brand,
+                    )
+                }
             }
         }
     }

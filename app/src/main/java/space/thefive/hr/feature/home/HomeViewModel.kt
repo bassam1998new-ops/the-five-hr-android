@@ -40,9 +40,16 @@ class HomeViewModel(
     private val _uiState = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
-    fun loadHome() {
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
+    fun loadHome(isRefresh: Boolean = false) {
         viewModelScope.launch {
-            _uiState.value = HomeUiState.Loading
+            if (isRefresh && _uiState.value is HomeUiState.Loaded) {
+                _isRefreshing.value = true
+            } else {
+                _uiState.value = HomeUiState.Loading
+            }
             when (val result = apiClient.fetchHome()) {
                 is ApiResult.Success -> {
                     val data = result.data
@@ -62,18 +69,23 @@ class HomeViewModel(
                     }
                 }
                 is ApiResult.Failure -> {
-                    _uiState.value = HomeUiState.Error(
-                        code = result.code,
-                        message = result.message,
-                    )
+                    if (!isRefresh || _uiState.value !is HomeUiState.Loaded) {
+                        _uiState.value = HomeUiState.Error(
+                            code = result.code,
+                            message = result.message,
+                        )
+                    }
                 }
                 is ApiResult.NetworkError -> {
-                    _uiState.value = HomeUiState.Error(
-                        code = "network_error",
-                        message = result.message,
-                    )
+                    if (!isRefresh || _uiState.value !is HomeUiState.Loaded) {
+                        _uiState.value = HomeUiState.Error(
+                            code = "network_error",
+                            message = result.message,
+                        )
+                    }
                 }
             }
+            _isRefreshing.value = false
         }
     }
 }
