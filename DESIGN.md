@@ -80,8 +80,8 @@ Track which screens already use the full `FiveProtoKit` visual layout vs which s
 
 | Screen | Backend-Safe Flows | `FiveProtoKit` Visual Parity | Next Pure-Android Polish Focus |
 | --- | --- | --- | --- |
-| Shell, Bottom Bar & Switcher | Done | High | Spring tab/switcher transitions |
-| Home (6 Roles) | Done | Medium-High | Match prototype compact hero/agenda card density |
+| Shell, Bottom Bar & Switcher | Done | Full `FiveProtoKit` | Done (5-tab icons-only bar, top chrome, App Switcher, spring transitions) |
+| Home (6 Roles) | Done | Full `FiveProtoKit` | Done (6-role landing, zero legacy dialogs/inputs) |
 | Profile & App Lock | Done (strict `PATCH /v1/profile` + `GET /v1/profile/checkin-record`) | Full `FiveProtoKit` | Done (zero `OutlinedTextField`, zero fake Change Photo) |
 | People (5 Doors) | Done (canonical facts only) | Full `FiveProtoKit` | Done (`FiveProtoSearchBar`, `FiveHrBottomSheet`, `FiveProtoField`, `FiveProtoPillButton`) |
 | Attendance (4 Modes) | Done | Full `FiveProtoKit` | Done (`FiveProtoSearchBar`, `FiveHrBottomSheet`, `FiveProtoField`, `FiveProtoPillButton`) |
@@ -89,8 +89,9 @@ Track which screens already use the full `FiveProtoKit` visual layout vs which s
 | Payslips & Payroll Hub | Done | Full `FiveProtoKit` | Done (`FiveHrBottomSheet` with pinned footers, `FiveProtoField`, `FiveProtoPillButton`; irreversible Approve/Mark Paid `AlertDialog` preserved) |
 | Hiring & Share CV | Done (no AI score; fail-closed CV attach) | Full `FiveProtoKit` | Done (`FiveProtoSearchBar`, `FiveHrBottomSheet`, `FiveProtoField`, `FiveProtoPillButton`) |
 | Dina AI | Done | Full `FiveProtoKit` | Done (`FiveHrBottomSheet` with pinned footers for history, settings, automations & artifacts; destructive reset confirm preserved) |
-| Company, Reports & Billing | Done (Play-safe view-only) | Medium-High | Migrate operations/support fields to `FiveProtoField` |
-| Alerts / Notifications | Done (`3 + N more` grouping) | High | Grouped `FiveProtoGroupedCard` polish |
+| Approvals Inbox | Done | Full `FiveProtoKit` | Done (`FiveHrBottomSheet` with pinned footers, `FiveProtoField`, `FiveProtoPillButton`) |
+| Company, Reports & Billing | Done (Play-safe view-only) | Full `FiveProtoKit` | Done (`FiveProtoSearchBar`, `FiveProtoField`, `FiveProtoPillButton`) |
+| Alerts / Notifications | Done (`3 + N more` grouping) | Full `FiveProtoKit` | Done (zero legacy dialogs/inputs, grouped notifications) |
 
 ## What Every UI PR Must Include
 - Spec-Before-Code mapping (Prototype block → exact deployed `/v1` contract → Build or Held).

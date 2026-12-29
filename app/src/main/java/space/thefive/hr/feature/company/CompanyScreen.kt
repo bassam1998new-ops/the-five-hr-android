@@ -33,8 +33,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -67,6 +65,10 @@ import space.thefive.hr.ui.components.FiveHrGroupRow
 import space.thefive.hr.ui.components.FiveHrGroupedList
 import space.thefive.hr.ui.components.FiveHrSkeleton
 import space.thefive.hr.ui.components.FiveHrIconBackButton
+import space.thefive.hr.ui.components.FiveProtoButtonVariant
+import space.thefive.hr.ui.components.FiveProtoField
+import space.thefive.hr.ui.components.FiveProtoPillButton
+import space.thefive.hr.ui.components.FiveProtoSearchBar
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -265,72 +267,25 @@ private fun CompanySearchBar(
         horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChanged,
-            singleLine = true,
-            placeholder = {
-                Text(
-                    text = stringResource(R.string.cmp_search_placeholder),
-                    style = textStyles.small,
-                    color = FiveHrPalette.TextQuiet,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        FiveProtoSearchBar(
+            query = query,
+            onQueryChange = { next ->
+                if (next.isEmpty() && query.isNotEmpty()) onClearSearch() else onQueryChanged(next)
             },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { onSubmitSearch() }),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = FiveHrPalette.Brand,
-                unfocusedBorderColor = FiveHrPalette.LineStrong,
-                focusedContainerColor = FiveHrPalette.Surface,
-                unfocusedContainerColor = FiveHrPalette.Surface,
-            ),
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = spacing.FieldHeight)
-                .testTag("cmp_search_input"),
+            placeholder = stringResource(R.string.cmp_search_placeholder),
+            clearDescription = stringResource(R.string.cmp_search_clear),
+            onSubmit = onSubmitSearch,
+            inputTestTag = "cmp_search_input",
+            clearTestTag = "cmp_search_clear",
+            modifier = Modifier.weight(1f),
         )
-        if (query.isNotBlank()) {
-            TextButton(
-                onClick = onClearSearch,
-                modifier = Modifier
-                    .heightIn(min = spacing.MinTouchTarget)
-                    .testTag("cmp_search_clear"),
-            ) {
-                Text(
-                    text = stringResource(R.string.cmp_search_clear),
-                    style = textStyles.buttonLabelDense,
-                    color = FiveHrPalette.TextQuiet,
-                )
-            }
-        }
-        Button(
+        FiveProtoPillButton(
+            label = if (isSearching) "..." else stringResource(R.string.cmp_search_button),
             onClick = onSubmitSearch,
             enabled = !isSearching && query.isNotBlank(),
-            modifier = Modifier
-                .heightIn(min = spacing.MinTouchTarget)
-                .testTag("cmp_search_button"),
-            shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = FiveHrPalette.Brand,
-                contentColor = FiveHrPalette.Surface,
-            ),
-        ) {
-            if (isSearching) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    strokeWidth = 2.dp,
-                    color = FiveHrPalette.Surface,
-                )
-            } else {
-                Text(
-                    text = stringResource(R.string.cmp_search_button),
-                    style = textStyles.buttonLabelDense,
-                )
-            }
-        }
+            variant = FiveProtoButtonVariant.PrimaryBlack,
+            modifier = Modifier.testTag("cmp_search_button"),
+        )
     }
 }
 
@@ -1004,67 +959,24 @@ private fun SupportTabContent(
                 }
             }
 
-            OutlinedTextField(
+            FiveProtoField(
                 value = subject,
                 onValueChange = onSubjectChanged,
                 enabled = !isBusy,
                 singleLine = true,
-                label = {
-                    Text(
-                        text = stringResource(R.string.cmp_support_subject_label),
-                        style = textStyles.small,
-                    )
-                },
-                placeholder = {
-                    Text(
-                        text = stringResource(R.string.cmp_support_subject_placeholder),
-                        style = textStyles.body,
-                        color = FiveHrPalette.TextQuiet,
-                    )
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = spacing.FieldHeight)
-                    .testTag("cmp_support_subject"),
-                shape = RoundedCornerShape(10.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = FiveHrPalette.Brand,
-                    unfocusedBorderColor = FiveHrPalette.LineStrong,
-                    focusedContainerColor = FiveHrPalette.Surface,
-                    unfocusedContainerColor = FiveHrPalette.Surface,
-                ),
+                label = stringResource(R.string.cmp_support_subject_label),
+                placeholder = stringResource(R.string.cmp_support_subject_placeholder),
+                inputTestTag = "cmp_support_subject",
             )
 
-            OutlinedTextField(
+            FiveProtoField(
                 value = message,
                 onValueChange = onMessageChanged,
                 enabled = !isBusy,
                 singleLine = false,
-                minLines = 3,
-                maxLines = 6,
-                label = {
-                    Text(
-                        text = stringResource(R.string.cmp_support_message_label),
-                        style = textStyles.small,
-                    )
-                },
-                placeholder = {
-                    Text(
-                        text = stringResource(R.string.cmp_support_message_placeholder),
-                        style = textStyles.body,
-                        color = FiveHrPalette.TextQuiet,
-                    )
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("cmp_support_message"),
-                shape = RoundedCornerShape(10.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = FiveHrPalette.Brand,
-                    unfocusedBorderColor = FiveHrPalette.LineStrong,
-                    focusedContainerColor = FiveHrPalette.Surface,
-                    unfocusedContainerColor = FiveHrPalette.Surface,
-                ),
+                label = stringResource(R.string.cmp_support_message_label),
+                placeholder = stringResource(R.string.cmp_support_message_placeholder),
+                inputTestTag = "cmp_support_message",
             )
 
             if (!validationError.isNullOrBlank()) {
@@ -1076,32 +988,15 @@ private fun SupportTabContent(
                 )
             }
 
-            Button(
+            FiveProtoPillButton(
+                label = if (isBusy) "..." else stringResource(R.string.cmp_support_submit),
                 onClick = onSubmit,
                 enabled = !isBusy,
+                variant = FiveProtoButtonVariant.PrimaryBlack,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = spacing.ButtonHeightPhone)
                     .testTag("cmp_support_submit"),
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = FiveHrPalette.Brand,
-                    contentColor = FiveHrPalette.Surface,
-                ),
-            ) {
-                if (isBusy) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = FiveHrPalette.Surface,
-                    )
-                } else {
-                    Text(
-                        text = stringResource(R.string.cmp_support_submit),
-                        style = textStyles.buttonLabelDense,
-                    )
-                }
-            }
+            )
         }
     }
 }
