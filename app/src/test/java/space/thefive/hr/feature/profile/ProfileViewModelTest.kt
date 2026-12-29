@@ -486,6 +486,65 @@ class ProfileViewModelTest {
     }
 
     @Test
+    fun openCheckinRecordLoadsDeployedExportAndDismissesCleanly() = runTest(testDispatcher) {
+        val client = buildClient { request ->
+            if (request.method == HttpMethod.Get && request.url.encodedPath == "/v1/profile/checkin-record") {
+                respond(
+                    content = """
+                        {
+                          "ok": true,
+                          "data": {
+                            "attempts": [
+                              {
+                                "id": "11111111-1111-4111-8111-111111111111",
+                                "kind": "check_in",
+                                "status": "accepted",
+                                "reason": null,
+                                "receivedAt": "2026-12-28T07:04:00Z",
+                                "localDate": "2026-12-28",
+                                "distanceM": 12.5,
+                                "accuracyM": 8.0,
+                                "decidedAt": "2026-12-28T07:04:01Z",
+                                "decisionReason": null
+                              }
+                            ],
+                            "consents": [
+                              {
+                                "id": "22222222-2222-4222-8222-222222222222",
+                                "noticeVersion": "2.0",
+                                "localeShown": "en",
+                                "createdAt": "2026-12-01T09:00:00Z",
+                                "withdrawnAt": null,
+                                "withdrawalReason": null
+                              }
+                            ],
+                            "truncated": false
+                          }
+                        }
+                    """.trimIndent(),
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders(),
+                )
+            } else {
+                respond("{}", HttpStatusCode.NotFound, jsonHeaders())
+            }
+        }
+        val vm = ProfileViewModel(client, FakeLocalePreferencesStore())
+        vm.openCheckinRecord()
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.showCheckinRecordSheet)
+        assertFalse(vm.uiState.value.isLoadingCheckinRecord)
+        assertEquals(1, vm.uiState.value.checkinRecord?.attempts?.size)
+        assertEquals(1, vm.uiState.value.checkinRecord?.consents?.size)
+        assertNull(vm.uiState.value.checkinRecordError)
+
+        vm.dismissCheckinRecord()
+        assertFalse(vm.uiState.value.showCheckinRecordSheet)
+        client.close()
+    }
+
+    @Test
     fun toggleLanguageFlipsArabicPreference() = runTest(testDispatcher) {
         val prefs = FakeLocalePreferencesStore()
         val client = buildClient { respond("{}", HttpStatusCode.NotFound, jsonHeaders()) }

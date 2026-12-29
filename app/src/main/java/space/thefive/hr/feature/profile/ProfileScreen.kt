@@ -22,17 +22,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,24 +37,32 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import space.thefive.hr.R
+import space.thefive.hr.core.network.OwnCheckinRecordData
 import space.thefive.hr.ui.components.FiveGlyph
+import space.thefive.hr.ui.components.FiveHrBottomSheet
 import space.thefive.hr.ui.components.FiveHrIconBackButton
+import space.thefive.hr.ui.components.FiveProtoButtonVariant
+import space.thefive.hr.ui.components.FiveProtoField
+import space.thefive.hr.ui.components.FiveProtoGroupedCard
+import space.thefive.hr.ui.components.FiveProtoHeroCard
+import space.thefive.hr.ui.components.FiveProtoListRow
+import space.thefive.hr.ui.components.FiveProtoPillButton
 import space.thefive.hr.ui.components.FiveTextRules
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
 
 /**
- * Profile & My Details screen following Prototype v8/v13 (`profile.js` / `#2895`).
- * Blue company ID card header, quick security tiles (Signed in + App lock), full self-editable
- * personal fields (`PATCH /v1/profile`), read-only HR work record, and "Ask HR to change"
- * (`POST /v1/requests/details`).
+ * Profile & My Details screen built 100% on `FiveProtoKit` (`profile.js` / `#2895`):
+ * - `FiveProtoHeroCard` blue Company ID card (no fake/unsupported photo upload button)
+ * - Security & Privacy tiles (`Signed in`, `App lock`, and deployed `GET /v1/profile/checkin-record`)
+ * - Soft muted `FiveProtoField` personal details form (`PATCH /v1/profile` strict 3-branch union)
+ * - `FiveProtoGroupedCard` + `FiveProtoListRow` read-only HR work record
+ * - `FiveHrBottomSheet` for `Ask HR to change` (`POST /v1/requests/details`) and Check-in record viewer
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
     state: ProfileUiState,
@@ -84,6 +83,8 @@ fun ProfileScreen(
     onDisableAppLock: (() -> Unit)? = null,
     onSubmitDetailsRequest: ((field: String, value: String, reason: String?) -> Unit)? = null,
     onCancelDetailsRequest: ((String) -> Unit)? = null,
+    onOpenCheckinRecord: (() -> Unit)? = null,
+    onDismissCheckinRecord: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val spacing = FiveHrTheme.spacing
@@ -140,7 +141,7 @@ fun ProfileScreen(
             }
 
             if (state.isLoading) {
-                ProfileSurfaceCard {
+                FiveProtoGroupedCard {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -168,7 +169,7 @@ fun ProfileScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .background(FiveHrPalette.FailedTint)
                         .padding(spacing.Space3)
                         .testTag("profile_error"),
@@ -183,134 +184,93 @@ fun ProfileScreen(
 
             val profile = state.profile
             if (profile == null) {
-                ProfileSurfaceCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(spacing.Space3)) {
+                FiveProtoGroupedCard {
+                    Column(
+                        modifier = Modifier.padding(spacing.CardPadding),
+                        verticalArrangement = Arrangement.spacedBy(spacing.Space3),
+                    ) {
                         Text(
                             text = stringResource(R.string.home_error_title),
                             style = textStyles.sectionTitle,
                             color = FiveHrPalette.Ink,
                         )
-                        Button(
+                        FiveProtoPillButton(
+                            label = stringResource(R.string.gate_retry_button),
                             onClick = onRetry,
-                            modifier = Modifier.heightIn(min = spacing.MinTouchTarget),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = FiveHrPalette.Brand,
-                                contentColor = FiveHrPalette.Surface,
-                            ),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.gate_retry_button),
-                                style = textStyles.buttonLabelDense,
-                            )
-                        }
+                            variant = FiveProtoButtonVariant.BrandBlue,
+                        )
                     }
                 }
                 return@Column
             }
 
-            // Blue Company ID header card (prototype `mydet` / `idc`)
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("profile_id_card"),
-                shape = RoundedCornerShape(24.dp),
-                color = FiveHrPalette.Brand,
+            // Blue Company ID header card (`FiveProtoHeroCard` — canonical deployed fields only)
+            FiveProtoHeroCard(
+                modifier = Modifier.testTag("profile_id_card"),
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(spacing.CardPadding),
-                    verticalArrangement = Arrangement.spacedBy(spacing.Space3),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.Surface.copy(alpha = 0.85f),
+                    )
+                    if (!profile.employeeCode.isNullOrBlank()) {
                         Text(
-                            text = stringResource(R.string.app_name),
-                            style = textStyles.smallBold,
+                            text = profile.employeeCode,
+                            style = textStyles.monoSmall,
                             color = FiveHrPalette.Surface.copy(alpha = 0.85f),
                         )
-                        if (!profile.employeeCode.isNullOrBlank()) {
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.Space4),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(CircleShape)
+                            .background(FiveHrPalette.Surface.copy(alpha = 0.2f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val initials = profile.displayName
+                            .split(" ")
+                            .filter { it.isNotBlank() }
+                            .take(2)
+                            .joinToString("") { it.first().uppercase() }
+                            .ifBlank { "?" }
+                        Text(
+                            text = initials,
+                            style = textStyles.sectionTitle,
+                            color = FiveHrPalette.Surface,
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = profile.displayName.ifBlank { profile.email },
+                            style = textStyles.sectionTitle,
+                            color = FiveHrPalette.Surface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("profile_name"),
+                        )
+                        val roleSubtitle = FiveTextRules.formatJobAndTeam(profile.jobTitle, profile.department)
+                            .ifBlank { profile.role }
+                        if (roleSubtitle.isNotBlank()) {
                             Text(
-                                text = profile.employeeCode,
-                                style = textStyles.monoSmall,
+                                text = roleSubtitle,
+                                style = textStyles.small,
                                 color = FiveHrPalette.Surface.copy(alpha = 0.85f),
                             )
                         }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(spacing.Space4),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(68.dp)
-                                .clip(CircleShape)
-                                .background(FiveHrPalette.Surface.copy(alpha = 0.2f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            val initials = profile.displayName
-                                .split(" ")
-                                .filter { it.isNotBlank() }
-                                .take(2)
-                                .joinToString("") { it.first().uppercase() }
-                                .ifBlank { "?" }
-                            Text(
-                                text = initials,
-                                style = textStyles.sectionTitle,
-                                color = FiveHrPalette.Surface,
-                            )
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(spacing.Space1),
-                        ) {
-                            Text(
-                                text = profile.displayName.ifBlank { profile.email },
-                                style = textStyles.sectionTitle,
-                                color = FiveHrPalette.Surface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.testTag("profile_name"),
-                            )
-                            val roleSubtitle = FiveTextRules.formatJobAndTeam(profile.jobTitle, profile.department)
-                                .ifBlank { profile.role }
-                            if (roleSubtitle.isNotBlank()) {
-                                Text(
-                                    text = roleSubtitle,
-                                    style = textStyles.small,
-                                    color = FiveHrPalette.Surface.copy(alpha = 0.85f),
-                                )
-                            }
-                            OutlinedButton(
-                                onClick = onAvatarUploadClicked,
-                                modifier = Modifier
-                                    .heightIn(min = spacing.MinTouchTarget)
-                                    .testTag("profile_avatar_button"),
-                                shape = RoundedCornerShape(20.dp),
-                                border = BorderStroke(1.dp, FiveHrPalette.Surface.copy(alpha = 0.45f)),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = FiveHrPalette.Surface,
-                                ),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.profile_change_photo),
-                                    style = textStyles.smallBold,
-                                    color = FiveHrPalette.Surface,
-                                )
-                            }
-                        }
-                    }
-                    if (state.avatarUploadHintVisible) {
-                        Text(
-                            text = stringResource(R.string.profile_avatar_upload_hint),
-                            style = textStyles.small,
-                            color = FiveHrPalette.Surface.copy(alpha = 0.85f),
-                        )
                     }
                 }
             }
@@ -325,12 +285,12 @@ fun ProfileScreen(
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(18.dp))
                                 .clickable(onClick = onOpenSessions)
                                 .testTag("profile_devices_tile"),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(18.dp),
                             color = FiveHrPalette.Surface,
-                            border = BorderStroke(1.dp, FiveHrPalette.Line),
+                            border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
                         ) {
                             Column(
                                 modifier = Modifier.padding(14.dp),
@@ -349,7 +309,7 @@ fun ProfileScreen(
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(18.dp))
                                 .clickable {
                                     if (isAppLockEnabled && onDisableAppLock != null) {
                                         onDisableAppLock()
@@ -358,9 +318,9 @@ fun ProfileScreen(
                                     }
                                 }
                                 .testTag("profile_lock_tile"),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(18.dp),
                             color = FiveHrPalette.Surface,
-                            border = BorderStroke(1.dp, FiveHrPalette.Line),
+                            border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
                         ) {
                             Column(
                                 modifier = Modifier.padding(14.dp),
@@ -385,82 +345,94 @@ fun ProfileScreen(
                 }
             }
 
-            // Editable personal details (`PATCH /v1/profile`)
-            ProfileSurfaceCard {
-                Column(verticalArrangement = Arrangement.spacedBy(spacing.Space3)) {
+            // Deployed `GET /v1/profile/checkin-record` viewer row
+            if (onOpenCheckinRecord != null) {
+                FiveProtoGroupedCard {
+                    FiveProtoListRow(
+                        title = stringResource(R.string.v13_profile_checkin_record_title),
+                        subtitle = stringResource(R.string.v13_profile_checkin_record_sub),
+                        onClick = onOpenCheckinRecord,
+                        leading = {
+                            FiveGlyph("clock", Modifier.size(20.dp), FiveHrPalette.Brand)
+                        },
+                        trailing = {
+                            FiveGlyph("chevron", Modifier.size(18.dp), FiveHrPalette.TextQuiet)
+                        },
+                        modifier = Modifier.testTag("profile_checkin_record_button"),
+                    )
+                }
+            }
+
+            // Editable personal details (`PATCH /v1/profile` strict 3-branch union)
+            FiveProtoGroupedCard {
+                Column(
+                    modifier = Modifier.padding(spacing.CardPadding),
+                    verticalArrangement = Arrangement.spacedBy(spacing.Space3),
+                ) {
                     Text(
                         text = stringResource(R.string.profile_editable_heading),
                         style = textStyles.sectionTitle,
                         color = FiveHrPalette.Ink,
                     )
-                    ProfileTextField(
+                    FiveProtoField(
                         label = stringResource(R.string.v13_profile_preferred_name),
                         value = state.preferredNameInput,
                         onValueChange = onPreferredNameChanged,
                         keyboardType = KeyboardType.Text,
-                        testTag = "profile_preferred_name_input",
+                        inputTestTag = "profile_preferred_name_input",
                     )
-                    ProfileTextField(
+                    FiveProtoField(
                         label = stringResource(R.string.profile_phone_label),
                         value = state.phoneInput,
                         onValueChange = onPhoneChanged,
                         keyboardType = KeyboardType.Phone,
-                        testTag = "profile_phone_input",
+                        inputTestTag = "profile_phone_input",
                     )
-                    ProfileTextField(
+                    FiveProtoField(
                         label = stringResource(R.string.v13_profile_home_address),
                         value = state.homeAddressInput,
                         onValueChange = onHomeAddressChanged,
                         keyboardType = KeyboardType.Text,
-                        testTag = "profile_address_input",
+                        inputTestTag = "profile_address_input",
                     )
-                    ProfileTextField(
+                    FiveProtoField(
                         label = stringResource(R.string.profile_emergency_name_label),
                         value = state.emergencyNameInput,
                         onValueChange = onEmergencyNameChanged,
                         keyboardType = KeyboardType.Text,
-                        testTag = "profile_emergency_name_input",
+                        inputTestTag = "profile_emergency_name_input",
                     )
-                    ProfileTextField(
+                    FiveProtoField(
                         label = stringResource(R.string.v13_profile_emergency_rel),
                         value = state.emergencyRelationshipInput,
                         onValueChange = onEmergencyRelationshipChanged,
                         keyboardType = KeyboardType.Text,
-                        testTag = "profile_emergency_rel_input",
+                        inputTestTag = "profile_emergency_rel_input",
                     )
-                    ProfileTextField(
+                    FiveProtoField(
                         label = stringResource(R.string.profile_emergency_phone_label),
                         value = state.emergencyPhoneInput,
                         onValueChange = onEmergencyPhoneChanged,
                         keyboardType = KeyboardType.Phone,
-                        testTag = "profile_emergency_phone_input",
+                        inputTestTag = "profile_emergency_phone_input",
                     )
                 }
             }
 
-            // Save button
-            Button(
+            // Primary Save button (`FiveProtoPillButton`)
+            FiveProtoPillButton(
+                label = if (state.isSaving) {
+                    stringResource(R.string.home_loading)
+                } else {
+                    stringResource(R.string.profile_save_cta)
+                },
                 onClick = onSave,
                 enabled = !state.isSaving,
+                variant = FiveProtoButtonVariant.PrimaryBlack,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = spacing.ButtonHeightPhone)
                     .testTag("profile_save_button"),
-                shape = RoundedCornerShape(24.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = FiveHrPalette.ProtoBlack,
-                    contentColor = FiveHrPalette.Surface,
-                ),
-            ) {
-                Text(
-                    text = if (state.isSaving) {
-                        stringResource(R.string.home_loading)
-                    } else {
-                        stringResource(R.string.profile_save_cta)
-                    },
-                    style = textStyles.buttonLabel,
-                )
-            }
+            )
 
             // Read-only HR-managed work details + "Ask HR to change" (`POST /v1/requests/details`)
             Row(
@@ -479,69 +451,42 @@ fun ProfileScreen(
                     color = FiveHrPalette.TextQuiet,
                 )
             }
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = FiveHrPalette.Surface,
-                shadowElevation = FiveHrTheme.elevation.Card,
-                border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    ReadOnlyProfileRow(
-                        label = stringResource(R.string.auth_email_label),
-                        value = profile.email,
+            val workRows = buildList {
+                add(stringResource(R.string.auth_email_label) to profile.email)
+                add(stringResource(R.string.profile_role_label) to profile.role.ifBlank { "—" })
+                add(stringResource(R.string.profile_department_label) to (profile.department?.ifBlank { "—" } ?: "—"))
+                if (!profile.managerName.isNullOrBlank()) {
+                    add(stringResource(R.string.v13_profile_manager) to profile.managerName)
+                }
+                if (!profile.startDate.isNullOrBlank()) {
+                    add(stringResource(R.string.v13_profile_start_date) to profile.startDate)
+                }
+                if (!profile.maskedAccount.isNullOrBlank()) {
+                    add(
+                        stringResource(R.string.v13_profile_bank_account) to
+                            listOfNotNull(profile.paymentMethod, profile.maskedAccount).joinToString(" · "),
                     )
-                    HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
-                    ReadOnlyProfileRow(
-                        label = stringResource(R.string.profile_role_label),
-                        value = profile.role.ifBlank { "—" },
+                }
+            }
+            FiveProtoGroupedCard {
+                workRows.forEachIndexed { idx, (label, value) ->
+                    FiveProtoListRow(
+                        title = value,
+                        subtitle = label,
+                        showDivider = idx < workRows.lastIndex,
                     )
-                    HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
-                    ReadOnlyProfileRow(
-                        label = stringResource(R.string.profile_department_label),
-                        value = profile.department?.ifBlank { "—" } ?: "—",
-                    )
-                    if (!profile.managerName.isNullOrBlank()) {
-                        HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
-                        ReadOnlyProfileRow(
-                            label = stringResource(R.string.v13_profile_manager),
-                            value = profile.managerName,
-                        )
-                    }
-                    if (!profile.startDate.isNullOrBlank()) {
-                        HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
-                        ReadOnlyProfileRow(
-                            label = stringResource(R.string.v13_profile_start_date),
-                            value = profile.startDate,
-                        )
-                    }
-                    if (!profile.maskedAccount.isNullOrBlank()) {
-                        HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
-                        ReadOnlyProfileRow(
-                            label = stringResource(R.string.v13_profile_bank_account),
-                            value = listOfNotNull(profile.paymentMethod, profile.maskedAccount)
-                                .joinToString(" · "),
-                        )
-                    }
                 }
             }
 
             if (onSubmitDetailsRequest != null) {
-                OutlinedButton(
+                FiveProtoPillButton(
+                    label = stringResource(R.string.v13_profile_ask_hr_cta),
                     onClick = { showAskHrSheet = true },
+                    variant = FiveProtoButtonVariant.MutedGrey,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = spacing.ButtonHeightForm)
                         .testTag("profile_ask_hr_button"),
-                    shape = RoundedCornerShape(24.dp),
-                    border = BorderStroke(1.dp, FiveHrPalette.LineStrong),
-                ) {
-                    Text(
-                        text = stringResource(R.string.v13_profile_ask_hr_cta),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Ink,
-                    )
-                }
+                )
             }
 
             if (state.detailsRequests.isNotEmpty()) {
@@ -550,42 +495,16 @@ fun ProfileScreen(
                     style = textStyles.sectionTitle,
                     color = FiveHrPalette.Ink,
                 )
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("profile_details_requests_list"),
-                    shape = RoundedCornerShape(16.dp),
-                    color = FiveHrPalette.Surface,
-                    border = BorderStroke(1.dp, FiveHrPalette.Line),
+                FiveProtoGroupedCard(
+                    modifier = Modifier.testTag("profile_details_requests_list"),
                 ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        state.detailsRequests.forEachIndexed { index, req ->
-                            if (index > 0) {
-                                HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = req.field.replace('_', ' ').replaceFirstChar { it.uppercase() },
-                                        style = textStyles.itemTitle,
-                                        color = FiveHrPalette.Ink,
-                                        maxLines = 1,
-                                    )
-                                    Text(
-                                        text = "${req.value} · ${req.status}",
-                                        style = textStyles.small,
-                                        color = FiveHrPalette.TextQuiet,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                if (req.canCancel && onCancelDetailsRequest != null) {
+                    state.detailsRequests.forEachIndexed { index, req ->
+                        FiveProtoListRow(
+                            title = req.field.replace('_', ' ').replaceFirstChar { it.uppercase() },
+                            subtitle = "${req.value} · ${req.status}",
+                            showDivider = index < state.detailsRequests.lastIndex,
+                            trailing = if (req.canCancel && onCancelDetailsRequest != null) {
+                                {
                                     TextButton(onClick = { onCancelDetailsRequest(req.id) }) {
                                         Text(
                                             text = stringResource(R.string.ppl_cancel),
@@ -594,8 +513,10 @@ fun ProfileScreen(
                                         )
                                     }
                                 }
-                            }
-                        }
+                            } else {
+                                null
+                            },
+                        )
                     }
                 }
             }
@@ -612,9 +533,17 @@ fun ProfileScreen(
             },
         )
     }
+
+    if (state.showCheckinRecordSheet && onDismissCheckinRecord != null) {
+        OwnCheckinRecordSheet(
+            isLoading = state.isLoadingCheckinRecord,
+            record = state.checkinRecord,
+            errorMessage = state.checkinRecordError,
+            onDismiss = onDismissCheckinRecord,
+        )
+    }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AskHrDetailsChangeSheet(
     isSubmitting: Boolean,
@@ -632,24 +561,16 @@ private fun AskHrDetailsChangeSheet(
     var newValue by remember { mutableStateOf("") }
     var reason by remember { mutableStateOf("") }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = FiveHrPalette.Surface,
-        modifier = Modifier.testTag("profile_ask_hr_sheet"),
+    FiveHrBottomSheet(
+        title = stringResource(R.string.v13_profile_ask_hr_title),
+        onDismiss = onDismiss,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .padding(bottom = 16.dp),
+                .testTag("profile_ask_hr_sheet"),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = stringResource(R.string.v13_profile_ask_hr_title),
-                style = FiveHrTheme.textStyles.sectionTitle,
-                color = FiveHrPalette.Ink,
-            )
             Text(
                 text = stringResource(R.string.v13_profile_ask_hr_field),
                 style = FiveHrTheme.textStyles.smallBold,
@@ -686,123 +607,118 @@ private fun AskHrDetailsChangeSheet(
                     }
                 }
             }
-            ProfileTextField(
+            FiveProtoField(
                 label = stringResource(R.string.v13_profile_ask_hr_new_value),
                 value = newValue,
                 onValueChange = { newValue = it },
                 keyboardType = KeyboardType.Text,
-                testTag = "ask_hr_new_value",
+                inputTestTag = "ask_hr_new_value",
             )
-            ProfileTextField(
+            FiveProtoField(
                 label = stringResource(R.string.v13_profile_ask_hr_reason),
                 value = reason,
                 onValueChange = { reason = it },
                 keyboardType = KeyboardType.Text,
-                testTag = "ask_hr_reason",
+                inputTestTag = "ask_hr_reason",
             )
-            Button(
+            FiveProtoPillButton(
+                label = stringResource(R.string.v13_profile_ask_hr_send),
                 onClick = { onSubmit(selectedField, newValue, reason.ifBlank { null }) },
                 enabled = !isSubmitting && newValue.isNotBlank(),
+                variant = FiveProtoButtonVariant.PrimaryBlack,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = FiveHrTheme.spacing.ButtonHeightForm)
                     .testTag("ask_hr_submit"),
-                shape = RoundedCornerShape(24.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = FiveHrPalette.ProtoBlack,
-                    contentColor = FiveHrPalette.Surface,
-                ),
-            ) {
-                Text(
-                    text = stringResource(R.string.v13_profile_ask_hr_send),
-                    style = FiveHrTheme.textStyles.buttonLabelDense,
-                )
-            }
+            )
             Spacer(modifier = Modifier.height(4.dp))
         }
     }
 }
 
 @Composable
-private fun ReadOnlyProfileRow(
-    label: String,
-    value: String,
+private fun OwnCheckinRecordSheet(
+    isLoading: Boolean,
+    record: OwnCheckinRecordData?,
+    errorMessage: String?,
+    onDismiss: () -> Unit,
 ) {
-    val spacing = FiveHrTheme.spacing
-    val textStyles = FiveHrTheme.textStyles
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = spacing.RowMinHeight)
-            .padding(horizontal = spacing.RowPaddingHorizontal, vertical = spacing.RowPaddingVertical),
-        verticalArrangement = Arrangement.Center,
+    FiveHrBottomSheet(
+        title = stringResource(R.string.v13_profile_checkin_record_title),
+        onDismiss = onDismiss,
     ) {
-        Text(
-            text = label,
-            style = textStyles.small,
-            color = FiveHrPalette.TextQuiet,
-        )
-        Text(
-            text = value,
-            style = textStyles.itemTitle,
-            color = FiveHrPalette.Ink,
-        )
-        Text(
-            text = stringResource(R.string.profile_managed_by_hr),
-            style = textStyles.small,
-            color = FiveHrPalette.OffText,
-        )
-    }
-}
-
-@Composable
-private fun ProfileTextField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    keyboardType: KeyboardType,
-    testTag: String,
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        textStyle = if (keyboardType == KeyboardType.Phone) {
-            FiveHrTheme.textStyles.body.copy(textDirection = TextDirection.Ltr)
-        } else {
-            FiveHrTheme.textStyles.body
-        },
-        label = {
-            Text(
-                text = label,
-                style = FiveHrTheme.textStyles.small,
-            )
-        },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(testTag),
-        shape = RoundedCornerShape(10.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = FiveHrPalette.Brand,
-            unfocusedBorderColor = FiveHrPalette.LineStrong,
-            focusedContainerColor = FiveHrPalette.Surface,
-            unfocusedContainerColor = FiveHrPalette.Surface,
-        ),
-    )
-}
-
-@Composable
-private fun ProfileSurfaceCard(content: @Composable () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = FiveHrPalette.Surface,
-        shadowElevation = FiveHrTheme.elevation.Card,
-        border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
-    ) {
-        Column(modifier = Modifier.padding(FiveHrTheme.spacing.CardPadding)) {
-            content()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("profile_checkin_record_sheet"),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            when {
+                isLoading -> Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = FiveHrPalette.Brand)
+                    Text(
+                        text = stringResource(R.string.home_loading),
+                        style = FiveHrTheme.textStyles.body,
+                        color = FiveHrPalette.TextQuiet,
+                    )
+                }
+                !errorMessage.isNullOrBlank() -> Text(
+                    text = errorMessage,
+                    style = FiveHrTheme.textStyles.smallBold,
+                    color = FiveHrPalette.Failed,
+                )
+                record == null || (record.attempts.isEmpty() && record.consents.isEmpty()) -> Text(
+                    text = stringResource(R.string.v13_profile_checkin_record_empty),
+                    style = FiveHrTheme.textStyles.body,
+                    color = FiveHrPalette.TextQuiet,
+                )
+                else -> {
+                    if (record.truncated) {
+                        Text(
+                            text = stringResource(R.string.v13_profile_checkin_truncated),
+                            style = FiveHrTheme.textStyles.small,
+                            color = FiveHrPalette.TextQuiet,
+                        )
+                    }
+                    if (record.attempts.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.v13_profile_checkin_attempts_heading, record.attempts.size),
+                            style = FiveHrTheme.textStyles.smallBold,
+                            color = FiveHrPalette.Ink,
+                        )
+                        FiveProtoGroupedCard {
+                            record.attempts.take(25).forEachIndexed { idx, attempt ->
+                                FiveProtoListRow(
+                                    title = "${attempt.localDate} · ${attempt.kind.replace('_', ' ')}",
+                                    subtitle = listOfNotNull(attempt.status, attempt.reason).joinToString(" · "),
+                                    showDivider = idx < minOf(record.attempts.size, 25) - 1,
+                                )
+                            }
+                        }
+                    }
+                    if (record.consents.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.v13_profile_checkin_consents_heading, record.consents.size),
+                            style = FiveHrTheme.textStyles.smallBold,
+                            color = FiveHrPalette.Ink,
+                        )
+                        FiveProtoGroupedCard {
+                            record.consents.take(20).forEachIndexed { idx, consent ->
+                                FiveProtoListRow(
+                                    title = "v${consent.noticeVersion} (${consent.localeShown})",
+                                    subtitle = consent.withdrawnAt?.let { "Withdrawn · $it" } ?: consent.createdAt,
+                                    showDivider = idx < minOf(record.consents.size, 20) - 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

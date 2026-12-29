@@ -222,6 +222,14 @@ class ApiV1Client(
             includeAuth = true,
         )
 
+    /** Authenticated own check-in & biometric consent export against `GET /v1/profile/checkin-record`. */
+    suspend fun fetchOwnCheckinRecord(): ApiResult<OwnCheckinRecordData> =
+        getEnvelope(
+            path = "/v1/profile/checkin-record",
+            serializer = OwnCheckinRecordData.serializer(),
+            includeAuth = true,
+        )
+
     /** Authenticated phone update (strict branch 1) against `PATCH /v1/profile` returning `{ changed }`. */
     suspend fun updateProfilePhone(
         request: ProfilePhoneUpdateRequest,

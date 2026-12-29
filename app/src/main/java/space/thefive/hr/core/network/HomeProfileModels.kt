@@ -190,6 +190,40 @@ data class ProfileUpdateOutcome(
     val changed: Boolean = false,
 )
 
+/** Single exported check-in attempt from deployed `GET /v1/profile/checkin-record`. */
+@Serializable
+data class OwnCheckinAttemptRecord(
+    val id: String = "",
+    val kind: String = "",
+    val status: String = "",
+    val reason: String? = null,
+    val receivedAt: String = "",
+    val localDate: String = "",
+    val distanceM: Double? = null,
+    val accuracyM: Double? = null,
+    val decidedAt: String? = null,
+    val decisionReason: String? = null,
+)
+
+/** Single exported biometric consent entry from deployed `GET /v1/profile/checkin-record`. */
+@Serializable
+data class OwnCheckinConsentRecord(
+    val id: String = "",
+    val noticeVersion: String = "",
+    val localeShown: String = "",
+    val createdAt: String = "",
+    val withdrawnAt: String? = null,
+    val withdrawalReason: String? = null,
+)
+
+/** Deployed `GET /v1/profile/checkin-record` response data (`packages/contracts/src/profile.ts`). */
+@Serializable
+data class OwnCheckinRecordData(
+    val attempts: List<OwnCheckinAttemptRecord> = emptyList(),
+    val consents: List<OwnCheckinConsentRecord> = emptyList(),
+    val truncated: Boolean = false,
+)
+
 /** Matches staging `GET /v1/requests/details` & `POST /v1/requests/details` (`packages/contracts/src/requests.ts`). */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable

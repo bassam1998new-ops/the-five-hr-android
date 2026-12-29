@@ -839,6 +839,12 @@
     <string name="v13_profile_ask_hr_reason">ملاحظة (اختياري)</string>
     <string name="v13_profile_ask_hr_send">إرسال للموارد البشرية</string>
     <string name="v13_profile_ask_hr_sent">تم الإرسال للموارد البشرية</string>
+    <string name="v13_profile_checkin_record_title">سجل الحضور الخاص بي</string>
+    <string name="v13_profile_checkin_record_sub">عرض محاولات تسجيل الحضور وسجل الموافقات</string>
+    <string name="v13_profile_checkin_record_empty">لا توجد سجلات حضور بعد.</string>
+    <string name="v13_profile_checkin_attempts_heading">محاولات التسجيل (%1$d)</string>
+    <string name="v13_profile_checkin_consents_heading">موافقات التحقق الحيوي (%1$d)</string>
+    <string name="v13_profile_checkin_truncated">يتم عرض أحدث 5,000 محاولة.</string>
     <string name="v13_profile_requests_heading">طلبات التعديل</string>
     <string name="v13_profile_field_legal_name">الاسم القانوني</string>
     <string name="v13_profile_field_job_title">المسمى الوظيفي</string>

@@ -517,6 +517,8 @@ fun AppNavHost(
                             onCancelDetailsRequest = { id ->
                                 profileViewModel?.cancelDetailsRequest(id)
                             },
+                            onOpenCheckinRecord = { profileViewModel?.openCheckinRecord() },
+                            onDismissCheckinRecord = { profileViewModel?.dismissCheckinRecord() },
                         )
                     }
                     entry<NavRoute.Sessions> {
