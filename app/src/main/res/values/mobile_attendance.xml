@@ -2,7 +2,7 @@
     <string name="mobile_attendance_read_only">Today and this month</string>
     <string name="mobile_attendance_check_in">Check in</string>
     <string name="mobile_attendance_check_out">Check out</string>
-    <string name="mobile_attendance_working">Recording&#8230;</string>
+    <string name="mobile_attendance_working">Recording…</string>
     <string name="mobile_attendance_done_today">You are done for today.</string>
     <string name="mobile_attendance_checked_in_at">Checked in at %1$s</string>
     <string name="mobile_attendance_checked_out_at">Checked out at %1$s</string>
@@ -16,7 +16,7 @@
     <string name="mobile_attendance_hours">Hours</string>
     <string name="mobile_attendance_empty">No attendance recorded this month yet.</string>
     <string name="mobile_attendance_log">Daily log</string>
-    <string name="mobile_attendance_not_ready">Attendance is not available on staging yet.</string>
+    <string name="mobile_attendance_not_ready">Attendance is temporarily unavailable.</string>
     <string name="mobile_attendance_already">That was already recorded. The list is refreshed.</string>
     <string name="mobile_attendance_leave">On leave</string>
     <string name="mobile_attendance_weekend">Weekend</string>

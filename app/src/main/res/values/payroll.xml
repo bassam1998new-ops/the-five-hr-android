@@ -17,8 +17,8 @@
     <string name="pay_attendance">Attendance hours need review</string>
     <string name="pay_run">Employees in run</string>
     <string name="pay_approve">Approve payroll</string>
-    <string name="pay_approval_blocked">Attendance review and staging connection are required.</string>
-    <string name="pay_review_confirm">Preview approval confirmation</string>
+    <string name="pay_approval_blocked">Attendance review is required before approval.</string>
+    <string name="pay_review_confirm">Review approval confirmation</string>
     <string name="pay_bank_transfer">Bank transfer (sample)</string>
     <string name="pay_gross">Gross earnings</string>
     <string name="pay_deductions">Deductions</string>

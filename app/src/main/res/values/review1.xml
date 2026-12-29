@@ -4,8 +4,8 @@
     <string name="review_partial_message">Some information could not be loaded.</string>
     <string name="review_zero_message">There are 0 records.</string>
     <string name="review_request_access">Request access</string>
-    <string name="review_not_connected">Not connected to a staging account. No real action is performed.</string>
-    <string name="review_arabic">&#1575;&#1604;&#1593;&#1585;&#1576;&#1610;&#1577;</string>
+    <string name="review_not_connected">Sign in to continue.</string>
+    <string name="review_arabic">العربية</string>
     <string name="review_sign_in">Sign in</string>
     <string name="review_password">Password</string>
     <string name="review_password_error">Enter a fictional password.</string>

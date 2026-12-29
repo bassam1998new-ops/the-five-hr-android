@@ -20,13 +20,13 @@
     <string name="att_scan_qr">Scan office QR</string>
     <string name="att_witness">Request HR witness</string>
     <string name="att_camera_explanation">Camera permission</string>
-    <string name="att_camera_notice">The camera is needed to verify your identity. This preview does not access your camera.</string>
+    <string name="att_camera_notice">The camera is needed to verify your identity. Camera access is required to continue.</string>
     <string name="att_cancel">Cancel</string>
     <string name="leave_annual">Annual leave</string>
     <string name="leave_sick">Sick leave</string>
-    <string name="leave_dates_one">17 Oct &#8211; 19 Oct, 3 days (sample)</string>
+    <string name="leave_dates_one">17 Oct – 19 Oct, 3 days (sample)</string>
     <string name="leave_dates_two">12 Oct, 1 day (sample)</string>
-    <string name="leave_dates_three">4 Oct &#8211; 5 Oct, 2 days (sample)</string>
+    <string name="leave_dates_three">4 Oct – 5 Oct, 2 days (sample)</string>
     <string name="leave_waiting">Waiting</string>
     <string name="leave_approved">Approved</string>
     <string name="leave_declined">Declined</string>

@@ -2,41 +2,54 @@ package space.thefive.hr.feature.auth
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import space.thefive.hr.R
+import space.thefive.hr.ui.components.FiveGlyph
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
+import space.thefive.hr.ui.components.fivePressScale
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
 
@@ -54,6 +67,7 @@ internal fun AuthTopBar(
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
+    val langInteraction = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -61,30 +75,60 @@ internal fun AuthTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(
-            text = stringResource(R.string.app_name),
-            style = textStyles.itemTitle,
-            color = FiveHrPalette.Brand,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.weight(1f),
-        )
-        OutlinedButton(
-            onClick = onToggleLanguage,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(FiveHrPalette.Brand),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "5",
+                    color = FiveHrPalette.Surface,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+            Text(
+                text = stringResource(R.string.app_name),
+                style = textStyles.itemTitle.copy(fontWeight = FontWeight.ExtraBold),
+                color = FiveHrPalette.Ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Surface(
             modifier = Modifier
                 .heightIn(min = spacing.MinTouchTarget)
+                .clip(RoundedCornerShape(999.dp))
+                .fivePressScale(langInteraction)
+                .clickable(
+                    interactionSource = langInteraction,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onToggleLanguage,
+                )
                 .testTag("auth_language_toggle"),
-            shape = RoundedCornerShape(10.dp),
-            border = BorderStroke(1.dp, FiveHrPalette.LineStrong),
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = FiveHrPalette.Surface,
-                contentColor = FiveHrPalette.Ink,
-            ),
+            shape = RoundedCornerShape(999.dp),
+            color = FiveHrPalette.Surface,
+            border = BorderStroke(1.dp, FiveHrPalette.Line),
         ) {
-            Text(
-                text = stringResource(R.string.shell_language_toggle),
-                style = textStyles.buttonLabelDense,
-            )
+            Box(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.shell_language_toggle),
+                    style = textStyles.smallBold,
+                    color = FiveHrPalette.Ink,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -94,10 +138,9 @@ internal fun AuthCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val spacing = FiveHrTheme.spacing
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         color = FiveHrPalette.Surface,
         shadowElevation = FiveHrTheme.elevation.Card,
         border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
@@ -105,8 +148,8 @@ internal fun AuthCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(spacing.CardPadding),
-            verticalArrangement = Arrangement.spacedBy(spacing.Space4),
+                .padding(horizontal = 22.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             content()
         }
@@ -154,16 +197,27 @@ internal fun AuthMessageBanner(
                     Modifier
                 },
             ),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(14.dp),
         color = bg,
         border = BorderStroke(1.dp, border),
     ) {
-        Text(
-            text = text,
-            style = textStyles.smallBold,
-            color = ink,
+        Row(
             modifier = Modifier.padding(horizontal = spacing.Space3, vertical = spacing.Space3),
-        )
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            FiveGlyph(
+                name = if (tone == AuthBannerTone.Done) "check" else "alert",
+                modifier = Modifier.size(18.dp),
+                tint = ink,
+            )
+            Text(
+                text = text,
+                style = textStyles.smallBold,
+                color = ink,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 
@@ -179,6 +233,7 @@ internal fun AuthLabeledTextField(
     placeholder: String? = null,
     supportingText: String? = null,
     isError: Boolean = false,
+    leadingGlyph: String? = null,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
@@ -188,59 +243,89 @@ internal fun AuthLabeledTextField(
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
+    var focused by remember { mutableStateOf(false) }
+
     val baseStyle = textStyleOverride ?: textStyles.body
-    val resolvedStyle = if (forceLtrText) {
-        baseStyle.copy(textDirection = TextDirection.Ltr)
-    } else {
-        baseStyle
+    val resolvedStyle = baseStyle.copy(
+        color = if (enabled) FiveHrPalette.Ink else FiveHrPalette.OffText,
+        textDirection = if (forceLtrText) TextDirection.Ltr else TextDirection.Unspecified,
+    )
+    val borderColor = when {
+        isError -> FiveHrPalette.Failed
+        focused -> FiveHrPalette.Brand
+        else -> FiveHrPalette.Line
     }
+    val borderWidth = if (focused || isError) 1.5.dp else 1.dp
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(spacing.Space1),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
             text = label,
             style = textStyles.smallBold,
             color = FiveHrPalette.Ink,
         )
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = spacing.FieldHeight)
-                .then(if (fieldTestTag.isNotEmpty()) Modifier.testTag(fieldTestTag) else Modifier),
-            enabled = enabled,
-            singleLine = singleLine,
-            isError = isError,
-            textStyle = resolvedStyle,
-            placeholder = placeholder?.let {
-                {
-                    Text(
-                        text = it,
-                        style = resolvedStyle,
-                        color = FiveHrPalette.TextQuiet,
+                .heightIn(min = 52.dp),
+            shape = RoundedCornerShape(14.dp),
+            color = if (enabled) FiveHrPalette.ProtoMutedSurface else FiveHrPalette.OffFill,
+            border = BorderStroke(borderWidth, borderColor),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = 14.dp,
+                        end = if (trailingIcon != null) 4.dp else 14.dp,
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (!leadingGlyph.isNullOrBlank()) {
+                    FiveGlyph(
+                        name = leadingGlyph,
+                        modifier = Modifier.size(18.dp),
+                        tint = if (focused) FiveHrPalette.Brand else FiveHrPalette.TextQuiet,
                     )
                 }
-            },
-            trailingIcon = trailingIcon,
-            visualTransformation = visualTransformation,
-            keyboardOptions = keyboardOptions,
-            keyboardActions = keyboardActions,
-            shape = RoundedCornerShape(12.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = FiveHrPalette.Surface,
-                unfocusedContainerColor = FiveHrPalette.Surface,
-                disabledContainerColor = FiveHrPalette.OffFill,
-                focusedBorderColor = FiveHrPalette.Brand,
-                unfocusedBorderColor = FiveHrPalette.LineStrong,
-                errorBorderColor = FiveHrPalette.Failed,
-                focusedTextColor = FiveHrPalette.Ink,
-                unfocusedTextColor = FiveHrPalette.Ink,
-                disabledTextColor = FiveHrPalette.OffText,
-            ),
-        )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(vertical = 14.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (value.isEmpty() && !placeholder.isNullOrEmpty()) {
+                        Text(
+                            text = placeholder,
+                            style = resolvedStyle.copy(color = FiveHrPalette.TextQuiet),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    BasicTextField(
+                        value = value,
+                        onValueChange = onValueChange,
+                        enabled = enabled,
+                        singleLine = singleLine,
+                        textStyle = resolvedStyle,
+                        cursorBrush = SolidColor(FiveHrPalette.Brand),
+                        visualTransformation = visualTransformation,
+                        keyboardOptions = keyboardOptions,
+                        keyboardActions = keyboardActions,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { focused = it.isFocused }
+                            .then(if (fieldTestTag.isNotEmpty()) Modifier.testTag(fieldTestTag) else Modifier),
+                    )
+                }
+                if (trailingIcon != null) {
+                    trailingIcon()
+                }
+            }
+        }
         if (!supportingText.isNullOrBlank()) {
             Text(
                 text = supportingText,
@@ -263,13 +348,17 @@ internal fun AuthPrimaryButton(
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
+    val interactionSource = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
         enabled = enabled && !busy,
+        interactionSource = interactionSource,
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = spacing.ButtonHeightPhone),
-        shape = RoundedCornerShape(12.dp),
+            .heightIn(min = spacing.ButtonHeightPhone)
+            .fivePressScale(interactionSource),
+        shape = RoundedCornerShape(24.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor,
@@ -303,18 +392,21 @@ internal fun AuthSecondaryButton(
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
-    OutlinedButton(
+    val interactionSource = remember { MutableInteractionSource() }
+    Button(
         onClick = onClick,
         enabled = enabled,
+        interactionSource = interactionSource,
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = spacing.ButtonHeightForm)
-            .background(Color.Transparent),
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, FiveHrPalette.LineStrong),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = FiveHrPalette.Surface,
+            .fivePressScale(interactionSource),
+        shape = RoundedCornerShape(24.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = FiveHrPalette.ProtoMutedSurface,
             contentColor = FiveHrPalette.Ink,
+            disabledContainerColor = FiveHrPalette.OffFill,
+            disabledContentColor = FiveHrPalette.OffText,
         ),
     ) {
         Text(

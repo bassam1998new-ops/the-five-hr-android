@@ -602,10 +602,7 @@ class AppNavHostTest {
         composeRule.onNodeWithTag("tab_more").performClick()
         composeRule.mainClock.advanceTimeBy(1_000)
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("more_open_diagnostics").performScrollTo().assertIsDisplayed().performClick()
-        composeRule.mainClock.advanceTimeBy(1_000)
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("shell_title").assertIsDisplayed()
+        composeRule.onNodeWithTag("more_open_diagnostics").assertDoesNotExist()
         client.close()
     }
 

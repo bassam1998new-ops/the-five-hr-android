@@ -3,7 +3,7 @@
     <string name="dina_settings_title">Dina settings</string>
     <string name="dina_new_chat">New chat</string>
     <string name="dina_welcome">Welcome to Dina</string>
-    <string name="dina_welcome_body">Explore the local preview. Dina is not connected to company data.</string>
+    <string name="dina_welcome_body">Ask Dina about your workspace, people, leave, or payroll.</string>
     <string name="dina_suggest_attendance">Show attendance</string>
     <string name="dina_suggest_leave">Show my leave</string>
     <string name="dina_suggest_pay">Show payroll</string>
@@ -30,7 +30,7 @@
     <string name="dina_limit">Monthly limit is managed by the Owner.</string>
     <string name="dina_reset">Reset my Dina preferences</string>
     <string name="dina_auto">Auto (follow app)</string>
-    <string name="dina_no_memory">No saved memories in this preview.</string>
-    <string name="dina_reset_local">Reset the local preview preferences only?</string>
+    <string name="dina_no_memory">No saved memories yet.</string>
+    <string name="dina_reset_local">Reset your Dina preferences?</string>
     <string name="dina_reset_action">Reset</string>
 </resources>
