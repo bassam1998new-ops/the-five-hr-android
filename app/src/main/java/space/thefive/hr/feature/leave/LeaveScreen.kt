@@ -1,5 +1,9 @@
 package space.thefive.hr.feature.leave
 
+import android.provider.OpenableColumns
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,11 +28,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,11 +43,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import java.time.LocalDate
 import space.thefive.hr.R
 import space.thefive.hr.core.network.LeaveBalanceItem
 import space.thefive.hr.core.network.LeaveRequestItem
@@ -65,6 +73,7 @@ import java.util.Locale
  * Approve/Reject decision dialog. Uses Settings V85 light-only tokens,
  * EN (LTR) + AR (RTL) mirroring, and 48dp minimum touch targets.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LeaveScreen(
     state: LeaveUiState,
@@ -92,18 +101,26 @@ fun LeaveScreen(
     onAskQuestion: (String, String) -> Unit = { _, _ -> },
     onReplyQuestion: (String, String) -> Unit = { _, _ -> },
     onUnapproveRequest: (String) -> Unit = {},
+    onRefresh: (() -> Unit)? = null,
+    onFormDateRangeSelected: ((String, String) -> Unit)? = null,
+    onUploadAttachment: ((fileName: String, contentType: String, bytes: ByteArray) -> Unit)? = null,
+    onClearAttachment: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    var teamSubView by remember(state.activeScope) { mutableStateOf("requests") }
 
-    Box(
+    PullToRefreshBox(
+        isRefreshing = state.isRefreshing,
+        onRefresh = { onRefresh?.invoke() ?: onRetry() },
         modifier = modifier
             .fillMaxSize()
             .background(FiveHrPalette.Page)
             .statusBarsPadding()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .testTag("lv_pull_refresh"),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(
@@ -209,7 +226,51 @@ fun LeaveScreen(
                         )
                     }
 
-                    // Status filter chips
+                    // Team sub-view tabs: Requests | Who is away (2-week Gantt) | Days left (balance rings)
+                    if (state.activeScope == LeaveUiState.SCOPE_TEAM && !state.teamAccessDenied) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("lv_team_subview_row"),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+                        ) {
+                            LeaveFilterChip(
+                                label = stringResource(R.string.v13_lv_team_view_requests),
+                                selected = teamSubView == "requests",
+                                testTag = "lv_team_view_requests",
+                                onClick = { teamSubView = "requests" },
+                                modifier = Modifier.weight(1f),
+                            )
+                            LeaveFilterChip(
+                                label = stringResource(R.string.v13_lv_team_view_gantt),
+                                selected = teamSubView == "gantt",
+                                testTag = "lv_team_view_gantt",
+                                onClick = { teamSubView = "gantt" },
+                                modifier = Modifier.weight(1f),
+                            )
+                            LeaveFilterChip(
+                                label = stringResource(R.string.v13_lv_team_view_balances),
+                                selected = teamSubView == "balances",
+                                testTag = "lv_team_view_balances",
+                                onClick = { teamSubView = "balances" },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+
+                    if (state.activeScope == LeaveUiState.SCOPE_TEAM && !state.teamAccessDenied && teamSubView == "gantt") {
+                        LeaveWhoIsAwayGanttCard(
+                            requests = state.requests,
+                            onRequestClick = onRequestClick,
+                        )
+                    } else if (state.activeScope == LeaveUiState.SCOPE_TEAM && !state.teamAccessDenied && teamSubView == "balances") {
+                        if (state.isTeamBalancesLoading) {
+                            LeaveLoadingCard()
+                        } else {
+                            LeaveTeamBalancesRingsCard(people = state.teamBalances)
+                        }
+                    } else {
+                    // Status filter chips (including Needs reply & Cancelled)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -229,6 +290,12 @@ fun LeaveScreen(
                             onClick = { onSelectStatusFilter(LeaveUiState.FILTER_PENDING) },
                         )
                         LeaveFilterChip(
+                            label = stringResource(R.string.v13_lv_filter_more_info),
+                            selected = state.statusFilter == LeaveUiState.FILTER_MORE_INFO,
+                            testTag = "lv_filter_more_info",
+                            onClick = { onSelectStatusFilter(LeaveUiState.FILTER_MORE_INFO) },
+                        )
+                        LeaveFilterChip(
                             label = stringResource(R.string.lv_filter_approved),
                             selected = state.statusFilter == LeaveUiState.FILTER_APPROVED,
                             testTag = "lv_filter_approved",
@@ -239,6 +306,12 @@ fun LeaveScreen(
                             selected = state.statusFilter == LeaveUiState.FILTER_REJECTED,
                             testTag = "lv_filter_rejected",
                             onClick = { onSelectStatusFilter(LeaveUiState.FILTER_REJECTED) },
+                        )
+                        LeaveFilterChip(
+                            label = stringResource(R.string.v13_lv_filter_cancelled),
+                            selected = state.statusFilter == LeaveUiState.FILTER_CANCELLED,
+                            testTag = "lv_filter_cancelled",
+                            onClick = { onSelectStatusFilter(LeaveUiState.FILTER_CANCELLED) },
                         )
                     }
 
@@ -313,6 +386,7 @@ fun LeaveScreen(
                             }
                         }
                     }
+                    }
                 }
             }
 
@@ -347,7 +421,17 @@ fun LeaveScreen(
             onTypeChanged = onFormTypeChanged,
             onFromDateChanged = onFormFromDateChanged,
             onToDateChanged = onFormToDateChanged,
+            onDateRangeSelected = { from, to ->
+                if (onFormDateRangeSelected != null) {
+                    onFormDateRangeSelected(from, to)
+                } else {
+                    onFormFromDateChanged(from)
+                    onFormToDateChanged(to)
+                }
+            },
             onReasonChanged = onFormReasonChanged,
+            onUploadAttachment = onUploadAttachment,
+            onClearAttachment = onClearAttachment,
             onSubmit = onSubmitLeaveRequest,
         )
     }
@@ -691,6 +775,7 @@ private fun LeaveRequestDetailDialog(
                 color = FiveHrPalette.Brand,
             )
             StatusBadge(status = item.status)
+            LeaveThreeStepTracker(status = item.status)
             if (item.reason.isNotBlank()) {
                 Text(
                     text = "${stringResource(R.string.lv_detail_reason_label)}: ${item.reason}",
@@ -787,11 +872,72 @@ private fun LeaveRequestFormDialog(
     onTypeChanged: (String) -> Unit,
     onFromDateChanged: (String) -> Unit,
     onToDateChanged: (String) -> Unit,
+    onDateRangeSelected: (String, String) -> Unit = { f, t ->
+        onFromDateChanged(f)
+        onToDateChanged(t)
+    },
     onReasonChanged: (String) -> Unit,
+    onUploadAttachment: ((fileName: String, contentType: String, bytes: ByteArray) -> Unit)? = null,
+    onClearAttachment: () -> Unit = {},
     onSubmit: () -> Unit,
 ) {
+    val context = LocalContext.current
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
+
+    val hasActivityResultRegistry = LocalActivityResultRegistryOwner.current != null
+    val filePicker = if (hasActivityResultRegistry) {
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocument(),
+        ) { uri ->
+            if (uri != null && onUploadAttachment != null) {
+                val mime = context.contentResolver.getType(uri) ?: "application/pdf"
+                var fileName = "attachment"
+                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        if (idx >= 0) fileName = cursor.getString(idx) ?: fileName
+                    }
+                }
+                val bytes = runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                }.getOrNull()
+                if (bytes != null && bytes.isNotEmpty()) {
+                    onUploadAttachment(fileName, mime, bytes)
+                }
+            }
+        }
+    } else {
+        null
+    }
+
+    // Smart validation warnings: weekend-only, over-balance, overlap, teammates already away
+    val selectedBalance = state.balances.firstOrNull { it.leaveTypeId == state.formTypeId }
+    val previewDays = state.workdaysPreview?.workdays
+    val parsedFrom = remember(state.formFromDate) { runCatching { LocalDate.parse(state.formFromDate) }.getOrNull() }
+    val parsedTo = remember(state.formToDate) { runCatching { LocalDate.parse(state.formToDate) }.getOrNull() }
+    val overlappingOwn = remember(state.requests, parsedFrom, parsedTo) {
+        if (parsedFrom == null || parsedTo == null) false
+        else state.requests.any { r ->
+            r.isOwn && r.status.lowercase(Locale.US) in setOf("pending", "approved", "more_info") &&
+                runCatching {
+                    val rf = LocalDate.parse(r.fromDate)
+                    val rt = LocalDate.parse(r.toDate)
+                    !parsedTo.isBefore(rf) && !parsedFrom.isAfter(rt)
+                }.getOrDefault(false)
+        }
+    }
+    val teammatesAway = remember(state.requests, parsedFrom, parsedTo) {
+        if (parsedFrom == null || parsedTo == null) emptyList()
+        else state.requests.filter { r ->
+            !r.isOwn && r.status.equals("approved", ignoreCase = true) &&
+                runCatching {
+                    val rf = LocalDate.parse(r.fromDate)
+                    val rt = LocalDate.parse(r.toDate)
+                    !parsedTo.isBefore(rf) && !parsedFrom.isAfter(rt)
+                }.getOrDefault(false)
+        }.mapNotNull { it.employeeName?.takeIf { n -> n.isNotBlank() } }.distinct().take(3)
+    }
 
     FiveHrBottomSheet(
         title = stringResource(R.string.lv_request_dialog_title),
@@ -873,6 +1019,71 @@ private fun LeaveRequestFormDialog(
                 )
             }
 
+            // Smart validation warning banners
+            if (previewDays != null && previewDays <= 0.0) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = FiveHrPalette.AttentionTint,
+                    modifier = Modifier.fillMaxWidth().testTag("lv_warn_weekend"),
+                ) {
+                    Text(
+                        text = stringResource(R.string.v13_lv_warn_weekend_only),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.AttentionInk,
+                        modifier = Modifier.padding(10.dp),
+                    )
+                }
+            }
+            if (previewDays != null && selectedBalance != null && previewDays > selectedBalance.remainingDays) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = FiveHrPalette.AttentionTint,
+                    modifier = Modifier.fillMaxWidth().testTag("lv_warn_over_balance"),
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.v13_lv_warn_over_balance,
+                            formatDays(previewDays),
+                            formatDays(selectedBalance.remainingDays),
+                        ),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.AttentionInk,
+                        modifier = Modifier.padding(10.dp),
+                    )
+                }
+            }
+            if (overlappingOwn) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = FiveHrPalette.FailedTint,
+                    modifier = Modifier.fillMaxWidth().testTag("lv_warn_overlap"),
+                ) {
+                    Text(
+                        text = stringResource(R.string.v13_lv_warn_overlap),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.Failed,
+                        modifier = Modifier.padding(10.dp),
+                    )
+                }
+            }
+            if (teammatesAway.isNotEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = FiveHrPalette.BrandTint,
+                    modifier = Modifier.fillMaxWidth().testTag("lv_warn_teammates"),
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.v13_lv_warn_teammates_away,
+                            teammatesAway.joinToString(", "),
+                        ),
+                        style = textStyles.small,
+                        color = FiveHrPalette.Brand,
+                        modifier = Modifier.padding(10.dp),
+                    )
+                }
+            }
+
             when {
                 state.isWorkdaysLoading -> {
                     Row(
@@ -926,6 +1137,14 @@ private fun LeaveRequestFormDialog(
                 }
             }
 
+            // Interactive inline calendar range picker (`time.js` `lvnew`)
+            LeaveRangeCalendarPicker(
+                fromDateIso = state.formFromDate,
+                toDateIso = state.formToDate,
+                isArabic = isRtl,
+                onRangeSelected = onDateRangeSelected,
+            )
+
             FiveProtoField(
                 value = state.formReason,
                 onValueChange = onReasonChanged,
@@ -934,12 +1153,73 @@ private fun LeaveRequestFormDialog(
                 inputTestTag = "lv_reason_input",
             )
 
-            if (!state.formAttachmentPath.isNullOrBlank()) {
+            // Doctor's note / supporting file attachment picker
+            if (state.isUploadingAttachment) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = FiveHrPalette.Brand,
+                    )
+                    Text(
+                        text = stringResource(R.string.v13_lv_attach_uploading),
+                        style = textStyles.small,
+                        color = FiveHrPalette.TextQuiet,
+                    )
+                }
+            } else if (!state.formAttachmentPath.isNullOrBlank()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(FiveHrPalette.BrandTint)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .testTag("lv_attachment_badge"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = state.formAttachmentName ?: stringResource(R.string.lv_attachment_label),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.Brand,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onClearAttachment) {
+                        Text(
+                            text = stringResource(R.string.v13_lv_attach_remove),
+                            style = textStyles.smallBold,
+                            color = FiveHrPalette.Failed,
+                        )
+                    }
+                }
+            } else if (onUploadAttachment != null) {
+                OutlinedButton(
+                    onClick = { filePicker?.launch(arrayOf("application/pdf", "image/*")) },
+                    enabled = !state.isBusy,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = spacing.MinTouchTarget)
+                        .testTag("lv_attach_file_cta"),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.v13_lv_attach_cta),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.Brand,
+                    )
+                }
+            }
+            if (!state.formAttachmentError.isNullOrBlank()) {
                 Text(
-                    text = stringResource(R.string.lv_attachment_label),
-                    style = textStyles.smallBold,
-                    color = FiveHrPalette.Brand,
-                    modifier = Modifier.testTag("lv_attachment_badge"),
+                    text = state.formAttachmentError,
+                    style = textStyles.small,
+                    color = FiveHrPalette.Failed,
+                    modifier = Modifier.testTag("lv_attachment_error"),
                 )
             }
 

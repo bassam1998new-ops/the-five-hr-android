@@ -26,18 +26,32 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import space.thefive.hr.R
 import space.thefive.hr.core.network.AttendanceCorrectionItem
@@ -46,8 +60,13 @@ import space.thefive.hr.core.network.AttendanceDayItem
 import space.thefive.hr.core.network.AttendancePersonMonthResponse
 import space.thefive.hr.core.network.AttendanceSummary
 import space.thefive.hr.core.network.CreateCheckinAttemptResponse
+import space.thefive.hr.core.ui.RequestAccessDialog
+import space.thefive.hr.ui.components.FiveGlyph
 import space.thefive.hr.ui.components.FiveHrAvatar
 import space.thefive.hr.ui.components.FiveHrBlueRingMedallion
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import space.thefive.hr.ui.components.FiveHrBottomSheet
 import space.thefive.hr.ui.components.FiveHrIconBackButton
 import space.thefive.hr.ui.components.FiveHrProgressRing
@@ -66,6 +85,7 @@ import java.util.Locale
  * Follows `design/screens/04-attendance-and-checkin.md` using Settings V85 light-only tokens,
  * EN (LTR) + AR (RTL) mirroring, and 48dp minimum touch targets.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AttendanceScreen(
     state: AttendanceUiState,
@@ -85,6 +105,13 @@ fun AttendanceScreen(
     onCorrectionReasonChanged: (String) -> Unit,
     onSubmitCorrection: () -> Unit,
     modifier: Modifier = Modifier,
+    onCorrectionOutTimeChanged: (String) -> Unit = {},
+    onSelectMonth: (String) -> Unit = {},
+    onRefresh: (() -> Unit)? = null,
+    showTeamTabs: Boolean = true,
+    onOpenRequestAccessDialog: () -> Unit = {},
+    onDismissRequestAccessDialog: () -> Unit = {},
+    onSubmitAccessRequest: (String) -> Unit = {},
     onRequestQrScan: () -> Unit = {},
     onQrCodeScanned: (String) -> Unit = {},
     onCancelQrScanner: () -> Unit = {},
@@ -131,13 +158,24 @@ fun AttendanceScreen(
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
+    val isArabic = LocalLayoutDirection.current == LayoutDirection.Rtl
+    var showNotWorkingSheet by remember { mutableStateOf(false) }
+    var showCheckOutConfirmSheet by remember { mutableStateOf(false) }
 
-    Box(
+    PullToRefreshBox(
+        isRefreshing = state.isRefreshing,
+        onRefresh = {
+            when (state.sectionMode) {
+                AttendanceSectionMode.MyAttendance -> onRefresh?.invoke() ?: onRetry()
+                else -> onRetryTeamOrSetup()
+            }
+        },
         modifier = modifier
             .fillMaxSize()
             .background(FiveHrPalette.Page)
             .statusBarsPadding()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .testTag("att_pull_refresh"),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(
@@ -148,7 +186,7 @@ fun AttendanceScreen(
                 .padding(horizontal = spacing.PageEdgePhone, vertical = spacing.Space4),
             verticalArrangement = Arrangement.spacedBy(spacing.CardGapPhone),
         ) {
-            // Top bar
+            // Top bar with interactive Month switcher (`< YYYY-MM >`)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -167,81 +205,114 @@ fun AttendanceScreen(
                     color = FiveHrPalette.Ink,
                     modifier = Modifier.testTag("att_title"),
                 )
-                Box(
+                Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
                         .background(FiveHrPalette.BrandTint)
-                        .padding(horizontal = spacing.Space3, vertical = spacing.Space1)
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
                         .testTag("att_month_pill"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .clickable(role = Role.Button) {
+                                onSelectMonth(shiftYearMonth(state.month, -1))
+                            }
+                            .testTag("att_month_prev"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        FiveGlyph("back", Modifier.size(14.dp), FiveHrPalette.Brand)
+                    }
                     Text(
                         text = state.month,
                         style = textStyles.smallBold,
                         color = FiveHrPalette.Brand,
+                        modifier = Modifier.padding(horizontal = 4.dp),
                     )
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .clickable(role = Role.Button) {
+                                onSelectMonth(shiftYearMonth(state.month, 1))
+                            }
+                            .testTag("att_month_next"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        FiveGlyph("chevron", Modifier.size(14.dp), FiveHrPalette.Brand)
+                    }
                 }
             }
 
-            // Prototype v13 Mode Switcher (My time / Team day / By person / Setup)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .testTag("att_mode_bar"),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val modes = listOf(
-                    AttendanceSectionMode.MyAttendance to Pair(R.string.v13_att_mode_mine, "att_mode_mine"),
-                    AttendanceSectionMode.TeamDay to Pair(R.string.v13_att_mode_day, "att_mode_day"),
-                    AttendanceSectionMode.ByPerson to Pair(R.string.v13_att_mode_people, "att_mode_people"),
-                    AttendanceSectionMode.Setup to Pair(R.string.v13_att_mode_setup, "att_mode_setup"),
-                )
-                modes.forEach { (mode, meta) ->
-                    val selected = state.sectionMode == mode
-                    Surface(
-                        modifier = Modifier
-                            .heightIn(min = spacing.MinTouchTarget)
-                            .clip(RoundedCornerShape(999.dp))
-                            .clickable { onSelectSectionMode(mode) }
-                            .testTag(meta.second),
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (selected) FiveHrPalette.Brand else FiveHrPalette.Surface,
-                        border = BorderStroke(
-                            FiveHrTheme.elevation.Hairline,
-                            if (selected) FiveHrPalette.Brand else FiveHrPalette.Line,
-                        ),
-                    ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            contentAlignment = Alignment.Center,
+            // Prototype v13 Mode Switcher (hidden for EMPLOYEE role who only has My time)
+            if (showTeamTabs) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .testTag("att_mode_bar"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val modes = listOf(
+                        AttendanceSectionMode.MyAttendance to Pair(R.string.v13_att_mode_mine, "att_mode_mine"),
+                        AttendanceSectionMode.TeamDay to Pair(R.string.v13_att_mode_day, "att_mode_day"),
+                        AttendanceSectionMode.ByPerson to Pair(R.string.v13_att_mode_people, "att_mode_people"),
+                        AttendanceSectionMode.Setup to Pair(R.string.v13_att_mode_setup, "att_mode_setup"),
+                    )
+                    modes.forEach { (mode, meta) ->
+                        val selected = state.sectionMode == mode
+                        Surface(
+                            modifier = Modifier
+                                .heightIn(min = spacing.MinTouchTarget)
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable { onSelectSectionMode(mode) }
+                                .testTag(meta.second),
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (selected) FiveHrPalette.Brand else FiveHrPalette.Surface,
+                            border = BorderStroke(
+                                FiveHrTheme.elevation.Hairline,
+                                if (selected) FiveHrPalette.Brand else FiveHrPalette.Line,
+                            ),
                         ) {
-                            Text(
-                                text = stringResource(meta.first),
-                                style = textStyles.smallBold,
-                                color = if (selected) FiveHrPalette.Surface else FiveHrPalette.Ink,
-                                maxLines = 1,
-                            )
+                            Box(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = stringResource(meta.first),
+                                    style = textStyles.smallBold,
+                                    color = if (selected) FiveHrPalette.Surface else FiveHrPalette.Ink,
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            if (state.sectionMode != AttendanceSectionMode.MyAttendance) {
+            if (showTeamTabs && state.sectionMode != AttendanceSectionMode.MyAttendance) {
                 when (state.sectionMode) {
                     AttendanceSectionMode.TeamDay -> AttendanceTeamDaySection(
                         state = state,
                         onSelectFilter = onSelectTeamDayFilter,
                         onOpenPersonMonth = onOpenPersonMonth,
+                        onRequestAccess = onOpenRequestAccessDialog,
                         onRetry = onRetryTeamOrSetup,
                     )
                     AttendanceSectionMode.ByPerson -> AttendanceTeamPeopleSection(
                         state = state,
                         onQueryChanged = onTeamPeopleQueryChanged,
                         onOpenPersonMonth = onOpenPersonMonth,
+                        onRequestAccess = onOpenRequestAccessDialog,
                         onRetry = onRetryTeamOrSetup,
                     )
                     AttendanceSectionMode.Setup -> AttendanceSetupSection(
                         state = state,
+                        isArabic = isArabic,
+                        onRequestAccess = onOpenRequestAccessDialog,
                         onRetry = onRetryTeamOrSetup,
                     )
                     AttendanceSectionMode.MyAttendance -> Unit
@@ -250,14 +321,21 @@ fun AttendanceScreen(
             // Today check-in / check-out card
             CheckinActionCard(
                 state = state,
-                onStartCheckin = onStartCheckin,
+                onStartCheckin = { action ->
+                    if (action == AttendanceUiState.ACTION_CHECK_OUT) {
+                        showCheckOutConfirmSheet = true
+                    } else {
+                        onStartCheckin(action)
+                    }
+                },
                 onCommitCheckin = onCommitCheckin,
                 onRefuseBiometricConsent = onRefuseBiometricConsent,
                 onCancelAttempt = onCancelAttempt,
-                onOpenCorrectionDialog = { onOpenCorrectionDialog("") },
+                onOpenCorrectionDialog = { onOpenCorrectionDialog(LocalDate.now().toString()) },
                 onRequestQrScan = onRequestQrScan,
                 onOpenFaceLiveness = onOpenFaceLiveness,
                 onOpenAppSettings = onOpenAppSettings,
+                onOpenNotWorkingHelp = { showNotWorkingSheet = true },
             )
 
             // Main content states
@@ -272,6 +350,14 @@ fun AttendanceScreen(
                     if (summary != null) {
                         AttendanceSummaryStrip(summary = summary)
                     }
+
+                    // Colour-coded interactive month calendar grid (`time.js` `myatt`)
+                    AttendanceMonthCalendarCard(
+                        month = state.month,
+                        days = state.days,
+                        isArabic = isArabic,
+                        onDayClick = onDayClick,
+                    )
 
                     // Daily log section
                     Row(
@@ -394,8 +480,36 @@ fun AttendanceScreen(
             onDateChanged = onCorrectionDateChanged,
             onTypeChanged = onCorrectionTypeChanged,
             onTimeChanged = onCorrectionTimeChanged,
+            onOutTimeChanged = onCorrectionOutTimeChanged,
             onReasonChanged = onCorrectionReasonChanged,
             onSubmit = onSubmitCorrection,
+        )
+    }
+
+    if (showNotWorkingSheet) {
+        CheckinNotWorkingSheet(
+            onScanQr = onRequestQrScan,
+            onAskHrCorrection = { onOpenCorrectionDialog(LocalDate.now().toString()) },
+            onOpenSettings = onOpenAppSettings,
+            onDismiss = { showNotWorkingSheet = false },
+        )
+    }
+
+    if (showCheckOutConfirmSheet) {
+        CheckOutConfirmSheet(
+            onConfirmCheckOut = { onStartCheckin(AttendanceUiState.ACTION_CHECK_OUT) },
+            onDismiss = { showCheckOutConfirmSheet = false },
+        )
+    }
+
+    if (state.showRequestAccessDialog) {
+        RequestAccessDialog(
+            sectionTitle = stringResource(R.string.att_title),
+            grantorCount = 0,
+            isPending = state.accessRequestPending,
+            isSubmitting = state.isSubmittingAccessRequest,
+            onDismiss = onDismissRequestAccessDialog,
+            onSubmit = onSubmitAccessRequest,
         )
     }
 
@@ -458,6 +572,7 @@ private fun CheckinActionCard(
     onRequestQrScan: () -> Unit,
     onOpenFaceLiveness: () -> Unit,
     onOpenAppSettings: () -> Unit,
+    onOpenNotWorkingHelp: () -> Unit = {},
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
@@ -822,6 +937,16 @@ private fun CheckinActionCard(
                 }
             }
 
+            CheckinRecoveryGuideCard(
+                errorCode = state.checkinErrorCode,
+                locationError = state.locationError,
+                geofenceBlocked = state.geofenceBlocked,
+                onRetryGps = { onStartCheckin(state.checkinAction) },
+                onScanQr = onRequestQrScan,
+                onOpenSettings = onOpenAppSettings,
+                onAskHrCorrection = onOpenCorrectionDialog,
+            )
+
             // Primary Check-in / Check-out button (52dp touch target)
             Button(
                 onClick = { onStartCheckin(state.checkinAction) },
@@ -862,6 +987,19 @@ private fun CheckinActionCard(
                         color = FiveHrPalette.Brand,
                     )
                 }
+            }
+
+            TextButton(
+                onClick = onOpenNotWorkingHelp,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .testTag("att_not_working_button"),
+            ) {
+                Text(
+                    text = stringResource(R.string.v13_att_not_working_cta),
+                    style = textStyles.smallBold,
+                    color = FiveHrPalette.TextQuiet,
+                )
             }
 
             if (state.geofenceBlocked || state.biometricConsentRequired) {
@@ -1009,6 +1147,7 @@ private fun AttendanceTeamDaySection(
     state: AttendanceUiState,
     onSelectFilter: (String) -> Unit,
     onOpenPersonMonth: (String) -> Unit,
+    onRequestAccess: () -> Unit,
     onRetry: () -> Unit,
 ) {
     val spacing = FiveHrTheme.spacing
@@ -1027,6 +1166,12 @@ private fun AttendanceTeamDaySection(
                     style = textStyles.body,
                     color = FiveHrPalette.TextQuiet,
                     textAlign = TextAlign.Center,
+                )
+                FiveProtoPillButton(
+                    label = stringResource(R.string.v13_att_request_access_cta),
+                    onClick = onRequestAccess,
+                    variant = FiveProtoButtonVariant.BrandBlue,
+                    modifier = Modifier.testTag("att_team_request_access_cta"),
                 )
             }
         }
@@ -1128,6 +1273,11 @@ private fun AttendanceTeamDaySection(
                 }
             }
 
+            TeamWhoIsInWall(
+                rows = people,
+                onOpenPerson = onOpenPersonMonth,
+            )
+
             val filtered = people.filter { p ->
                 when (state.teamDayFilter) {
                     "late" -> p.state.equals("late", ignoreCase = true)
@@ -1136,6 +1286,15 @@ private fun AttendanceTeamDaySection(
                     else -> true
                 }
             }
+            if (filtered.isEmpty()) {
+                AttendanceCard(modifier = Modifier.testTag("att_team_day_empty")) {
+                    Text(
+                        text = stringResource(R.string.v13_att_team_empty),
+                        style = textStyles.body,
+                        color = FiveHrPalette.TextQuiet,
+                    )
+                }
+            } else {
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1185,6 +1344,7 @@ private fun AttendanceTeamDaySection(
                     }
                 }
             }
+            }
         }
     }
 }
@@ -1194,6 +1354,7 @@ private fun AttendanceTeamPeopleSection(
     state: AttendanceUiState,
     onQueryChanged: (String) -> Unit,
     onOpenPersonMonth: (String) -> Unit,
+    onRequestAccess: () -> Unit,
     onRetry: () -> Unit,
 ) {
     val spacing = FiveHrTheme.spacing
@@ -1213,6 +1374,12 @@ private fun AttendanceTeamPeopleSection(
                     color = FiveHrPalette.TextQuiet,
                     textAlign = TextAlign.Center,
                 )
+                FiveProtoPillButton(
+                    label = stringResource(R.string.v13_att_request_access_cta),
+                    onClick = onRequestAccess,
+                    variant = FiveProtoButtonVariant.BrandBlue,
+                    modifier = Modifier.testTag("att_people_request_access_cta"),
+                )
             }
         }
         state.teamPeopleError != null -> AttendanceErrorCard(message = state.teamPeopleError, onRetry = onRetry)
@@ -1230,6 +1397,15 @@ private fun AttendanceTeamPeopleSection(
                 q.isEmpty() || p.name.lowercase(Locale.US).contains(q) ||
                     p.position.orEmpty().lowercase(Locale.US).contains(q)
             }
+            if (filtered.isEmpty()) {
+                AttendanceCard(modifier = Modifier.testTag("att_team_people_empty")) {
+                    Text(
+                        text = stringResource(R.string.v13_att_people_empty),
+                        style = textStyles.body,
+                        color = FiveHrPalette.TextQuiet,
+                    )
+                }
+            } else {
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1273,6 +1449,7 @@ private fun AttendanceTeamPeopleSection(
                     }
                 }
             }
+            }
         }
     }
 }
@@ -1280,6 +1457,8 @@ private fun AttendanceTeamPeopleSection(
 @Composable
 private fun AttendanceSetupSection(
     state: AttendanceUiState,
+    isArabic: Boolean,
+    onRequestAccess: () -> Unit,
     onRetry: () -> Unit,
 ) {
     val spacing = FiveHrTheme.spacing
@@ -1298,6 +1477,12 @@ private fun AttendanceSetupSection(
                     style = textStyles.body,
                     color = FiveHrPalette.TextQuiet,
                     textAlign = TextAlign.Center,
+                )
+                FiveProtoPillButton(
+                    label = stringResource(R.string.v13_att_request_access_cta),
+                    onClick = onRequestAccess,
+                    variant = FiveProtoButtonVariant.BrandBlue,
+                    modifier = Modifier.testTag("att_setup_request_access_cta"),
                 )
             }
         }
@@ -1433,7 +1618,7 @@ private fun AttendanceSetupSection(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
-                                            text = dayKey.take(2).replaceFirstChar { it.uppercase(Locale.US) },
+                                            text = localizedWorkweekDayLabel(dayKey, isArabic = isArabic),
                                             style = textStyles.smallBold,
                                             color = if (isWorking) FiveHrPalette.Surface else FiveHrPalette.TextQuiet,
                                         )
@@ -1486,7 +1671,7 @@ private fun PersonMonthDetailDialog(
                     style = FiveHrTheme.textStyles.itemTitle,
                     color = FiveHrPalette.Brand,
                 )
-                data.days.take(20).forEach { day ->
+                data.days.forEach { day ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1773,6 +1958,7 @@ private fun DayDetailDialog(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CorrectionRequestDialog(
     state: AttendanceUiState,
@@ -1780,11 +1966,15 @@ private fun CorrectionRequestDialog(
     onDateChanged: (String) -> Unit,
     onTypeChanged: (String) -> Unit,
     onTimeChanged: (String) -> Unit,
+    onOutTimeChanged: (String) -> Unit,
     onReasonChanged: (String) -> Unit,
     onSubmit: () -> Unit,
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
+    var showDatePicker by remember { mutableStateOf(false) }
+    var timePickerTarget by remember { mutableStateOf<String?>(null) }
+
     FiveHrBottomSheet(
         title = stringResource(R.string.att_correction_dialog_title),
         onDismiss = onDismiss,
@@ -1813,13 +2003,30 @@ private fun CorrectionRequestDialog(
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(spacing.Space3)) {
-            FiveProtoField(
-                label = stringResource(R.string.att_correction_date_label),
-                value = state.correctionDate,
-                onValueChange = onDateChanged,
-                singleLine = true,
-                inputTestTag = "att_correction_date_input",
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FiveProtoField(
+                    label = stringResource(R.string.att_correction_date_label),
+                    value = state.correctionDate,
+                    onValueChange = onDateChanged,
+                    singleLine = true,
+                    inputTestTag = "att_correction_date_input",
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    onClick = { showDatePicker = true },
+                    modifier = Modifier.testTag("att_correction_pick_date"),
+                ) {
+                    Text(
+                        text = stringResource(R.string.v13_att_pick_date),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.Brand,
+                    )
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(spacing.Space1),
@@ -1856,14 +2063,58 @@ private fun CorrectionRequestDialog(
                     }
                 }
             }
-            FiveProtoField(
-                label = stringResource(R.string.att_correction_time_label),
-                value = state.correctionRequestedTime,
-                onValueChange = onTimeChanged,
-                placeholder = "09:00",
-                singleLine = true,
-                inputTestTag = "att_correction_time_input",
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FiveProtoField(
+                    label = stringResource(R.string.att_correction_time_label),
+                    value = state.correctionRequestedTime,
+                    onValueChange = onTimeChanged,
+                    placeholder = "09:00",
+                    singleLine = true,
+                    inputTestTag = "att_correction_time_input",
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    onClick = { timePickerTarget = "in" },
+                    modifier = Modifier.testTag("att_correction_pick_time"),
+                ) {
+                    Text(
+                        text = stringResource(R.string.v13_att_pick_time),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.Brand,
+                    )
+                }
+            }
+            if (state.correctionType == AttendanceUiState.CORRECTION_BOTH) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FiveProtoField(
+                        label = stringResource(R.string.v13_att_correction_time_out_label),
+                        value = state.correctionRequestedOutTime,
+                        onValueChange = onOutTimeChanged,
+                        placeholder = "17:00",
+                        singleLine = true,
+                        inputTestTag = "att_correction_time_out_input",
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = { timePickerTarget = "out" },
+                        modifier = Modifier.testTag("att_correction_pick_out_time"),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.v13_att_pick_time),
+                            style = textStyles.smallBold,
+                            color = FiveHrPalette.Brand,
+                        )
+                    }
+                }
+            }
             FiveProtoField(
                 label = stringResource(R.string.att_correction_reason_label),
                 value = state.correctionReason,
@@ -1887,6 +2138,61 @@ private fun CorrectionRequestDialog(
                 )
             }
         }
+    }
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState()
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            val picked = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+                            onDateChanged(picked.toString())
+                        }
+                        showDatePicker = false
+                    },
+                ) {
+                    Text(stringResource(R.string.v13_home_shortcuts_done))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text(stringResource(R.string.att_cancel))
+                }
+            },
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    if (timePickerTarget != null) {
+        val timeState = rememberTimePickerState(
+            initialHour = if (timePickerTarget == "out") 17 else 9,
+            initialMinute = 0,
+            is24Hour = true,
+        )
+        AlertDialog(
+            onDismissRequest = { timePickerTarget = null },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val formatted = String.format(Locale.US, "%02d:%02d", timeState.hour, timeState.minute)
+                        if (timePickerTarget == "out") onOutTimeChanged(formatted) else onTimeChanged(formatted)
+                        timePickerTarget = null
+                    },
+                ) {
+                    Text(stringResource(R.string.v13_home_shortcuts_done))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { timePickerTarget = null }) {
+                    Text(stringResource(R.string.att_cancel))
+                }
+            },
+            text = { TimePicker(state = timeState) },
+        )
     }
 }
 
