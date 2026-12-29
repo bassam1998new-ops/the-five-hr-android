@@ -83,7 +83,7 @@ Track which screens already use the full `FiveProtoKit` visual layout vs which s
 | Shell, Bottom Bar & Switcher | Done | High | Spring tab/switcher transitions |
 | Home (6 Roles) | Done | Medium-High | Match prototype compact hero/agenda card density |
 | Profile & App Lock | Done (strict `PATCH /v1/profile` + `GET /v1/profile/checkin-record`) | Full `FiveProtoKit` | Done (zero `OutlinedTextField`, zero fake Change Photo) |
-| People (5 Doors) | Done (canonical facts only) | High | Convert detail/add/edit dialogs to `FiveHrBottomSheet` + row swipe |
+| People (5 Doors) | Done (canonical facts only) | Full `FiveProtoKit` | Done (`FiveProtoSearchBar`, `FiveHrBottomSheet`, `FiveProtoField`, `FiveProtoPillButton`) |
 | Attendance (4 Modes) | Done | Medium-High | Convert day/correction/month dialogs to `FiveHrBottomSheet` |
 | Leave | Done | Medium-High | Convert request/Q&A dialogs to `FiveHrBottomSheet` |
 | Payslips & Payroll Hub | Done | High | Convert breakdown/ask dialogs to `FiveHrBottomSheet` |
