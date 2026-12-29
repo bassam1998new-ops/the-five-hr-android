@@ -122,14 +122,14 @@ internal fun WebAuthLanguageButton(
     ) {
         Surface(
             modifier = Modifier
-                .heightIn(min = 38.dp)
+                .heightIn(min = 36.dp)
                 .fivePressScale(interactionSource),
             shape = RoundedCornerShape(999.dp),
             color = WebAuthColors.Paper,
             border = BorderStroke(1.dp, WebAuthColors.LangBorder),
         ) {
             Box(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -144,11 +144,12 @@ internal fun WebAuthLanguageButton(
     }
 }
 
-/** Compact top bar for secondary auth screens (MFA, Terms, Account Deletion). */
+/** Unified compact top bar: `The five HR` logo on the start + language pill on the end. */
 @Composable
 internal fun AuthTopBar(
     onToggleLanguage: () -> Unit,
     modifier: Modifier = Modifier,
+    leadingAction: @Composable (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -157,8 +158,65 @@ internal fun AuthTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        WebAuthWordmark(width = 144.dp, height = 28.dp, withHrSuffix = true)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (leadingAction != null) {
+                leadingAction()
+            }
+            WebAuthWordmark(width = 132.dp, height = 26.dp, withHrSuffix = true)
+        }
         WebAuthLanguageButton(onToggleLanguage = onToggleLanguage)
+    }
+}
+
+/** Shared legal links and copyright footer for Sign-In and Sign-Up. */
+@Composable
+internal fun AuthLegalFooter(
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.auth_legal_terms),
+                fontSize = 12.5.sp,
+                color = WebAuthColors.Muted,
+            )
+            Text(
+                text = "·",
+                fontSize = 12.5.sp,
+                color = WebAuthColors.Subtle,
+            )
+            Text(
+                text = stringResource(R.string.auth_legal_privacy),
+                fontSize = 12.5.sp,
+                color = WebAuthColors.Muted,
+            )
+            Text(
+                text = "·",
+                fontSize = 12.5.sp,
+                color = WebAuthColors.Subtle,
+            )
+            Text(
+                text = stringResource(R.string.auth_legal_support),
+                fontSize = 12.5.sp,
+                color = WebAuthColors.Muted,
+            )
+        }
+        Text(
+            text = stringResource(R.string.auth_legal_footer),
+            fontSize = 12.sp,
+            color = WebAuthColors.Subtle,
+            style = TextStyle(textDirection = TextDirection.Ltr),
+        )
     }
 }
 
@@ -287,7 +345,7 @@ internal fun AuthLabeledTextField(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Text(
             text = label,
@@ -299,7 +357,7 @@ internal fun AuthLabeledTextField(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 52.dp),
+                .heightIn(min = 48.dp),
             shape = RoundedCornerShape(12.dp),
             color = when {
                 !enabled -> FiveHrPalette.OffFill
@@ -328,7 +386,7 @@ internal fun AuthLabeledTextField(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(vertical = 14.dp),
+                        .padding(vertical = 12.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     if (value.isEmpty() && !placeholder.isNullOrEmpty()) {
