@@ -87,7 +87,7 @@ Track which screens already use the full `FiveProtoKit` visual layout vs which s
 | Attendance (4 Modes) | Done | Medium-High | Convert day/correction/month dialogs to `FiveHrBottomSheet` |
 | Leave | Done | Medium-High | Convert request/Q&A dialogs to `FiveHrBottomSheet` |
 | Payslips & Payroll Hub | Done | High | Convert breakdown/ask dialogs to `FiveHrBottomSheet` |
-| Hiring & Share CV | Done (no AI score; real CV attach) | Medium | Convert candidate/add/archive dialogs to `FiveHrBottomSheet` + `FiveProtoSearchBar` |
+| Hiring & Share CV | Done (no AI score; fail-closed CV attach) | Full `FiveProtoKit` | Done (`FiveProtoSearchBar`, `FiveHrBottomSheet`, `FiveProtoField`, `FiveProtoPillButton`) |
 | Dina AI | Done | High | Convert tools dialog to `FiveHrBottomSheet` |
 | Company, Reports & Billing | Done (Play-safe view-only) | Medium-High | Migrate operations/support fields to `FiveProtoField` |
 | Alerts / Notifications | Done (`3 + N more` grouping) | High | Grouped `FiveProtoGroupedCard` polish |
