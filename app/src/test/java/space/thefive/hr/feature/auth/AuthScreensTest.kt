@@ -103,7 +103,7 @@ class AuthScreensTest {
         composeRule.setContent {
             LocalizedHost(arabic = true) {
                 SignUpScreen(
-                    state = SignUpUiState(),
+                    state = SignUpUiState(email = "owner@example.com"),
                     onFullNameChanged = {},
                     onCompanyNameChanged = {},
                     onEmailChanged = {},
@@ -116,6 +116,9 @@ class AuthScreensTest {
             }
         }
         composeRule.onNodeWithTag("sign_up_title").assertIsDisplayed()
+        composeRule.onNodeWithTag("sign_up_email").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("sign_up_go_button").performScrollTo().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("sign_up_terms_checkbox").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("sign_up_submit").performScrollTo().assertIsDisplayed()
     }

@@ -68,8 +68,29 @@
     <string name="auth_reset_sent">If an account matches that email, a reset link has been sent.</string>
 
     <!-- Sign Up -->
-    <string name="auth_sign_up_title">Create your workspace.</string>
-    <string name="auth_sign_up_subtitle">Set up your team on The Five HR.</string>
+    <string name="auth_sign_up_title">Hi, I’m Dina.</string>
+    <string name="auth_sign_up_subtitle">I’ll help you set up your workspace. What’s your work email?</string>
+    <string name="auth_signup_work_email_placeholder">Your work email</string>
+    <string name="auth_signup_go_cta">Go</string>
+    <string name="auth_signup_change_email">Change email</string>
+    <string name="auth_signup_step2_title">Create your password</string>
+    <string name="auth_signup_scene_prefix">Make time for your</string>
+    <string name="auth_signup_scene_word_1">people</string>
+    <string name="auth_signup_scene_word_2">business</string>
+    <string name="auth_signup_scene_word_3">decisions</string>
+    <string name="auth_hero_title">Make time for your people.</string>
+    <string name="auth_hero_body">Let AI help with the daily work of running your team.</string>
+    <string name="auth_trust_label">Teams using The Five</string>
+    <string name="auth_legal_terms">Terms</string>
+    <string name="auth_legal_privacy">Privacy</string>
+    <string name="auth_legal_support">Support</string>
+    <string name="auth_review_role">Customer</string>
+    <string name="auth_review_1_quote">“We can follow a candidate from the first interview to their first day. The hiring notes are right there when it’s time to welcome them.”</string>
+    <string name="auth_review_1_name">Blue Agency</string>
+    <string name="auth_review_2_quote">“When someone asks for leave, we can see the request and the decision together. It’s easier to give the team a clear answer.”</string>
+    <string name="auth_review_2_name">Haq Legal</string>
+    <string name="auth_review_3_quote">“Our mornings start early. We can check who has clocked in for a shift and spot a missing entry before it reaches payroll.”</string>
+    <string name="auth_review_3_name">Mazarine Bakery</string>
     <string name="auth_full_name_label">Full name</string>
     <string name="auth_company_name_label">Company name</string>
     <string name="auth_sign_up_terms_label">I agree to the Terms of Service and Privacy Policy.</string>
