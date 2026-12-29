@@ -31,6 +31,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,7 +48,13 @@ import androidx.compose.ui.unit.dp
 import space.thefive.hr.R
 import space.thefive.hr.core.config.AppGateDecision
 import space.thefive.hr.core.network.ActivityItem
+import space.thefive.hr.core.network.ApprovalQueueItem
 import space.thefive.hr.core.network.HomeDashboardData
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import space.thefive.hr.feature.gate.RecommendedUpdateBanner
 import space.thefive.hr.feature.shell.FiveAppProduct
 import space.thefive.hr.feature.shell.FiveAppSpaceLogic
@@ -108,6 +115,16 @@ fun HomeScreen(
     onOpenReports: () -> Unit = onOpenCompany,
     onOpenWorkspaceSearchWithQuery: ((String) -> Unit)? = null,
     onAskDinaWithQuery: ((String) -> Unit)? = null,
+    isRefreshing: Boolean = false,
+    onRefresh: (() -> Unit)? = null,
+    waitingItems: List<ApprovalQueueItem> = emptyList(),
+    onOpenApprovalItem: ((ApprovalQueueItem) -> Unit)? = null,
+    savedShortcutsCsv: String? = null,
+    onSaveShortcutsCsv: (String) -> Unit = {},
+    personalReminders: List<HomePersonalReminder> = emptyList(),
+    onAddPersonalReminder: (HomePersonalReminder) -> Unit = {},
+    onDeletePersonalReminder: (HomePersonalReminder) -> Unit = {},
+    onOpenDocuments: () -> Unit = onOpenPeople,
     modifier: Modifier = Modifier,
 ) {
     val spacing = FiveHrTheme.spacing
@@ -116,7 +133,12 @@ fun HomeScreen(
     var showMoreSheet by remember { mutableStateOf(false) }
     var showSwitcherSheet by remember { mutableStateOf(false) }
     var showGlobalSearchSheet by remember { mutableStateOf(false) }
+    var showShortcutPicker by remember { mutableStateOf(false) }
+    var reminderDateTarget by remember { mutableStateOf<LocalDate?>(null) }
+    var selectedActorItem by remember { mutableStateOf<ActivityItem?>(null) }
     var localSpace by remember(activeSpace) { mutableStateOf(activeSpace) }
+    var localShortcutsCsv by remember(savedShortcutsCsv) { mutableStateOf(savedShortcutsCsv) }
+    var localReminders by remember(personalReminders) { mutableStateOf(personalReminders) }
 
     val loadedData = (state as? HomeUiState.Loaded)?.data
     val rawRole = when (state) {
@@ -165,6 +187,40 @@ fun HomeScreen(
         }
     }
 
+    val activeShortcutIds = remember(effectiveRole, localShortcutsCsv) {
+        HomeShortcutCatalog.resolveIds(effectiveRole, localShortcutsCsv)
+    }
+
+    val invokeShortcut: (String) -> Unit = { id ->
+        when (id) {
+            "people" -> onOpenPeople()
+            "leave" -> onOpenLeave()
+            "attendance" -> onOpenAttendance()
+            "hiring" -> onOpenHiring()
+            "payroll" -> onOpenPayrollHub()
+            "payslips" -> onOpenPayslips()
+            "approvals" -> onOpenRequests()
+            "reports" -> onOpenReports()
+            "dina" -> onOpenDina()
+            "documents" -> onOpenDocuments()
+            "profile" -> onOpenProfile()
+        }
+    }
+
+    val openActivityItem: (ActivityItem) -> Unit = { item ->
+        val haystack = "${item.title} ${item.subtitle.orEmpty()} ${item.status.orEmpty()}".lowercase(Locale.US)
+        when {
+            haystack.contains("leave") || haystack.contains("vacation") || haystack.contains("sick") || haystack.contains("إجاز") -> onOpenLeave()
+            haystack.contains("check") || haystack.contains("attend") || haystack.contains("late") || haystack.contains("حضور") -> onOpenAttendance()
+            haystack.contains("pay") || haystack.contains("salary") || haystack.contains("راتب") -> {
+                if (effectiveRole == FiveHrRole.EMPLOYEE || effectiveRole == FiveHrRole.MANAGER) onOpenPayslips() else onOpenPayrollHub()
+            }
+            haystack.contains("interview") || haystack.contains("candidat") || haystack.contains("hire") || haystack.contains("توظيف") -> onOpenHiring()
+            haystack.contains("approv") || haystack.contains("request") || haystack.contains("طلب") -> onOpenRequests()
+            else -> onOpenNotifications()
+        }
+    }
+
     Scaffold(
         modifier = modifier
             .fillMaxSize()
@@ -182,61 +238,135 @@ fun HomeScreen(
             }
         },
     ) { innerPadding ->
-        Column(
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = { onRefresh?.invoke() ?: onRetry() },
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = spacing.PageEdgePhone, vertical = spacing.Space3),
-            verticalArrangement = Arrangement.spacedBy(spacing.CardGapPhone),
+                .testTag("home_pull_refresh"),
         ) {
-            FiveHrPrototypeTopBar(
-                activeSpace = localSpace,
-                showSwitcher = availableSpaces.isNotEmpty(),
-                viewerName = viewerName,
-                unreadAlertsCount = unreadCount,
-                onOpenSwitcher = { showSwitcherSheet = true },
-                onOpenDina = onOpenDina,
-                onOpenAlerts = onOpenNotifications,
-                onOpenProfile = onOpenProfile,
-            )
-
-            if (recommendedUpdate != null) {
-                RecommendedUpdateBanner(
-                    latestName = recommendedUpdate.latestName,
-                    isStagingBuild = recommendedUpdate.isStagingBuild,
-                    onOpenUpdate = { onOpenUpdateUrl(recommendedUpdate.updateUrl) },
-                    onDismiss = { onDismissUpdate(recommendedUpdate.latestCode) },
-                )
-            }
-
-            when (state) {
-                HomeUiState.Loading -> HomeLoadingCard()
-                is HomeUiState.Empty -> HomeEmptyCard(
-                    displayName = state.displayName,
-                    onOpenAttendance = onOpenAttendance,
-                )
-                is HomeUiState.Error -> HomeErrorCard(
-                    message = state.message,
-                    onRetry = onRetry,
-                )
-                is HomeUiState.Loaded -> HomeLoadedContent(
-                    data = state.data,
-                    role = effectiveRole,
-                    isArabic = isArabic,
-                    onOpenRequests = onOpenRequests,
-                    onOpenAttendance = onOpenAttendance,
-                    onOpenLeave = onOpenLeave,
-                    onOpenPeople = onOpenPeople,
-                    onOpenHiring = onOpenHiring,
-                    onOpenPayrollHub = onOpenPayrollHub,
-                    onOpenPayslips = onOpenPayslips,
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = spacing.PageEdgePhone, vertical = spacing.Space3),
+                verticalArrangement = Arrangement.spacedBy(spacing.CardGapPhone),
+            ) {
+                FiveHrPrototypeTopBar(
+                    activeSpace = localSpace,
+                    showSwitcher = availableSpaces.isNotEmpty(),
+                    viewerName = viewerName,
+                    unreadAlertsCount = unreadCount,
+                    onOpenSwitcher = { showSwitcherSheet = true },
                     onOpenDina = onOpenDina,
-                    onOpenCompany = onOpenCompany,
+                    onOpenAlerts = onOpenNotifications,
+                    onOpenProfile = onOpenProfile,
                 )
+
+                if (recommendedUpdate != null) {
+                    RecommendedUpdateBanner(
+                        latestName = recommendedUpdate.latestName,
+                        isStagingBuild = recommendedUpdate.isStagingBuild,
+                        onOpenUpdate = { onOpenUpdateUrl(recommendedUpdate.updateUrl) },
+                        onDismiss = { onDismissUpdate(recommendedUpdate.latestCode) },
+                    )
+                }
+
+                when (state) {
+                    HomeUiState.Loading -> HomeLoadingCard()
+                    is HomeUiState.Empty -> HomeEmptyCard(
+                        displayName = state.displayName,
+                        onOpenProfile = onOpenProfile,
+                        onOpenAttendance = onOpenAttendance,
+                        onOpenLeave = onOpenLeave,
+                        onOpenPayslips = onOpenPayslips,
+                        onOpenDina = onOpenDina,
+                    )
+                    is HomeUiState.Error -> HomeErrorCard(
+                        message = state.message,
+                        onRetry = onRetry,
+                    )
+                    is HomeUiState.Loaded -> HomeLoadedContent(
+                        data = state.data,
+                        role = effectiveRole,
+                        isArabic = isArabic,
+                        waitingItems = waitingItems,
+                        activeShortcutIds = activeShortcutIds,
+                        reminders = localReminders,
+                        onOpenRequests = onOpenRequests,
+                        onOpenApprovalItem = { item ->
+                            onOpenApprovalItem?.invoke(item) ?: onOpenRequests()
+                        },
+                        onOpenAttendance = onOpenAttendance,
+                        onOpenLeave = onOpenLeave,
+                        onOpenPeople = onOpenPeople,
+                        onOpenHiring = onOpenHiring,
+                        onOpenHiringInterviews = onOpenHiringInterviews,
+                        onOpenPayrollHub = onOpenPayrollHub,
+                        onOpenPayslips = onOpenPayslips,
+                        onOpenDina = onOpenDina,
+                        onOpenCompany = onOpenCompany,
+                        onOpenReports = onOpenReports,
+                        onInvokeShortcut = invokeShortcut,
+                        onOpenCustomizeShortcuts = { showShortcutPicker = true },
+                        onOpenAddReminder = { reminderDateTarget = it },
+                        onDeleteReminder = { rem ->
+                            localReminders = localReminders - rem
+                            onDeletePersonalReminder(rem)
+                        },
+                        onSelectActor = { selectedActorItem = it },
+                        onClickActivity = openActivityItem,
+                    )
+                }
             }
         }
+    }
+
+    if (showShortcutPicker) {
+        HomeShortcutPickerSheet(
+            role = effectiveRole,
+            selectedIds = activeShortcutIds,
+            onToggleShortcut = { toggledId ->
+                val current = activeShortcutIds.toMutableList()
+                if (toggledId in current) {
+                    if (current.size > 2) {
+                        current.remove(toggledId)
+                    }
+                } else if (current.size < 4) {
+                    current.add(toggledId)
+                }
+                val csv = current.joinToString(",")
+                localShortcutsCsv = csv
+                onSaveShortcutsCsv(csv)
+            },
+            onDismiss = { showShortcutPicker = false },
+        )
+    }
+
+    val pendingReminderDate = reminderDateTarget
+    if (pendingReminderDate != null) {
+        AddPersonalReminderSheet(
+            targetDate = pendingReminderDate,
+            onSave = { reminder ->
+                localReminders = localReminders + reminder
+                onAddPersonalReminder(reminder)
+                reminderDateTarget = null
+            },
+            onDismiss = { reminderDateTarget = null },
+        )
+    }
+
+    val actorForSheet = selectedActorItem
+    if (actorForSheet != null) {
+        HomeActorQuickSheet(
+            item = actorForSheet,
+            onOpenAttendance = onOpenAttendance,
+            onOpenPeople = onOpenPeople,
+            onOpenNotifications = onOpenNotifications,
+            onDismiss = { selectedActorItem = null },
+        )
     }
 
     if (showMoreSheet) {
@@ -498,39 +628,74 @@ private fun HomeLoadedContent(
     data: HomeDashboardData,
     role: FiveHrRole,
     isArabic: Boolean,
+    waitingItems: List<ApprovalQueueItem>,
+    activeShortcutIds: List<String>,
+    reminders: List<HomePersonalReminder>,
     onOpenRequests: () -> Unit,
+    onOpenApprovalItem: (ApprovalQueueItem) -> Unit,
     onOpenAttendance: () -> Unit,
     onOpenLeave: () -> Unit,
     onOpenPeople: () -> Unit,
     onOpenHiring: () -> Unit,
+    onOpenHiringInterviews: () -> Unit,
     onOpenPayrollHub: () -> Unit,
     onOpenPayslips: () -> Unit,
     onOpenDina: () -> Unit,
     onOpenCompany: () -> Unit,
+    onOpenReports: () -> Unit,
+    onInvokeShortcut: (String) -> Unit,
+    onOpenCustomizeShortcuts: () -> Unit,
+    onOpenAddReminder: (LocalDate) -> Unit,
+    onDeleteReminder: (HomePersonalReminder) -> Unit,
+    onSelectActor: (ActivityItem) -> Unit,
+    onClickActivity: (ActivityItem) -> Unit,
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
+    val todayDate = remember { LocalDate.now() }
+    val currentHour = remember { LocalTime.now().hour }
+    val isDayOffToday = todayDate.dayOfWeek == DayOfWeek.FRIDAY || todayDate.dayOfWeek == DayOfWeek.SATURDAY
+    val dateSubtitle = remember(todayDate, isArabic) {
+        val loc = if (isArabic) Locale.forLanguageTag("ar") else Locale.US
+        todayDate.format(DateTimeFormatter.ofPattern("EEEE d MMMM", loc))
+    }
 
-    // Greeting
-    val greetingName = data.viewer?.displayName?.takeIf { it.isNotBlank() }
-    Text(
-        text = if (greetingName != null) {
-            stringResource(R.string.home_greeting_named, greetingName)
-        } else {
-            stringResource(R.string.home_greeting_default)
-        },
-        style = textStyles.screenTitle,
-        color = FiveHrPalette.Ink,
-        modifier = Modifier.testTag("home_title"),
-    )
+    // Time-of-day Greeting + Date subtitle (`home.js` `GREET()` + `HEAD()`)
+    val greetingName = data.viewer?.displayName?.takeIf { it.isNotBlank() }?.substringBefore(" ")
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = if (greetingName != null) {
+                val resId = when {
+                    currentHour < 12 -> R.string.v13_home_greeting_morning
+                    currentHour < 17 -> R.string.v13_home_greeting_afternoon
+                    else -> R.string.v13_home_greeting_evening
+                }
+                stringResource(resId, greetingName)
+            } else {
+                stringResource(R.string.home_greeting_default)
+            },
+            style = textStyles.screenTitle,
+            color = FiveHrPalette.Ink,
+            modifier = Modifier.testTag("home_title"),
+        )
+        Text(
+            text = dateSubtitle,
+            style = textStyles.small,
+            color = FiveHrPalette.TextQuiet,
+        )
+    }
 
-    // Role-specific hero card (`#2894` / prototype `home.js`)
+    // Role-specific hero card (`#2894` / prototype `home.js` + `me.js`)
     val today = data.todayAttendance
     val isCheckedIn = !today?.checkInTime.isNullOrBlank() && today?.checkOutTime.isNullOrBlank()
     val isPersonalHero = role == FiveHrRole.EMPLOYEE || role == FiveHrRole.MANAGER
 
+    if (isDayOffToday && !isCheckedIn) {
+        HomeDayOffBanner()
+    }
+
     if (isPersonalHero) {
-        // Dark-blue personal check-in / check-out hero card (`emp:home`, `mgr:home`)
+        // Dark-blue personal slide-to-check-in / check-out hero card (`emp:home`, `mgr:home`)
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -573,41 +738,39 @@ private fun HomeLoadedContent(
                     color = FiveHrPalette.Surface,
                     modifier = Modifier.testTag("home_today_status"),
                 )
-                Button(
-                    onClick = onOpenAttendance,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = spacing.ButtonHeightForm),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = FiveHrPalette.Surface,
-                        contentColor = FiveHrPalette.Brand,
-                    ),
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (isCheckedIn) R.string.home_check_out_cta else R.string.home_check_in_cta,
-                        ),
-                        style = textStyles.buttonLabelDense,
-                    )
-                }
+                SlideToCheckInBar(
+                    isCheckedIn = isCheckedIn,
+                    onTriggered = onOpenAttendance,
+                )
             }
         }
     } else {
+        // Live Attendance / Activity ring strip for Owner/HR (`home.js` `inStrip` — only when real data exists)
+        val hasAttendanceStripData = data.weekSummary != null ||
+            data.recentActivity.any { !it.actorName.isNullOrBlank() }
+        if ((role == FiveHrRole.OWNER || role == FiveHrRole.HR) && hasAttendanceStripData) {
+            HomeAttendanceStrip(
+                weekSummary = data.weekSummary,
+                recentActivity = data.recentActivity,
+                onOpenAttendance = onOpenAttendance,
+                onSelectActor = onSelectActor,
+            )
+        }
+
         // Role hero banner for Finance (Payroll) or Recruiter (Hiring)
         if (role == FiveHrRole.FINANCE) {
             HomeRoleHeroCard(
-                title = stringResource(R.string.v13_home_payroll_card_title),
-                subtitle = stringResource(R.string.v13_home_payroll_card_subtitle),
+                title = stringResource(R.string.v13_home_finance_before_pay),
+                subtitle = stringResource(R.string.v13_home_finance_before_pay_sub),
                 cta = stringResource(R.string.v13_home_payroll_open_cta),
                 onClick = onOpenPayrollHub,
             )
         } else if (role == FiveHrRole.RECRUITER) {
             HomeRoleHeroCard(
-                title = stringResource(R.string.v13_home_hiring_card_title),
-                subtitle = stringResource(R.string.v13_home_hiring_card_subtitle),
+                title = stringResource(R.string.v13_home_recruiter_next_title),
+                subtitle = stringResource(R.string.v13_home_recruiter_next_sub),
                 cta = stringResource(R.string.v13_home_hiring_open_cta),
-                onClick = onOpenHiring,
+                onClick = onOpenHiringInterviews,
             )
         }
 
@@ -658,125 +821,23 @@ private fun HomeLoadedContent(
         }
     }
 
-    // Role-tailored 4 quick-action circles (`home.js`)
-    val quickActions = when (role) {
-        FiveHrRole.OWNER, FiveHrRole.HR -> listOf(
-            Triple("people", stringResource(R.string.v13_tab_people), onOpenPeople),
-            Triple("palmtree", stringResource(R.string.v13_tab_leave), onOpenLeave),
-            Triple("briefcase", stringResource(R.string.v13_tab_hiring), onOpenHiring),
-            Triple("payroll", stringResource(R.string.v13_tab_payroll), onOpenPayrollHub),
+    // Horizontal swipeable Waiting-for-You deck (`home.js` `deck()` — placed above shortcuts per HR prototype)
+    if ((data.pendingApprovalsCount > 0 || waitingItems.isNotEmpty()) && role != FiveHrRole.EMPLOYEE) {
+        HomeWaitingDeck(
+            pendingCount = maxOf(data.pendingApprovalsCount, waitingItems.size),
+            waitingItems = waitingItems,
+            onOpenRequests = onOpenRequests,
+            onOpenItem = onOpenApprovalItem,
         )
-        FiveHrRole.FINANCE -> listOf(
-            Triple("payroll", stringResource(R.string.v13_tab_payroll), onOpenPayrollHub),
-            Triple("people", stringResource(R.string.v13_tab_people), onOpenPeople),
-            Triple("chart", stringResource(R.string.v13_tab_reports), onOpenCompany),
-            Triple("check", stringResource(R.string.home_tab_requests), onOpenRequests),
-        )
-        FiveHrRole.RECRUITER -> listOf(
-            Triple("briefcase", stringResource(R.string.v13_tab_hiring), onOpenHiring),
-            Triple("check", stringResource(R.string.home_tab_requests), onOpenRequests),
-            Triple("palmtree", stringResource(R.string.v13_tab_leave), onOpenLeave),
-            Triple("bell", stringResource(R.string.dina_more_row), onOpenDina),
-        )
-        FiveHrRole.MANAGER -> listOf(
-            Triple("people", stringResource(R.string.v13_tab_team), onOpenPeople),
-            Triple("palmtree", stringResource(R.string.v13_tab_leave), onOpenLeave),
-            Triple("payroll", stringResource(R.string.v13_tab_pay), onOpenPayslips),
-            Triple("check", stringResource(R.string.home_tab_requests), onOpenRequests),
-        )
-        FiveHrRole.EMPLOYEE -> listOf(
-            Triple("palmtree", stringResource(R.string.v13_tab_leave), onOpenLeave),
-            Triple("clock", stringResource(R.string.home_tab_attendance), onOpenAttendance),
-            Triple("check", stringResource(R.string.home_tab_requests), onOpenRequests),
-            Triple("payroll", stringResource(R.string.v13_tab_pay), onOpenPayslips),
-        )
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("home_quick_actions"),
-        horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
-    ) {
-        quickActions.forEach { (glyph, label, action) ->
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable(onClick = action)
-                    .padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(FiveHrPalette.Surface),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    FiveGlyph(glyph, Modifier.size(20.dp), FiveHrPalette.Brand)
-                }
-                Text(
-                    text = label,
-                    style = textStyles.small,
-                    color = FiveHrPalette.Ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
     }
 
-    // Waiting-for-you decision callout when pending items exist
-    if (data.pendingApprovalsCount > 0 && role != FiveHrRole.EMPLOYEE) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .clickable(onClick = onOpenRequests)
-                .testTag("home_waiting_card"),
-            shape = RoundedCornerShape(18.dp),
-            color = FiveHrPalette.Surface,
-            border = BorderStroke(1.dp, FiveHrPalette.Line),
-            shadowElevation = FiveHrTheme.elevation.Card,
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = spacing.CardPadding, vertical = spacing.Space4),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = stringResource(R.string.v13_home_waiting_card_title),
-                        style = textStyles.sectionTitle,
-                        color = FiveHrPalette.Ink,
-                    )
-                    Text(
-                        text = stringResource(R.string.home_pending_approvals_label),
-                        style = textStyles.small,
-                        color = FiveHrPalette.TextQuiet,
-                    )
-                }
-                Button(
-                    onClick = onOpenRequests,
-                    shape = RoundedCornerShape(20.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = FiveHrPalette.ProtoBlack,
-                        contentColor = FiveHrPalette.Surface,
-                    ),
-                ) {
-                    Text(
-                        text = stringResource(R.string.v13_home_review_cta, data.pendingApprovalsCount),
-                        style = textStyles.buttonLabelDense,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
-            }
-        }
-    }
+    // Customizable 4-shortcut grid (`home.js` `scuts()` — long-press or tap Edit to customize)
+    HomeCustomizableShortcuts(
+        role = role,
+        activeIds = activeShortcutIds,
+        onInvokeShortcut = onInvokeShortcut,
+        onOpenCustomize = onOpenCustomizeShortcuts,
+    )
 
     // Week summary metric strip
     val week = data.weekSummary
@@ -789,6 +850,7 @@ private fun HomeLoadedContent(
             value = if (week != null) "${week.daysPresent}/${week.daysExpected}" else "—",
             modifier = Modifier
                 .weight(1f)
+                .clickable(onClick = onOpenAttendance)
                 .testTag("home_metric_week_days"),
         )
         HomeMetricTile(
@@ -802,7 +864,15 @@ private fun HomeLoadedContent(
         )
     }
 
-    // Recent activity list
+    // Interactive "The next days" 7-day strip + personal reminders (`home.js` `daysCard()`)
+    HomeNextDaysCard(
+        isArabic = isArabic,
+        reminders = reminders,
+        onOpenAddReminder = onOpenAddReminder,
+        onDeleteReminder = onDeleteReminder,
+    )
+
+    // Recent activity list (clickable deep-links!)
     Text(
         text = stringResource(R.string.home_activity_heading),
         style = textStyles.sectionTitle,
@@ -829,7 +899,11 @@ private fun HomeLoadedContent(
                     if (index > 0) {
                         HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
                     }
-                    ActivityRow(item = item, isArabic = isArabic)
+                    ActivityRow(
+                        item = item,
+                        isArabic = isArabic,
+                        onClick = { onClickActivity(item) },
+                    )
                 }
             }
         }
@@ -837,14 +911,20 @@ private fun HomeLoadedContent(
 }
 
 @Composable
-private fun ActivityRow(item: ActivityItem, isArabic: Boolean) {
+private fun ActivityRow(
+    item: ActivityItem,
+    isArabic: Boolean,
+    onClick: () -> Unit,
+) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = spacing.RowMinHeight)
-            .padding(horizontal = spacing.RowPaddingHorizontal, vertical = spacing.RowPaddingVertical),
+            .clickable(onClick = onClick)
+            .padding(horizontal = spacing.RowPaddingHorizontal, vertical = spacing.RowPaddingVertical)
+            .testTag("home_activity_row_${item.id}"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.Space3),
     ) {
@@ -888,6 +968,7 @@ private fun ActivityRow(item: ActivityItem, isArabic: Boolean) {
                 softWrap = false,
             )
         }
+        FiveGlyph("chevron", Modifier.size(16.dp), FiveHrPalette.TextQuiet)
     }
 }
 
@@ -958,11 +1039,15 @@ private fun HomeLoadingCard() {
 @Composable
 private fun HomeEmptyCard(
     displayName: String?,
+    onOpenProfile: () -> Unit,
     onOpenAttendance: () -> Unit,
+    onOpenLeave: () -> Unit,
+    onOpenPayslips: () -> Unit,
+    onOpenDina: () -> Unit,
 ) {
     Text(
         text = if (!displayName.isNullOrBlank()) {
-            stringResource(R.string.home_greeting_named, displayName)
+            stringResource(R.string.v13_home_greeting_welcome, displayName.substringBefore(" "))
         } else {
             stringResource(R.string.home_greeting_default)
         },
@@ -1005,6 +1090,13 @@ private fun HomeEmptyCard(
             }
         }
     }
+    HomeDayOneChecklistCard(
+        onOpenProfile = onOpenProfile,
+        onOpenAttendance = onOpenAttendance,
+        onOpenLeave = onOpenLeave,
+        onOpenPayslips = onOpenPayslips,
+        onOpenDina = onOpenDina,
+    )
 }
 
 @Composable

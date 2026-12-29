@@ -43,6 +43,7 @@ enum class ApprovalsKindFilter(val apiValue: String?) {
  */
 data class ApprovalsUiState(
     val isLoading: Boolean = true,
+    val isRefreshing: Boolean = false,
     val isBusy: Boolean = false,
     val side: String = "employee",
     val selectedBucket: ApprovalsBucket = ApprovalsBucket.NeedsYou,
@@ -61,6 +62,8 @@ data class ApprovalsUiState(
     val grantorCount: Int = 0,
     val accessRequestPending: Boolean = false,
     val isSubmittingAccessRequest: Boolean = false,
+    val isBatchMode: Boolean = false,
+    val selectedBatchIds: Set<String> = emptySet(),
 ) {
     /** Items filtered by the active bucket tab and category filter chip. */
     val filteredItems: List<ApprovalQueueItem>
@@ -71,9 +74,23 @@ data class ApprovalsUiState(
             bucketMatches && kindMatches
         }
 
+    /** Safe items eligible for Prototype v13 batch approval (excludes payroll, Dina, manual checks, stale). */
+    val batchEligibleItems: List<ApprovalQueueItem>
+        get() = filteredItems.filter { isBatchEligible(it) }
+
     companion object {
         const val MAX_NOTE_LENGTH = 500
         const val CONFLICT_MARKER = "conflict_stale"
+
+        fun isBatchEligible(item: ApprovalQueueItem): Boolean {
+            val normalizedKind = item.kind.trim().lowercase()
+            return item.bucket.equals(ApprovalsBucket.NeedsYou.apiValue, ignoreCase = true) &&
+                !item.isStale &&
+                item.canDecide &&
+                !item.requiresManualCheck &&
+                normalizedKind != "payroll" &&
+                normalizedKind != "dina"
+        }
     }
 }
 
@@ -95,11 +112,13 @@ class ApprovalsViewModel(
     val uiState: StateFlow<ApprovalsUiState> = _uiState.asStateFlow()
 
     /** Loads the unified approvals queue from `GET /v1/approvals`. */
-    fun loadQueue() {
+    fun loadQueue(isRefresh: Boolean = false) {
         viewModelScope.launch {
+            val keepExisting = isRefresh && !_uiState.value.isLoading && _uiState.value.errorMessage == null
             _uiState.update {
                 it.copy(
-                    isLoading = true,
+                    isLoading = !keepExisting,
+                    isRefreshing = keepExisting,
                     errorMessage = null,
                 )
             }
@@ -109,7 +128,93 @@ class ApprovalsViewModel(
 
     /** Switches the active bucket tab (`Needs you` | `Waiting` | `History`). */
     fun selectBucket(bucket: ApprovalsBucket) {
-        _uiState.update { it.copy(selectedBucket = bucket) }
+        _uiState.update {
+            it.copy(
+                selectedBucket = bucket,
+                isBatchMode = false,
+                selectedBatchIds = emptySet(),
+            )
+        }
+    }
+
+    /** Toggles Prototype v13 batch-select mode (`Approve together`). */
+    fun toggleBatchMode() {
+        _uiState.update { state ->
+            if (state.isBatchMode) {
+                state.copy(isBatchMode = false, selectedBatchIds = emptySet())
+            } else {
+                val eligibleIds = state.batchEligibleItems.map { it.id }.toSet()
+                state.copy(isBatchMode = true, selectedBatchIds = eligibleIds)
+            }
+        }
+    }
+
+    /** Toggles a single eligible item inside batch-select mode. */
+    fun toggleBatchItem(itemId: String) {
+        _uiState.update { state ->
+            val eligibleIds = state.batchEligibleItems.map { it.id }.toSet()
+            if (itemId !in eligibleIds) return@update state
+            val next = if (itemId in state.selectedBatchIds) {
+                state.selectedBatchIds - itemId
+            } else {
+                state.selectedBatchIds + itemId
+            }
+            state.copy(selectedBatchIds = next)
+        }
+    }
+
+    /**
+     * Approves selected safe batch items sequentially, re-validating each live detail first
+     * (`GET /v1/approvals/{kind}/{id}`) per Hard Rule AI-001 so stale or changed items are skipped.
+     */
+    fun approveSelectedBatch(
+        resultFormatter: (approvedCount: Int, skippedCount: Int) -> String = { ok, skipped ->
+            if (skipped == 0) "$ok approved" else "$ok approved, $skipped need individual review"
+        },
+    ) {
+        val current = _uiState.value
+        if (current.isBusy || current.selectedBatchIds.isEmpty()) return
+        val targets = current.batchEligibleItems.filter { it.id in current.selectedBatchIds }
+        if (targets.isEmpty()) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isBusy = true) }
+            var approvedCount = 0
+            var skippedCount = 0
+            for (item in targets) {
+                val live = apiClient.fetchApprovalDetail(kind = item.kind, id = item.id)
+                val fresh = (live as? ApiResult.Success)?.data
+                if (fresh == null || !ApprovalsUiState.isBatchEligible(fresh)) {
+                    skippedCount += 1
+                    continue
+                }
+                val res = apiClient.decideApproval(
+                    kind = fresh.kind,
+                    id = fresh.id,
+                    request = ApprovalDecisionRequest(decision = "approved", note = null),
+                    idempotencyKey = UUID.randomUUID().toString(),
+                )
+                if (res is ApiResult.Success) {
+                    approvedCount += 1
+                } else {
+                    skippedCount += 1
+                }
+            }
+            _uiState.update {
+                it.copy(
+                    isBusy = false,
+                    isBatchMode = false,
+                    selectedBatchIds = emptySet(),
+                )
+            }
+            if (approvedCount > 0 || skippedCount > 0) {
+                undoController?.show(
+                    message = resultFormatter(approvedCount, skippedCount),
+                    undoClass = UndoClass.IRREVERSIBLE,
+                )
+            }
+            refreshQueueInternal()
+        }
     }
 
     /** Switches the active category filter chip. */
@@ -327,6 +432,7 @@ class ApprovalsViewModel(
                 _uiState.update { state ->
                     state.copy(
                         isLoading = false,
+                        isRefreshing = false,
                         side = data.side,
                         items = data.items,
                         notices = data.notices,
@@ -341,6 +447,7 @@ class ApprovalsViewModel(
                     _uiState.update { state ->
                         state.copy(
                             isLoading = false,
+                            isRefreshing = false,
                             items = emptyList(),
                             notices = emptyList(),
                             pendingCount = 0,
@@ -353,6 +460,7 @@ class ApprovalsViewModel(
                     _uiState.update { state ->
                         state.copy(
                             isLoading = false,
+                            isRefreshing = false,
                             errorMessage = result.message,
                         )
                     }
@@ -362,6 +470,7 @@ class ApprovalsViewModel(
                 _uiState.update { state ->
                     state.copy(
                         isLoading = false,
+                        isRefreshing = false,
                         errorMessage = result.message,
                     )
                 }
