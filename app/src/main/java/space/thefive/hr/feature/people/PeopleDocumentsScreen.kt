@@ -61,6 +61,7 @@ import space.thefive.hr.core.network.DetailsRequestItem
 import space.thefive.hr.core.network.DocumentItem
 import space.thefive.hr.core.network.PersonDetail
 import space.thefive.hr.core.network.PersonSignInStatusResponse
+import space.thefive.hr.core.network.documentBelongsToEmployee
 import space.thefive.hr.core.network.PersonSummary
 import space.thefive.hr.core.network.ServiceRequestItem
 import space.thefive.hr.core.ui.RequestAccessDialog
@@ -120,6 +121,8 @@ fun PeopleDocumentsScreen(
     onInvitePerson: () -> Unit = {},
     onResetPersonSignIn: () -> Unit = {},
     onRemovePersonAccess: () -> Unit = {},
+    onValidateInviteLink: (String) -> String? = { null },
+    onOpenPersonDocuments: () -> Unit = {},
     onDecideDetailsRequest: (String, String) -> Unit = { _, _ -> },
     onDecideServiceRequest: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
@@ -176,7 +179,7 @@ fun PeopleDocumentsScreen(
                     color = FiveHrPalette.Ink,
                     modifier = Modifier.testTag("ppl_title"),
                 )
-                if ((state.canAddPeople || state.canEditPeople) && !state.accessDenied) {
+                if (state.canAddPeople && !state.accessDenied) {
                     FiveHrIconButton(
                         glyph = "plus",
                         description = stringResource(R.string.v13_ppl_add_person),
@@ -308,7 +311,7 @@ fun PeopleDocumentsScreen(
                     isDocuments = state.activeTab == PeopleDocumentsTab.Documents,
                 )
                 state.errorMessage != null -> PeopleErrorCard(
-                    message = state.errorMessage,
+                    message = peopleErrorMessage(state.errorMessage).orEmpty(),
                     onRetry = onRetry,
                 )
                 state.accessDenied -> PeopleDeniedCard(
@@ -435,6 +438,10 @@ fun PeopleDocumentsScreen(
                             modifier = Modifier.testTag("ppl_doc_download_error"),
                         )
                     }
+                    if (state.documentsLimited) {
+                        Text(stringResource(R.string.ppl_docs_latest_limit), style = textStyles.small,
+                            color = FiveHrPalette.TextQuiet, modifier = Modifier.testTag("ppl_docs_limit"))
+                    }
                     val filteredDocs = remember(state.documents, docsSearchQuery) {
                         val q = docsSearchQuery.trim().lowercase(Locale.US)
                         if (q.isEmpty()) state.documents else state.documents.filter { doc ->
@@ -472,9 +479,16 @@ fun PeopleDocumentsScreen(
     if (state.showDetailDialog && state.selectedPerson != null) {
         PersonDetailDialog(
             person = state.selectedPerson,
-            documents = state.documents,
+            presentationId = state.personPresentationId,
+            documents = state.personDocuments,
+            documentsStatus = state.personDocumentsStatus,
+            documentsLimited = state.personDocumentsLimited,
+            downloadingDocumentId = state.isDownloadingDocumentId,
+            downloadError = state.downloadError,
             signInStatus = state.selectedPersonSignIn,
+            signInCapabilityEpoch = state.signInCapabilityEpoch,
             isSignInBusy = state.isSignInActionBusy,
+            signInPendingAction = state.signInPendingAction,
             generatedInviteLink = state.generatedInviteLink,
             signInMessage = state.signInActionMessage,
             isLoading = state.isDetailLoading,
@@ -483,6 +497,8 @@ fun PeopleDocumentsScreen(
             onInvite = onInvitePerson,
             onResetSignIn = onResetPersonSignIn,
             onRemoveAccess = onRemovePersonAccess,
+            onValidateInviteLink = onValidateInviteLink,
+            onOpenPersonDocuments = onOpenPersonDocuments,
             onDownloadDocument = onRequestDownload,
             onDismiss = onDismissDetail,
         )
@@ -492,7 +508,8 @@ fun PeopleDocumentsScreen(
         AddPersonDialog(
             draft = state.addDraft,
             isSaving = state.isAddingPerson,
-            errorMessage = state.addError,
+            isRetry = state.addSaveUnknown,
+            errorMessage = peopleErrorMessage(state.addError),
             onDraftChanged = onAddDraftChanged,
             onSave = onSubmitAddPerson,
             onDismiss = onDismissAddPerson,
@@ -503,7 +520,8 @@ fun PeopleDocumentsScreen(
         PersonEditDialog(
             draft = state.editDraft,
             isSaving = state.isSavingPerson,
-            errorMessage = state.editError,
+            isRetry = state.editSaveUnknown,
+            errorMessage = peopleErrorMessage(state.editError),
             onFullNameChanged = onEditFullNameChanged,
             onJobTitleChanged = onEditJobTitleChanged,
             onDepartmentChanged = onEditDepartmentChanged,
@@ -1067,9 +1085,16 @@ private fun DocumentRowCard(
 @Composable
 private fun PersonDetailDialog(
     person: PersonDetail,
-    documents: List<DocumentItem> = emptyList(),
+    presentationId: Long?,
+    documents: List<DocumentItem>,
+    documentsStatus: PersonDocumentsStatus,
+    documentsLimited: Boolean,
+    downloadingDocumentId: String?,
+    downloadError: String?,
     signInStatus: PersonSignInStatusResponse?,
+    signInCapabilityEpoch: Long?,
     isSignInBusy: Boolean,
+    signInPendingAction: String?,
     generatedInviteLink: String?,
     signInMessage: String?,
     isLoading: Boolean,
@@ -1078,6 +1103,8 @@ private fun PersonDetailDialog(
     onInvite: () -> Unit,
     onResetSignIn: () -> Unit,
     onRemoveAccess: () -> Unit,
+    onValidateInviteLink: (String) -> String?,
+    onOpenPersonDocuments: () -> Unit,
     onDownloadDocument: (String) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
@@ -1090,17 +1117,16 @@ private fun PersonDetailDialog(
     } else {
         person.fullName.ifBlank { person.id }
     }
-    var detailTab by remember(person.id) { mutableStateOf("about") }
-    var inviteCopied by remember(generatedInviteLink) { mutableStateOf(false) }
-    var showConfirmReset by remember { mutableStateOf(false) }
-    var showConfirmRemove by remember { mutableStateOf(false) }
+    var detailTab by remember(person.id, presentationId) { mutableStateOf("about") }
+    var inviteCopied by remember(presentationId, signInCapabilityEpoch, generatedInviteLink) { mutableStateOf(false) }
+    var showConfirmReset by remember(person.id, presentationId, signInCapabilityEpoch) { mutableStateOf(false) }
+    var showConfirmRemove by remember(person.id, presentationId, signInCapabilityEpoch) { mutableStateOf(false) }
+    LaunchedEffect(detailTab, presentationId, isLoading) {
+        if (detailTab == "docs" && !isLoading) onOpenPersonDocuments()
+    }
 
-    val personDocs = remember(documents, person.id, person.fullName) {
-        documents.filter { d ->
-            d.employeeId.equals(person.id, ignoreCase = true) ||
-                d.employeeName.equals(person.fullName, ignoreCase = true) ||
-                d.employeeName.equals(person.fullNameAr, ignoreCase = true)
-        }
+    val personDocs = remember(documents, person.id) {
+        documents.filter { documentBelongsToEmployee(it, person.id) }
     }
 
     FiveHrBottomSheet(
@@ -1254,7 +1280,15 @@ private fun PersonDetailDialog(
             }
 
             if (detailTab == "docs") {
-                if (personDocs.isEmpty()) {
+                if (documentsStatus == PersonDocumentsStatus.Loading || documentsStatus == PersonDocumentsStatus.NotLoaded) {
+                    Text(stringResource(R.string.ppl_loading_documents), style = textStyles.body,
+                        color = FiveHrPalette.TextQuiet, modifier = Modifier.testTag("ppl_person_docs_loading"))
+                } else if (documentsStatus != PersonDocumentsStatus.Ready) {
+                    Text(stringResource(R.string.ppl_person_docs_unavailable), style = textStyles.body,
+                        color = FiveHrPalette.TextQuiet, modifier = Modifier.testTag("ppl_person_docs_unavailable"))
+                    FiveProtoPillButton(label = stringResource(R.string.ppl_retry), onClick = onOpenPersonDocuments,
+                        variant = FiveProtoButtonVariant.MutedGrey, modifier = Modifier.testTag("ppl_person_docs_retry"))
+                } else if (personDocs.isEmpty()) {
                     Text(
                         text = stringResource(R.string.v13_ppl_person_docs_empty),
                         style = textStyles.body,
@@ -1262,11 +1296,21 @@ private fun PersonDetailDialog(
                         modifier = Modifier.testTag("ppl_person_docs_empty"),
                     )
                 } else {
+                    if (documentsLimited) Text(stringResource(R.string.ppl_docs_latest_limit),
+                        style = textStyles.small, color = FiveHrPalette.TextQuiet, modifier = Modifier.testTag("ppl_person_docs_limit"))
+                    if (!downloadError.isNullOrBlank()) Text(
+                        text = when (downloadError) {
+                            PeopleDocumentsUiState.DOWNLOAD_NOT_AVAILABLE -> stringResource(R.string.ppl_doc_download_unavailable)
+                            PeopleDocumentsUiState.DOWNLOAD_INVALID_URL -> stringResource(R.string.ppl_doc_download_error)
+                            else -> downloadError
+                        },
+                        style = textStyles.small, color = FiveHrPalette.Failed,
+                    )
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         personDocs.forEach { doc ->
                             DocumentRowCard(
                                 doc = doc,
-                                isDownloading = false,
+                                isDownloading = downloadingDocumentId == doc.id,
                                 onDownload = { onDownloadDocument(doc.id) },
                             )
                         }
@@ -1297,6 +1341,18 @@ private fun PersonDetailDialog(
                             DetailRow(label = stringResource(R.string.ppl_field_hire_date), value = it)
                         }
                     }
+                }
+                if (signInStatus == null) {
+                    val statusText = when {
+                        isSignInBusy -> stringResource(R.string.ppl_signin_checking)
+                        signInMessage == PeopleDocumentsUiState.INVITE_UNKNOWN -> stringResource(R.string.ppl_invite_unknown)
+                        signInMessage == PeopleDocumentsUiState.SIGN_IN_UNKNOWN -> stringResource(R.string.ppl_signin_unknown)
+                        signInMessage == PeopleDocumentsUiState.SIGN_IN_UNAVAILABLE -> stringResource(R.string.ppl_signin_unavailable)
+                        signInMessage == PeopleDocumentsUiState.RESET_SENT -> stringResource(R.string.ppl_reset_sent) + " " + stringResource(R.string.ppl_signin_unavailable)
+                        signInMessage == PeopleDocumentsUiState.ACCESS_REMOVED -> stringResource(R.string.ppl_access_removed) + " " + stringResource(R.string.ppl_signin_unavailable)
+                        else -> signInMessage?.let { it + " " + stringResource(R.string.ppl_signin_unavailable) }
+                    }
+                    if (statusText != null) Text(statusText, style = textStyles.small, color = FiveHrPalette.TextQuiet)
                 }
                 if (signInStatus != null) {
                     val statusLabel = when (signInStatus.status) {
@@ -1342,8 +1398,10 @@ private fun PersonDetailDialog(
                                             if (inviteCopied) R.string.v13_ppl_copied else R.string.v13_ppl_copy_link,
                                         ),
                                         onClick = {
-                                            clipboard.setText(AnnotatedString(generatedInviteLink))
-                                            inviteCopied = true
+                                            onValidateInviteLink(generatedInviteLink)?.let { currentLink ->
+                                                clipboard.setText(AnnotatedString(currentLink))
+                                                inviteCopied = true
+                                            }
                                         },
                                         variant = FiveProtoButtonVariant.PrimaryBlack,
                                         modifier = Modifier
@@ -1353,15 +1411,17 @@ private fun PersonDetailDialog(
                                     FiveProtoPillButton(
                                         label = stringResource(R.string.v13_ppl_share_link),
                                         onClick = {
-                                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                                type = "text/plain"
-                                                putExtra(Intent.EXTRA_TEXT, generatedInviteLink)
-                                            }
-                                            runCatching {
-                                                context.startActivity(
-                                                    Intent.createChooser(shareIntent, null)
-                                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                                )
+                                            onValidateInviteLink(generatedInviteLink)?.let { currentLink ->
+                                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                                    type = "text/plain"
+                                                    putExtra(Intent.EXTRA_TEXT, currentLink)
+                                                }
+                                                runCatching {
+                                                    context.startActivity(
+                                                        Intent.createChooser(shareIntent, null)
+                                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                                    )
+                                                }
                                             }
                                         },
                                         variant = FiveProtoButtonVariant.MutedGrey,
@@ -1374,7 +1434,13 @@ private fun PersonDetailDialog(
                         }
                     } else if (!signInMessage.isNullOrBlank()) {
                         Text(
-                            text = signInMessage,
+                            text = when (signInMessage) {
+                                PeopleDocumentsUiState.INVITE_UNKNOWN -> stringResource(R.string.ppl_invite_unknown)
+                                PeopleDocumentsUiState.SIGN_IN_UNKNOWN -> stringResource(R.string.ppl_signin_unknown)
+                                PeopleDocumentsUiState.RESET_SENT -> stringResource(R.string.ppl_reset_sent)
+                                PeopleDocumentsUiState.ACCESS_REMOVED -> stringResource(R.string.ppl_access_removed)
+                                else -> signInMessage
+                            },
                             style = textStyles.small,
                             color = FiveHrPalette.TextQuiet,
                         )
@@ -1387,7 +1453,7 @@ private fun PersonDetailDialog(
                             FiveProtoPillButton(
                                 label = stringResource(R.string.v13_ppl_invite_link_cta),
                                 onClick = onInvite,
-                                enabled = !isSignInBusy,
+                                enabled = !isSignInBusy && signInPendingAction == null,
                                 variant = FiveProtoButtonVariant.BrandBlue,
                                 modifier = Modifier
                                     .weight(1f)
@@ -1398,7 +1464,7 @@ private fun PersonDetailDialog(
                             FiveProtoPillButton(
                                 label = stringResource(R.string.v13_ppl_reset_signin_cta),
                                 onClick = { showConfirmReset = true },
-                                enabled = !isSignInBusy,
+                                enabled = !isSignInBusy && (signInPendingAction == null || signInPendingAction == "Reset"),
                                 variant = FiveProtoButtonVariant.MutedGrey,
                                 modifier = Modifier
                                     .weight(1f)
@@ -1409,7 +1475,7 @@ private fun PersonDetailDialog(
                             FiveProtoPillButton(
                                 label = stringResource(R.string.v13_ppl_remove_access_cta),
                                 onClick = { showConfirmRemove = true },
-                                enabled = !isSignInBusy,
+                                enabled = !isSignInBusy && (signInPendingAction == null || signInPendingAction == "Remove"),
                                 variant = FiveProtoButtonVariant.Danger,
                                 modifier = Modifier
                                     .weight(1f)
@@ -1479,6 +1545,7 @@ private fun PersonDetailDialog(
 private fun PersonEditDialog(
     draft: PersonEditDraft,
     isSaving: Boolean,
+    isRetry: Boolean,
     errorMessage: String?,
     onFullNameChanged: (String) -> Unit,
     onJobTitleChanged: (String) -> Unit,
@@ -1492,6 +1559,7 @@ private fun PersonEditDialog(
     FiveHrBottomSheet(
         title = stringResource(R.string.ppl_edit_title),
         onDismiss = onDismiss,
+        canDismiss = { !isSaving },
         footer = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1500,6 +1568,7 @@ private fun PersonEditDialog(
                 FiveProtoPillButton(
                     label = stringResource(R.string.ppl_cancel),
                     onClick = onDismiss,
+                    enabled = !isSaving,
                     variant = FiveProtoButtonVariant.MutedGrey,
                     modifier = Modifier
                         .weight(1f)
@@ -1508,6 +1577,8 @@ private fun PersonEditDialog(
                 FiveProtoPillButton(
                     label = if (isSaving) {
                         stringResource(R.string.ppl_saving)
+                    } else if (isRetry) {
+                        stringResource(R.string.ppl_retry)
                     } else {
                         stringResource(R.string.ppl_save)
                     },
@@ -1531,18 +1602,21 @@ private fun PersonEditDialog(
                 value = draft.fullName,
                 onValueChange = onFullNameChanged,
                 label = stringResource(R.string.ppl_field_full_name),
+                enabled = !isSaving && !isRetry,
                 inputTestTag = "ppl_edit_name",
             )
             FiveProtoField(
                 value = draft.jobTitle,
                 onValueChange = onJobTitleChanged,
                 label = stringResource(R.string.ppl_field_job_title),
+                enabled = !isSaving && !isRetry,
                 inputTestTag = "ppl_edit_job_title",
             )
             FiveProtoField(
                 value = draft.department,
                 onValueChange = onDepartmentChanged,
                 label = stringResource(R.string.ppl_field_department),
+                enabled = !isSaving && !isRetry,
                 inputTestTag = "ppl_edit_department",
             )
             FiveProtoField(
@@ -1550,6 +1624,7 @@ private fun PersonEditDialog(
                 onValueChange = onPhoneChanged,
                 label = stringResource(R.string.ppl_field_phone),
                 keyboardType = KeyboardType.Phone,
+                enabled = !isSaving && !isRetry,
                 inputTestTag = "ppl_edit_phone",
             )
             if (!errorMessage.isNullOrBlank()) {
@@ -1616,6 +1691,7 @@ private fun PeopleLoadingCard(isDocuments: Boolean) {
 private fun AddPersonDialog(
     draft: AddPersonDraft,
     isSaving: Boolean,
+    isRetry: Boolean,
     errorMessage: String?,
     onDraftChanged: ((AddPersonDraft) -> AddPersonDraft) -> Unit,
     onSave: () -> Unit,
@@ -1626,6 +1702,7 @@ private fun AddPersonDialog(
     FiveHrBottomSheet(
         title = stringResource(R.string.v13_ppl_add_person),
         onDismiss = onDismiss,
+        canDismiss = { !isSaving },
         footer = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1634,6 +1711,7 @@ private fun AddPersonDialog(
                 FiveProtoPillButton(
                     label = stringResource(R.string.ppl_cancel),
                     onClick = onDismiss,
+                    enabled = !isSaving,
                     variant = FiveProtoButtonVariant.MutedGrey,
                     modifier = Modifier
                         .weight(1f)
@@ -1642,6 +1720,8 @@ private fun AddPersonDialog(
                 FiveProtoPillButton(
                     label = if (isSaving) {
                         stringResource(R.string.ppl_saving)
+                    } else if (isRetry) {
+                        stringResource(R.string.ppl_retry)
                     } else {
                         stringResource(R.string.v13_ppl_add_submit)
                     },
@@ -1665,6 +1745,7 @@ private fun AddPersonDialog(
                 value = draft.fullName,
                 onValueChange = { v -> onDraftChanged { it.copy(fullName = v) } },
                 label = stringResource(R.string.ppl_field_full_name),
+                enabled = !isSaving && !isRetry,
                 inputTestTag = "ppl_add_name",
             )
             FiveProtoField(
@@ -1672,6 +1753,7 @@ private fun AddPersonDialog(
                 onValueChange = { v -> onDraftChanged { it.copy(email = v) } },
                 label = stringResource(R.string.v13_ppl_email_label),
                 keyboardType = KeyboardType.Email,
+                enabled = !isSaving && !isRetry,
                 inputTestTag = "ppl_add_email",
             )
             FiveProtoField(
@@ -1679,24 +1761,28 @@ private fun AddPersonDialog(
                 onValueChange = { v -> onDraftChanged { it.copy(phone = v) } },
                 label = stringResource(R.string.ppl_field_phone),
                 keyboardType = KeyboardType.Phone,
+                enabled = !isSaving && !isRetry,
                 inputTestTag = "ppl_add_phone",
             )
             FiveProtoField(
                 value = draft.jobTitle,
                 onValueChange = { v -> onDraftChanged { it.copy(jobTitle = v) } },
                 label = stringResource(R.string.ppl_field_job_title),
+                enabled = !isSaving && !isRetry,
                 inputTestTag = "ppl_add_job_title",
             )
             FiveProtoField(
                 value = draft.department,
                 onValueChange = { v -> onDraftChanged { it.copy(department = v) } },
                 label = stringResource(R.string.ppl_field_department),
+                enabled = !isSaving && !isRetry,
                 inputTestTag = "ppl_add_department",
             )
             FiveProtoField(
                 value = draft.code,
                 onValueChange = { v -> onDraftChanged { it.copy(code = v) } },
                 label = stringResource(R.string.v13_ppl_code_label),
+                enabled = !isSaving && !isRetry,
                 inputTestTag = "ppl_add_code",
             )
             if (!errorMessage.isNullOrBlank()) {
@@ -1709,6 +1795,17 @@ private fun AddPersonDialog(
             }
         }
     }
+}
+
+@Composable
+private fun peopleErrorMessage(message: String?): String? = when (message) {
+    PeopleDocumentsUiState.EDIT_NOT_CONFIRMED -> stringResource(R.string.ppl_edit_not_confirmed)
+    PeopleDocumentsUiState.EDIT_RELOAD_REQUIRED -> stringResource(R.string.ppl_edit_reload_required)
+    PeopleDocumentsUiState.PEOPLE_SCOPE_RETIRED -> stringResource(R.string.ppl_scope_retired)
+    PeopleDocumentsUiState.PEOPLE_EDIT_CONFLICT -> stringResource(R.string.ppl_edit_conflict)
+    PeopleDocumentsUiState.PEOPLE_SAVE_UNKNOWN -> stringResource(R.string.ppl_save_unknown)
+    PeopleDocumentsUiState.PEOPLE_BAD_DETAIL -> stringResource(R.string.ppl_bad_detail)
+    else -> message
 }
 
 @Composable

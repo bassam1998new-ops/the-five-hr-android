@@ -18,6 +18,9 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import java.security.MessageDigest
 import space.thefive.hr.BuildConfig
 import space.thefive.hr.core.auth.AuthTokenOwner
 import space.thefive.hr.core.config.RemoteAppConfig
@@ -883,6 +886,220 @@ class ApiV1Client(
             idempotencyKey = idempotencyKey,
         )
 
+    // People edit/create calls pin both bearer and workplace for the entire HTTP
+    // attempt. They never use the generic auto-refresh/retry path that could resolve
+    // credentials again after a workspace/account transition. Only a verified
+    // /v1/session identity may create a scope. No token is returned to the ViewModel.
+    private data class PeopleCredentials(val bearer: String, val workplaceId: String) {
+        override fun toString(): String = "PeopleCredentials(redacted)"
+        fun digest(): String = MessageDigest.getInstance("SHA-256")
+            .digest(bearer.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+    }
+
+    @Volatile
+    private var verifiedPeopleScope: PeopleActorScope? = null
+    private val strictPeopleJson = Json { explicitNulls = true; ignoreUnknownKeys = false }
+    private val peopleSessionJson = Json { explicitNulls = true; ignoreUnknownKeys = true }
+
+    private fun peopleCredentials(): PeopleCredentials? {
+        val bearer = tokenOwner.accessToken()?.takeIf { it.isNotBlank() } ?: return null
+        val workplace = canonicalPeopleUuid(tokenOwner.workplaceId()) ?: return null
+        // Read again to avoid combining credentials across an account/workplace transition.
+        if (bearer != tokenOwner.accessToken() || workplace != canonicalPeopleUuid(tokenOwner.workplaceId())) return null
+        return PeopleCredentials(bearer, workplace)
+    }
+
+    private fun retiredPeopleScope(): ApiResult.Failure =
+        ApiResult.Failure("people_scope_retired", "The active account or workspace changed. Reopen People.", requestIdProvider(), 0)
+
+    private fun notSentPeopleScope(): ApiResult.Failure =
+        ApiResult.Failure("people_scope_not_sent", "The active account or selection changed.", requestIdProvider(), 0)
+
+    internal fun isPeopleScopeCurrent(scope: PeopleActorScope): Boolean =
+        peopleCredentials()?.let {
+            it.workplaceId == scope.identity.workplaceId && it.digest() == scope.credentialDigest
+        } == true
+
+    internal suspend fun verifyPeopleScope(presentationCurrent: () -> Boolean): ApiResult<PeopleActorScope> {
+        if (!presentationCurrent()) return retiredPeopleScope()
+        val credentials = peopleCredentials() ?: return retiredPeopleScope()
+        verifiedPeopleScope?.takeIf { isPeopleScopeCurrent(it) }?.let {
+            return ApiResult.Success(it, requestIdProvider(), 200)
+        }
+        val result = executeOnce(
+            method = HttpMethod.Get,
+            path = "/v1/session",
+            requestBody = null as JsonElement?,
+            requestSerializer = null,
+            responseSerializer = JsonElement.serializer(),
+            includeAuth = true,
+            idempotencyKey = null,
+            bearerOverride = credentials.bearer,
+            workplaceOverride = credentials.workplaceId,
+            preWireGuard = { presentationCurrent() && peopleCredentials() == credentials },
+        ).result
+        if (!presentationCurrent() || peopleCredentials() != credentials) return retiredPeopleScope()
+        return when (result) {
+            is ApiResult.Success -> {
+                val session = runCatching { peopleSessionJson.decodeFromJsonElement(PeopleSessionIdentity.serializer(), result.data) }.getOrNull()
+                    ?: return ApiResult.Failure("people_scope_unverified", "Could not verify the active account.", result.requestId, result.statusCode)
+                val actor = canonicalPeopleUuid(session.userId)
+                val sessionId = canonicalPeopleUuid(session.sessionId)
+                val org = canonicalPeopleUuid(session.orgId) ?: return retiredPeopleScope()
+                if (actor == null || sessionId == null || org != credentials.workplaceId) return retiredPeopleScope()
+                val scope = PeopleActorScope(PeopleActorIdentity(actor, sessionId, org), credentials.digest())
+                if (!isPeopleScopeCurrent(scope)) return retiredPeopleScope()
+                verifiedPeopleScope = scope
+                ApiResult.Success(scope, result.requestId, result.statusCode)
+            }
+            is ApiResult.Failure -> result
+            is ApiResult.NetworkError -> result
+        }
+    }
+
+    private suspend fun <T> peopleScopedRequest(
+        scope: PeopleActorScope,
+        method: HttpMethod,
+        path: String,
+        serializer: KSerializer<T>,
+        presentationCurrent: () -> Boolean,
+        requestBody: JsonElement? = null,
+        idempotencyKey: String? = null,
+    ): ApiResult<T> {
+        if (!presentationCurrent()) return notSentPeopleScope()
+        val credentials = peopleCredentials() ?: return notSentPeopleScope()
+        if (credentials.workplaceId != scope.identity.workplaceId || credentials.digest() != scope.credentialDigest) {
+            return notSentPeopleScope()
+        }
+        val result = executeOnce(
+            method = method,
+            path = path,
+            requestBody = requestBody,
+            requestSerializer = JsonElement.serializer(),
+            responseSerializer = JsonElement.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+            bearerOverride = credentials.bearer,
+            workplaceOverride = credentials.workplaceId,
+            preWireGuard = { presentationCurrent() && isPeopleScopeCurrent(scope) },
+        ).result
+
+        // A refused pre-wire guard has made no HTTP attempt; preserve this fact
+        // separately from the ambiguous outcome of an already-sent request.
+        if (result is ApiResult.Failure && result.code == "people_scope_not_sent" && result.statusCode == 0) return result
+        if (!presentationCurrent() || !isPeopleScopeCurrent(scope)) return retiredPeopleScope()
+        if (result is ApiResult.Failure && result.statusCode == HTTP_UNAUTHORIZED) verifiedPeopleScope = null
+        return when (result) {
+            is ApiResult.Success -> {
+                val data = runCatching { strictPeopleJson.decodeFromJsonElement(serializer, result.data) }.getOrNull()
+                    ?: return ApiResult.Failure("people_contract_invalid", "The server response was incomplete. Refresh to check.", result.requestId, result.statusCode)
+                ApiResult.Success(data, result.requestId, result.statusCode)
+            }
+            is ApiResult.Failure -> result
+            is ApiResult.NetworkError -> result
+        }
+    }
+
+    internal suspend fun fetchPeopleScoped(scope: PeopleActorScope, query: String?, status: String?, presentationCurrent: () -> Boolean): ApiResult<PeopleDirectorySnapshot> {
+        val params = buildList {
+            if (!query.isNullOrBlank()) add("q=${java.net.URLEncoder.encode(query.trim(), Charsets.UTF_8.name())}")
+            if (!status.isNullOrBlank()) add("status=${java.net.URLEncoder.encode(status.trim(), Charsets.UTF_8.name())}")
+        }
+        val path = if (params.isEmpty()) "/v1/people" else "/v1/people?${params.joinToString("&")}"
+        return peopleScopedRequest(scope, HttpMethod.Get, path, PeopleDirectorySnapshot.serializer(), presentationCurrent)
+    }
+
+    internal suspend fun fetchPeopleOptionsScoped(scope: PeopleActorScope, presentationCurrent: () -> Boolean): ApiResult<PeopleOptionsSnapshot> =
+        peopleScopedRequest(scope, HttpMethod.Get, "/v1/people/options", PeopleOptionsSnapshot.serializer(), presentationCurrent)
+
+    internal suspend fun fetchPersonEditSource(scope: PeopleActorScope, personId: String, presentationCurrent: () -> Boolean): ApiResult<PersonEditSource> =
+        peopleScopedRequest(scope, HttpMethod.Get, "/v1/people/${encodePathSegment(personId, "personId")}", PersonEditSource.serializer(), presentationCurrent)
+
+    internal suspend fun fetchPersonSignInScoped(scope: PeopleActorScope, personId: String, presentationCurrent: () -> Boolean): ApiResult<PeopleSignInSnapshot> =
+        peopleScopedRequest(scope, HttpMethod.Get, "/v1/people/${encodePathSegment(personId, "personId")}/sign-in", PeopleSignInSnapshot.serializer(), presentationCurrent)
+
+    internal suspend fun editPersonScoped(scope: PeopleActorScope, personId: String, payload: JsonObject, idempotencyKey: String, presentationCurrent: () -> Boolean): ApiResult<PeopleDetailsReceipt> =
+        peopleScopedRequest(scope, HttpMethod.Patch, "/v1/people/${encodePathSegment(personId, "personId")}/details", PeopleDetailsReceipt.serializer(), presentationCurrent, payload, idempotencyKey)
+
+    internal suspend fun createPersonScoped(scope: PeopleActorScope, request: CreatePersonRequest, idempotencyKey: String, presentationCurrent: () -> Boolean): ApiResult<PeopleCreateReceipt> =
+        peopleScopedRequest(scope, HttpMethod.Post, "/v1/people", PeopleCreateReceipt.serializer(), presentationCurrent, json.encodeToJsonElement(CreatePersonRequest.serializer(), request), idempotencyKey)
+
+    /** Canonical document listing, scoped to the verified caller and optional employee UUID. */
+    internal suspend fun fetchDocumentsScoped(
+        scope: PeopleActorScope,
+        employeeId: String?,
+        presentationCurrent: () -> Boolean,
+    ): ApiResult<PeopleDocumentSnapshot> {
+        val canonical = employeeId?.let { canonicalPeopleUuid(it) ?: return notSentPeopleScope() }
+        val path = if (canonical == null) "/v1/documents" else "/v1/documents?employeeId=$canonical"
+        return peopleScopedRequest(scope, HttpMethod.Get, path, PeopleDocumentSnapshot.serializer(), presentationCurrent)
+    }
+
+    internal suspend fun fetchDocumentDownloadScoped(
+        scope: PeopleActorScope,
+        documentId: String,
+        presentationCurrent: () -> Boolean,
+    ): ApiResult<PeopleDocumentDownloadReceipt> {
+        val id = canonicalPeopleUuid(documentId) ?: return notSentPeopleScope()
+        return peopleScopedRequest(scope, HttpMethod.Get, "/v1/documents/$id/download", PeopleDocumentDownloadReceipt.serializer(), presentationCurrent)
+    }
+
+    /** The existing invite bridge is intentionally NOT idempotent. Never replay automatically. */
+    internal suspend fun invitePersonScoped(
+        scope: PeopleActorScope, personId: String, presentationCurrent: () -> Boolean,
+    ): ApiResult<PeopleInviteReceipt> {
+        val id = canonicalPeopleUuid(personId) ?: return notSentPeopleScope()
+        val result = peopleScopedRequest(scope, HttpMethod.Post, "/v1/people/$id/invite",
+            JsonObject.serializer(), presentationCurrent, json.encodeToJsonElement(InvitePersonRequest.serializer(), InvitePersonRequest(send = "link")))
+        return when (result) {
+            is ApiResult.Success -> {
+                // Optional in the wire contract means absent, not explicit null.
+                // The link and delivery enum are validated without retaining any raw response.
+                fun string(field: String): String? = (result.data[field] as? kotlinx.serialization.json.JsonPrimitive)
+                    ?.takeIf { it.isString }?.content
+                val valid = result.data.keys.all { it in setOf("orgId", "link", "email") } &&
+                    canonicalPeopleUuid(string("orgId")) != null &&
+                    ("link" !in result.data || isPeopleSecretHttps(string("link"))) &&
+                    ("email" !in result.data || string("email")?.let { it in setOf("sent", "not_sent", "unknown") } == true)
+                val receipt = if (valid) runCatching {
+                    strictPeopleJson.decodeFromJsonElement(PeopleInviteReceipt.serializer(), result.data)
+                }.getOrNull() else null
+                if (receipt == null) ApiResult.Failure("people_contract_invalid", "Invitation result could not be verified.", result.requestId, result.statusCode)
+                else ApiResult.Success(receipt, result.requestId, result.statusCode)
+            }
+            is ApiResult.Failure -> result
+            is ApiResult.NetworkError -> result
+        }
+    }
+
+    internal suspend fun resetPersonSignInScoped(
+        scope: PeopleActorScope, personId: String, key: String, presentationCurrent: () -> Boolean,
+    ): ApiResult<PeopleResetReceipt> =
+        peopleScopedRequest(scope, HttpMethod.Post, "/v1/people/${encodePathSegment(personId, "personId")}/sign-in/reset",
+            PeopleResetReceipt.serializer(), presentationCurrent, idempotencyKey = key)
+
+    internal suspend fun removePersonAccessScoped(
+        scope: PeopleActorScope, personId: String, key: String, presentationCurrent: () -> Boolean,
+    ): ApiResult<PeopleRemoveReceipt> =
+        peopleScopedRequest(scope, HttpMethod.Post, "/v1/people/${encodePathSegment(personId, "personId")}/sign-in/remove",
+            PeopleRemoveReceipt.serializer(), presentationCurrent, idempotencyKey = key)
+
+    /** Dormant exact registration wire, after a real scoped storage upload; never enables upload UI. */
+    internal suspend fun registerDocumentScoped(
+        scope: PeopleActorScope, request: RegisterDocumentRequest, key: String, presentationCurrent: () -> Boolean,
+    ): ApiResult<RegisterDocumentReceipt> {
+        if (canonicalPeopleUuid(request.employeeId) == null || canonicalPeopleUuid(key) == null) return notSentPeopleScope()
+        val result = peopleScopedRequest(scope, HttpMethod.Post, "/v1/documents", RegisterDocumentReceipt.serializer(),
+            presentationCurrent, json.encodeToJsonElement(RegisterDocumentRequest.serializer(), request), key)
+        if (result is ApiResult.Success && (canonicalPeopleUuid(result.data.id) == null ||
+                canonicalPeopleUuid(result.data.employeeId) != canonicalPeopleUuid(request.employeeId) ||
+                result.data.title != request.title || result.data.category != request.category)) {
+            return ApiResult.Failure("people_contract_invalid", "Document registration receipt did not match.", result.requestId, result.statusCode)
+        }
+        return result
+    }
+
     /** Authenticated employee directory query against `/v1/people`. */
     suspend fun fetchPeople(
         query: String? = null,
@@ -917,12 +1134,12 @@ class ApiV1Client(
         personId: String,
         request: UpdatePersonRequest,
         idempotencyKey: String? = null,
-    ): ApiResult<PersonDetail> =
+    ): ApiResult<UpdatePersonReceipt> =
         patchEnvelope(
             path = "/v1/people/$personId",
             requestBody = request,
             requestSerializer = UpdatePersonRequest.serializer(),
-            responseSerializer = PersonDetail.serializer(),
+            responseSerializer = UpdatePersonReceipt.serializer(),
             includeAuth = true,
             idempotencyKey = idempotencyKey,
         )
@@ -955,49 +1172,6 @@ class ApiV1Client(
             path = "/v1/people/${encodePathSegment(personId, "personId")}/sign-in",
             serializer = PersonSignInStatusResponse.serializer(),
             includeAuth = true,
-        )
-
-    /** Authenticated HR invite person against `/v1/people/{id}/invite`. */
-    suspend fun invitePerson(
-        personId: String,
-        request: InvitePersonRequest = InvitePersonRequest(send = "link"),
-        idempotencyKey: String? = null,
-    ): ApiResult<InvitePersonResponse> =
-        postEnvelope(
-            path = "/v1/people/${encodePathSegment(personId, "personId")}/invite",
-            requestBody = request,
-            requestSerializer = InvitePersonRequest.serializer(),
-            responseSerializer = InvitePersonResponse.serializer(),
-            includeAuth = true,
-            idempotencyKey = idempotencyKey,
-        )
-
-    /** Authenticated HR reset sign-in against `/v1/people/{id}/sign-in/reset`. */
-    suspend fun resetPersonSignIn(
-        personId: String,
-        idempotencyKey: String? = null,
-    ): ApiResult<ResetSignInResponse> =
-        postEnvelope(
-            path = "/v1/people/${encodePathSegment(personId, "personId")}/sign-in/reset",
-            requestBody = null,
-            requestSerializer = null,
-            responseSerializer = ResetSignInResponse.serializer(),
-            includeAuth = true,
-            idempotencyKey = idempotencyKey,
-        )
-
-    /** Authenticated HR remove sign-in access against `/v1/people/{id}/sign-in/remove`. */
-    suspend fun removePersonAccess(
-        personId: String,
-        idempotencyKey: String? = null,
-    ): ApiResult<RemoveAccessResponse> =
-        postEnvelope(
-            path = "/v1/people/${encodePathSegment(personId, "personId")}/sign-in/remove",
-            requestBody = null,
-            requestSerializer = null,
-            responseSerializer = RemoveAccessResponse.serializer(),
-            includeAuth = true,
-            idempotencyKey = idempotencyKey,
         )
 
     /** Authenticated waiting HR details-change requests against `/v1/requests/details/waiting`. */
@@ -1044,49 +1218,6 @@ class ApiV1Client(
             responseSerializer = RequestIdResponse.serializer(),
             includeAuth = true,
             idempotencyKey = idempotencyKey,
-        )
-
-    /** Authenticated documents query against `/v1/documents`. */
-    suspend fun fetchDocuments(
-        scope: String? = null,
-        employeeId: String? = null,
-    ): ApiResult<DocumentsListResponse> {
-        val params = buildList {
-            if (!scope.isNullOrBlank()) {
-                add("scope=${java.net.URLEncoder.encode(scope.trim(), Charsets.UTF_8.name())}")
-            }
-            if (!employeeId.isNullOrBlank()) {
-                add("employeeId=${java.net.URLEncoder.encode(employeeId.trim(), Charsets.UTF_8.name())}")
-            }
-        }
-        val path = if (params.isEmpty()) "/v1/documents" else "/v1/documents?${params.joinToString("&")}"
-        return getEnvelope(
-            path = path,
-            serializer = DocumentsListResponse.serializer(),
-            includeAuth = true,
-        )
-    }
-
-    /** Authenticated document registration after signed upload against `/v1/documents`. */
-    suspend fun registerDocument(
-        request: RegisterDocumentRequest,
-        idempotencyKey: String? = null,
-    ): ApiResult<DocumentItem> =
-        postEnvelope(
-            path = "/v1/documents",
-            requestBody = request,
-            requestSerializer = RegisterDocumentRequest.serializer(),
-            responseSerializer = DocumentItem.serializer(),
-            includeAuth = true,
-            idempotencyKey = idempotencyKey,
-        )
-
-    /** Authenticated short-lived signed download URL against `/v1/documents/{id}/download`. */
-    suspend fun fetchDocumentDownloadUrl(documentId: String): ApiResult<DocumentDownloadResponse> =
-        getEnvelope(
-            path = "/v1/documents/$documentId/download",
-            serializer = DocumentDownloadResponse.serializer(),
-            includeAuth = true,
         )
 
     /** Authenticated signed upload URL request against `/v1/uploads/sign`. */
@@ -1752,13 +1883,24 @@ class ApiV1Client(
         includeAuth: Boolean,
         idempotencyKey: String?,
         bearerOverride: String? = null,
+        workplaceOverride: String? = null,
+        preWireGuard: (() -> Boolean)? = null,
     ): AttemptResult<Res> {
         val requestId = requestIdProvider()
         val language = resolveLanguage()
         val bearer = if (includeAuth) (bearerOverride ?: tokenOwner.accessToken()) else null
-        val workplaceId = if (includeAuth) tokenOwner.workplaceId() else null
+        val workplaceId = if (includeAuth) (workplaceOverride ?: tokenOwner.workplaceId()) else null
         val startedAtNs = System.nanoTime()
 
+        // The language provider above can suspend. Scope-specific callers must
+        // check their exact credential and presentation after that final await,
+        // immediately before beginning the HTTP attempt.
+        if (preWireGuard != null && !preWireGuard()) {
+            return AttemptResult(
+                result = ApiResult.Failure("people_scope_not_sent", "The active account or selection changed.", requestId, 0),
+                usedBearer = bearer,
+            )
+        }
         val response: HttpResponse = try {
             httpClient.request("$normalizedBaseUrl$path") {
                 this.method = method

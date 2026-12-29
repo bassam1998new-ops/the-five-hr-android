@@ -83,7 +83,7 @@ Track which screens already use the full `FiveProtoKit` visual layout vs which s
 | Shell, Bottom Bar & Switcher | Done | Full `FiveProtoKit` | Done (5-tab icons-only bar, top chrome, App Switcher, spring transitions) |
 | Home (6 Roles) | Done | Full `FiveProtoKit` | Done (6-role landing, zero legacy dialogs/inputs) |
 | Profile & App Lock | Done (strict `PATCH /v1/profile` + `GET /v1/profile/checkin-record`) | Full `FiveProtoKit` | Done (zero `OutlinedTextField`, zero fake Change Photo) |
-| People (5 Doors) | Done (canonical facts only) | Full `FiveProtoKit` | Done (`FiveProtoSearchBar`, `FiveHrBottomSheet`, `FiveProtoField`, `FiveProtoPillButton`) |
+| People (5 Doors) | Canonical directory count; Add from options; record edit from detail authority and strict receipt + GET; held doors stay honest | Full `FiveProtoKit` | Recheck People edit and Add in EN/AR on real staging APK before declaring functional parity |
 | Attendance (4 Modes) | Done | Full `FiveProtoKit` | Done (`FiveProtoSearchBar`, `FiveHrBottomSheet`, `FiveProtoField`, `FiveProtoPillButton`) |
 | Leave | Done | Full `FiveProtoKit` | Done (`FiveHrBottomSheet` with pinned footers, `FiveProtoField`, `FiveProtoPillButton`) |
 | Payslips & Payroll Hub | Done | Full `FiveProtoKit` | Done (`FiveHrBottomSheet` with pinned footers, `FiveProtoField`, `FiveProtoPillButton`; irreversible Approve/Mark Paid `AlertDialog` preserved) |
