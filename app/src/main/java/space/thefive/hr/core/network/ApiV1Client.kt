@@ -32,7 +32,7 @@ import java.util.UUID
  *
  * Standard headers attached per request:
  * - `X-Request-Id` (fresh UUID per call)
- * - `X-App-Version` (`<versionName>+<versionCode>`)
+ * - `X-App-Version` (`<versionCode>`, whole number required by `/v1` API)
  * - `X-App-Version-Code` (`<versionCode>`)
  * - `Accept-Language` (`ar` or `en`)
  * - `Authorization: Bearer <token>` when authenticated and endpoint requires auth
@@ -42,7 +42,7 @@ class ApiV1Client(
     private val baseUrl: String = BuildConfig.FIVEHR_API_V1_URL,
     private val tokenOwner: AuthTokenOwner,
     private val languageProvider: suspend () -> String = { "en" },
-    private val appVersion: String = "${BuildConfig.VERSION_NAME}+${BuildConfig.VERSION_CODE}",
+    private val appVersion: String = BuildConfig.VERSION_CODE.toString(),
     private val appVersionCode: Int = BuildConfig.VERSION_CODE,
     private val requestIdProvider: () -> String = { UUID.randomUUID().toString() },
     engine: HttpClientEngine = OkHttp.create(),

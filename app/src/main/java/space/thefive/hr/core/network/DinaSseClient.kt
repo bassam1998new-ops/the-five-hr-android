@@ -131,7 +131,7 @@ class DinaSseClient(
     private val apiClient: ApiV1Client,
     private val languageProvider: suspend () -> String = { "en" },
     private val upgradeRequiredSignal: UpgradeRequiredSignal? = null,
-    private val appVersion: String = "${BuildConfig.VERSION_NAME}+${BuildConfig.VERSION_CODE}",
+    private val appVersion: String = BuildConfig.VERSION_CODE.toString(),
     private val appVersionCode: Int = BuildConfig.VERSION_CODE,
     private val requestIdProvider: () -> String = { UUID.randomUUID().toString() },
     engine: HttpClientEngine = OkHttp.create(),

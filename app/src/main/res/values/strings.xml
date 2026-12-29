@@ -66,6 +66,7 @@
     <string name="auth_reset_subtitle">Enter your email to reset your password.</string>
     <string name="auth_reset_cta">Send reset link</string>
     <string name="auth_reset_sent">If an account matches that email, a reset link has been sent.</string>
+    <string name="auth_reset_try_another">Try another email</string>
 
     <!-- Sign Up -->
     <string name="auth_sign_up_title">Hi, I’m Dina.</string>
@@ -878,6 +879,7 @@
     <string name="v13_profile_field_other">Something else</string>
     <string name="v13_profile_devices_tile">Signed in</string>
     <string name="v13_sign_up_hold_notice">Creating a new company is currently open on the web. Sign in here once your company workspace is ready.</string>
+    <string name="auth_signup_open_web_cta">Continue on web</string>
 
     <!-- Prototype v13 Wave 2A: People Doors, Setup Ring, Add/Invite, Attendance HR/Team/Setup -->
     <string name="v13_ppl_door_everyone">Everyone</string>

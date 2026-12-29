@@ -743,6 +743,8 @@ class AuthViewModel(
     @StringRes
     private fun mapSignInFailure(code: String): Int = when (code) {
         "invalid_credentials",
+        "invalid_grant",
+        "unauthenticated",
         "unauthorized",
         "http_401",
         -> R.string.auth_error_invalid_credentials
