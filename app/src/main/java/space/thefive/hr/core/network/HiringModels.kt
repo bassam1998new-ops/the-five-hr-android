@@ -290,6 +290,22 @@ data class CreateCandidateNoteRequest(
 )
 
 @Serializable
+data class HiringCandidateCvRightsResponse(
+    val canUpload: Boolean = false,
+    val canOpen: Boolean = false,
+)
+
+@Serializable
+data class AttachHiringCandidateCvRequest(
+    val storagePath: String,
+)
+
+@Serializable
+data class AttachHiringCandidateCvResponse(
+    val id: String = "",
+)
+
+@Serializable
 data class HiringCandidateCvLinkResponse(
     val url: String = "",
     val kind: String = "pdf",

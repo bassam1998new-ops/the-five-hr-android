@@ -10,6 +10,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -20,9 +21,14 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -79,46 +85,80 @@ class ProfileViewModelTest {
         )
     }
 
+    private fun HttpRequestData.bodyText(): String =
+        (body as? TextContent)?.text.orEmpty()
+
     @Test
-    fun fetchEditAndSaveProfileSendsIdempotencyKeyAndShowsUndoToast() = runTest(testDispatcher) {
-        var capturedPatch: HttpRequestData? = null
+    fun sequentialStrictProfilePatchSendsOnlyChangedBranchesParsesChangedAndReloadsAuthoritativeGet() = runTest(testDispatcher) {
+        val patchBodies = mutableListOf<String>()
+        val patchKeys = mutableListOf<String>()
+        var serverPhone = "+201000000001"
+        var serverEmergName = "Mona"
+        var serverEmergPhone = "+201000000002"
+        var serverPreferred = ""
+        var serverAddress = "Old Street"
+        var getProfileCalls = 0
+
         val client = buildClient { request ->
-            when (request.method) {
-                HttpMethod.Get -> respond(
-                    content = """
-                        {
-                          "ok": true,
-                          "data": {
-                            "id": "p-1",
-                            "displayName": "Laila Hassan",
-                            "email": "laila@example.com",
-                            "role": "employee",
-                            "phone": "+201000000001",
-                            "emergencyContact": { "name": "Mona", "phone": "+201000000002" },
-                            "locale": "en"
-                          }
-                        }
-                    """.trimIndent(),
-                    status = HttpStatusCode.OK,
-                    headers = jsonHeaders(),
-                )
-                HttpMethod.Patch -> {
-                    capturedPatch = request
+            val path = request.url.encodedPath
+            when {
+                request.method == HttpMethod.Get && path == "/v1/profile" -> {
+                    getProfileCalls++
                     respond(
                         content = """
                             {
                               "ok": true,
                               "data": {
-                                "id": "p-1",
-                                "displayName": "Laila Hassan",
+                                "name": "Laila Hassan",
                                 "email": "laila@example.com",
-                                "role": "employee",
-                                "phone": "+201099999999",
-                                "emergencyContact": { "name": "Karim", "phone": "+201088888888" },
-                                "locale": "en"
+                                "position": "Designer",
+                                "department": "Product",
+                                "phone": "$serverPhone",
+                                "emergencyContact": { "name": "$serverEmergName", "phone": "$serverEmergPhone" },
+                                "preferredName": ${if (serverPreferred.isEmpty()) "null" else "\"$serverPreferred\""},
+                                "homeAddress": "$serverAddress",
+                                "emergencyRelationship": null
                               }
                             }
                         """.trimIndent(),
+                        status = HttpStatusCode.OK,
+                        headers = jsonHeaders(),
+                    )
+                }
+                request.method == HttpMethod.Get && path == "/v1/requests/details" -> respond(
+                    content = """{ "ok": true, "data": { "requests": [] } }""",
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders(),
+                )
+                request.method == HttpMethod.Patch && path == "/v1/profile" -> {
+                    val body = request.bodyText()
+                    patchBodies.add(body)
+                    patchKeys.add(request.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY].orEmpty())
+                    val obj = Json.parseToJsonElement(body).jsonObject
+                    // Enforce strict deployed contract: no locale, no avatarStoragePath, single union branch only.
+                    assertFalse("locale must not be sent", "locale" in obj)
+                    assertFalse("avatarStoragePath must not be sent", "avatarStoragePath" in obj)
+                    when {
+                        "phone" in obj -> {
+                            assertEquals(setOf("phone"), obj.keys)
+                            serverPhone = obj["phone"]!!.jsonPrimitive.content
+                        }
+                        "emergencyContact" in obj -> {
+                            assertEquals(setOf("emergencyContact"), obj.keys)
+                            val pair = obj["emergencyContact"]!!.jsonObject
+                            assertEquals(setOf("name", "phone"), pair.keys)
+                            serverEmergName = pair["name"]!!.jsonPrimitive.content
+                            serverEmergPhone = pair["phone"]!!.jsonPrimitive.content
+                        }
+                        else -> {
+                            assertTrue(obj.keys.all { it in setOf("preferredName", "homeAddress", "emergencyRelationship") })
+                            assertTrue(obj.keys.isNotEmpty())
+                            obj["preferredName"]?.jsonPrimitive?.content?.let { serverPreferred = it }
+                            obj["homeAddress"]?.jsonPrimitive?.content?.let { serverAddress = it }
+                        }
+                    }
+                    respond(
+                        content = """{ "ok": true, "data": { "changed": true } }""",
                         status = HttpStatusCode.OK,
                         headers = jsonHeaders(),
                     )
@@ -131,20 +171,190 @@ class ProfileViewModelTest {
 
         vm.loadProfile()
         advanceUntilIdle()
-        assertEquals("+201000000001", vm.uiState.value.phoneInput)
+        assertEquals(1, getProfileCalls)
 
         vm.onPhoneChanged("+201099999999")
         vm.onEmergencyNameChanged("Karim")
         vm.onEmergencyPhoneChanged("+201088888888")
+        vm.onPreferredNameChanged("Lolo")
+        // Leave homeAddress unchanged ("Old Street") and emergencyRelationship unchanged ("")
         vm.saveProfile(idempotencyKey = "idem-profile-1")
         advanceUntilIdle()
 
-        val req = checkNotNull(capturedPatch)
-        assertEquals(HttpMethod.Patch, req.method)
-        assertEquals("idem-profile-1", req.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY])
+        assertEquals(3, patchBodies.size)
+        assertEquals("idem-profile-1", patchKeys[0])
+        assertEquals(3, patchKeys.toSet().size)
+        // Own details branch must only include changed key (`preferredName`), omitting unchanged `homeAddress`.
+        val ownObj = Json.parseToJsonElement(patchBodies[2]).jsonObject
+        assertEquals(setOf("preferredName"), ownObj.keys)
+        // Authoritative GET must have been executed after PATCHes.
+        assertEquals(2, getProfileCalls)
+        assertEquals(ProfileSaveOutcome.Saved, vm.uiState.value.saveOutcome)
         assertEquals("+201099999999", vm.uiState.value.profile?.phone)
+        assertEquals("Karim", vm.uiState.value.profile?.emergencyContact?.name)
+        assertEquals("Lolo", vm.uiState.value.profile?.preferredName)
         assertNotNull(undoController.currentEvent.value)
-        assertEquals(UndoClass.SERVER_COMPENSATING, undoController.currentEvent.value?.undoClass)
+        assertEquals(UndoClass.IRREVERSIBLE, undoController.currentEvent.value?.undoClass)
+        assertNull(undoController.currentEvent.value?.onUndo)
+        client.close()
+    }
+
+    @Test
+    fun partialFailureRefreshesAuthoritativeStateAndPreservesUnsavedInputsWithoutFakeSavedToast() = runTest(testDispatcher) {
+        var serverPhone = "+201000000001"
+        var patchCount = 0
+        val client = buildClient { request ->
+            val path = request.url.encodedPath
+            when {
+                request.method == HttpMethod.Get && path == "/v1/profile" -> respond(
+                    content = """
+                        {
+                          "ok": true,
+                          "data": {
+                            "name": "Laila Hassan",
+                            "email": "laila@example.com",
+                            "phone": "$serverPhone",
+                            "emergencyContact": { "name": "Mona", "phone": "+201000000002" }
+                          }
+                        }
+                    """.trimIndent(),
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders(),
+                )
+                request.method == HttpMethod.Get && path == "/v1/requests/details" -> respond(
+                    content = """{ "ok": true, "data": { "requests": [] } }""",
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders(),
+                )
+                request.method == HttpMethod.Patch && path == "/v1/profile" -> {
+                    patchCount++
+                    val obj = Json.parseToJsonElement(request.bodyText()).jsonObject
+                    if ("phone" in obj) {
+                        serverPhone = "+201099999999"
+                        respond(
+                            content = """{ "ok": true, "data": { "changed": true } }""",
+                            status = HttpStatusCode.OK,
+                            headers = jsonHeaders(),
+                        )
+                    } else {
+                        respond(
+                            content = """{ "ok": false, "error": { "code": "validation_error", "message": "Enter a contact number of 7 to 15 digits." } }""",
+                            status = HttpStatusCode.BadRequest,
+                            headers = jsonHeaders(),
+                        )
+                    }
+                }
+                else -> respond("{}", HttpStatusCode.NotFound, jsonHeaders())
+            }
+        }
+        val undoController = UndoController()
+        val vm = ProfileViewModel(client, FakeLocalePreferencesStore(), undoController)
+        vm.loadProfile()
+        advanceUntilIdle()
+
+        vm.onPhoneChanged("+201099999999")
+        vm.onEmergencyPhoneChanged("123")
+        vm.saveProfile()
+        advanceUntilIdle()
+
+        assertEquals(2, patchCount)
+        assertEquals(ProfileSaveOutcome.PartialFailure, vm.uiState.value.saveOutcome)
+        assertEquals("+201099999999", vm.uiState.value.profile?.phone)
+        assertEquals("+201000000002", vm.uiState.value.profile?.emergencyContact?.phone)
+        // Keep user's failing input so they can fix it, and surface truthful partial failure.
+        assertEquals("123", vm.uiState.value.emergencyPhoneInput)
+        assertTrue(vm.uiState.value.errorMessage.orEmpty().contains("phone"))
+        assertTrue(vm.uiState.value.errorMessage.orEmpty().contains("7 to 15 digits"))
+        assertNull(undoController.currentEvent.value)
+        client.close()
+    }
+
+    @Test
+    fun reloadFailureAfterPatchDoesNotFabricateLocalSavedProfile() = runTest(testDispatcher) {
+        var getCalls = 0
+        val client = buildClient { request ->
+            val path = request.url.encodedPath
+            when {
+                request.method == HttpMethod.Get && path == "/v1/profile" -> {
+                    getCalls++
+                    if (getCalls == 1) {
+                        respond(
+                            content = """{ "ok": true, "data": { "name": "Laila Hassan", "phone": "+201000000001" } }""",
+                            status = HttpStatusCode.OK,
+                            headers = jsonHeaders(),
+                        )
+                    } else {
+                        respond(
+                            content = """{ "ok": false, "error": { "code": "unavailable", "message": "Temporary reload error" } }""",
+                            status = HttpStatusCode.ServiceUnavailable,
+                            headers = jsonHeaders(),
+                        )
+                    }
+                }
+                request.method == HttpMethod.Get && path == "/v1/requests/details" -> respond(
+                    content = """{ "ok": true, "data": { "requests": [] } }""",
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders(),
+                )
+                request.method == HttpMethod.Patch && path == "/v1/profile" -> respond(
+                    content = """{ "ok": true, "data": { "changed": true } }""",
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders(),
+                )
+                else -> respond("{}", HttpStatusCode.NotFound, jsonHeaders())
+            }
+        }
+        val undoController = UndoController()
+        val vm = ProfileViewModel(client, FakeLocalePreferencesStore(), undoController)
+        vm.loadProfile()
+        advanceUntilIdle()
+
+        vm.onPhoneChanged("+201099999999")
+        vm.saveProfile()
+        advanceUntilIdle()
+
+        assertEquals(ProfileSaveOutcome.ReloadFailed, vm.uiState.value.saveOutcome)
+        // Must NOT fabricate local saved profile on GET failure.
+        assertEquals("+201000000001", vm.uiState.value.profile?.phone)
+        assertNotNull(vm.uiState.value.errorMessage)
+        assertNull(undoController.currentEvent.value)
+        client.close()
+    }
+
+    @Test
+    fun noOpSaveSendsZeroPatchRequestsAndNoToast() = runTest(testDispatcher) {
+        var patchCalls = 0
+        val client = buildClient { request ->
+            val path = request.url.encodedPath
+            when {
+                request.method == HttpMethod.Get && path == "/v1/profile" -> respond(
+                    content = """{ "ok": true, "data": { "name": "Laila Hassan", "phone": "+201000000001" } }""",
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders(),
+                )
+                request.method == HttpMethod.Get && path == "/v1/requests/details" -> respond(
+                    content = """{ "ok": true, "data": { "requests": [] } }""",
+                    status = HttpStatusCode.OK,
+                    headers = jsonHeaders(),
+                )
+                request.method == HttpMethod.Patch -> {
+                    patchCalls++
+                    respond("""{ "ok": true, "data": { "changed": false } }""", HttpStatusCode.OK, jsonHeaders())
+                }
+                else -> respond("{}", HttpStatusCode.NotFound, jsonHeaders())
+            }
+        }
+        val undoController = UndoController()
+        val vm = ProfileViewModel(client, FakeLocalePreferencesStore(), undoController)
+        vm.loadProfile()
+        advanceUntilIdle()
+
+        vm.saveProfile()
+        advanceUntilIdle()
+
+        assertEquals(0, patchCalls)
+        assertEquals(ProfileSaveOutcome.NoChanges, vm.uiState.value.saveOutcome)
+        assertNull(undoController.currentEvent.value)
         client.close()
     }
 

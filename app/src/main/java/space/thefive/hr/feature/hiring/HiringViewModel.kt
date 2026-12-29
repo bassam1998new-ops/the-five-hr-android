@@ -19,6 +19,7 @@ import space.thefive.hr.core.network.HiringLinkItem
 import space.thefive.hr.core.network.HiringRoleItem
 import space.thefive.hr.core.network.HiringStageItem
 import space.thefive.hr.core.network.MoveCandidateStageRequest
+import space.thefive.hr.core.network.SignedUploadClient
 import space.thefive.hr.core.network.isSafeHiringLinkUrl
 import space.thefive.hr.core.ui.UndoClass
 import space.thefive.hr.core.ui.UndoController
@@ -76,6 +77,11 @@ data class HiringUiState(
     val isSavingNote: Boolean = false,
     val isOpeningCv: Boolean = false,
     val pendingCvUrl: String? = null,
+    // Share CV (`ACTION_SEND`) preserved attachment & canonical upload state
+    val pendingSharedCv: SharedCvAttachment? = null,
+    val isUploadingCv: Boolean = false,
+    val selectedCandidateCanUploadCv: Boolean = true,
+    val selectedCandidateCvRightsChecked: Boolean = false,
 ) {
     val filteredCandidates: List<HiringCandidateItem>
         get() {
@@ -129,6 +135,7 @@ data class HiringUiState(
 class HiringViewModel(
     private val apiClient: ApiV1Client,
     private val undoController: UndoController? = null,
+    private val signedUploadClient: SignedUploadClient? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HiringUiState())
@@ -230,13 +237,214 @@ class HiringViewModel(
     }
 
     fun openCandidateDetail(candidate: HiringCandidateItem) {
+        val hasSharedCv = _uiState.value.pendingSharedCv != null
         _uiState.update {
             it.copy(
                 selectedCandidate = candidate,
                 showMoveStageSheet = false,
                 moveNote = "",
                 actionErrorMessage = null,
+                selectedCandidateCanUploadCv = !hasSharedCv,
+                selectedCandidateCvRightsChecked = false,
             )
+        }
+        if (hasSharedCv) {
+            loadCandidateCvRightsSilently(candidate.id)
+        }
+    }
+
+    private fun loadCandidateCvRightsSilently(candidateId: String) {
+        viewModelScope.launch {
+            when (val res = apiClient.fetchCandidateCvRights(candidateId)) {
+                is ApiResult.Success -> {
+                    _uiState.update { state ->
+                        if (state.selectedCandidate?.id == candidateId) {
+                            state.copy(
+                                selectedCandidateCanUploadCv = res.data.canUpload,
+                                selectedCandidateCvRightsChecked = true,
+                            )
+                        } else {
+                            state
+                        }
+                    }
+                }
+                is ApiResult.Failure -> {
+                    _uiState.update { state ->
+                        if (state.selectedCandidate?.id == candidateId) {
+                            state.copy(
+                                selectedCandidateCanUploadCv = res.statusCode != HTTP_FORBIDDEN,
+                                selectedCandidateCvRightsChecked = true,
+                            )
+                        } else {
+                            state
+                        }
+                    }
+                }
+                is ApiResult.NetworkError -> {
+                    _uiState.update { state ->
+                        if (state.selectedCandidate?.id == candidateId) {
+                            state.copy(
+                                selectedCandidateCanUploadCv = true,
+                                selectedCandidateCvRightsChecked = false,
+                            )
+                        } else {
+                            state
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Preserves an incoming shared PDF/DOCX CV URI until attached to a candidate or dismissed. */
+    fun setPendingSharedCv(attachment: SharedCvAttachment) {
+        _uiState.update {
+            it.copy(
+                pendingSharedCv = attachment,
+                actionErrorMessage = null,
+            )
+        }
+        val selected = _uiState.value.selectedCandidate
+        if (selected != null) {
+            loadCandidateCvRightsSilently(selected.id)
+        }
+    }
+
+    /** Clears the preserved shared CV attachment when the user explicitly dismisses it. */
+    fun dismissPendingSharedCv() {
+        _uiState.update {
+            it.copy(
+                pendingSharedCv = null,
+                isUploadingCv = false,
+                actionErrorMessage = null,
+            )
+        }
+    }
+
+    /**
+     * Attaches the preserved shared CV URI to the currently selected candidate via the real
+     * deployed canonical 3-step pipeline:
+     * 1. Read bounded file bytes from the preserved URI (never fakes bytes).
+     * 2. `POST /v1/uploads/sign` (`purpose = "candidate_cv"`, `candidateId`) + HTTPS `PUT` bytes.
+     * 3. `POST /v1/hiring/candidates/{id}/cv` (`{ storagePath }`).
+     * Preserves `pendingSharedCv` and surfaces truthful error on any failure.
+     */
+    fun attachPendingCvToSelectedCandidate(
+        readBytes: suspend (String) -> Result<ByteArray>,
+        attachedMessage: String = "CV attached",
+        idempotencyKey: String = UUID.randomUUID().toString(),
+    ) {
+        val current = _uiState.value
+        val candidate = current.selectedCandidate ?: return
+        val attachment = current.pendingSharedCv ?: return
+        if (current.isUploadingCv) return
+
+        val uploader = signedUploadClient
+        if (uploader == null) {
+            _uiState.update {
+                it.copy(actionErrorMessage = "CV upload service is not available.")
+            }
+            return
+        }
+
+        if (!SharedCvAttachmentResolver.isSupportedCvMime(attachment.mimeType)) {
+            _uiState.update {
+                it.copy(actionErrorMessage = "Upload a PDF or DOCX CV file.")
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isUploadingCv = true, actionErrorMessage = null) }
+
+            val bytesResult = readBytes(attachment.uriString)
+            val bytes = bytesResult.getOrElse { err ->
+                _uiState.update {
+                    it.copy(
+                        isUploadingCv = false,
+                        actionErrorMessage = err.message ?: "The shared CV file could not be read.",
+                    )
+                }
+                return@launch
+            }
+
+            if (bytes.isEmpty() || bytes.size > SharedCvAttachmentResolver.MAX_CV_BYTES) {
+                _uiState.update {
+                    it.copy(
+                        isUploadingCv = false,
+                        actionErrorMessage = "CV file must be non-empty and under 10 MB.",
+                    )
+                }
+                return@launch
+            }
+
+            val uploadRes = uploader.upload(
+                purpose = "candidate_cv",
+                fileName = attachment.fileName,
+                contentType = attachment.mimeType,
+                bytes = bytes,
+                idempotencyKey = idempotencyKey,
+                candidateId = candidate.id,
+            )
+            val completed = when (uploadRes) {
+                is ApiResult.Success -> uploadRes.data
+                is ApiResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            isUploadingCv = false,
+                            actionErrorMessage = uploadRes.message,
+                        )
+                    }
+                    return@launch
+                }
+                is ApiResult.NetworkError -> {
+                    _uiState.update {
+                        it.copy(
+                            isUploadingCv = false,
+                            actionErrorMessage = uploadRes.message,
+                        )
+                    }
+                    return@launch
+                }
+            }
+
+            when (
+                val attachRes = apiClient.attachCandidateCv(
+                    candidateId = candidate.id,
+                    storagePath = completed.storagePath,
+                    idempotencyKey = UUID.randomUUID().toString(),
+                )
+            ) {
+                is ApiResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isUploadingCv = false,
+                            pendingSharedCv = null,
+                            actionErrorMessage = null,
+                        )
+                    }
+                    undoController?.show(
+                        message = attachedMessage,
+                        undoClass = UndoClass.IRREVERSIBLE,
+                    )
+                }
+                is ApiResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            isUploadingCv = false,
+                            actionErrorMessage = attachRes.message,
+                        )
+                    }
+                }
+                is ApiResult.NetworkError -> {
+                    _uiState.update {
+                        it.copy(
+                            isUploadingCv = false,
+                            actionErrorMessage = attachRes.message,
+                        )
+                    }
+                }
+            }
         }
     }
 

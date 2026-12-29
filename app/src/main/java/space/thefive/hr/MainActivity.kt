@@ -33,6 +33,8 @@ import space.thefive.hr.core.telemetry.ObservabilityTracker
 import space.thefive.hr.core.ui.UndoController
 import space.thefive.hr.core.updates.PlayInAppUpdateCoordinator
 import space.thefive.hr.feature.auth.AuthViewModel
+import space.thefive.hr.feature.hiring.SharedCvAttachment
+import space.thefive.hr.feature.hiring.SharedCvAttachmentResolver
 import space.thefive.hr.feature.shell.ShellViewModel
 import space.thefive.hr.ui.components.LocalFiveHrDirection
 import space.thefive.hr.ui.components.LocalFiveHrResources
@@ -45,12 +47,15 @@ class MainActivity : ComponentActivity() {
     private var pushId by mutableStateOf<String?>(null)
     private var pushType by mutableStateOf<String?>(null)
     private var deepLinkUri by mutableStateOf<String?>(null)
+    private var sharedCvAttachment by mutableStateOf<SharedCvAttachment?>(null)
 
     private lateinit var updateCoordinator: PlayInAppUpdateCoordinator
 
     private fun captureLaunchIntent(targetIntent: Intent?) {
         if (targetIntent?.action == Intent.ACTION_SEND) {
-            // Share CV (PDF / DOCX) directly into Hiring candidate intake (`#2902`)
+            // Preserve the actual shared PDF/DOCX URI for canonical candidate CV attachment (`#2902`)
+            val extracted = SharedCvAttachmentResolver.extractFromIntent(this, targetIntent)
+            sharedCvAttachment = extracted
             pushArea = "hiring"
             pushId = null
             pushType = null
@@ -102,6 +107,11 @@ class MainActivity : ComponentActivity() {
                 },
                 deepLinkUri = deepLinkUri,
                 onDeepLinkConsumed = { deepLinkUri = null },
+                sharedCvAttachment = sharedCvAttachment,
+                onSharedCvConsumed = { sharedCvAttachment = null },
+                onReadSharedCvBytes = { uriString ->
+                    SharedCvAttachmentResolver.readBoundedBytes(this@MainActivity, uriString)
+                },
                 onLaunchAppUpdate = { decision, isStagingBuild ->
                     updateCoordinator.launchUpdate(
                         decision = decision,
@@ -127,6 +137,11 @@ internal fun FoundationScreen(
     onPushConsumed: () -> Unit = {},
     deepLinkUri: String? = null,
     onDeepLinkConsumed: () -> Unit = {},
+    sharedCvAttachment: SharedCvAttachment? = null,
+    onSharedCvConsumed: () -> Unit = {},
+    onReadSharedCvBytes: suspend (String) -> Result<ByteArray> = {
+        Result.failure(IllegalStateException("Shared file reader unavailable"))
+    },
     onLaunchAppUpdate: ((AppGateDecision, Boolean) -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -165,6 +180,9 @@ internal fun FoundationScreen(
                     onPushConsumed = onPushConsumed,
                     deepLinkUri = deepLinkUri,
                     onDeepLinkConsumed = onDeepLinkConsumed,
+                    sharedCvAttachment = sharedCvAttachment,
+                    onSharedCvConsumed = onSharedCvConsumed,
+                    onReadSharedCvBytes = onReadSharedCvBytes,
                     initialRoute = NavRoute.Launch,
                     onOpenUpdateUrl = { url ->
                         if (url.startsWith("https://")) {

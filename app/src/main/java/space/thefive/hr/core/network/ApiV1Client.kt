@@ -56,6 +56,7 @@ class ApiV1Client(
         ignoreUnknownKeys = true
         isLenient = true
         explicitNulls = false
+        coerceInputValues = true
     }
 
     private val normalizedBaseUrl: String = baseUrl.trim().trimEnd('/').also { url ->
@@ -221,21 +222,35 @@ class ApiV1Client(
             includeAuth = true,
         )
 
-    /** Authenticated profile edit against `/v1/profile`. */
-    suspend fun updateProfile(
-        request: ProfileUpdateRequest,
+    /** Authenticated phone update (strict branch 1) against `PATCH /v1/profile` returning `{ changed }`. */
+    suspend fun updateProfilePhone(
+        request: ProfilePhoneUpdateRequest,
         idempotencyKey: String? = null,
-    ): ApiResult<ProfileData> =
+    ): ApiResult<ProfileUpdateOutcome> =
         patchEnvelope(
             path = "/v1/profile",
             requestBody = request,
-            requestSerializer = ProfileUpdateRequest.serializer(),
-            responseSerializer = ProfileData.serializer(),
+            requestSerializer = ProfilePhoneUpdateRequest.serializer(),
+            responseSerializer = ProfileUpdateOutcome.serializer(),
             includeAuth = true,
             idempotencyKey = idempotencyKey,
         )
 
-    /** Authenticated own personal details edit (preferredName, homeAddress, emergencyRelationship) against `/v1/profile`. */
+    /** Authenticated emergency contact pair update (strict branch 2) against `PATCH /v1/profile` returning `{ changed }`. */
+    suspend fun updateProfileEmergencyContact(
+        request: ProfileEmergencyContactUpdateRequest,
+        idempotencyKey: String? = null,
+    ): ApiResult<ProfileUpdateOutcome> =
+        patchEnvelope(
+            path = "/v1/profile",
+            requestBody = request,
+            requestSerializer = ProfileEmergencyContactUpdateRequest.serializer(),
+            responseSerializer = ProfileUpdateOutcome.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated own personal details edit (strict branch 3: preferredName, homeAddress, emergencyRelationship) against `PATCH /v1/profile` returning `{ changed }`. */
     suspend fun updateProfileOwnDetails(
         request: ProfileOwnDetailsUpdateRequest,
         idempotencyKey: String? = null,
@@ -1396,6 +1411,29 @@ class ApiV1Client(
             requestBody = CreateCandidateNoteRequest(body = body),
             requestSerializer = CreateCandidateNoteRequest.serializer(),
             responseSerializer = HiringCandidateNoteItem.serializer(),
+            includeAuth = true,
+            idempotencyKey = idempotencyKey,
+        )
+
+    /** Authenticated candidate CV upload/open rights against `GET /v1/hiring/candidates/{id}/cv`. */
+    suspend fun fetchCandidateCvRights(candidateId: String): ApiResult<HiringCandidateCvRightsResponse> =
+        getEnvelope(
+            path = "/v1/hiring/candidates/${encodePathSegment(candidateId, "candidateId")}/cv",
+            serializer = HiringCandidateCvRightsResponse.serializer(),
+            includeAuth = true,
+        )
+
+    /** Authenticated attach of a previously signed-and-uploaded CV against `POST /v1/hiring/candidates/{id}/cv`. */
+    suspend fun attachCandidateCv(
+        candidateId: String,
+        storagePath: String,
+        idempotencyKey: String? = null,
+    ): ApiResult<AttachHiringCandidateCvResponse> =
+        postEnvelope(
+            path = "/v1/hiring/candidates/${encodePathSegment(candidateId, "candidateId")}/cv",
+            requestBody = AttachHiringCandidateCvRequest(storagePath = storagePath),
+            requestSerializer = AttachHiringCandidateCvRequest.serializer(),
+            responseSerializer = AttachHiringCandidateCvResponse.serializer(),
             includeAuth = true,
             idempotencyKey = idempotencyKey,
         )

@@ -28,9 +28,15 @@ import java.util.UUID
 
 /**
  * Active section door inside the People & Documents screen (`#2896`).
+ * Preserves the frozen Prototype v13 five-door layout (`Everyone`, `Teams`,
+ * `Join, leave`, `Requests`, `Documents`). Doors whose backend routes are not
+ * yet deployed on the active staging API surface honest canonical notices
+ * instead of fabricated data or counts.
  */
 enum class PeopleDocumentsTab {
     Directory,
+    Teams,
+    JoiningLeaving,
     Requests,
     Documents,
 }
@@ -78,6 +84,8 @@ data class PeopleDocumentsUiState(
     val searchQuery: String = "",
     val statusFilter: String = "all",
     val people: List<PersonSummary> = emptyList(),
+    /** Canonical server `totalCount` from unfiltered `GET /v1/people`; never guessed from filtered pages. */
+    val totalPeopleCount: Int? = null,
     val canEditPeople: Boolean = false,
     val canAddPeople: Boolean = false,
     val canInvitePeople: Boolean = false,
@@ -135,17 +143,26 @@ class PeopleDocumentsViewModel(
     private val _uiState = MutableStateFlow(PeopleDocumentsUiState())
     val uiState: StateFlow<PeopleDocumentsUiState> = _uiState.asStateFlow()
 
-    /** Switches between Everyone, Requests, and Documents doors and loads data for the target door. */
+    /** Switches across the frozen five People doors and loads canonical data where deployed. */
     fun selectTab(tab: PeopleDocumentsTab) {
         _uiState.update {
             it.copy(
                 activeTab = tab,
+                isLoading = when (tab) {
+                    PeopleDocumentsTab.Teams,
+                    PeopleDocumentsTab.JoiningLeaving,
+                    -> false
+                    else -> it.isLoading
+                },
                 errorMessage = null,
                 downloadError = null,
             )
         }
         when (tab) {
             PeopleDocumentsTab.Directory -> loadPeople()
+            PeopleDocumentsTab.Teams,
+            PeopleDocumentsTab.JoiningLeaving,
+            -> Unit
             PeopleDocumentsTab.Requests -> loadWaitingRequests()
             PeopleDocumentsTab.Documents -> loadDocuments()
         }
@@ -193,10 +210,16 @@ class PeopleDocumentsViewModel(
                 is ApiResult.Success -> {
                     val data = result.data
                     val denied = data.accessDenied == true
+                    val isUnfiltered = query.isNullOrBlank() && status.isNullOrBlank()
                     _uiState.update { state ->
                         state.copy(
                             isLoading = false,
                             people = if (denied) emptyList() else data.items,
+                            totalPeopleCount = when {
+                                denied -> null
+                                isUnfiltered -> data.totalCount
+                                else -> state.totalPeopleCount
+                            },
                             canEditPeople = !denied && data.canEdit,
                             accessDenied = denied,
                             grantorCount = data.grantorCount ?: state.grantorCount,
@@ -849,6 +872,9 @@ class PeopleDocumentsViewModel(
     fun retry() {
         when (_uiState.value.activeTab) {
             PeopleDocumentsTab.Directory -> loadPeople()
+            PeopleDocumentsTab.Teams,
+            PeopleDocumentsTab.JoiningLeaving,
+            -> Unit
             PeopleDocumentsTab.Requests -> loadWaitingRequests()
             PeopleDocumentsTab.Documents -> loadDocuments()
         }

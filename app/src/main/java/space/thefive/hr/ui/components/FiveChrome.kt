@@ -87,6 +87,16 @@ fun FiveGlyph(name: String, modifier: Modifier = Modifier.size(20.dp),
                     lines(4f,5f,20f,5f,21f,13f,21f,19f,3f,19f,3f,13f,4f,5f)
                     lines(3f,13f,8f,13f,10f,16f,14f,16f,16f,13f,21f,13f)
                 }
+                "network" -> {
+                    drawCircle(tint,2.5f*u,point(12f,5.5f),style=Stroke(1.8f*u))
+                    drawCircle(tint,2.5f*u,point(6f,18.5f),style=Stroke(1.8f*u))
+                    drawCircle(tint,2.5f*u,point(18f,18.5f),style=Stroke(1.8f*u))
+                    lines(12f,8f,12f,12f); lines(6f,16f,6f,12f,18f,12f,18f,16f)
+                }
+                "moves" -> {
+                    lines(4f,9f,20f,9f); lines(16f,5f,20f,9f,16f,13f)
+                    lines(20f,16f,4f,16f); lines(8f,12f,4f,16f,8f,20f)
+                }
                 "list" -> {
                     lines(8f,6f,20f,6f); lines(8f,12f,20f,12f); lines(8f,18f,20f,18f)
                     drawCircle(tint,1.1f*u,point(4.5f,6f))

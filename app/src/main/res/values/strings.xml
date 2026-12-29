@@ -850,8 +850,14 @@
 
     <!-- Prototype v13 Wave 2A: People Doors, Setup Ring, Add/Invite, Attendance HR/Team/Setup -->
     <string name="v13_ppl_door_everyone">Everyone</string>
+    <string name="v13_ppl_door_teams">Teams</string>
+    <string name="v13_ppl_door_moves">Join, leave</string>
     <string name="v13_ppl_door_requests">Requests</string>
     <string name="v13_ppl_door_documents">Documents</string>
+    <string name="v13_ppl_teams_web_title">Teams are on the web workspace</string>
+    <string name="v13_ppl_teams_web_body">Team structure and lead management will appear here once enabled on the mobile API. Use the web workspace for now.</string>
+    <string name="v13_ppl_moves_web_title">Joining and leaving is on the web workspace</string>
+    <string name="v13_ppl_moves_web_body">Onboarding, offboarding, and rehire checklists are available on the web workspace while mobile API support is pending.</string>
     <string name="v13_ppl_ready_summary">%1$d of %2$d ready</string>
     <string name="v13_ppl_all_ready">Everyone is ready</string>
     <string name="v13_ppl_missing_count">%1$d missing details</string>
@@ -938,6 +944,11 @@
     <string name="v13_hir_candidate_source">Source</string>
     <string name="v13_hir_save_candidate">Save candidate</string>
     <string name="v13_hir_open_cv">Open CV</string>
+    <string name="v13_hir_shared_cv_title">CV ready: %1$s</string>
+    <string name="v13_hir_shared_cv_hint">Open a candidate to attach this CV.</string>
+    <string name="v13_hir_attach_shared_cv">Attach CV: %1$s</string>
+    <string name="v13_hir_cv_uploading">Uploading CV…</string>
+    <string name="v13_hir_cv_attached_toast">CV attached</string>
     <string name="v13_hir_notes_heading">Team notes</string>
     <string name="v13_hir_add_note_placeholder">Add a note for the hiring team…</string>
     <string name="v13_hir_add_note_cta">Add note</string>

@@ -146,20 +146,37 @@ data class ProfileData(
     val avatarUrl: String? = null,
 )
 
-@OptIn(ExperimentalSerializationApi::class)
+/**
+ * Strict deployed `PATCH /v1/profile` union branch 1 (`packages/contracts/src/profile.ts`):
+ * `{ "phone": "..." }` — one change at a time, no unsupported keys.
+ */
 @Serializable
-data class ProfileUpdateRequest(
-    val phone: String? = null,
-    @SerialName("emergencyContact")
-    @JsonNames("emergency_contact")
-    val emergencyContact: EmergencyContact? = null,
-    val locale: String? = null,
-    @SerialName("avatarStoragePath")
-    @JsonNames("avatar_storage_path")
-    val avatarStoragePath: String? = null,
+data class ProfilePhoneUpdateRequest(
+    val phone: String,
 )
 
-/** Matches strict Zod union branch 3 of staging `PATCH /v1/profile` (`packages/contracts/src/profile.ts`). */
+/** Strict `{ "name": "...", "phone": "..." }` payload inside branch 2 (`emergencyContact`). */
+@Serializable
+data class ProfileEmergencyContactPair(
+    val name: String,
+    val phone: String,
+)
+
+/**
+ * Strict deployed `PATCH /v1/profile` union branch 2 (`packages/contracts/src/profile.ts`):
+ * `{ "emergencyContact": { "name": "...", "phone": "..." } }`.
+ */
+@Serializable
+data class ProfileEmergencyContactUpdateRequest(
+    @SerialName("emergencyContact")
+    val emergencyContact: ProfileEmergencyContactPair,
+)
+
+/**
+ * Strict deployed `PATCH /v1/profile` union branch 3 (`packages/contracts/src/profile.ts`):
+ * one or more of `{ preferredName?, homeAddress?, emergencyRelationship? }`.
+ * Unchanged fields must be left `null` (omitted via `explicitNulls = false`); empty string clears.
+ */
 @Serializable
 data class ProfileOwnDetailsUpdateRequest(
     val preferredName: String? = null,
@@ -167,9 +184,10 @@ data class ProfileOwnDetailsUpdateRequest(
     val emergencyRelationship: String? = null,
 )
 
+/** Deployed `PATCH /v1/profile` success envelope data (`{ "changed": boolean }`). */
 @Serializable
 data class ProfileUpdateOutcome(
-    val changed: Boolean = true,
+    val changed: Boolean = false,
 )
 
 /** Matches staging `GET /v1/requests/details` & `POST /v1/requests/details` (`packages/contracts/src/requests.ts`). */

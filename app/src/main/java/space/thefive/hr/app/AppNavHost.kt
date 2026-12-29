@@ -77,6 +77,7 @@ import space.thefive.hr.feature.gate.MaintenanceGateScreen
 import space.thefive.hr.feature.hiring.HiringScreen
 import space.thefive.hr.feature.hiring.HiringUiState
 import space.thefive.hr.feature.hiring.HiringViewModel
+import space.thefive.hr.feature.hiring.SharedCvAttachment
 import space.thefive.hr.feature.home.HomeScreen
 import space.thefive.hr.feature.home.HomeUiState
 import space.thefive.hr.feature.home.HomeViewModel
@@ -168,6 +169,11 @@ fun AppNavHost(
     onPushConsumed: () -> Unit = {},
     deepLinkUri: String? = null,
     onDeepLinkConsumed: () -> Unit = {},
+    sharedCvAttachment: SharedCvAttachment? = null,
+    onSharedCvConsumed: () -> Unit = {},
+    onReadSharedCvBytes: suspend (String) -> Result<ByteArray> = {
+        Result.failure(IllegalStateException("Shared file reader unavailable"))
+    },
     initialRoute: NavRoute = NavRoute.ShellHome,
     onOpenUpdateUrl: (String) -> Unit = {},
     onLaunchAppUpdate: ((AppGateDecision) -> Unit)? = null,
@@ -1078,6 +1084,12 @@ fun AppNavHost(
                     }
                     entry<NavRoute.Hiring> {
                         val hiringViewModel = resolveEntryViewModel(dependencies.hiringViewModel)
+                        LaunchedEffect(hiringViewModel, sharedCvAttachment) {
+                            if (hiringViewModel != null && sharedCvAttachment != null) {
+                                hiringViewModel.setPendingSharedCv(sharedCvAttachment)
+                                onSharedCvConsumed()
+                            }
+                        }
                         LaunchedEffect(hiringViewModel) {
                             if (hiringViewModel != null &&
                                 hiringViewModel.uiState.value.isLoading &&
@@ -1145,6 +1157,13 @@ fun AppNavHost(
                             },
                             onOpenCandidateCv = { hiringViewModel?.openSelectedCandidateCv() },
                             onCvUrlConsumed = { hiringViewModel?.consumePendingCvUrl() },
+                            onDismissSharedCv = { hiringViewModel?.dismissPendingSharedCv() },
+                            onAttachSharedCvToSelectedCandidate = { attachedMsg ->
+                                hiringViewModel?.attachPendingCvToSelectedCandidate(
+                                    readBytes = onReadSharedCvBytes,
+                                    attachedMessage = attachedMsg,
+                                )
+                            },
                         )
                     }
                     entry<NavRoute.Company> {

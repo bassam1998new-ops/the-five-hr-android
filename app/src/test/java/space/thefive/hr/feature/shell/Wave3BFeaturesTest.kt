@@ -25,8 +25,10 @@ import org.robolectric.annotation.Config
 import space.thefive.hr.core.network.AttendanceReportData
 import space.thefive.hr.core.network.AttendanceReportDay
 import space.thefive.hr.core.network.CompanySettingsOverview
+import space.thefive.hr.core.network.HiringCandidateItem
 import space.thefive.hr.core.network.HiringFunnelReportData
 import space.thefive.hr.core.network.HiringFunnelStage
+import space.thefive.hr.core.network.HiringStageItem
 import space.thefive.hr.core.network.OpenRolesReportData
 import space.thefive.hr.core.network.PaidPayrollCurrencySeries
 import space.thefive.hr.core.network.PaidPayrollMonthPoint
@@ -35,6 +37,10 @@ import space.thefive.hr.core.network.ReportsChartsResponse
 import space.thefive.hr.feature.company.CompanyScreen
 import space.thefive.hr.feature.company.CompanySectionTab
 import space.thefive.hr.feature.company.CompanyUiState
+import space.thefive.hr.feature.hiring.HiringScreen
+import space.thefive.hr.feature.hiring.HiringUiState
+import space.thefive.hr.feature.hiring.SharedCvAttachment
+import space.thefive.hr.feature.hiring.SharedCvAttachmentResolver
 import space.thefive.hr.ui.components.LocalFiveHrDirection
 import space.thefive.hr.ui.components.LocalFiveHrResources
 import space.thefive.hr.ui.theme.TheFiveHrTheme
@@ -150,5 +156,57 @@ class Wave3BFeaturesTest {
         composeRule.onNodeWithTag("cmp_chart_attendance").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("cmp_reports_ask_dina").performScrollTo().performClick()
         assertTrue(openedDina)
+    }
+
+    @Test
+    fun hiringSharedCvBannerAndCandidateAttachCtaRenderWithPreservedFilename() {
+        var attached = false
+        val candidate = HiringCandidateItem(
+            id = "11111111-1111-4111-8111-111111111111",
+            name = "Nadia Hassan",
+            stageKey = "applied",
+            stageLabel = "Applied",
+        )
+        val state = HiringUiState(
+            isLoading = false,
+            stages = listOf(HiringStageItem(key = "applied", label = "Applied")),
+            candidates = listOf(candidate),
+            selectedCandidate = candidate,
+            pendingSharedCv = SharedCvAttachment(
+                uriString = "content://demo/Nadia_CV.pdf",
+                fileName = "Nadia_CV.pdf",
+                mimeType = SharedCvAttachmentResolver.MIME_PDF,
+            ),
+            selectedCandidateCanUploadCv = true,
+        )
+        render {
+            HiringScreen(
+                state = state,
+                onBack = {},
+                onRetry = {},
+                onSelectTab = {},
+                onSearchQueryChanged = {},
+                onSelectStage = {},
+                onCandidateClick = {},
+                onDismissCandidate = {},
+                onOpenMoveStageSheet = {},
+                onDismissMoveStageSheet = {},
+                onMoveNoteChanged = {},
+                onMoveCandidateToStage = { _, _, _ -> },
+                onRequestArchiveCandidate = {},
+                onDismissArchiveCandidate = {},
+                onArchiveReasonChanged = {},
+                onConfirmArchiveCandidate = {},
+                onRestoreCandidate = { _, _ -> },
+                onOpenRequestAccessDialog = {},
+                onDismissRequestAccessDialog = {},
+                onSubmitAccessRequest = {},
+                onAttachSharedCvToSelectedCandidate = { attached = true },
+            )
+        }
+
+        composeRule.onNodeWithTag("hir_shared_cv_banner").assertIsDisplayed()
+        composeRule.onNodeWithTag("hir_attach_shared_cv_cta").performScrollTo().performClick()
+        assertTrue(attached)
     }
 }

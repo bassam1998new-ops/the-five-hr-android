@@ -116,6 +116,8 @@ fun HiringScreen(
     onAddCandidateNote: (String) -> Unit = {},
     onOpenCandidateCv: () -> Unit = {},
     onCvUrlConsumed: () -> Unit = {},
+    onDismissSharedCv: () -> Unit = {},
+    onAttachSharedCvToSelectedCandidate: (attachedMessage: String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val spacing = FiveHrTheme.spacing
@@ -132,6 +134,7 @@ fun HiringScreen(
     val toastStageMoved = stringResource(R.string.hir_toast_stage_moved)
     val toastArchived = stringResource(R.string.hir_toast_archived)
     val toastRestored = stringResource(R.string.hir_toast_restored)
+    val toastCvAttached = stringResource(R.string.v13_hir_cv_attached_toast)
 
     Box(
         modifier = modifier
@@ -180,6 +183,57 @@ fun HiringScreen(
                     )
                 } else {
                     Spacer(modifier = Modifier.size(spacing.MinTouchTarget))
+                }
+            }
+
+            // Preserved shared CV banner (`ACTION_SEND` PDF/DOCX)
+            val sharedCv = state.pendingSharedCv
+            if (sharedCv != null && !state.isDenied) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("hir_shared_cv_banner"),
+                    shape = RoundedCornerShape(14.dp),
+                    color = FiveHrPalette.BrandTint,
+                    border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Brand.copy(alpha = 0.25f)),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.v13_hir_shared_cv_title, sharedCv.fileName),
+                                style = textStyles.smallBold,
+                                color = FiveHrPalette.Brand,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = stringResource(R.string.v13_hir_shared_cv_hint),
+                                style = textStyles.small,
+                                color = FiveHrPalette.TextQuiet,
+                            )
+                        }
+                        TextButton(
+                            onClick = onDismissSharedCv,
+                            modifier = Modifier
+                                .heightIn(min = spacing.MinTouchTarget)
+                                .testTag("hir_shared_cv_dismiss"),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.hir_cancel),
+                                style = textStyles.smallBold,
+                                color = FiveHrPalette.Brand,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -288,6 +342,9 @@ fun HiringScreen(
             offerStatusText = state.offerStatusText,
             isSavingNote = state.isSavingNote,
             isOpeningCv = state.isOpeningCv,
+            pendingSharedCv = state.pendingSharedCv,
+            isUploadingCv = state.isUploadingCv,
+            canUploadCv = state.selectedCandidateCanUploadCv,
             showMoveStageSheet = state.showMoveStageSheet,
             moveNote = state.moveNote,
             actionErrorText = state.actionErrorMessage?.let { resolveHiringErrorText(it) },
@@ -303,6 +360,7 @@ fun HiringScreen(
             onRequestArchive = { onRequestArchiveCandidate(selectedCandidate) },
             onAddNote = onAddCandidateNote,
             onOpenCv = onOpenCandidateCv,
+            onAttachSharedCv = { onAttachSharedCvToSelectedCandidate(toastCvAttached) },
         )
     }
 
@@ -1048,6 +1106,9 @@ private fun CandidateDetailDialog(
     offerStatusText: String? = null,
     isSavingNote: Boolean = false,
     isOpeningCv: Boolean = false,
+    pendingSharedCv: SharedCvAttachment? = null,
+    isUploadingCv: Boolean = false,
+    canUploadCv: Boolean = true,
     showMoveStageSheet: Boolean,
     moveNote: String,
     actionErrorText: String?,
@@ -1061,6 +1122,7 @@ private fun CandidateDetailDialog(
     onRequestArchive: () -> Unit,
     onAddNote: (String) -> Unit = {},
     onOpenCv: () -> Unit = {},
+    onAttachSharedCv: () -> Unit = {},
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
@@ -1286,6 +1348,33 @@ private fun CandidateDetailDialog(
                                 text = stringResource(R.string.hir_archive_cta),
                                 style = textStyles.buttonLabelDense,
                                 color = FiveHrPalette.Failed,
+                            )
+                        }
+                    }
+
+                    if (pendingSharedCv != null) {
+                        Button(
+                            onClick = onAttachSharedCv,
+                            enabled = canUploadCv && !isUploadingCv && !isBusy,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = spacing.MinTouchTarget)
+                                .testTag("hir_attach_shared_cv_cta"),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = FiveHrPalette.Brand,
+                                contentColor = FiveHrPalette.Surface,
+                            ),
+                        ) {
+                            Text(
+                                text = if (isUploadingCv) {
+                                    stringResource(R.string.v13_hir_cv_uploading)
+                                } else {
+                                    stringResource(R.string.v13_hir_attach_shared_cv, pendingSharedCv.fileName)
+                                },
+                                style = textStyles.buttonLabelDense,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }

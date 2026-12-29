@@ -238,6 +238,7 @@ val shellModule = module {
         HiringViewModel(
             apiClient = get(),
             undoController = get(),
+            signedUploadClient = get(),
         )
     }
     viewModel {

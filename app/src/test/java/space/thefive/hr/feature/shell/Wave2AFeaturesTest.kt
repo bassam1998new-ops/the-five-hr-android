@@ -154,12 +154,50 @@ class Wave2AFeaturesTest {
         }
 
         composeRule.onNodeWithTag("ppl_tab_directory").assertIsDisplayed()
+        composeRule.onNodeWithTag("ppl_tab_teams").assertIsDisplayed()
+        composeRule.onNodeWithTag("ppl_tab_moves").assertIsDisplayed()
         composeRule.onNodeWithTag("ppl_tab_requests").assertIsDisplayed()
         composeRule.onNodeWithTag("ppl_tab_documents").assertIsDisplayed()
-        composeRule.onNodeWithTag("ppl_setup_ring").assertIsDisplayed()
+        // Never fabricate guessed setup readiness ring from filtered directory fields
+        composeRule.onNodeWithTag("ppl_setup_ring").assertDoesNotExist()
         composeRule.onNodeWithTag("ppl_faces_grid").assertIsDisplayed()
         composeRule.onNodeWithTag("ppl_invite_cta").performClick()
         assertTrue(invited)
+    }
+
+    @Test
+    fun peopleTeamsAndMovesDoorsRenderHonestUnavailableNoticeWithoutInventedData() {
+        val teamsState = PeopleDocumentsUiState(
+            activeTab = PeopleDocumentsTab.Teams,
+            isLoading = false,
+        )
+        render {
+            PeopleDocumentsScreen(
+                state = teamsState,
+                onBack = {},
+                onRetry = {},
+                onSelectTab = {},
+                onSearchQueryChanged = {},
+                onSubmitSearch = {},
+                onPersonClick = {},
+                onDismissDetail = {},
+                onOpenEditSheet = {},
+                onDismissEditSheet = {},
+                onEditFullNameChanged = {},
+                onEditJobTitleChanged = {},
+                onEditDepartmentChanged = {},
+                onEditPhoneChanged = {},
+                onSavePersonEdits = {},
+                onRequestDownload = {},
+                onOpenDownloadUrl = {},
+                onDownloadUrlConsumed = {},
+                onOpenRequestAccessDialog = {},
+                onDismissRequestAccessDialog = {},
+                onSubmitAccessRequest = {},
+            )
+        }
+        composeRule.onNodeWithTag("ppl_teams_unavailable").assertIsDisplayed()
+        composeRule.onNodeWithTag("ppl_setup_ring").assertDoesNotExist()
     }
 
     @Test

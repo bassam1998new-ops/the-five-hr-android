@@ -850,8 +850,14 @@
 
     <!-- Prototype v13 Wave 2A: People Doors, Setup Ring, Add/Invite, Attendance HR/Team/Setup -->
     <string name="v13_ppl_door_everyone">الجميع</string>
+    <string name="v13_ppl_door_teams">الفرق</string>
+    <string name="v13_ppl_door_moves">الانضمام والمغادرة</string>
     <string name="v13_ppl_door_requests">الطلبات</string>
     <string name="v13_ppl_door_documents">المستندات</string>
+    <string name="v13_ppl_teams_web_title">الفرق متاحة على موقع الويب</string>
+    <string name="v13_ppl_teams_web_body">ستظهر هيكلية الفرق وإدارة القادة هنا بمجرد تفعيلها في واجهة التطبيق. استخدم موقع الويب حالياً.</string>
+    <string name="v13_ppl_moves_web_title">الانضمام والمغادرة على موقع الويب</string>
+    <string name="v13_ppl_moves_web_body">قوائم التعيين وإنهاء الخدمة وإعادة التعيين متاحة عبر موقع الويب لحين دعمها في واجهة التطبيق.</string>
     <string name="v13_ppl_ready_summary">%1$d من %2$d جاهز</string>
     <string name="v13_ppl_all_ready">الجميع جاهز</string>
     <string name="v13_ppl_missing_count">%1$d ينقصه بيانات</string>
@@ -938,6 +944,11 @@
     <string name="v13_hir_candidate_source">المصدر</string>
     <string name="v13_hir_save_candidate">حفظ المرشح</string>
     <string name="v13_hir_open_cv">فتح السيرة الذاتية</string>
+    <string name="v13_hir_shared_cv_title">سيرة ذاتية جاهزة: %1$s</string>
+    <string name="v13_hir_shared_cv_hint">افتح ملف مرشح لإرفاق هذه السيرة الذاتية.</string>
+    <string name="v13_hir_attach_shared_cv">إرفاق السيرة: %1$s</string>
+    <string name="v13_hir_cv_uploading">جارٍ رفع السيرة الذاتية…</string>
+    <string name="v13_hir_cv_attached_toast">تم إرفاق السيرة الذاتية</string>
     <string name="v13_hir_notes_heading">ملاحظات الفريق</string>
     <string name="v13_hir_add_note_placeholder">أضف ملاحظة لفريق التوظيف…</string>
     <string name="v13_hir_add_note_cta">إضافة ملاحظة</string>

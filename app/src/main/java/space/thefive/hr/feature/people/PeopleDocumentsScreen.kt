@@ -38,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -55,7 +57,6 @@ import space.thefive.hr.ui.components.FiveHrAvatar
 import space.thefive.hr.ui.components.FiveHrBlueRingMedallion
 import space.thefive.hr.ui.components.FiveHrIconBackButton
 import space.thefive.hr.ui.components.FiveHrIconButton
-import space.thefive.hr.ui.components.FiveHrSegmentedRing
 import space.thefive.hr.ui.components.FiveTextRules
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
@@ -162,7 +163,10 @@ fun PeopleDocumentsScreen(
                 }
             }
 
-            // Prototype v13 Expanding Icon-Doors Bar (Everyone / Requests / Documents)
+            // Prototype v13 Frozen Five Expanding Icon-Doors Bar
+            // (Everyone / Teams / Join, leave / Requests / Documents)
+            // Unselected doors stay compact icon buttons; the active door expands to show its full label.
+            // Only canonical server-supplied counts are displayed — never guessed or invented.
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -175,46 +179,68 @@ fun PeopleDocumentsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(spacing.Space1),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.Space1),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    val everyoneSelected = state.activeTab == PeopleDocumentsTab.Directory
                     PeopleDoorTabButton(
                         glyph = "users",
                         label = stringResource(R.string.v13_ppl_door_everyone),
-                        count = state.people.size,
+                        count = state.totalPeopleCount?.takeIf { it > 0 },
                         accentBadge = false,
-                        selected = state.activeTab == PeopleDocumentsTab.Directory,
+                        selected = everyoneSelected,
                         testTag = "ppl_tab_directory",
                         onClick = { onSelectTab(PeopleDocumentsTab.Directory) },
-                        modifier = Modifier.weight(if (state.activeTab == PeopleDocumentsTab.Directory) 1.25f else 1f),
+                        modifier = if (everyoneSelected) Modifier.weight(1f) else Modifier,
                     )
+                    val teamsSelected = state.activeTab == PeopleDocumentsTab.Teams
+                    PeopleDoorTabButton(
+                        glyph = "network",
+                        label = stringResource(R.string.v13_ppl_door_teams),
+                        count = null,
+                        accentBadge = false,
+                        selected = teamsSelected,
+                        testTag = "ppl_tab_teams",
+                        onClick = { onSelectTab(PeopleDocumentsTab.Teams) },
+                        modifier = if (teamsSelected) Modifier.weight(1f) else Modifier,
+                    )
+                    val movesSelected = state.activeTab == PeopleDocumentsTab.JoiningLeaving
+                    PeopleDoorTabButton(
+                        glyph = "moves",
+                        label = stringResource(R.string.v13_ppl_door_moves),
+                        count = null,
+                        accentBadge = false,
+                        selected = movesSelected,
+                        testTag = "ppl_tab_moves",
+                        onClick = { onSelectTab(PeopleDocumentsTab.JoiningLeaving) },
+                        modifier = if (movesSelected) Modifier.weight(1f) else Modifier,
+                    )
+                    val requestsSelected = state.activeTab == PeopleDocumentsTab.Requests
                     PeopleDoorTabButton(
                         glyph = "inbox",
                         label = stringResource(R.string.v13_ppl_door_requests),
-                        count = state.waitingRequestsCount,
+                        count = state.waitingRequestsCount.takeIf { it > 0 },
                         accentBadge = true,
-                        selected = state.activeTab == PeopleDocumentsTab.Requests,
+                        selected = requestsSelected,
                         testTag = "ppl_tab_requests",
                         onClick = { onSelectTab(PeopleDocumentsTab.Requests) },
-                        modifier = Modifier.weight(if (state.activeTab == PeopleDocumentsTab.Requests) 1.25f else 1f),
+                        modifier = if (requestsSelected) Modifier.weight(1f) else Modifier,
                     )
+                    val docsSelected = state.activeTab == PeopleDocumentsTab.Documents
                     PeopleDoorTabButton(
                         glyph = "file",
                         label = stringResource(R.string.v13_ppl_door_documents),
-                        count = state.documents.size,
+                        count = state.documents.size.takeIf { it > 0 },
                         accentBadge = false,
-                        selected = state.activeTab == PeopleDocumentsTab.Documents,
+                        selected = docsSelected,
                         testTag = "ppl_tab_documents",
                         onClick = { onSelectTab(PeopleDocumentsTab.Documents) },
-                        modifier = Modifier.weight(if (state.activeTab == PeopleDocumentsTab.Documents) 1.25f else 1f),
+                        modifier = if (docsSelected) Modifier.weight(1f) else Modifier,
                     )
                 }
             }
 
             if (state.activeTab == PeopleDocumentsTab.Directory && !state.accessDenied) {
-                if (state.people.isNotEmpty() && !state.isLoading) {
-                    PeopleSetupCompletenessCard(people = state.people)
-                }
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
@@ -313,6 +339,22 @@ fun PeopleDocumentsScreen(
                             }
                         }
                     }
+                }
+                state.activeTab == PeopleDocumentsTab.Teams -> {
+                    PeoplePendingBackendCard(
+                        glyph = "network",
+                        title = stringResource(R.string.v13_ppl_teams_web_title),
+                        body = stringResource(R.string.v13_ppl_teams_web_body),
+                        testTag = "ppl_teams_unavailable",
+                    )
+                }
+                state.activeTab == PeopleDocumentsTab.JoiningLeaving -> {
+                    PeoplePendingBackendCard(
+                        glyph = "moves",
+                        title = stringResource(R.string.v13_ppl_moves_web_title),
+                        body = stringResource(R.string.v13_ppl_moves_web_body),
+                        testTag = "ppl_moves_unavailable",
+                    )
                 }
                 state.activeTab == PeopleDocumentsTab.Requests -> {
                     PeopleRequestsDoorContent(
@@ -423,38 +465,43 @@ fun PeopleDocumentsScreen(
 private fun PeopleDoorTabButton(
     glyph: String,
     label: String,
-    count: Int,
+    count: Int?,
     accentBadge: Boolean,
     selected: Boolean,
     testTag: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val a11yLabel = if (count != null && count > 0) "$label ($count)" else label
     Row(
         modifier = modifier
             .heightIn(min = FiveHrTheme.spacing.MinTouchTarget)
+            .widthIn(min = FiveHrTheme.spacing.MinTouchTarget)
             .clip(RoundedCornerShape(12.dp))
             .background(if (selected) FiveHrPalette.Brand else FiveHrPalette.Surface)
             .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 8.dp)
+            .padding(horizontal = if (selected) 10.dp else 8.dp, vertical = 8.dp)
+            .semantics { contentDescription = a11yLabel }
             .testTag(testTag),
-        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FiveGlyph(
             name = glyph,
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier.size(18.dp),
             tint = if (selected) FiveHrPalette.Surface else FiveHrPalette.Ink,
         )
-        Text(
-            text = label,
-            modifier = Modifier.weight(1f, fill = false),
-            style = FiveHrTheme.textStyles.smallBold,
-            color = if (selected) FiveHrPalette.Surface else FiveHrPalette.Ink,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (count > 0) {
+        if (selected) {
+            Text(
+                text = label,
+                modifier = Modifier.weight(1f, fill = false),
+                style = FiveHrTheme.textStyles.smallBold,
+                color = FiveHrPalette.Surface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (count != null && count > 0) {
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
@@ -484,66 +531,51 @@ private fun PeopleDoorTabButton(
 }
 
 @Composable
-private fun PeopleSetupCompletenessCard(
-    people: List<PersonSummary>,
+private fun PeoplePendingBackendCard(
+    glyph: String,
+    title: String,
+    body: String,
+    testTag: String,
 ) {
-    val total = people.size
-    val readyCount = people.count { person ->
-        !person.email.isNullOrBlank() &&
-            !person.phone.isNullOrBlank() &&
-            !person.jobTitle.isNullOrBlank() &&
-            !person.department.isNullOrBlank()
-    }
-    val missingCount = (total - readyCount).coerceAtLeast(0)
-    val segmentStates = listOf(
-        people.all { !it.email.isNullOrBlank() },
-        people.all { !it.phone.isNullOrBlank() },
-        people.all { !it.jobTitle.isNullOrBlank() },
-        people.all { !it.department.isNullOrBlank() },
-    )
-
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("ppl_setup_ring"),
+            .testTag(testTag),
         shape = RoundedCornerShape(18.dp),
         color = FiveHrPalette.Surface,
         shadowElevation = FiveHrTheme.elevation.Card,
         border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(FiveHrTheme.spacing.CardPadding),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            FiveHrSegmentedRing(
-                segments = segmentStates,
-                size = 64.dp,
-                centerText = "$readyCount/$total",
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(FiveHrPalette.BrandTint),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = if (missingCount == 0) {
-                        stringResource(R.string.v13_ppl_all_ready)
-                    } else {
-                        stringResource(R.string.v13_ppl_ready_summary, readyCount, total)
-                    },
-                    style = FiveHrTheme.textStyles.itemTitle,
-                    color = FiveHrPalette.Ink,
+                FiveGlyph(
+                    name = glyph,
+                    modifier = Modifier.size(26.dp),
+                    tint = FiveHrPalette.Brand,
                 )
-                if (missingCount > 0) {
-                    Text(
-                        text = stringResource(R.string.v13_ppl_missing_count, missingCount),
-                        style = FiveHrTheme.textStyles.small,
-                        color = FiveHrPalette.TextQuiet,
-                    )
-                }
             }
+            Text(
+                text = title,
+                style = FiveHrTheme.textStyles.sectionTitle,
+                color = FiveHrPalette.Ink,
+            )
+            Text(
+                text = body,
+                style = FiveHrTheme.textStyles.body,
+                color = FiveHrPalette.TextQuiet,
+            )
         }
     }
 }
