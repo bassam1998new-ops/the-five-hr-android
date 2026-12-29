@@ -223,3 +223,11 @@ fun parseDecimalToMinorUnits(raw: String): Long? {
     val minor = whole * 100L + frac
     return minor.takeIf { it > 0L }
 }
+
+/** Staging `POST /v1/payroll/runs/:id/calculate`. */
+@Serializable
+data class CalculatePayrollRunResponse(
+    val id: String = "",
+    val status: String = "draft",
+    val calculationState: String? = null,
+)

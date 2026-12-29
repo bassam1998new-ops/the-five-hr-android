@@ -39,21 +39,34 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import space.thefive.hr.R
 import space.thefive.hr.core.network.ActivityItem
 import space.thefive.hr.core.network.HomeDashboardData
+import space.thefive.hr.feature.shell.FiveAppProduct
+import space.thefive.hr.feature.shell.FiveAppSpaceLogic
+import space.thefive.hr.feature.shell.FiveHrRole
+import space.thefive.hr.feature.shell.FiveRootTab
+import space.thefive.hr.ui.components.FiveAppSwitcherSheet
+import space.thefive.hr.ui.components.FiveGlobalSearchSheet
+import space.thefive.hr.ui.components.FiveGlyph
+import space.thefive.hr.ui.components.FiveHrBlueRingMedallion
+import space.thefive.hr.ui.components.FiveHrPrototypeTopBar
+import space.thefive.hr.ui.components.FiveHrRoleBottomBar
+import space.thefive.hr.ui.components.FiveTextRules
+import space.thefive.hr.ui.components.QuickSearchShortcut
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
 
 /**
- * Main mobile shell Home screen following `design/screens/02-home.md`.
- * Uses Settings V85 light-only tokens, mirrors automatically in RTL, and provides a clean
- * 4-item bottom bar (Home, Attendance, Requests, More) with NO Teams Chat and NO old Workplace.
+ * Main mobile shell Home screen following Prototype v13 (`START-HERE.md` v4/v7/v12 + `TEXTS.md`).
+ * Uses light-only tokens, mirrors automatically in RTL, renders the icons-only 5-tab role-adaptive
+ * bottom bar (with long-press global search on More/Me), and hosts the blue `HR v` App Switcher.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,11 +90,62 @@ fun HomeScreen(
     onOpenAccountDeletion: () -> Unit = {},
     onSignOut: () -> Unit = {},
     onOpenDiagnostics: (() -> Unit)? = null,
+    activeSpace: FiveAppProduct = FiveAppProduct.HR,
+    workplaceEnabled: Boolean = false,
+    onSelectSpace: (FiveAppProduct) -> Unit = {},
+    roleOverride: FiveHrRole? = null,
     modifier: Modifier = Modifier,
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
+    val isArabic = LocalLayoutDirection.current == LayoutDirection.Rtl
     var showMoreSheet by remember { mutableStateOf(false) }
+    var showSwitcherSheet by remember { mutableStateOf(false) }
+    var showGlobalSearchSheet by remember { mutableStateOf(false) }
+    var localSpace by remember(activeSpace) { mutableStateOf(activeSpace) }
+
+    val loadedData = (state as? HomeUiState.Loaded)?.data
+    val rawRole = when (state) {
+        is HomeUiState.Loaded -> state.data.viewer?.role
+        is HomeUiState.Empty -> state.role
+        else -> null
+    }
+    val baseRole = roleOverride ?: rawRole?.let { FiveHrRole.fromApiRole(it) } ?: FiveHrRole.HR
+    val effectiveRole = FiveAppSpaceLogic.effectiveRole(baseRole = baseRole, activeSpace = localSpace)
+    val availableSpaces = FiveAppSpaceLogic.availableSpaces(
+        baseRole = baseRole,
+        workplaceEnabled = workplaceEnabled,
+    )
+    val tabs = FiveAppSpaceLogic.tabsForRole(effectiveRole)
+    val viewerName = loadedData?.viewer?.displayName
+        ?: (state as? HomeUiState.Empty)?.displayName
+        ?: ""
+    val companyName = loadedData?.viewer?.companyName
+        ?: (state as? HomeUiState.Empty)?.companyName
+        ?: ""
+    val pendingApprovals = loadedData?.pendingApprovalsCount ?: 0
+    val unreadCount = loadedData?.unreadNotificationsCount ?: 0
+
+    val tabBadges = buildMap {
+        if (pendingApprovals > 0) {
+            put(FiveRootTab.HOME, pendingApprovals)
+            put(FiveRootTab.MORE, pendingApprovals)
+        }
+    }
+
+    val openTab: (FiveRootTab) -> Unit = { tab ->
+        when (tab) {
+            FiveRootTab.HOME -> Unit
+            FiveRootTab.PEOPLE, FiveRootTab.TEAM -> onOpenPeople()
+            FiveRootTab.HIRING, FiveRootTab.CANDIDATES, FiveRootTab.INTERVIEWS -> onOpenHiring()
+            FiveRootTab.PAYROLL -> onOpenPayrollHub()
+            FiveRootTab.PAY -> onOpenPayslips()
+            FiveRootTab.ATTENDANCE -> onOpenAttendance()
+            FiveRootTab.LEAVE -> onOpenLeave()
+            FiveRootTab.REPORTS -> onOpenCompany()
+            FiveRootTab.MORE, FiveRootTab.ME -> showMoreSheet = true
+        }
+    }
 
     Scaffold(
         modifier = modifier
@@ -89,11 +153,12 @@ fun HomeScreen(
             .background(FiveHrPalette.Page),
         containerColor = FiveHrPalette.Page,
         bottomBar = {
-            HomeBottomBar(
-                onHomeClick = {},
-                onAttendanceClick = onOpenAttendance,
-                onRequestsClick = onOpenRequests,
-                onMoreClick = { showMoreSheet = true },
+            FiveHrRoleBottomBar(
+                tabs = tabs,
+                activeTab = FiveRootTab.HOME,
+                badges = tabBadges,
+                onSelectTab = openTab,
+                onLongPressMoreOrMe = { showGlobalSearchSheet = true },
             )
         },
     ) { innerPadding ->
@@ -103,81 +168,19 @@ fun HomeScreen(
                 .statusBarsPadding()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = spacing.PageEdgePhone, vertical = spacing.Space4),
+                .padding(horizontal = spacing.PageEdgePhone, vertical = spacing.Space3),
             verticalArrangement = Arrangement.spacedBy(spacing.CardGapPhone),
         ) {
-            // Top bar: brand label + unread notifications badge
-            val unreadCount = (state as? HomeUiState.Loaded)?.data?.unreadNotificationsCount ?: 0
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = spacing.MinTouchTarget),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
-            ) {
-                Text(
-                    text = stringResource(R.string.app_name),
-                    style = textStyles.sectionTitle,
-                    color = FiveHrPalette.Brand,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
-                ) {
-                    if (unreadCount > 0) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(FiveHrPalette.AttentionTint)
-                                .clickable(onClick = onOpenNotifications)
-                                .padding(horizontal = spacing.Space2, vertical = spacing.Space1)
-                                .testTag("home_unread_badge"),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.home_unread_count, unreadCount),
-                                style = textStyles.smallBold,
-                                color = FiveHrPalette.AttentionInk,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                        }
-                    } else {
-                        TextButton(
-                            onClick = onOpenNotifications,
-                            contentPadding = PaddingValues(horizontal = spacing.Space2, vertical = spacing.Space1),
-                            modifier = Modifier
-                                .heightIn(min = spacing.MinTouchTarget)
-                                .testTag("home_notifications_button"),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.notif_open_notifications),
-                                style = textStyles.buttonLabelDense,
-                                color = FiveHrPalette.Brand,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                        }
-                    }
-                    TextButton(
-                        onClick = onToggleLanguage,
-                        contentPadding = PaddingValues(horizontal = spacing.Space2, vertical = spacing.Space1),
-                        modifier = Modifier
-                            .heightIn(min = spacing.MinTouchTarget)
-                            .testTag("home_language_toggle"),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.shell_language_toggle),
-                            style = textStyles.buttonLabelDense,
-                            color = FiveHrPalette.Brand,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
-                }
-            }
+            FiveHrPrototypeTopBar(
+                activeSpace = localSpace,
+                showSwitcher = availableSpaces.isNotEmpty(),
+                viewerName = viewerName,
+                unreadAlertsCount = unreadCount,
+                onOpenSwitcher = { showSwitcherSheet = true },
+                onOpenDina = onOpenDina,
+                onOpenAlerts = onOpenNotifications,
+                onOpenProfile = onOpenProfile,
+            )
 
             when (state) {
                 HomeUiState.Loading -> HomeLoadingCard()
@@ -191,8 +194,17 @@ fun HomeScreen(
                 )
                 is HomeUiState.Loaded -> HomeLoadedContent(
                     data = state.data,
+                    role = effectiveRole,
+                    isArabic = isArabic,
                     onOpenRequests = onOpenRequests,
                     onOpenAttendance = onOpenAttendance,
+                    onOpenLeave = onOpenLeave,
+                    onOpenPeople = onOpenPeople,
+                    onOpenHiring = onOpenHiring,
+                    onOpenPayrollHub = onOpenPayrollHub,
+                    onOpenPayslips = onOpenPayslips,
+                    onOpenDina = onOpenDina,
+                    onOpenCompany = onOpenCompany,
                 )
             }
         }
@@ -355,17 +367,100 @@ fun HomeScreen(
                         onSignOut()
                     },
                 )
+                Spacer(modifier = Modifier.height(spacing.Space2))
+                // Bottom Search bar inside More / Me (TEXTS.md rule: search lives at bottom of More/Me)
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = spacing.MinTouchTarget)
+                        .clip(RoundedCornerShape(24.dp))
+                        .clickable {
+                            showMoreSheet = false
+                            showGlobalSearchSheet = true
+                        }
+                        .testTag("more_bottom_search"),
+                    shape = RoundedCornerShape(24.dp),
+                    color = FiveHrPalette.ProtoMutedSurface,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        FiveGlyph("search", Modifier.size(18.dp), FiveHrPalette.ProtoMuted)
+                        Text(
+                            text = stringResource(R.string.v13_global_search_placeholder),
+                            style = textStyles.body,
+                            color = FiveHrPalette.TextQuiet,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(spacing.Space3))
             }
         }
+    }
+
+    if (showSwitcherSheet && availableSpaces.isNotEmpty()) {
+        FiveAppSwitcherSheet(
+            companyName = companyName,
+            activeSpace = localSpace,
+            availableSpaces = availableSpaces,
+            waitingCount = pendingApprovals,
+            checkedInTime = loadedData?.todayAttendance?.checkInTime,
+            workplaceEnabled = workplaceEnabled,
+            onSelectSpace = { target ->
+                if (target == FiveAppProduct.HR || target == FiveAppProduct.MY_SPACE) {
+                    localSpace = target
+                    onSelectSpace(target)
+                } else if (target == FiveAppProduct.WORKPLACE) {
+                    onSelectSpace(target)
+                    onOpenCompany()
+                }
+            },
+            onDismiss = { showSwitcherSheet = false },
+        )
+    }
+
+    if (showGlobalSearchSheet) {
+        val shortcuts = listOf(
+            QuickSearchShortcut("attendance", stringResource(R.string.home_tab_attendance), "clock", onOpenAttendance),
+            QuickSearchShortcut("leave", stringResource(R.string.v13_tab_leave), "palmtree", onOpenLeave),
+            QuickSearchShortcut("people", stringResource(R.string.v13_tab_people), "people", onOpenPeople),
+            QuickSearchShortcut("hiring", stringResource(R.string.v13_tab_hiring), "briefcase", onOpenHiring),
+            QuickSearchShortcut("payroll", stringResource(R.string.v13_tab_payroll), "payroll", onOpenPayrollHub),
+            QuickSearchShortcut("payslips", stringResource(R.string.v13_tab_pay), "payroll", onOpenPayslips),
+            QuickSearchShortcut("approvals", stringResource(R.string.home_tab_requests), "check", onOpenRequests),
+            QuickSearchShortcut("dina", stringResource(R.string.dina_more_row), "bell", onOpenDina),
+            QuickSearchShortcut("billing", stringResource(R.string.bil_more_row), "document", onOpenBilling),
+            QuickSearchShortcut("profile", stringResource(R.string.home_more_profile), "user", onOpenProfile),
+        )
+        FiveGlobalSearchSheet(
+            shortcuts = shortcuts,
+            onOpenWorkspaceSearch = onOpenCompany,
+            onDismiss = { showGlobalSearchSheet = false },
+        )
     }
 }
 
 @Composable
 private fun HomeLoadedContent(
     data: HomeDashboardData,
+    role: FiveHrRole,
+    isArabic: Boolean,
     onOpenRequests: () -> Unit,
     onOpenAttendance: () -> Unit,
+    onOpenLeave: () -> Unit,
+    onOpenPeople: () -> Unit,
+    onOpenHiring: () -> Unit,
+    onOpenPayrollHub: () -> Unit,
+    onOpenPayslips: () -> Unit,
+    onOpenDina: () -> Unit,
+    onOpenCompany: () -> Unit,
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
@@ -383,47 +478,256 @@ private fun HomeLoadedContent(
         modifier = Modifier.testTag("home_title"),
     )
 
-    // Today's attendance card
+    // Role-specific hero card (`#2894` / prototype `home.js`)
     val today = data.todayAttendance
-    HomeCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+    val isCheckedIn = !today?.checkInTime.isNullOrBlank() && today?.checkOutTime.isNullOrBlank()
+    val isPersonalHero = role == FiveHrRole.EMPLOYEE || role == FiveHrRole.MANAGER
+
+    if (isPersonalHero) {
+        // Dark-blue personal check-in / check-out hero card (`emp:home`, `mgr:home`)
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("home_role_hero"),
+            shape = RoundedCornerShape(24.dp),
+            color = FiveHrPalette.Brand,
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.Space1)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(spacing.CardPadding),
+                verticalArrangement = Arrangement.spacedBy(spacing.Space3),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.home_today_attendance_title),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.Surface.copy(alpha = 0.82f),
+                    )
+                    if (!today?.checkInTime.isNullOrBlank()) {
+                        Text(
+                            text = stringResource(R.string.home_checked_in_at, today?.checkInTime.orEmpty()),
+                            style = textStyles.smallBold,
+                            color = FiveHrPalette.Surface.copy(alpha = 0.88f),
+                        )
+                    }
+                }
                 Text(
-                    text = stringResource(R.string.home_today_attendance_title),
-                    style = textStyles.smallBold,
-                    color = FiveHrPalette.TextQuiet,
-                )
-                Text(
-                    text = today?.status ?: stringResource(R.string.home_not_checked_in),
-                    style = textStyles.sectionTitle,
-                    color = FiveHrPalette.Ink,
+                    text = today?.workedMinutes?.takeIf { it > 0 }?.let { mins ->
+                        stringResource(
+                            R.string.v13_home_worked_duration,
+                            FiveTextRules.formatDuration(mins, isArabic = isArabic),
+                        )
+                    } ?: (today?.status ?: stringResource(R.string.home_not_checked_in)),
+                    style = textStyles.screenTitle,
+                    color = FiveHrPalette.Surface,
                     modifier = Modifier.testTag("home_today_status"),
                 )
-                if (!today?.checkInTime.isNullOrBlank()) {
+                Button(
+                    onClick = onOpenAttendance,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = spacing.ButtonHeightForm),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = FiveHrPalette.Surface,
+                        contentColor = FiveHrPalette.Brand,
+                    ),
+                ) {
                     Text(
-                        text = stringResource(R.string.home_checked_in_at, today?.checkInTime.orEmpty()),
+                        text = stringResource(
+                            if (isCheckedIn) R.string.home_check_out_cta else R.string.home_check_in_cta,
+                        ),
+                        style = textStyles.buttonLabelDense,
+                    )
+                }
+            }
+        }
+    } else {
+        // Role hero banner for Finance (Payroll) or Recruiter (Hiring)
+        if (role == FiveHrRole.FINANCE) {
+            HomeRoleHeroCard(
+                title = stringResource(R.string.v13_home_payroll_card_title),
+                subtitle = stringResource(R.string.v13_home_payroll_card_subtitle),
+                cta = stringResource(R.string.v13_home_payroll_open_cta),
+                onClick = onOpenPayrollHub,
+            )
+        } else if (role == FiveHrRole.RECRUITER) {
+            HomeRoleHeroCard(
+                title = stringResource(R.string.v13_home_hiring_card_title),
+                subtitle = stringResource(R.string.v13_home_hiring_card_subtitle),
+                cta = stringResource(R.string.v13_home_hiring_open_cta),
+                onClick = onOpenHiring,
+            )
+        }
+
+        // Today's attendance card
+        HomeCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.Space1)) {
+                    Text(
+                        text = stringResource(R.string.home_today_attendance_title),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.TextQuiet,
+                    )
+                    Text(
+                        text = today?.status ?: stringResource(R.string.home_not_checked_in),
+                        style = textStyles.sectionTitle,
+                        color = FiveHrPalette.Ink,
+                        modifier = Modifier.testTag("home_today_status"),
+                    )
+                    if (!today?.checkInTime.isNullOrBlank()) {
+                        Text(
+                            text = stringResource(R.string.home_checked_in_at, today?.checkInTime.orEmpty()),
+                            style = textStyles.small,
+                            color = FiveHrPalette.TextQuiet,
+                        )
+                    }
+                }
+                Button(
+                    onClick = onOpenAttendance,
+                    modifier = Modifier.heightIn(min = spacing.MinTouchTarget),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = FiveHrPalette.Brand,
+                        contentColor = FiveHrPalette.Surface,
+                    ),
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (isCheckedIn) R.string.home_check_out_cta else R.string.home_check_in_cta,
+                        ),
+                        style = textStyles.buttonLabelDense,
+                    )
+                }
+            }
+        }
+    }
+
+    // Role-tailored 4 quick-action circles (`home.js`)
+    val quickActions = when (role) {
+        FiveHrRole.OWNER, FiveHrRole.HR -> listOf(
+            Triple("people", stringResource(R.string.v13_tab_people), onOpenPeople),
+            Triple("palmtree", stringResource(R.string.v13_tab_leave), onOpenLeave),
+            Triple("briefcase", stringResource(R.string.v13_tab_hiring), onOpenHiring),
+            Triple("payroll", stringResource(R.string.v13_tab_payroll), onOpenPayrollHub),
+        )
+        FiveHrRole.FINANCE -> listOf(
+            Triple("payroll", stringResource(R.string.v13_tab_payroll), onOpenPayrollHub),
+            Triple("people", stringResource(R.string.v13_tab_people), onOpenPeople),
+            Triple("chart", stringResource(R.string.v13_tab_reports), onOpenCompany),
+            Triple("check", stringResource(R.string.home_tab_requests), onOpenRequests),
+        )
+        FiveHrRole.RECRUITER -> listOf(
+            Triple("briefcase", stringResource(R.string.v13_tab_hiring), onOpenHiring),
+            Triple("check", stringResource(R.string.home_tab_requests), onOpenRequests),
+            Triple("palmtree", stringResource(R.string.v13_tab_leave), onOpenLeave),
+            Triple("bell", stringResource(R.string.dina_more_row), onOpenDina),
+        )
+        FiveHrRole.MANAGER -> listOf(
+            Triple("people", stringResource(R.string.v13_tab_team), onOpenPeople),
+            Triple("palmtree", stringResource(R.string.v13_tab_leave), onOpenLeave),
+            Triple("payroll", stringResource(R.string.v13_tab_pay), onOpenPayslips),
+            Triple("check", stringResource(R.string.home_tab_requests), onOpenRequests),
+        )
+        FiveHrRole.EMPLOYEE -> listOf(
+            Triple("palmtree", stringResource(R.string.v13_tab_leave), onOpenLeave),
+            Triple("clock", stringResource(R.string.home_tab_attendance), onOpenAttendance),
+            Triple("check", stringResource(R.string.home_tab_requests), onOpenRequests),
+            Triple("payroll", stringResource(R.string.v13_tab_pay), onOpenPayslips),
+        )
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("home_quick_actions"),
+        horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+    ) {
+        quickActions.forEach { (glyph, label, action) ->
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(onClick = action)
+                    .padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(FiveHrPalette.Surface),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    FiveGlyph(glyph, Modifier.size(20.dp), FiveHrPalette.Brand)
+                }
+                Text(
+                    text = label,
+                    style = textStyles.small,
+                    color = FiveHrPalette.Ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+
+    // Waiting-for-you decision callout when pending items exist
+    if (data.pendingApprovalsCount > 0 && role != FiveHrRole.EMPLOYEE) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .clickable(onClick = onOpenRequests)
+                .testTag("home_waiting_card"),
+            shape = RoundedCornerShape(18.dp),
+            color = FiveHrPalette.Surface,
+            border = BorderStroke(1.dp, FiveHrPalette.Line),
+            shadowElevation = FiveHrTheme.elevation.Card,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.CardPadding, vertical = spacing.Space4),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(R.string.v13_home_waiting_card_title),
+                        style = textStyles.sectionTitle,
+                        color = FiveHrPalette.Ink,
+                    )
+                    Text(
+                        text = stringResource(R.string.home_pending_approvals_label),
                         style = textStyles.small,
                         color = FiveHrPalette.TextQuiet,
                     )
                 }
-            }
-            Button(
-                onClick = onOpenAttendance,
-                modifier = Modifier.heightIn(min = spacing.MinTouchTarget),
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = FiveHrPalette.Brand,
-                    contentColor = FiveHrPalette.Surface,
-                ),
-            ) {
-                Text(
-                    text = stringResource(R.string.home_check_in_cta),
-                    style = textStyles.buttonLabelDense,
-                )
+                Button(
+                    onClick = onOpenRequests,
+                    shape = RoundedCornerShape(20.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = FiveHrPalette.ProtoBlack,
+                        contentColor = FiveHrPalette.Surface,
+                    ),
+                ) {
+                    Text(
+                        text = stringResource(R.string.v13_home_review_cta, data.pendingApprovalsCount),
+                        style = textStyles.buttonLabelDense,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
             }
         }
     }
@@ -479,7 +783,7 @@ private fun HomeLoadedContent(
                     if (index > 0) {
                         HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
                     }
-                    ActivityRow(item = item)
+                    ActivityRow(item = item, isArabic = isArabic)
                 }
             }
         }
@@ -487,7 +791,7 @@ private fun HomeLoadedContent(
 }
 
 @Composable
-private fun ActivityRow(item: ActivityItem) {
+private fun ActivityRow(item: ActivityItem, isArabic: Boolean) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
     Row(
@@ -531,9 +835,11 @@ private fun ActivityRow(item: ActivityItem) {
         }
         if (!item.timestamp.isNullOrBlank()) {
             Text(
-                text = item.timestamp,
+                text = FiveTextRules.formatShortWhen(item.timestamp, isArabic = isArabic),
                 style = textStyles.small,
                 color = FiveHrPalette.TextQuiet,
+                maxLines = 1,
+                softWrap = false,
             )
         }
     }
@@ -623,8 +929,10 @@ private fun HomeEmptyCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("home_empty"),
+            horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(FiveHrTheme.spacing.Space3),
         ) {
+            FiveHrBlueRingMedallion(glyph = "home", size = 76.dp)
             Text(
                 text = stringResource(R.string.home_empty_title),
                 style = FiveHrTheme.textStyles.sectionTitle,
@@ -638,9 +946,9 @@ private fun HomeEmptyCard(
             Button(
                 onClick = onOpenAttendance,
                 modifier = Modifier.heightIn(min = FiveHrTheme.spacing.MinTouchTarget),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = FiveHrPalette.Brand,
+                    containerColor = FiveHrPalette.ProtoBlack,
                     contentColor = FiveHrPalette.Surface,
                 ),
             ) {
@@ -663,8 +971,10 @@ private fun HomeErrorCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("home_error"),
+            horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(FiveHrTheme.spacing.Space3),
         ) {
+            FiveHrBlueRingMedallion(glyph = "alert", isError = true, size = 76.dp)
             Text(
                 text = stringResource(R.string.home_error_title),
                 style = FiveHrTheme.textStyles.sectionTitle,
@@ -680,15 +990,70 @@ private fun HomeErrorCard(
                 modifier = Modifier
                     .heightIn(min = FiveHrTheme.spacing.MinTouchTarget)
                     .testTag("home_retry_button"),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = FiveHrPalette.Brand,
+                    containerColor = FiveHrPalette.ProtoBlack,
                     contentColor = FiveHrPalette.Surface,
                 ),
             ) {
                 Text(
                     text = stringResource(R.string.gate_retry_button),
                     style = FiveHrTheme.textStyles.buttonLabelDense,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeRoleHeroCard(
+    title: String,
+    subtitle: String,
+    cta: String,
+    onClick: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("home_role_hero"),
+        shape = RoundedCornerShape(22.dp),
+        color = FiveHrPalette.Brand,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(FiveHrTheme.spacing.CardPadding),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = FiveHrTheme.textStyles.sectionTitle,
+                    color = FiveHrPalette.Surface,
+                )
+                Text(
+                    text = subtitle,
+                    style = FiveHrTheme.textStyles.small,
+                    color = FiveHrPalette.Surface.copy(alpha = 0.85f),
+                )
+            }
+            Button(
+                onClick = onClick,
+                shape = RoundedCornerShape(20.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = FiveHrPalette.Surface,
+                    contentColor = FiveHrPalette.Brand,
+                ),
+            ) {
+                Text(
+                    text = cta,
+                    style = FiveHrTheme.textStyles.buttonLabelDense,
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
         }
@@ -707,94 +1072,6 @@ private fun HomeCard(content: @Composable () -> Unit) {
         Box(modifier = Modifier.padding(FiveHrTheme.spacing.CardPadding)) {
             content()
         }
-    }
-}
-
-@Composable
-private fun HomeBottomBar(
-    onHomeClick: () -> Unit,
-    onAttendanceClick: () -> Unit,
-    onRequestsClick: () -> Unit,
-    onMoreClick: () -> Unit,
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("home_bottom_bar"),
-        color = FiveHrPalette.Surface,
-        shadowElevation = FiveHrTheme.elevation.Card,
-        border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .heightIn(min = FiveHrTheme.spacing.BottomNavHeight)
-                .padding(horizontal = FiveHrTheme.spacing.Space2),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BottomBarTab(
-                label = stringResource(R.string.home_tab_home),
-                selected = true,
-                testTag = "tab_home",
-                onClick = onHomeClick,
-                modifier = Modifier.weight(1f),
-            )
-            BottomBarTab(
-                label = stringResource(R.string.home_tab_attendance),
-                selected = false,
-                testTag = "tab_attendance",
-                onClick = onAttendanceClick,
-                modifier = Modifier.weight(1f),
-            )
-            BottomBarTab(
-                label = stringResource(R.string.home_tab_requests),
-                selected = false,
-                testTag = "tab_requests",
-                onClick = onRequestsClick,
-                modifier = Modifier.weight(1f),
-            )
-            BottomBarTab(
-                label = stringResource(R.string.home_tab_more),
-                selected = false,
-                testTag = "tab_more",
-                onClick = onMoreClick,
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
-}
-
-@Composable
-private fun BottomBarTab(
-    label: String,
-    selected: Boolean,
-    testTag: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .heightIn(min = FiveHrTheme.spacing.MinTouchTarget)
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) FiveHrPalette.BrandTint else FiveHrPalette.Surface)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = FiveHrTheme.spacing.Space2)
-            .testTag(testTag),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = FiveHrTheme.textStyles.smallBold.copy(
-                fontSize = 11.sp,
-                lineHeight = 15.sp,
-            ),
-            color = if (selected) FiveHrPalette.Brand else FiveHrPalette.TextQuiet,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 

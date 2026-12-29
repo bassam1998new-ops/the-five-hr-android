@@ -153,6 +153,42 @@ data class LeaveRequestItem(
     @SerialName("isOwn")
     @JsonNames("is_own")
     val isOwn: Boolean = false,
+    @SerialName("canDecide")
+    @JsonNames("can_decide")
+    val canDecide: Boolean = false,
+    @SerialName("canUndo")
+    @JsonNames("can_undo")
+    val canUndo: Boolean = false,
+    val messages: List<LeaveMessageItem> = emptyList(),
+)
+
+/** Private HR/employee Q&A entry on a leave request (`packages/contracts/src/leave.ts`). */
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+data class LeaveMessageItem(
+    val kind: String = "question",
+    val text: String = "",
+    @SerialName("createdAt")
+    @JsonNames("created_at")
+    val createdAt: String = "",
+)
+
+@Serializable
+data class LeaveMessageBody(
+    val message: String,
+)
+
+@Serializable
+data class LeaveTeamBalanceRow(
+    val employeeId: String = "",
+    val employeeName: String = "",
+    val balances: List<LeaveBalanceItem> = emptyList(),
+)
+
+@Serializable
+data class LeaveTeamBalancesResponse(
+    val year: Int? = null,
+    val employees: List<LeaveTeamBalanceRow> = emptyList(),
 )
 
 /**

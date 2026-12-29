@@ -44,6 +44,9 @@ class SignedUploadClient(
         contentType: String,
         bytes: ByteArray,
         idempotencyKey: String? = null,
+        candidateId: String? = null,
+        employeeId: String? = null,
+        requestKey: String? = null,
     ): ApiResult<CompletedUpload> {
         val resolvedKey = idempotencyKey?.trim()?.takeIf { it.isNotEmpty() }
             ?: idempotencyKeyProvider()
@@ -53,6 +56,9 @@ class SignedUploadClient(
                 fileName = fileName,
                 contentType = contentType,
                 sizeBytes = bytes.size.toLong(),
+                candidateId = candidateId,
+                employeeId = employeeId,
+                requestKey = requestKey,
             ),
             idempotencyKey = resolvedKey,
         )

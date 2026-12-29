@@ -27,17 +27,27 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import space.thefive.hr.R
 import space.thefive.hr.core.network.NotificationItem
+import space.thefive.hr.ui.components.FiveHrBlueRingMedallion
+import space.thefive.hr.ui.components.FiveHrIconBackButton
+import space.thefive.hr.ui.components.FiveHrIconButton
+import space.thefive.hr.ui.components.FiveTextRules
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
+import java.util.Locale
 
 /**
  * Notifications inbox screen using Settings V85 light-only tokens.
@@ -81,26 +91,22 @@ fun NotificationsScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                TextButton(
+                FiveHrIconBackButton(
                     onClick = onBack,
-                    modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("notif_back"),
-                ) {
-                    Text(
-                        text = stringResource(R.string.auth_back),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
-                    )
-                }
+                    description = stringResource(R.string.auth_back),
+                    modifier = Modifier.testTag("notif_back"),
+                )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+                    modifier = Modifier.weight(1f),
                 ) {
                     Text(
                         text = stringResource(R.string.notif_title),
                         style = textStyles.sectionTitle,
                         color = FiveHrPalette.Ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("notif_title"),
                     )
                     if (state.unreadCount > 0) {
@@ -115,23 +121,19 @@ fun NotificationsScreen(
                                 text = stringResource(R.string.notif_unread_badge, state.unreadCount),
                                 style = textStyles.smallBold,
                                 color = FiveHrPalette.AttentionInk,
+                                maxLines = 1,
+                                softWrap = false,
                             )
                         }
                     }
                 }
-                TextButton(
+                FiveHrIconButton(
+                    glyph = "refresh",
+                    description = stringResource(R.string.gate_retry_button),
                     onClick = onRetry,
                     enabled = !state.isLoading && !state.isBusy,
-                    modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("notif_refresh"),
-                ) {
-                    Text(
-                        text = stringResource(R.string.gate_retry_button),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
-                    )
-                }
+                    modifier = Modifier.testTag("notif_refresh"),
+                )
             }
 
             Row(
@@ -235,9 +237,13 @@ fun NotificationsScreen(
                         border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
                     ) {
                         Column(
-                            modifier = Modifier.padding(spacing.CardPadding),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = spacing.CardPadding, vertical = spacing.Space5),
+                            horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(spacing.Space3),
                         ) {
+                            FiveHrBlueRingMedallion(glyph = "bell", size = 76.dp)
                             Text(
                                 text = if (state.filter == NotificationsFilter.UNREAD) {
                                     stringResource(R.string.notif_empty_unread)
@@ -246,13 +252,14 @@ fun NotificationsScreen(
                                 },
                                 style = textStyles.body,
                                 color = FiveHrPalette.TextQuiet,
+                                textAlign = TextAlign.Center,
                             )
                             Button(
                                 onClick = onRetry,
                                 modifier = Modifier
                                     .heightIn(min = spacing.MinTouchTarget)
                                     .testTag("notif_empty_retry"),
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(999.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = FiveHrPalette.Brand,
                                     contentColor = FiveHrPalette.Surface,
@@ -267,25 +274,120 @@ fun NotificationsScreen(
                     }
                 }
                 else -> {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("notif_list"),
-                        shape = RoundedCornerShape(16.dp),
-                        color = FiveHrPalette.Surface,
-                        shadowElevation = FiveHrTheme.elevation.Card,
-                        border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            state.items.forEachIndexed { index, item ->
-                                if (index > 0) {
-                                    HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                    var peopleNotesExpanded by remember(state.items.size, state.filter) {
+                        mutableStateOf(false)
+                    }
+                    val (peopleItems, otherItems) = state.items.partition { isPeopleNoteAlert(it) }
+                    val hasGroupedPeople = peopleItems.size > 3
+
+                    if (hasGroupedPeople) {
+                        val visiblePeople = if (peopleNotesExpanded) {
+                            peopleItems
+                        } else {
+                            peopleItems.take(3)
+                        }
+                        val hiddenCount = (peopleItems.size - 3).coerceAtLeast(0)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("notif_list"),
+                            verticalArrangement = Arrangement.spacedBy(spacing.CardGapPhone),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.v13_alerts_people_heading),
+                                style = textStyles.smallBold,
+                                color = FiveHrPalette.TextQuiet,
+                                modifier = Modifier
+                                    .padding(horizontal = 4.dp)
+                                    .testTag("notif_people_group_heading"),
+                            )
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                color = FiveHrPalette.Surface,
+                                shadowElevation = FiveHrTheme.elevation.Card,
+                                border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    visiblePeople.forEachIndexed { index, item ->
+                                        if (index > 0) {
+                                            HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                                        }
+                                        NotificationRow(
+                                            item = item,
+                                            enabled = !state.isBusy,
+                                            onClick = { onNotificationClick(item) },
+                                        )
+                                    }
+                                    if (!peopleNotesExpanded && hiddenCount > 0) {
+                                        HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                                        TextButton(
+                                            onClick = { peopleNotesExpanded = true },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = spacing.MinTouchTarget)
+                                                .testTag("notif_people_more_cta"),
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.v13_alerts_more_notes, hiddenCount),
+                                                style = textStyles.buttonLabelDense,
+                                                color = FiveHrPalette.Brand,
+                                            )
+                                        }
+                                    }
                                 }
-                                NotificationRow(
-                                    item = item,
-                                    enabled = !state.isBusy,
-                                    onClick = { onNotificationClick(item) },
+                            }
+
+                            if (otherItems.isNotEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.v13_alerts_other_heading),
+                                    style = textStyles.smallBold,
+                                    color = FiveHrPalette.TextQuiet,
+                                    modifier = Modifier.padding(horizontal = 4.dp),
                                 )
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = FiveHrPalette.Surface,
+                                    shadowElevation = FiveHrTheme.elevation.Card,
+                                    border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
+                                ) {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        otherItems.forEachIndexed { index, item ->
+                                            if (index > 0) {
+                                                HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                                            }
+                                            NotificationRow(
+                                                item = item,
+                                                enabled = !state.isBusy,
+                                                onClick = { onNotificationClick(item) },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("notif_list"),
+                            shape = RoundedCornerShape(16.dp),
+                            color = FiveHrPalette.Surface,
+                            shadowElevation = FiveHrTheme.elevation.Card,
+                            border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                state.items.forEachIndexed { index, item ->
+                                    if (index > 0) {
+                                        HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                                    }
+                                    NotificationRow(
+                                        item = item,
+                                        enabled = !state.isBusy,
+                                        onClick = { onNotificationClick(item) },
+                                    )
+                                }
                             }
                         }
                     }
@@ -377,13 +479,24 @@ private fun NotificationRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (!item.createdAt.isNullOrBlank()) {
+            val formattedWhen = FiveTextRules.formatShortWhen(item.createdAt)
+            if (formattedWhen.isNotBlank()) {
                 Text(
-                    text = item.createdAt,
+                    text = formattedWhen,
                     style = textStyles.small,
                     color = FiveHrPalette.TextQuiet,
                 )
             }
         }
     }
+}
+
+internal fun isPeopleNoteAlert(item: NotificationItem): Boolean {
+    val haystack = "${item.type} ${item.title}".lowercase(Locale.US)
+    return haystack.contains("people") ||
+        haystack.contains("profile") ||
+        haystack.contains("details_change") ||
+        haystack.contains("detail_change") ||
+        haystack.contains("employee_update") ||
+        haystack.contains("document")
 }

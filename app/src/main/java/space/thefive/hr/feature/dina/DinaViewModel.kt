@@ -14,6 +14,9 @@ import space.thefive.hr.core.network.ApiResult
 import space.thefive.hr.core.network.ApiV1Client
 import space.thefive.hr.core.network.ApprovalDecisionRequest
 import space.thefive.hr.core.network.CreateAccessRequestBody
+import space.thefive.hr.core.network.DinaArtifactItem
+import space.thefive.hr.core.network.DinaAutomationItem
+import space.thefive.hr.core.network.DinaLimitsData
 import space.thefive.hr.core.network.DinaPreferencesData
 import space.thefive.hr.core.network.DinaProposal
 import space.thefive.hr.core.network.DinaSseClient
@@ -21,6 +24,7 @@ import space.thefive.hr.core.network.DinaStreamEvent
 import space.thefive.hr.core.network.DinaStreamRequest
 import space.thefive.hr.core.network.DinaThreadSummary
 import space.thefive.hr.core.network.UpdateDinaPreferencesRequest
+import space.thefive.hr.core.network.isSafeDownloadUrl
 import space.thefive.hr.core.settings.LocalePreferencesStore
 import space.thefive.hr.core.ui.UndoClass
 import space.thefive.hr.core.ui.UndoController
@@ -71,6 +75,15 @@ data class DinaUiState(
     // Proposal confirmations
     val confirmingProposalId: String? = null,
     val savedProposalIds: Set<String> = emptySet(),
+    // Wave 3A: Limits, Automations, Artifacts
+    val limits: DinaLimitsData? = null,
+    val showToolsSheet: Boolean = false,
+    val isLoadingTools: Boolean = false,
+    val automations: List<DinaAutomationItem> = emptyList(),
+    val canManageAutomations: Boolean = false,
+    val busyAutomationId: String? = null,
+    val artifacts: List<DinaArtifactItem> = emptyList(),
+    val pendingArtifactUrl: String? = null,
 ) {
     companion object {
         const val DINA_MESSAGE_MAX = 4000
@@ -861,5 +874,73 @@ class DinaViewModel(
         private const val CANCEL_TIMEOUT_MS = 3_000L
         private const val HTTP_FORBIDDEN = 403
         private const val HTTP_CONFLICT = 409
+    }
+
+    // ---- Wave 3A: Dina Limits, Automations & Artifacts ----
+
+    fun openToolsSheet() {
+        _uiState.update { it.copy(showToolsSheet = true, isLoadingTools = true) }
+        viewModelScope.launch {
+            val limitsRes = apiClient.fetchDinaLimits()
+            val autoRes = apiClient.fetchDinaAutomations()
+            val artRes = apiClient.fetchDinaArtifacts()
+            _uiState.update { state ->
+                state.copy(
+                    isLoadingTools = false,
+                    limits = (limitsRes as? ApiResult.Success)?.data ?: state.limits,
+                    automations = (autoRes as? ApiResult.Success)?.data?.automations ?: state.automations,
+                    canManageAutomations = (autoRes as? ApiResult.Success)?.data?.canManage ?: state.canManageAutomations,
+                    artifacts = (artRes as? ApiResult.Success)?.data?.artifacts ?: state.artifacts,
+                )
+            }
+        }
+    }
+
+    fun dismissToolsSheet() {
+        _uiState.update { it.copy(showToolsSheet = false, isLoadingTools = false) }
+    }
+
+    fun runAutomationAction(automationId: String, action: String) {
+        if (_uiState.value.busyAutomationId != null) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(busyAutomationId = automationId) }
+            val res = apiClient.runDinaAutomationAction(
+                automationId = automationId,
+                action = action,
+                idempotencyKey = UUID.randomUUID().toString(),
+            )
+            if (res is ApiResult.Success) {
+                val updatedState = res.data.state
+                _uiState.update { state ->
+                    state.copy(
+                        busyAutomationId = null,
+                        automations = state.automations.map { item ->
+                            if (item.id == automationId) item.copy(state = updatedState) else item
+                        },
+                    )
+                }
+            } else {
+                _uiState.update { it.copy(busyAutomationId = null) }
+            }
+        }
+    }
+
+    fun openArtifactDownload(artifactId: String) {
+        viewModelScope.launch {
+            val res = apiClient.fetchDinaArtifactDownloadUrl(artifactId)
+            if (res is ApiResult.Success && isSafeDownloadUrl(res.data.downloadUrl)) {
+                _uiState.update { it.copy(pendingArtifactUrl = res.data.downloadUrl) }
+            }
+        }
+    }
+
+    fun consumePendingArtifactUrl() {
+        _uiState.update { it.copy(pendingArtifactUrl = null) }
+    }
+
+    fun applyQuickPrefix(prefix: String) {
+        val current = _uiState.value.inputText.trimStart()
+        val next = if (current.startsWith(prefix)) current else "$prefix $current".trimEnd() + " "
+        _uiState.update { it.copy(inputText = next.take(DinaUiState.DINA_MESSAGE_MAX)) }
     }
 }

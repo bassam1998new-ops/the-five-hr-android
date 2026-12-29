@@ -23,6 +23,8 @@ sealed interface HomeUiState {
 
     data class Empty(
         val displayName: String? = null,
+        val role: String? = null,
+        val companyName: String? = null,
     ) : HomeUiState
 
     data class Error(
@@ -52,7 +54,11 @@ class HomeViewModel(
                     _uiState.value = if (hasContent) {
                         HomeUiState.Loaded(data)
                     } else {
-                        HomeUiState.Empty(displayName = data.viewer?.displayName)
+                        HomeUiState.Empty(
+                            displayName = data.viewer?.displayName,
+                            role = data.viewer?.role,
+                            companyName = data.viewer?.companyName,
+                        )
                     }
                 }
                 is ApiResult.Failure -> {

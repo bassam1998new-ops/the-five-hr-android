@@ -75,6 +75,7 @@ import space.thefive.hr.ui.components.FiveHrSafeConfirmButton
 import space.thefive.hr.ui.components.FiveHrSkeleton
 import space.thefive.hr.ui.components.FiveHrStatusMark
 import space.thefive.hr.ui.components.FivePrimaryButton
+import space.thefive.hr.ui.components.FiveHrIconBackButton
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -118,6 +119,7 @@ fun PayrollHubScreen(
     onOpenRequestAccessDialog: () -> Unit,
     onDismissRequestAccessDialog: () -> Unit,
     onSubmitAccessRequest: (String) -> Unit,
+    onCalculateRun: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val spacing = FiveHrTheme.spacing
@@ -172,6 +174,7 @@ fun PayrollHubScreen(
                     detail = state.runDetail,
                     onRequestCriticalAction = onRequestCriticalAction,
                     onSelectEmployee = onSelectEmployee,
+                    onCalculateRun = onCalculateRun,
                 )
             }
 
@@ -282,18 +285,11 @@ private fun PayrollHubTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.Space1),
         ) {
-            TextButton(
+            FiveHrIconBackButton(
                 onClick = onBack,
-                modifier = Modifier
-                    .heightIn(min = spacing.MinTouchTarget)
-                    .testTag("phr_back"),
-            ) {
-                Text(
-                    text = stringResource(R.string.phr_back),
-                    style = textStyles.buttonLabelDense,
-                    color = FiveHrPalette.Brand,
-                )
-            }
+                description = stringResource(R.string.phr_back),
+                modifier = Modifier.testTag("phr_back"),
+            )
             Text(
                 text = stringResource(R.string.phr_title),
                 style = textStyles.sectionTitle,
@@ -355,10 +351,18 @@ private fun PayrollHubLoadedContent(
     detail: PayrollRunDetailResponse,
     onRequestCriticalAction: (PayrollCriticalAction) -> Unit,
     onSelectEmployee: (PayrollRunEmployeeItem) -> Unit,
+    onCalculateRun: () -> Unit = {},
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
     val run = detail.run
+
+    // Prototype v13 5-Step Payroll Progress Bar (People -> Earnings -> Review -> Approve -> Pay)
+    PayrollFiveStepStepper(
+        status = run.status,
+        hasEmployees = detail.employees.isNotEmpty(),
+        hasBlockers = state.hasBlockingBlockers,
+    )
 
     // Run period & status pill row
     Row(
@@ -372,10 +376,33 @@ private fun PayrollHubLoadedContent(
             color = FiveHrPalette.Ink,
             modifier = Modifier.testTag("phr_run_period"),
         )
-        PayrollRunStatusPill(
-            status = run.status,
-            modifier = Modifier.testTag("phr_run_status"),
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (state.canEditDraftItems) {
+                OutlinedButton(
+                    onClick = onCalculateRun,
+                    enabled = !state.isBusy && !state.isCalculating,
+                    modifier = Modifier
+                        .heightIn(min = 36.dp)
+                        .testTag("phr_calculate_cta"),
+                    shape = RoundedCornerShape(999.dp),
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (state.isCalculating) R.string.v13_phr_calculating else R.string.v13_phr_calculate_cta,
+                        ),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.Brand,
+                    )
+                }
+            }
+            PayrollRunStatusPill(
+                status = run.status,
+                modifier = Modifier.testTag("phr_run_status"),
+            )
+        }
     }
 
     // Inline error banner (e.g., 409 conflict after refresh)
@@ -2004,4 +2031,87 @@ private fun resolvePayrollHubErrorText(markerOrMessage: String): String = when (
     PayrollHubUiState.ERROR_ADJUSTMENT_AMOUNT_INVALID -> stringResource(R.string.phr_adj_error_amount)
     PayrollHubUiState.ERROR_PAYDAY_INVALID -> stringResource(R.string.phr_settings_payday_invalid)
     else -> markerOrMessage
+}
+
+@Composable
+private fun PayrollFiveStepStepper(
+    status: String,
+    hasEmployees: Boolean,
+    hasBlockers: Boolean,
+) {
+    val normalized = status.trim().lowercase(Locale.US)
+    val completedSteps = when (normalized) {
+        PayrollHubUiState.STATUS_PAID -> 5
+        PayrollHubUiState.STATUS_APPROVED -> 4
+        PayrollHubUiState.STATUS_REVIEWED -> 3
+        else -> when {
+            !hasEmployees -> 0
+            hasBlockers -> 1
+            else -> 2
+        }
+    }
+    val steps = listOf(
+        R.string.v13_phr_step_people,
+        R.string.v13_phr_step_earnings,
+        R.string.v13_phr_step_review,
+        R.string.v13_phr_step_approve,
+        R.string.v13_phr_step_pay,
+    )
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("phr_five_step_bar"),
+        shape = RoundedCornerShape(16.dp),
+        color = FiveHrPalette.Surface,
+        border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            steps.forEachIndexed { index, labelRes ->
+                val done = index < completedSteps
+                val active = index == completedSteps
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .background(
+                                when {
+                                    done -> FiveHrPalette.Brand
+                                    active -> FiveHrPalette.BrandTint
+                                    else -> FiveHrPalette.ProtoMutedSurface
+                                },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (done) "✓" else "${index + 1}",
+                            style = FiveHrTheme.textStyles.smallBold.copy(fontSize = 11.sp),
+                            color = when {
+                                done -> FiveHrPalette.Surface
+                                active -> FiveHrPalette.Brand
+                                else -> FiveHrPalette.TextQuiet
+                            },
+                        )
+                    }
+                    Text(
+                        text = stringResource(labelRes),
+                        style = FiveHrTheme.textStyles.small.copy(fontSize = 11.sp),
+                        color = if (done || active) FiveHrPalette.Ink else FiveHrPalette.TextQuiet,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
 }

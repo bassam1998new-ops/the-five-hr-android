@@ -16,6 +16,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,14 +38,17 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.context.GlobalContext
 import space.thefive.hr.R
 import space.thefive.hr.core.config.AppGateDecision
 import space.thefive.hr.core.push.DeepLinkRouter
 import space.thefive.hr.core.push.PushTarget
+import space.thefive.hr.core.settings.AppLockPreferencesStore
 import space.thefive.hr.core.ui.UndoController
 import space.thefive.hr.core.ui.UndoToastHost
+import space.thefive.hr.feature.security.AppLockScreen
 import space.thefive.hr.feature.approvals.ApprovalsScreen
 import space.thefive.hr.feature.approvals.ApprovalsUiState
 import space.thefive.hr.feature.approvals.ApprovalsViewModel
@@ -71,6 +77,7 @@ import space.thefive.hr.feature.gate.MaintenanceGateScreen
 import space.thefive.hr.feature.hiring.HiringScreen
 import space.thefive.hr.feature.hiring.HiringUiState
 import space.thefive.hr.feature.hiring.HiringViewModel
+import space.thefive.hr.feature.hiring.SharedCvAttachment
 import space.thefive.hr.feature.home.HomeScreen
 import space.thefive.hr.feature.home.HomeUiState
 import space.thefive.hr.feature.home.HomeViewModel
@@ -96,6 +103,7 @@ import space.thefive.hr.feature.profile.ProfileViewModel
 import space.thefive.hr.feature.security.SessionsScreen
 import space.thefive.hr.feature.security.SessionsUiState
 import space.thefive.hr.feature.security.SessionsViewModel
+import space.thefive.hr.feature.shell.FiveAppProduct
 import space.thefive.hr.feature.shell.ShellScreen
 import space.thefive.hr.feature.shell.ShellUiState
 import space.thefive.hr.ui.components.fiveHrStringResource
@@ -120,6 +128,7 @@ data class AppNavDependencies(
     val hiringViewModel: (() -> HiringViewModel)? = null,
     val companyViewModel: (() -> CompanyViewModel)? = null,
     val billingViewModel: (() -> BillingViewModel)? = null,
+    val appLockStore: AppLockPreferencesStore? = null,
 )
 
 /**
@@ -160,6 +169,11 @@ fun AppNavHost(
     onPushConsumed: () -> Unit = {},
     deepLinkUri: String? = null,
     onDeepLinkConsumed: () -> Unit = {},
+    sharedCvAttachment: SharedCvAttachment? = null,
+    onSharedCvConsumed: () -> Unit = {},
+    onReadSharedCvBytes: suspend (String) -> Result<ByteArray> = {
+        Result.failure(IllegalStateException("Shared file reader unavailable"))
+    },
     initialRoute: NavRoute = NavRoute.ShellHome,
     onOpenUpdateUrl: (String) -> Unit = {},
     onLaunchAppUpdate: ((AppGateDecision) -> Unit)? = null,
@@ -203,6 +217,31 @@ fun AppNavHost(
     val backStack = rememberNavBackStack(initialRoute)
     val sessionStoreOwner: SessionViewModelStoreOwner = viewModel { SessionViewModelStoreOwner() }
     var sessionEpoch by rememberSaveable { mutableIntStateOf(0) }
+    var activeSpaceId by rememberSaveable { mutableStateOf(FiveAppProduct.HR.id) }
+    val activeSpace = if (activeSpaceId == FiveAppProduct.MY_SPACE.id) {
+        FiveAppProduct.MY_SPACE
+    } else {
+        FiveAppProduct.HR
+    }
+    val appLockScope = rememberCoroutineScope()
+    val resolvedAppLockStore = remember(dependencies.appLockStore) {
+        dependencies.appLockStore ?: GlobalContext.getOrNull()?.getOrNull<AppLockPreferencesStore>()
+    }
+    var appLockEnabled by remember { mutableStateOf(false) }
+    var appLockUnlocked by rememberSaveable { mutableStateOf(false) }
+    var showAppLockSetup by rememberSaveable { mutableStateOf(false) }
+    var appLockError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(resolvedAppLockStore) {
+        if (resolvedAppLockStore != null) {
+            resolvedAppLockStore.isLockEnabled.collect { enabled ->
+                appLockEnabled = enabled
+                if (!enabled) {
+                    appLockUnlocked = false
+                    appLockError = null
+                }
+            }
+        }
+    }
 
     val authState = if (authViewModel != null) {
         val collected by authViewModel.uiState.collectAsStateWithLifecycle()
@@ -216,6 +255,10 @@ fun AppNavHost(
             sessionExpiredEvents.collect {
                 sessionStoreOwner.resetSessionStore()
                 sessionEpoch += 1
+                activeSpaceId = FiveAppProduct.HR.id
+                appLockUnlocked = false
+                showAppLockSetup = false
+                appLockScope.launch { resolvedAppLockStore?.disableLock() }
                 backStack.clear()
                 backStack.add(NavRoute.SignIn)
                 authViewModel?.onSessionExpired()
@@ -238,6 +281,10 @@ fun AppNavHost(
         if (dest == AuthDestination.SignIn) {
             sessionStoreOwner.resetSessionStore()
             sessionEpoch += 1
+            activeSpaceId = FiveAppProduct.HR.id
+            appLockUnlocked = false
+            showAppLockSetup = false
+            appLockScope.launch { resolvedAppLockStore?.disableLock() }
         }
         backStack.clear()
         backStack.add(target)
@@ -399,6 +446,12 @@ fun AppNavHost(
                             } else {
                                 null
                             },
+                            activeSpace = activeSpace,
+                            onSelectSpace = { target ->
+                                if (target == FiveAppProduct.HR || target == FiveAppProduct.MY_SPACE) {
+                                    activeSpaceId = target.id
+                                }
+                            },
                         )
                     }
                     entry<NavRoute.Profile> {
@@ -435,6 +488,35 @@ fun AppNavHost(
                                 profileViewModel?.toggleLanguage() ?: onToggleLanguage()
                             },
                             onAvatarUploadClicked = { profileViewModel?.onAvatarUploadClicked() },
+                            onPreferredNameChanged = { profileViewModel?.onPreferredNameChanged(it) },
+                            onHomeAddressChanged = { profileViewModel?.onHomeAddressChanged(it) },
+                            onEmergencyRelationshipChanged = { profileViewModel?.onEmergencyRelationshipChanged(it) },
+                            onOpenSessions = { backStack.add(NavRoute.Sessions) },
+                            isAppLockEnabled = appLockEnabled,
+                            onOpenAppLockSetup = if (resolvedAppLockStore != null) {
+                                {
+                                    appLockError = null
+                                    showAppLockSetup = true
+                                }
+                            } else {
+                                null
+                            },
+                            onDisableAppLock = if (resolvedAppLockStore != null) {
+                                {
+                                    appLockScope.launch {
+                                        resolvedAppLockStore.disableLock()
+                                        appLockUnlocked = false
+                                    }
+                                }
+                            } else {
+                                null
+                            },
+                            onSubmitDetailsRequest = { field, value, reason ->
+                                profileViewModel?.submitDetailsRequest(field, value, reason)
+                            },
+                            onCancelDetailsRequest = { id ->
+                                profileViewModel?.cancelDetailsRequest(id)
+                            },
                         )
                     }
                     entry<NavRoute.Sessions> {
@@ -605,6 +687,14 @@ fun AppNavHost(
                             },
                             onDismissCameraRationale = { attendanceViewModel?.dismissCameraRationale() },
                             onOpenAppSettings = { openAppSettings() },
+                            onSelectSectionMode = { attendanceViewModel?.selectSectionMode(it) },
+                            onSelectTeamDayFilter = { attendanceViewModel?.selectTeamDayFilter(it) },
+                            onTeamPeopleQueryChanged = { attendanceViewModel?.onTeamPeopleQueryChanged(it) },
+                            onOpenPersonMonth = { attendanceViewModel?.openPersonMonth(it) },
+                            onDismissPersonMonth = { attendanceViewModel?.dismissPersonMonth() },
+                            onRetryTeamOrSetup = {
+                                attendanceViewModel?.selectSectionMode(attendanceState.sectionMode)
+                            },
                         )
                     }
                     entry<NavRoute.Leave> {
@@ -653,6 +743,9 @@ fun AppNavHost(
                             onOpenRequestAccessDialog = { leaveViewModel?.openRequestAccessDialog() },
                             onDismissRequestAccessDialog = { leaveViewModel?.dismissRequestAccessDialog() },
                             onSubmitAccessRequest = { leaveViewModel?.submitTeamAccessRequest(it) },
+                            onAskQuestion = { id, msg -> leaveViewModel?.askQuestionOnRequest(id, msg) },
+                            onReplyQuestion = { id, msg -> leaveViewModel?.replyToQuestion(id, msg) },
+                            onUnapproveRequest = { id -> leaveViewModel?.unapproveLeaveRequest(id) },
                         )
                     }
                     entry<NavRoute.Payslips> {
@@ -690,6 +783,10 @@ fun AppNavHost(
                             onOpenRequestAccessDialog = { payslipsViewModel?.openRequestAccessDialog() },
                             onDismissRequestAccessDialog = { payslipsViewModel?.dismissRequestAccessDialog() },
                             onSubmitAccessRequest = { payslipsViewModel?.submitAccessRequest(it) },
+                            onToggleHideAmounts = { payslipsViewModel?.toggleHideAmounts() },
+                            onOpenAskAboutPay = { payslipsViewModel?.openAskAboutPayDialog() },
+                            onDismissAskAboutPay = { payslipsViewModel?.dismissAskAboutPayDialog() },
+                            onSubmitAskAboutPay = { cat, msg -> payslipsViewModel?.submitAskAboutPay(cat, msg) },
                         )
                     }
                     entry<NavRoute.PayrollHub> {
@@ -748,6 +845,7 @@ fun AppNavHost(
                             onOpenRequestAccessDialog = { payrollHubViewModel?.openRequestAccessDialog() },
                             onDismissRequestAccessDialog = { payrollHubViewModel?.dismissRequestAccessDialog() },
                             onSubmitAccessRequest = { payrollHubViewModel?.submitAccessRequest(it) },
+                            onCalculateRun = { payrollHubViewModel?.calculateCurrentRun() },
                         )
                     }
                     entry<NavRoute.People> {
@@ -794,6 +892,20 @@ fun AppNavHost(
                             onOpenRequestAccessDialog = { peopleDocumentsViewModel?.openRequestAccessDialog() },
                             onDismissRequestAccessDialog = { peopleDocumentsViewModel?.dismissRequestAccessDialog() },
                             onSubmitAccessRequest = { peopleDocumentsViewModel?.submitAccessRequest(it) },
+                            onToggleViewMode = { peopleDocumentsViewModel?.toggleViewMode() },
+                            onOpenAddPerson = { peopleDocumentsViewModel?.openAddPersonSheet() },
+                            onDismissAddPerson = { peopleDocumentsViewModel?.dismissAddPersonSheet() },
+                            onAddDraftChanged = { peopleDocumentsViewModel?.onAddDraftChanged(it) },
+                            onSubmitAddPerson = { peopleDocumentsViewModel?.submitAddPerson() },
+                            onInvitePerson = { peopleDocumentsViewModel?.inviteSelectedPerson() },
+                            onResetPersonSignIn = { peopleDocumentsViewModel?.resetSelectedPersonSignIn() },
+                            onRemovePersonAccess = { peopleDocumentsViewModel?.removeSelectedPersonAccess() },
+                            onDecideDetailsRequest = { id, decision ->
+                                peopleDocumentsViewModel?.decideDetailsRequest(id, decision)
+                            },
+                            onDecideServiceRequest = { id, decision ->
+                                peopleDocumentsViewModel?.decideServiceRequest(id, decision)
+                            },
                         )
                     }
                     entry<NavRoute.Documents> {
@@ -844,6 +956,20 @@ fun AppNavHost(
                             onOpenRequestAccessDialog = { peopleDocumentsViewModel?.openRequestAccessDialog() },
                             onDismissRequestAccessDialog = { peopleDocumentsViewModel?.dismissRequestAccessDialog() },
                             onSubmitAccessRequest = { peopleDocumentsViewModel?.submitAccessRequest(it) },
+                            onToggleViewMode = { peopleDocumentsViewModel?.toggleViewMode() },
+                            onOpenAddPerson = { peopleDocumentsViewModel?.openAddPersonSheet() },
+                            onDismissAddPerson = { peopleDocumentsViewModel?.dismissAddPersonSheet() },
+                            onAddDraftChanged = { peopleDocumentsViewModel?.onAddDraftChanged(it) },
+                            onSubmitAddPerson = { peopleDocumentsViewModel?.submitAddPerson() },
+                            onInvitePerson = { peopleDocumentsViewModel?.inviteSelectedPerson() },
+                            onResetPersonSignIn = { peopleDocumentsViewModel?.resetSelectedPersonSignIn() },
+                            onRemovePersonAccess = { peopleDocumentsViewModel?.removeSelectedPersonAccess() },
+                            onDecideDetailsRequest = { id, decision ->
+                                peopleDocumentsViewModel?.decideDetailsRequest(id, decision)
+                            },
+                            onDecideServiceRequest = { id, decision ->
+                                peopleDocumentsViewModel?.decideServiceRequest(id, decision)
+                            },
                         )
                     }
                     entry<NavRoute.Approvals> {
@@ -945,10 +1071,25 @@ fun AppNavHost(
                             onOpenRequestAccessDialog = { dinaViewModel?.openRequestAccessDialog() },
                             onDismissRequestAccessDialog = { dinaViewModel?.dismissRequestAccessDialog() },
                             onSubmitAccessRequest = { dinaViewModel?.submitAccessRequest(it) },
+                            onOpenTools = { dinaViewModel?.openToolsSheet() },
+                            onDismissTools = { dinaViewModel?.dismissToolsSheet() },
+                            onRunAutomationAction = { id, action ->
+                                dinaViewModel?.runAutomationAction(id, action)
+                            },
+                            onDownloadArtifact = { id -> dinaViewModel?.openArtifactDownload(id) },
+                            onOpenArtifactUrl = onOpenPdfUrl,
+                            onArtifactUrlConsumed = { dinaViewModel?.consumePendingArtifactUrl() },
+                            onApplyQuickPrefix = { prefix -> dinaViewModel?.applyQuickPrefix(prefix) },
                         )
                     }
                     entry<NavRoute.Hiring> {
                         val hiringViewModel = resolveEntryViewModel(dependencies.hiringViewModel)
+                        LaunchedEffect(hiringViewModel, sharedCvAttachment) {
+                            if (hiringViewModel != null && sharedCvAttachment != null) {
+                                hiringViewModel.setPendingSharedCv(sharedCvAttachment)
+                                onSharedCvConsumed()
+                            }
+                        }
                         LaunchedEffect(hiringViewModel) {
                             if (hiringViewModel != null &&
                                 hiringViewModel.uiState.value.isLoading &&
@@ -1006,6 +1147,23 @@ fun AppNavHost(
                             onOpenRequestAccessDialog = { hiringViewModel?.openRequestAccessDialog() },
                             onDismissRequestAccessDialog = { hiringViewModel?.dismissRequestAccessDialog() },
                             onSubmitAccessRequest = { hiringViewModel?.submitAccessRequest(it) },
+                            onOpenAddCandidate = { hiringViewModel?.openAddCandidateDialog() },
+                            onDismissAddCandidate = { hiringViewModel?.dismissAddCandidateDialog() },
+                            onSubmitAddCandidate = { name, headline, source ->
+                                hiringViewModel?.submitAddCandidate(name, headline, source)
+                            },
+                            onAddCandidateNote = { body ->
+                                hiringViewModel?.addNoteForSelectedCandidate(body)
+                            },
+                            onOpenCandidateCv = { hiringViewModel?.openSelectedCandidateCv() },
+                            onCvUrlConsumed = { hiringViewModel?.consumePendingCvUrl() },
+                            onDismissSharedCv = { hiringViewModel?.dismissPendingSharedCv() },
+                            onAttachSharedCvToSelectedCandidate = { attachedMsg ->
+                                hiringViewModel?.attachPendingCvToSelectedCandidate(
+                                    readBytes = onReadSharedCvBytes,
+                                    attachedMessage = attachedMsg,
+                                )
+                            },
                         )
                     }
                     entry<NavRoute.Company> {
@@ -1057,6 +1215,7 @@ fun AppNavHost(
                             onOpenRequestAccessDialog = { companyViewModel?.openRequestAccessDialog() },
                             onDismissRequestAccessDialog = { companyViewModel?.dismissRequestAccessDialog() },
                             onSubmitAccessRequest = { companyViewModel?.submitAccessRequest(it) },
+                            onOpenDina = { backStack.add(NavRoute.Dina) },
                         )
                     }
                     entry<NavRoute.Billing> {
@@ -1163,6 +1322,54 @@ fun AppNavHost(
                             onToggleLanguage = onToggleLanguage,
                         )
                     }
+                },
+            )
+        }
+        val wrongPinLabel = fiveHrStringResource(R.string.v13_lock_wrong_pin)
+        val shouldShowLockGate = canHandlePush &&
+            resolvedAppLockStore != null &&
+            appLockEnabled &&
+            !appLockUnlocked &&
+            !showAppLockSetup
+
+        if (showAppLockSetup && resolvedAppLockStore != null) {
+            AppLockScreen(
+                isSetupMode = true,
+                errorMessage = appLockError,
+                onSubmitPin = { pin ->
+                    appLockScope.launch {
+                        resolvedAppLockStore.setPin(pin)
+                        appLockUnlocked = true
+                        showAppLockSetup = false
+                        appLockError = null
+                    }
+                },
+                onCancelSetup = {
+                    showAppLockSetup = false
+                    appLockError = null
+                },
+            )
+        } else if (shouldShowLockGate) {
+            AppLockScreen(
+                isSetupMode = false,
+                errorMessage = appLockError,
+                onSubmitPin = { pin ->
+                    appLockScope.launch {
+                        if (resolvedAppLockStore.verifyPin(pin)) {
+                            appLockUnlocked = true
+                            appLockError = null
+                        } else {
+                            appLockError = wrongPinLabel
+                        }
+                    }
+                },
+                onSignOut = if (authViewModel != null) {
+                    {
+                        appLockScope.launch { resolvedAppLockStore.disableLock() }
+                        authViewModel.signOut()
+                    }
+                } else {
+                    null
                 },
             )
         }

@@ -2,10 +2,10 @@ package space.thefive.hr.feature.dina
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -66,7 +66,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -77,12 +76,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import space.thefive.hr.R
+import space.thefive.hr.core.network.DinaArtifactItem
+import space.thefive.hr.core.network.DinaAutomationItem
 import space.thefive.hr.core.network.DinaMemoryItem
 import space.thefive.hr.core.network.DinaPreferencesData
 import space.thefive.hr.core.network.DinaProposal
 import space.thefive.hr.core.network.DinaThreadSummary
 import space.thefive.hr.core.ui.RequestAccessDialog
 import space.thefive.hr.ui.components.FiveGlyph
+import space.thefive.hr.ui.components.FiveHrDinaMark
 import space.thefive.hr.ui.components.FiveHrIconButton
 import space.thefive.hr.ui.components.FiveHrModalContent
 import space.thefive.hr.ui.components.fiveHrLatinDigits
@@ -125,12 +127,25 @@ fun DinaScreen(
     onOpenRequestAccessDialog: () -> Unit,
     onDismissRequestAccessDialog: () -> Unit,
     onSubmitAccessRequest: (String) -> Unit,
+    onOpenTools: () -> Unit = {},
+    onDismissTools: () -> Unit = {},
+    onRunAutomationAction: (String, String) -> Unit = { _, _ -> },
+    onDownloadArtifact: (String) -> Unit = {},
+    onOpenArtifactUrl: (String) -> Unit = {},
+    onArtifactUrlConsumed: () -> Unit = {},
+    onApplyQuickPrefix: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
     val haptics = LocalHapticFeedback.current
     val listState = rememberLazyListState()
+
+    LaunchedEffect(state.pendingArtifactUrl) {
+        val url = state.pendingArtifactUrl ?: return@LaunchedEffect
+        onOpenArtifactUrl(url)
+        onArtifactUrlConsumed()
+    }
 
     val lastTurnTextLen = state.turns.lastOrNull()?.text?.length ?: 0
     LaunchedEffect(state.turns.size, lastTurnTextLen) {
@@ -152,6 +167,7 @@ fun DinaScreen(
         DinaTopBar(
             onBack = onBack,
             onOpenHistory = onOpenHistory,
+            onOpenTools = onOpenTools,
             onNewChat = onNewChat,
             onOpenSettings = onOpenSettings,
         )
@@ -304,6 +320,95 @@ fun DinaScreen(
             }
         }
 
+        // Limits banner when Dina credits/daily limit is reached or low
+        val limits = state.limits
+        if (limits != null && (limits.isDailyLimitReached || limits.isMonthlyLimitReached || (limits.dailyLimit != null && (limits.dailyRemaining ?: Int.MAX_VALUE) <= 5))) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.PageEdgePhone, vertical = 4.dp)
+                    .testTag("dina_limits_banner"),
+                shape = RoundedCornerShape(12.dp),
+                color = if (limits.isDailyLimitReached || limits.isMonthlyLimitReached) {
+                    FiveHrPalette.FailedTint
+                } else {
+                    FiveHrPalette.AttentionTint
+                },
+            ) {
+                Text(
+                    text = if (limits.isDailyLimitReached || limits.isMonthlyLimitReached) {
+                        stringResource(R.string.v13_dina_limit_reached)
+                    } else {
+                        stringResource(
+                            R.string.v13_dina_limit_remaining,
+                            limits.dailyRemaining ?: 0,
+                            limits.dailyLimit ?: 0,
+                        )
+                    },
+                    style = textStyles.smallBold,
+                    color = if (limits.isDailyLimitReached || limits.isMonthlyLimitReached) {
+                        FiveHrPalette.Failed
+                    } else {
+                        FiveHrPalette.AttentionInk
+                    },
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            }
+        }
+
+        // Prototype v13 `/` slash commands, `@` mention & Tools quick picker strip
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = spacing.PageEdgePhone, vertical = 4.dp)
+                .testTag("dina_slash_picker"),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Surface(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .clickable(onClick = onOpenTools)
+                    .testTag("dina_tools_button"),
+                shape = RoundedCornerShape(999.dp),
+                color = FiveHrPalette.BrandTint,
+                border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Brand.copy(alpha = 0.25f)),
+            ) {
+                Text(
+                    text = stringResource(R.string.v13_dina_tools_title),
+                    style = textStyles.smallBold,
+                    color = FiveHrPalette.Brand,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                )
+            }
+            val quickTokens = listOf(
+                R.string.v13_dina_slash_leave to "slash_leave",
+                R.string.v13_dina_slash_attendance to "slash_attendance",
+                R.string.v13_dina_slash_payroll to "slash_payroll",
+                R.string.v13_dina_slash_hiring to "slash_hiring",
+                R.string.v13_dina_at_people to "at_people",
+            )
+            quickTokens.forEach { (labelRes, tag) ->
+                val tokenText = stringResource(labelRes)
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable { onApplyQuickPrefix(tokenText) }
+                        .testTag("dina_quick_$tag"),
+                    shape = RoundedCornerShape(999.dp),
+                    color = FiveHrPalette.Surface,
+                    border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
+                ) {
+                    Text(
+                        text = tokenText,
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.Brand,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    )
+                }
+            }
+        }
+
         // Pinned bottom composer
         DinaComposer(
             inputText = state.inputText,
@@ -415,6 +520,20 @@ fun DinaScreen(
         )
     }
 
+    // Automations & Artifacts modal dialog
+    if (state.showToolsSheet) {
+        DinaToolsDialog(
+            isLoading = state.isLoadingTools,
+            automations = state.automations,
+            canManageAutomations = state.canManageAutomations,
+            busyAutomationId = state.busyAutomationId,
+            artifacts = state.artifacts,
+            onRunAutomationAction = onRunAutomationAction,
+            onDownloadArtifact = onDownloadArtifact,
+            onDismiss = onDismissTools,
+        )
+    }
+
     // Shared RequestAccessDialog on 403
     if (state.showRequestAccessDialog) {
         RequestAccessDialog(
@@ -432,12 +551,14 @@ fun DinaScreen(
 private fun DinaTopBar(
     onBack: () -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenTools: () -> Unit = {},
     onNewChat: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
     val historyCd = stringResource(R.string.dina_chat_history_cd)
+    val toolsCd = stringResource(R.string.v13_dina_tools_cd)
     val newCd = stringResource(R.string.dina_chat_new_cd)
     val settingsCd = stringResource(R.string.dina_chat_settings_cd)
 
@@ -461,14 +582,9 @@ private fun DinaTopBar(
                 enabled = true,
                 modifier = Modifier.testTag("dina_back"),
             )
-            Image(
-                painter = painterResource(R.drawable.dina_guide),
-                contentDescription = null,
-                modifier = Modifier
-                    .size(FiveHrSpacing.DinaChat)
-                    .clip(CircleShape)
-                    .border(1.5.dp, FiveHrPalette.Surface, CircleShape)
-                    .testTag("dina_portrait_badge"),
+            FiveHrDinaMark(
+                size = FiveHrSpacing.DinaChat,
+                modifier = Modifier.testTag("dina_portrait_badge"),
             )
             Text(
                 text = stringResource(R.string.dina_chat_title),
@@ -536,22 +652,9 @@ private fun DinaWelcomeState(
         verticalArrangement = Arrangement.spacedBy(spacing.Space4),
     ) {
         Spacer(modifier = Modifier.height(spacing.Space4))
-        Box(
-            modifier = Modifier
-                .size(104.dp)
-                .clip(CircleShape)
-                .background(FiveHrPalette.BrandTint),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painter = painterResource(R.drawable.dina_guide),
-                contentDescription = null,
-                modifier = Modifier
-                    .size(FiveHrSpacing.DinaWelcome)
-                    .clip(CircleShape)
-                    .border(2.dp, FiveHrPalette.Surface, CircleShape),
-            )
-        }
+        FiveHrDinaMark(
+            size = 96.dp,
+        )
         Text(
             text = stringResource(R.string.dina_chat_welcome_title),
             style = textStyles.sectionTitle,
@@ -633,12 +736,8 @@ private fun DinaAssistantTurn(
         horizontalArrangement = Arrangement.spacedBy(spacing.Space3),
         verticalAlignment = Alignment.Top,
     ) {
-        Image(
-            painter = painterResource(R.drawable.dina_guide),
-            contentDescription = null,
-            modifier = Modifier
-                .size(FiveHrSpacing.DinaChat)
-                .clip(CircleShape),
+        FiveHrDinaMark(
+            size = FiveHrSpacing.DinaChat,
         )
         Column(
             modifier = Modifier.weight(1f),
@@ -1233,12 +1332,8 @@ private fun DinaSettingsDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
                 ) {
-                    Image(
-                        painter = painterResource(R.drawable.dina_guide),
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(FiveHrSpacing.DinaMenu)
-                            .clip(CircleShape),
+                    FiveHrDinaMark(
+                        size = FiveHrSpacing.DinaMenu,
                     )
                     Text(
                         text = stringResource(R.string.dina_chat_settings_title),
@@ -1694,4 +1789,191 @@ private fun DinaStopGlyph(modifier: Modifier = Modifier, tint: Color) {
             cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
         )
     }
+}
+
+@Composable
+private fun DinaToolsDialog(
+    isLoading: Boolean,
+    automations: List<DinaAutomationItem>,
+    canManageAutomations: Boolean,
+    busyAutomationId: String?,
+    artifacts: List<DinaArtifactItem>,
+    onRunAutomationAction: (String, String) -> Unit,
+    onDownloadArtifact: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val textStyles = FiveHrTheme.textStyles
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = FiveHrPalette.Surface,
+        modifier = Modifier.testTag("dina_tools_dialog"),
+        title = {
+            FiveHrModalContent {
+                Text(
+                    text = stringResource(R.string.v13_dina_tools_title),
+                    style = textStyles.sectionTitle,
+                    color = FiveHrPalette.Ink,
+                )
+            }
+        },
+        text = {
+            FiveHrModalContent {
+                if (isLoading) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(color = FiveHrPalette.Brand)
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 420.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.v13_dina_automations_heading),
+                            style = textStyles.smallBold,
+                            color = FiveHrPalette.TextQuiet,
+                        )
+                        if (automations.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.v13_dina_automations_empty),
+                                style = textStyles.small,
+                                color = FiveHrPalette.TextQuiet,
+                            )
+                        } else {
+                            automations.forEach { auto ->
+                                val isPaused = auto.state.equals("paused", ignoreCase = true)
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("dina_auto_${auto.id}"),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = FiveHrPalette.Page,
+                                    border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Text(
+                                            text = auto.name,
+                                            style = textStyles.itemTitle,
+                                            color = FiveHrPalette.Ink,
+                                        )
+                                        Text(
+                                            text = "${auto.triggerKind} · ${auto.state}",
+                                            style = textStyles.small,
+                                            color = FiveHrPalette.TextQuiet,
+                                        )
+                                        if (canManageAutomations || auto.canPause) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        onRunAutomationAction(
+                                                            auto.id,
+                                                            if (isPaused) "resume" else "pause",
+                                                        )
+                                                    },
+                                                    enabled = busyAutomationId == null,
+                                                    modifier = Modifier.testTag("dina_auto_toggle_${auto.id}"),
+                                                    shape = RoundedCornerShape(10.dp),
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(
+                                                            if (isPaused) R.string.v13_dina_action_resume else R.string.v13_dina_action_pause,
+                                                        ),
+                                                        style = textStyles.smallBold,
+                                                        color = FiveHrPalette.Brand,
+                                                    )
+                                                }
+                                                OutlinedButton(
+                                                    onClick = { onRunAutomationAction(auto.id, "run_now") },
+                                                    enabled = busyAutomationId == null,
+                                                    modifier = Modifier.testTag("dina_auto_run_${auto.id}"),
+                                                    shape = RoundedCornerShape(10.dp),
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(R.string.v13_dina_action_run),
+                                                        style = textStyles.smallBold,
+                                                        color = FiveHrPalette.Ink,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+
+                        Text(
+                            text = stringResource(R.string.v13_dina_artifacts_heading),
+                            style = textStyles.smallBold,
+                            color = FiveHrPalette.TextQuiet,
+                        )
+                        if (artifacts.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.v13_dina_artifacts_empty),
+                                style = textStyles.small,
+                                color = FiveHrPalette.TextQuiet,
+                            )
+                        } else {
+                            artifacts.forEach { art ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("dina_art_${art.id}"),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = art.name,
+                                            style = textStyles.smallBold,
+                                            color = FiveHrPalette.Ink,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = art.mediaKind.ifBlank { art.mimeType },
+                                            style = textStyles.small,
+                                            color = FiveHrPalette.TextQuiet,
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = { onDownloadArtifact(art.id) },
+                                        modifier = Modifier.testTag("dina_art_open_${art.id}"),
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.v13_dina_download_artifact),
+                                            style = textStyles.smallBold,
+                                            color = FiveHrPalette.Brand,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            FiveHrModalContent {
+                TextButton(onClick = onDismiss) {
+                    Text(
+                        text = stringResource(R.string.ppl_close),
+                        style = textStyles.buttonLabelDense,
+                        color = FiveHrPalette.Brand,
+                    )
+                }
+            }
+        },
+    )
 }

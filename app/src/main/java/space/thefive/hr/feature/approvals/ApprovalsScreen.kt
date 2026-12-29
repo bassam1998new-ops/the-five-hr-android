@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,9 +50,12 @@ import space.thefive.hr.core.network.ApprovalQueueItem
 import space.thefive.hr.core.ui.RequestAccessDialog
 import space.thefive.hr.ui.components.FiveGlyph
 import space.thefive.hr.ui.components.FiveHrAvatar
+import space.thefive.hr.ui.components.FiveHrBlueRingMedallion
 import space.thefive.hr.ui.components.FiveHrDinaRowPortrait
 import space.thefive.hr.ui.components.FiveHrModalContent
 import space.thefive.hr.ui.components.FiveHrStatusMark
+import space.thefive.hr.ui.components.FiveHrIconBackButton
+import space.thefive.hr.ui.components.FiveTextRules
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -109,18 +113,11 @@ fun ApprovalsScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                TextButton(
+                FiveHrIconBackButton(
                     onClick = onBack,
-                    modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("appr_back"),
-                ) {
-                    Text(
-                        text = stringResource(R.string.appr_back),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
-                    )
-                }
+                    description = stringResource(R.string.appr_back),
+                    modifier = Modifier.testTag("appr_back"),
+                )
                 Text(
                     text = stringResource(R.string.appr_title),
                     style = textStyles.sectionTitle,
@@ -414,11 +411,11 @@ private fun ApprovalQueueRow(
     val isDina = item.kind.equals("dina", ignoreCase = true)
     val isResolved = item.bucket.equals(ApprovalsBucket.Resolved.apiValue, ignoreCase = true)
 
+    val shortWhen = FiveTextRules.formatShortWhen(item.raisedAt)
     val metadataParts = buildList {
         add(kindBadgeLabel(item.kind))
         item.requesterName?.takeIf { it.isNotBlank() }?.let { add(it) }
-        item.number?.takeIf { it.isNotBlank() }?.let { add(it) }
-        item.raisedAt.takeIf { it.isNotBlank() }?.let { add(it) }
+        shortWhen.takeIf { it.isNotBlank() }?.let { add(it) }
     }
 
     Row(
@@ -561,7 +558,7 @@ private fun ApprovalDetailDialog(
                     val meta = listOfNotNull(
                         item.requesterName?.takeIf { it.isNotBlank() },
                         item.number?.takeIf { it.isNotBlank() },
-                        item.raisedAt.takeIf { it.isNotBlank() },
+                        FiveTextRules.formatShortWhen(item.raisedAt).takeIf { it.isNotBlank() },
                     ).joinToString(" • ")
                     if (meta.isNotEmpty()) {
                         Text(
@@ -915,23 +912,30 @@ private fun ApprovalsErrorCard(
 ) {
     val spacing = FiveHrTheme.spacing
     ApprovalsCard(modifier = Modifier.testTag("appr_error")) {
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.Space3)) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(spacing.Space3),
+        ) {
+            FiveHrBlueRingMedallion(glyph = "alert", isError = true, size = 76.dp)
             Text(
                 text = stringResource(R.string.appr_error_title),
                 style = FiveHrTheme.textStyles.itemTitle,
                 color = FiveHrPalette.Failed,
+                textAlign = TextAlign.Center,
             )
             Text(
                 text = message,
                 style = FiveHrTheme.textStyles.body,
                 color = FiveHrPalette.TextQuiet,
+                textAlign = TextAlign.Center,
             )
             Button(
                 onClick = onRetry,
                 modifier = Modifier
                     .heightIn(min = spacing.MinTouchTarget)
                     .testTag("appr_retry_button"),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(999.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = FiveHrPalette.Brand,
                     contentColor = FiveHrPalette.Surface,
@@ -952,23 +956,30 @@ private fun ApprovalsDeniedCard(
 ) {
     val spacing = FiveHrTheme.spacing
     ApprovalsCard(modifier = Modifier.testTag("appr_denied_card")) {
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.Space3)) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(spacing.Space3),
+        ) {
+            FiveHrBlueRingMedallion(glyph = "lock", size = 76.dp)
             Text(
                 text = stringResource(R.string.appr_denied_title),
                 style = FiveHrTheme.textStyles.itemTitle,
                 color = FiveHrPalette.Ink,
+                textAlign = TextAlign.Center,
             )
             Text(
                 text = stringResource(R.string.appr_denied_body),
                 style = FiveHrTheme.textStyles.body,
                 color = FiveHrPalette.TextQuiet,
+                textAlign = TextAlign.Center,
             )
             Button(
                 onClick = onRequestAccess,
                 modifier = Modifier
                     .heightIn(min = spacing.MinTouchTarget)
                     .testTag("appr_request_access_cta"),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(999.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = FiveHrPalette.Brand,
                     contentColor = FiveHrPalette.Surface,
@@ -987,16 +998,23 @@ private fun ApprovalsDeniedCard(
 private fun ApprovalsZeroCard() {
     val spacing = FiveHrTheme.spacing
     ApprovalsCard(modifier = Modifier.testTag("appr_zero_state")) {
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.Space2)) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(spacing.Space2),
+        ) {
+            FiveHrBlueRingMedallion(glyph = "check", size = 76.dp)
             Text(
                 text = stringResource(R.string.appr_zero_title),
                 style = FiveHrTheme.textStyles.itemTitle,
                 color = FiveHrPalette.Ink,
+                textAlign = TextAlign.Center,
             )
             Text(
                 text = stringResource(R.string.appr_zero_body),
                 style = FiveHrTheme.textStyles.body,
                 color = FiveHrPalette.TextQuiet,
+                textAlign = TextAlign.Center,
             )
         }
     }

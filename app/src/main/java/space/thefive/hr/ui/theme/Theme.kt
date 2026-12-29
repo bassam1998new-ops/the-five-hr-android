@@ -1,7 +1,10 @@
 package space.thefive.hr.ui.theme
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.provider.Settings
+import android.view.Window
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.material3.MaterialTheme
@@ -9,13 +12,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 
 /**
  * Spacing & measured layout constants from DESIGN.md & `app/styles/design-system-v2.css`.
@@ -258,6 +264,18 @@ fun TheFiveHrTheme(
         fiveHrTypography(isRtl = isRtl, fonts = fonts)
     }
     val motion = if (reduceMotion) FiveHrReducedMotion else FiveHrDefaultMotion
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = view.context.findActivityWindow()
+            if (window != null) {
+                WindowCompat.getInsetsController(window, view).apply {
+                    isAppearanceLightStatusBars = true
+                    isAppearanceLightNavigationBars = true
+                }
+            }
+        }
+    }
 
     CompositionLocalProvider(
         LocalFiveHrColors provides FiveHrLightExtendedColors,
@@ -272,4 +290,10 @@ fun TheFiveHrTheme(
             content = content,
         )
     }
+}
+
+private tailrec fun Context.findActivityWindow(): Window? = when (this) {
+    is Activity -> window
+    is ContextWrapper -> baseContext.findActivityWindow()
+    else -> null
 }

@@ -169,3 +169,32 @@ fun isSafePdfUrl(url: String?): Boolean {
     val trimmed = url?.trim().orEmpty()
     return trimmed.startsWith("https://", ignoreCase = true) && trimmed.length > "https://".length
 }
+
+/** Staging "Ask about pay" (`GET/POST /v1/payslips/me/:id/problem`, `packages/contracts/src/payslips.ts`). */
+@Serializable
+data class PayslipProblemMessage(
+    val id: String = "",
+    val action: String = "ask",
+    val message: String = "",
+    val at: String = "",
+)
+
+@Serializable
+data class PayslipProblemResponse(
+    val requestId: String? = null,
+    val status: String? = null,
+    val category: String? = null,
+    val canAsk: Boolean = true,
+    val messages: List<PayslipProblemMessage> = emptyList(),
+)
+
+@Serializable
+data class CreatePayslipProblemRequest(
+    val category: String,
+    val message: String,
+)
+
+@Serializable
+data class CreatePayslipProblemResponse(
+    val requestId: String = "",
+)

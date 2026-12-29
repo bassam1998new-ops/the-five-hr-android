@@ -101,18 +101,39 @@ data class EmergencyContact(
 data class ProfileData(
     val id: String? = null,
     @SerialName("displayName")
-    @JsonNames("display_name", "full_name", "fullName")
+    @JsonNames("display_name", "full_name", "fullName", "name")
     val displayName: String = "",
     val email: String = "",
     val role: String = "",
     @SerialName("jobTitle")
-    @JsonNames("job_title")
+    @JsonNames("job_title", "position")
     val jobTitle: String? = null,
     val department: String? = null,
     @SerialName("employeeCode")
-    @JsonNames("employee_code")
+    @JsonNames("employee_code", "code")
     val employeeCode: String? = null,
+    @SerialName("managerName")
+    @JsonNames("manager_name")
+    val managerName: String? = null,
+    @SerialName("startDate")
+    @JsonNames("start_date")
+    val startDate: String? = null,
     val phone: String? = null,
+    @SerialName("preferredName")
+    @JsonNames("preferred_name")
+    val preferredName: String? = null,
+    @SerialName("homeAddress")
+    @JsonNames("home_address")
+    val homeAddress: String? = null,
+    @SerialName("emergencyRelationship")
+    @JsonNames("emergency_relationship")
+    val emergencyRelationship: String? = null,
+    @SerialName("paymentMethod")
+    @JsonNames("payment_method")
+    val paymentMethod: String? = null,
+    @SerialName("account")
+    @JsonNames("masked_account")
+    val maskedAccount: String? = null,
     @SerialName("emergencyContact")
     @JsonNames("emergency_contact")
     val emergencyContact: EmergencyContact? = null,
@@ -125,17 +146,92 @@ data class ProfileData(
     val avatarUrl: String? = null,
 )
 
+/**
+ * Strict deployed `PATCH /v1/profile` union branch 1 (`packages/contracts/src/profile.ts`):
+ * `{ "phone": "..." }` — one change at a time, no unsupported keys.
+ */
+@Serializable
+data class ProfilePhoneUpdateRequest(
+    val phone: String,
+)
+
+/** Strict `{ "name": "...", "phone": "..." }` payload inside branch 2 (`emergencyContact`). */
+@Serializable
+data class ProfileEmergencyContactPair(
+    val name: String,
+    val phone: String,
+)
+
+/**
+ * Strict deployed `PATCH /v1/profile` union branch 2 (`packages/contracts/src/profile.ts`):
+ * `{ "emergencyContact": { "name": "...", "phone": "..." } }`.
+ */
+@Serializable
+data class ProfileEmergencyContactUpdateRequest(
+    @SerialName("emergencyContact")
+    val emergencyContact: ProfileEmergencyContactPair,
+)
+
+/**
+ * Strict deployed `PATCH /v1/profile` union branch 3 (`packages/contracts/src/profile.ts`):
+ * one or more of `{ preferredName?, homeAddress?, emergencyRelationship? }`.
+ * Unchanged fields must be left `null` (omitted via `explicitNulls = false`); empty string clears.
+ */
+@Serializable
+data class ProfileOwnDetailsUpdateRequest(
+    val preferredName: String? = null,
+    val homeAddress: String? = null,
+    val emergencyRelationship: String? = null,
+)
+
+/** Deployed `PATCH /v1/profile` success envelope data (`{ "changed": boolean }`). */
+@Serializable
+data class ProfileUpdateOutcome(
+    val changed: Boolean = false,
+)
+
+/** Matches staging `GET /v1/requests/details` & `POST /v1/requests/details` (`packages/contracts/src/requests.ts`). */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
-data class ProfileUpdateRequest(
-    val phone: String? = null,
-    @SerialName("emergencyContact")
-    @JsonNames("emergency_contact")
-    val emergencyContact: EmergencyContact? = null,
-    val locale: String? = null,
-    @SerialName("avatarStoragePath")
-    @JsonNames("avatar_storage_path")
-    val avatarStoragePath: String? = null,
+data class DetailsRequestItem(
+    val id: String,
+    val field: String,
+    val value: String = "",
+    val reason: String? = null,
+    val status: String = "pending",
+    val note: String? = null,
+    @SerialName("createdAt")
+    @JsonNames("created_at")
+    val createdAt: String = "",
+    @SerialName("decidedAt")
+    @JsonNames("decided_at")
+    val decidedAt: String? = null,
+    @SerialName("employeeName")
+    @JsonNames("employee_name")
+    val employeeName: String = "",
+    @SerialName("canCancel")
+    @JsonNames("can_cancel")
+    val canCancel: Boolean = false,
+    @SerialName("canDecide")
+    @JsonNames("can_decide")
+    val canDecide: Boolean = false,
+)
+
+@Serializable
+data class DetailsRequestsResponse(
+    val requests: List<DetailsRequestItem> = emptyList(),
+)
+
+@Serializable
+data class CreateDetailsRequestBody(
+    val field: String,
+    val value: String,
+    val reason: String? = null,
+)
+
+@Serializable
+data class RequestIdResponse(
+    val id: String = "",
 )
 
 @OptIn(ExperimentalSerializationApi::class)

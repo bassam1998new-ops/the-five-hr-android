@@ -267,3 +267,154 @@ data class CreateCorrectionResponse(
     val reason: String = "",
     val message: String? = null,
 )
+
+/** Staging `GET /v1/attendance/team/day` (`packages/contracts/src/attendance-team.ts`). */
+@Serializable
+data class AttendanceTeamDayNumbers(
+    val present: Int = 0,
+    val late: Int = 0,
+    val missing: Int = 0,
+    val pending: Int = 0,
+    val onLeave: Int = 0,
+)
+
+@Serializable
+data class AttendanceTeamDayPerson(
+    val employeeId: String = "",
+    val name: String = "",
+    val state: String = "",
+    val firstIn: String? = null,
+    val lastOut: String? = null,
+    val lateMin: Double? = null,
+)
+
+@Serializable
+data class AttendanceTeamDayResponse(
+    val date: String = "",
+    val evaluatedForCairoDate: String = "",
+    val numbers: AttendanceTeamDayNumbers? = null,
+    val people: List<AttendanceTeamDayPerson> = emptyList(),
+)
+
+/** Staging `GET /v1/attendance/team/people`. */
+@Serializable
+data class AttendanceTeamPersonSummary(
+    val employeeId: String = "",
+    val name: String = "",
+    val position: String? = null,
+)
+
+@Serializable
+data class AttendanceTeamPeopleResponse(
+    val people: List<AttendanceTeamPersonSummary> = emptyList(),
+)
+
+/** Staging `GET /v1/attendance/team/people/:id/month`. */
+@Serializable
+data class AttendancePersonMonthIdentity(
+    val employeeId: String = "",
+    val name: String = "",
+)
+
+@Serializable
+data class AttendancePersonMonthSummary(
+    val hours: String = "",
+)
+
+@Serializable
+data class AttendancePersonMonthDay(
+    val date: String = "",
+    val state: String = "",
+    val firstIn: String? = null,
+    val lastOut: String? = null,
+    val minutes: Int? = null,
+    val lateMin: Double? = null,
+)
+
+@Serializable
+data class AttendancePersonMonthResponse(
+    val month: String = "",
+    val person: AttendancePersonMonthIdentity = AttendancePersonMonthIdentity(),
+    val summary: AttendancePersonMonthSummary = AttendancePersonMonthSummary(),
+    val days: List<AttendancePersonMonthDay> = emptyList(),
+)
+
+/** Staging `GET /v1/attendance/places/setup` (`packages/contracts/src/attendance-setup.ts`). */
+@Serializable
+data class AttendancePlaceCheckpoint(
+    val id: String = "",
+    val name: String = "",
+    val lat: Double = 0.0,
+    val lng: Double = 0.0,
+    val radiusM: Double = 100.0,
+)
+
+@Serializable
+data class AttendancePlaceSpot(
+    val photos: Int = 0,
+    val ready: Boolean = false,
+)
+
+@Serializable
+data class AttendancePlaceSetupItem(
+    val id: String = "",
+    val name: String = "",
+    val checkpoints: List<AttendancePlaceCheckpoint> = emptyList(),
+    val spot: AttendancePlaceSpot = AttendancePlaceSpot(),
+)
+
+@Serializable
+data class AttendancePlacesSetupResponse(
+    val places: List<AttendancePlaceSetupItem> = emptyList(),
+)
+
+@Serializable
+data class CreateAttendancePlaceRequest(
+    val name: String,
+    val lat: Double,
+    val lng: Double,
+    val radiusMeters: Double,
+    val active: Boolean = true,
+)
+
+@Serializable
+data class AttendancePlaceItem(
+    val id: String = "",
+    val name: String = "",
+    val lat: Double = 0.0,
+    val lng: Double = 0.0,
+    val radiusMeters: Double = 100.0,
+    val active: Boolean = true,
+)
+
+/** Staging `GET /v1/attendance/shifts` (`packages/contracts/src/attendance-shifts.ts`). */
+@Serializable
+data class AttendanceShiftItem(
+    val id: String = "",
+    val name: String = "",
+    val start: String? = null,
+    val end: String? = null,
+    val days: List<String> = emptyList(),
+    val assigned: Int = 0,
+)
+
+@Serializable
+data class AttendanceShiftsResponse(
+    val shifts: List<AttendanceShiftItem> = emptyList(),
+)
+
+/** Staging `GET /v1/attendance/working-days`. */
+@Serializable
+data class WorkingDayPreviewItem(
+    val date: String = "",
+    val state: String = "",
+    val working: Int = 0,
+    val off: Int = 0,
+    val onLeave: Int = 0,
+)
+
+@Serializable
+data class WorkingDaysResponse(
+    val week: Map<String, String> = emptyMap(),
+    val preview: List<WorkingDayPreviewItem> = emptyList(),
+)

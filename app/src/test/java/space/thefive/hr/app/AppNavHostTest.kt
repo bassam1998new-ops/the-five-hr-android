@@ -304,7 +304,7 @@ class AppNavHostTest {
         }
 
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("tab_requests").performClick()
+        composeRule.onNodeWithTag("home_waiting_card").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithTag("appr_title").fetchSemanticsNodes().isNotEmpty()
         }

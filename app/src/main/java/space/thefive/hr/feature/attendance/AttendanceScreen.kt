@@ -3,6 +3,7 @@ package space.thefive.hr.feature.attendance
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,14 +37,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import space.thefive.hr.R
 import space.thefive.hr.core.network.AttendanceCorrectionItem
 import space.thefive.hr.core.network.AttendanceDayDetailResponse
 import space.thefive.hr.core.network.AttendanceDayItem
+import space.thefive.hr.core.network.AttendancePersonMonthResponse
 import space.thefive.hr.core.network.AttendanceSummary
 import space.thefive.hr.core.network.CreateCheckinAttemptResponse
+import space.thefive.hr.ui.components.FiveHrAvatar
+import space.thefive.hr.ui.components.FiveHrBlueRingMedallion
+import space.thefive.hr.ui.components.FiveHrIconBackButton
+import space.thefive.hr.ui.components.FiveHrProgressRing
+import space.thefive.hr.ui.components.FiveHrSegmentedRing
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -86,6 +94,12 @@ fun AttendanceScreen(
     onLaunchCameraPermission: () -> Unit = {},
     onDismissCameraRationale: () -> Unit = {},
     onOpenAppSettings: () -> Unit = {},
+    onSelectSectionMode: (AttendanceSectionMode) -> Unit = {},
+    onSelectTeamDayFilter: (String) -> Unit = {},
+    onTeamPeopleQueryChanged: (String) -> Unit = {},
+    onOpenPersonMonth: (String) -> Unit = {},
+    onDismissPersonMonth: () -> Unit = {},
+    onRetryTeamOrSetup: () -> Unit = onRetry,
     qrScannerContent: @Composable (onCodeScanned: (String) -> Unit, onCancel: () -> Unit) -> Unit = { onCode, onCancel ->
         OfficeQrScannerOverlay(
             onCodeScanned = onCode,
@@ -138,18 +152,11 @@ fun AttendanceScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                TextButton(
+                FiveHrIconBackButton(
                     onClick = onBack,
-                    modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("att_back"),
-                ) {
-                    Text(
-                        text = stringResource(R.string.att_back),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
-                    )
-                }
+                    description = stringResource(R.string.att_back),
+                    modifier = Modifier.testTag("att_back"),
+                )
                 Text(
                     text = stringResource(R.string.att_title),
                     style = textStyles.sectionTitle,
@@ -171,6 +178,71 @@ fun AttendanceScreen(
                 }
             }
 
+            // Prototype v13 Mode Switcher (My time / Team day / By person / Setup)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .testTag("att_mode_bar"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val modes = listOf(
+                    AttendanceSectionMode.MyAttendance to Pair(R.string.v13_att_mode_mine, "att_mode_mine"),
+                    AttendanceSectionMode.TeamDay to Pair(R.string.v13_att_mode_day, "att_mode_day"),
+                    AttendanceSectionMode.ByPerson to Pair(R.string.v13_att_mode_people, "att_mode_people"),
+                    AttendanceSectionMode.Setup to Pair(R.string.v13_att_mode_setup, "att_mode_setup"),
+                )
+                modes.forEach { (mode, meta) ->
+                    val selected = state.sectionMode == mode
+                    Surface(
+                        modifier = Modifier
+                            .heightIn(min = spacing.MinTouchTarget)
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable { onSelectSectionMode(mode) }
+                            .testTag(meta.second),
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (selected) FiveHrPalette.Brand else FiveHrPalette.Surface,
+                        border = BorderStroke(
+                            FiveHrTheme.elevation.Hairline,
+                            if (selected) FiveHrPalette.Brand else FiveHrPalette.Line,
+                        ),
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(meta.first),
+                                style = textStyles.smallBold,
+                                color = if (selected) FiveHrPalette.Surface else FiveHrPalette.Ink,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (state.sectionMode != AttendanceSectionMode.MyAttendance) {
+                when (state.sectionMode) {
+                    AttendanceSectionMode.TeamDay -> AttendanceTeamDaySection(
+                        state = state,
+                        onSelectFilter = onSelectTeamDayFilter,
+                        onOpenPersonMonth = onOpenPersonMonth,
+                        onRetry = onRetryTeamOrSetup,
+                    )
+                    AttendanceSectionMode.ByPerson -> AttendanceTeamPeopleSection(
+                        state = state,
+                        onQueryChanged = onTeamPeopleQueryChanged,
+                        onOpenPersonMonth = onOpenPersonMonth,
+                        onRetry = onRetryTeamOrSetup,
+                    )
+                    AttendanceSectionMode.Setup -> AttendanceSetupSection(
+                        state = state,
+                        onRetry = onRetryTeamOrSetup,
+                    )
+                    AttendanceSectionMode.MyAttendance -> Unit
+                }
+            } else {
             // Today check-in / check-out card
             CheckinActionCard(
                 state = state,
@@ -282,9 +354,18 @@ fun AttendanceScreen(
                     }
                 }
             }
+            }
 
             Spacer(modifier = Modifier.height(spacing.Space4))
         }
+    }
+
+    if (state.selectedPersonMonth != null || state.isPersonMonthLoading) {
+        PersonMonthDetailDialog(
+            data = state.selectedPersonMonth,
+            isLoading = state.isPersonMonthLoading,
+            onDismiss = onDismissPersonMonth,
+        )
     }
 
     // Day detail dialog
@@ -805,6 +886,8 @@ private fun AttendanceSummaryStrip(summary: AttendanceSummary) {
     val hours = summary.totalMinutes / 60
     val minutes = summary.totalMinutes % 60
     val totalFormatted = String.format(Locale.US, "%dh %02dm", hours, minutes)
+    val totalTrackedDays = (summary.presentDays + summary.lateDays + summary.absentDays + summary.leaveDays)
+        .coerceAtLeast(1)
 
     Column(
         modifier = Modifier
@@ -812,6 +895,73 @@ private fun AttendanceSummaryStrip(summary: AttendanceSummary) {
             .testTag("att_summary_strip"),
         verticalArrangement = Arrangement.spacedBy(spacing.Space2),
     ) {
+        // Prototype v13 3-Ring Summary Card (Hours / Late / Leave)
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("att_three_rings"),
+            shape = RoundedCornerShape(18.dp),
+            color = FiveHrPalette.Surface,
+            shadowElevation = FiveHrTheme.elevation.Card,
+            border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 14.dp, horizontal = 10.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    FiveHrProgressRing(
+                        progress = (hours / 160f).coerceIn(0f, 1f),
+                        centerText = "${hours}h",
+                        size = 64.dp,
+                        activeColor = FiveHrPalette.Brand,
+                    )
+                    Text(
+                        text = stringResource(R.string.v13_att_ring_hours),
+                        style = FiveHrTheme.textStyles.smallBold,
+                        color = FiveHrPalette.Ink,
+                    )
+                }
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    FiveHrProgressRing(
+                        progress = (summary.lateDays.toFloat() / totalTrackedDays).coerceIn(0f, 1f),
+                        centerText = summary.lateDays.toString(),
+                        size = 64.dp,
+                        activeColor = FiveHrPalette.Attention,
+                    )
+                    Text(
+                        text = stringResource(R.string.v13_att_ring_late),
+                        style = FiveHrTheme.textStyles.smallBold,
+                        color = FiveHrPalette.Ink,
+                    )
+                }
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    FiveHrProgressRing(
+                        progress = (summary.leaveDays.toFloat() / totalTrackedDays).coerceIn(0f, 1f),
+                        centerText = summary.leaveDays.toString(),
+                        size = 64.dp,
+                        activeColor = FiveHrPalette.Done,
+                    )
+                    Text(
+                        text = stringResource(R.string.v13_att_ring_leave),
+                        style = FiveHrTheme.textStyles.smallBold,
+                        color = FiveHrPalette.Ink,
+                    )
+                }
+            }
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
@@ -848,6 +998,525 @@ private fun AttendanceSummaryStrip(summary: AttendanceSummary) {
             )
         }
     }
+}
+
+@Composable
+private fun AttendanceTeamDaySection(
+    state: AttendanceUiState,
+    onSelectFilter: (String) -> Unit,
+    onOpenPersonMonth: (String) -> Unit,
+    onRetry: () -> Unit,
+) {
+    val spacing = FiveHrTheme.spacing
+    val textStyles = FiveHrTheme.textStyles
+    when {
+        state.teamDayLoading -> AttendanceLoadingCard()
+        state.teamDayDenied -> AttendanceCard(modifier = Modifier.testTag("att_team_denied")) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(spacing.Space2),
+            ) {
+                FiveHrBlueRingMedallion(glyph = "lock", size = 72.dp)
+                Text(
+                    text = stringResource(R.string.v13_att_team_denied),
+                    style = textStyles.body,
+                    color = FiveHrPalette.TextQuiet,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+        state.teamDayError != null -> AttendanceErrorCard(message = state.teamDayError, onRetry = onRetry)
+        else -> {
+            val day = state.teamDay
+            val people = day?.people.orEmpty()
+            val numbers = day?.numbers
+            val presentIn = (numbers?.present ?: people.count { it.state == "present" || it.state == "late" })
+            val lateCount = numbers?.late ?: people.count { it.state == "late" }
+            val missingCount = numbers?.missing ?: people.count { it.state == "missing" || it.state == "absent" }
+            val leaveCount = numbers?.onLeave ?: people.count { it.state == "on_leave" || it.state == "leave" }
+            val total = people.size.coerceAtLeast(presentIn + missingCount + leaveCount)
+
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("att_team_day_summary"),
+                shape = RoundedCornerShape(18.dp),
+                color = FiveHrPalette.Surface,
+                shadowElevation = FiveHrTheme.elevation.Card,
+                border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(spacing.CardPadding),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    FiveHrSegmentedRing(
+                        segments = List(total.coerceAtMost(12).coerceAtLeast(1)) { idx ->
+                            idx < ((presentIn.toFloat() / total.coerceAtLeast(1)) * total.coerceAtMost(12)).toInt()
+                        },
+                        size = 76.dp,
+                        centerText = presentIn.toString(),
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = stringResource(R.string.v13_att_in_of_total, presentIn, total),
+                            style = textStyles.sectionTitle,
+                            color = FiveHrPalette.Ink,
+                        )
+                        if (!day?.date.isNullOrBlank()) {
+                            Text(
+                                text = day?.date.orEmpty(),
+                                style = textStyles.small,
+                                color = FiveHrPalette.TextQuiet,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 4 count filter tiles (Everyone / Late / Not in / Away)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("att_team_day_filters"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val filters = listOf(
+                    Triple("all", R.string.v13_att_filter_all, people.size),
+                    Triple("late", R.string.v13_att_filter_late, lateCount),
+                    Triple("missing", R.string.v13_att_filter_missing, missingCount),
+                    Triple("leave", R.string.v13_att_filter_leave, leaveCount),
+                )
+                filters.forEach { (key, labelRes, count) ->
+                    val on = state.teamDayFilter == key
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { onSelectFilter(key) }
+                            .testTag("att_team_filter_$key"),
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (on) FiveHrPalette.BrandTint else FiveHrPalette.Surface,
+                        border = BorderStroke(1.dp, if (on) FiveHrPalette.Brand else FiveHrPalette.Line),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = count.toString(),
+                                style = textStyles.itemTitle,
+                                color = if (on) FiveHrPalette.Brand else FiveHrPalette.Ink,
+                            )
+                            Text(
+                                text = stringResource(labelRes),
+                                style = textStyles.small,
+                                color = FiveHrPalette.TextQuiet,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+
+            val filtered = people.filter { p ->
+                when (state.teamDayFilter) {
+                    "late" -> p.state.equals("late", ignoreCase = true)
+                    "missing" -> p.state.equals("missing", ignoreCase = true) || p.state.equals("absent", ignoreCase = true)
+                    "leave" -> p.state.contains("leave", ignoreCase = true)
+                    else -> true
+                }
+            }
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("att_team_day_list"),
+                shape = RoundedCornerShape(16.dp),
+                color = FiveHrPalette.Surface,
+                border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    filtered.forEachIndexed { idx, p ->
+                        if (idx > 0) HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .clickable { onOpenPersonMonth(p.employeeId) }
+                                .padding(horizontal = spacing.RowPaddingHorizontal, vertical = 10.dp)
+                                .testTag("att_team_person_${p.employeeId}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            FiveHrAvatar(name = p.name, size = 38.dp)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = p.name,
+                                    style = textStyles.itemTitle,
+                                    color = FiveHrPalette.Ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = p.state.replace('_', ' '),
+                                    style = textStyles.small,
+                                    color = FiveHrPalette.TextQuiet,
+                                )
+                            }
+                            Text(
+                                text = p.firstIn ?: "—",
+                                style = textStyles.smallBold,
+                                color = if (p.state.equals("late", ignoreCase = true)) {
+                                    FiveHrPalette.AttentionInk
+                                } else {
+                                    FiveHrPalette.Ink
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AttendanceTeamPeopleSection(
+    state: AttendanceUiState,
+    onQueryChanged: (String) -> Unit,
+    onOpenPersonMonth: (String) -> Unit,
+    onRetry: () -> Unit,
+) {
+    val spacing = FiveHrTheme.spacing
+    val textStyles = FiveHrTheme.textStyles
+    when {
+        state.teamPeopleLoading -> AttendanceLoadingCard()
+        state.teamPeopleDenied -> AttendanceCard(modifier = Modifier.testTag("att_people_denied")) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(spacing.Space2),
+            ) {
+                FiveHrBlueRingMedallion(glyph = "lock", size = 72.dp)
+                Text(
+                    text = stringResource(R.string.v13_att_team_denied),
+                    style = textStyles.body,
+                    color = FiveHrPalette.TextQuiet,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+        state.teamPeopleError != null -> AttendanceErrorCard(message = state.teamPeopleError, onRetry = onRetry)
+        else -> {
+            OutlinedTextField(
+                value = state.teamPeopleQuery,
+                onValueChange = onQueryChanged,
+                singleLine = true,
+                placeholder = { Text(stringResource(R.string.ppl_search_placeholder)) },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("att_people_search"),
+            )
+            val q = state.teamPeopleQuery.trim().lowercase(Locale.US)
+            val filtered = state.teamPeople.filter { p ->
+                q.isEmpty() || p.name.lowercase(Locale.US).contains(q) ||
+                    p.position.orEmpty().lowercase(Locale.US).contains(q)
+            }
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("att_team_people_list"),
+                shape = RoundedCornerShape(16.dp),
+                color = FiveHrPalette.Surface,
+                border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    filtered.forEachIndexed { idx, p ->
+                        if (idx > 0) HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .clickable { onOpenPersonMonth(p.employeeId) }
+                                .padding(horizontal = spacing.RowPaddingHorizontal, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            FiveHrAvatar(name = p.name, size = 38.dp)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = p.name,
+                                    style = textStyles.itemTitle,
+                                    color = FiveHrPalette.Ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                p.position?.takeIf { it.isNotBlank() }?.let { pos ->
+                                    Text(
+                                        text = pos,
+                                        style = textStyles.small,
+                                        color = FiveHrPalette.TextQuiet,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AttendanceSetupSection(
+    state: AttendanceUiState,
+    onRetry: () -> Unit,
+) {
+    val spacing = FiveHrTheme.spacing
+    val textStyles = FiveHrTheme.textStyles
+    when {
+        state.setupLoading -> AttendanceLoadingCard()
+        state.setupDenied -> AttendanceCard(modifier = Modifier.testTag("att_setup_denied")) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(spacing.Space2),
+            ) {
+                FiveHrBlueRingMedallion(glyph = "lock", size = 72.dp)
+                Text(
+                    text = stringResource(R.string.v13_att_team_denied),
+                    style = textStyles.body,
+                    color = FiveHrPalette.TextQuiet,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+        state.setupError != null -> AttendanceErrorCard(message = state.setupError, onRetry = onRetry)
+        else -> {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("att_setup_content"),
+                verticalArrangement = Arrangement.spacedBy(spacing.CardGapPhone),
+            ) {
+                Text(
+                    text = stringResource(R.string.v13_att_places_heading),
+                    style = textStyles.sectionTitle,
+                    color = FiveHrPalette.Ink,
+                )
+                if (state.setupPlaces.isEmpty()) {
+                    AttendanceCard {
+                        Text(
+                            text = stringResource(R.string.v13_att_places_empty),
+                            style = textStyles.body,
+                            color = FiveHrPalette.TextQuiet,
+                        )
+                    }
+                } else {
+                    state.setupPlaces.forEach { place ->
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("att_place_${place.id}"),
+                            shape = RoundedCornerShape(16.dp),
+                            color = FiveHrPalette.Surface,
+                            border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(spacing.CardPadding),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = place.name,
+                                    style = textStyles.itemTitle,
+                                    color = FiveHrPalette.Ink,
+                                )
+                                val radiusM = place.checkpoints.firstOrNull()?.radiusM?.toInt()
+                                val sub = buildList {
+                                    if (radiusM != null) add(stringResource(R.string.v13_att_place_radius, radiusM))
+                                    add(stringResource(R.string.v13_att_place_photos, place.spot.photos))
+                                }.joinToString(" · ")
+                                Text(
+                                    text = sub,
+                                    style = textStyles.small,
+                                    color = FiveHrPalette.TextQuiet,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Text(
+                    text = stringResource(R.string.v13_att_shifts_heading),
+                    style = textStyles.sectionTitle,
+                    color = FiveHrPalette.Ink,
+                )
+                if (state.setupShifts.isEmpty()) {
+                    AttendanceCard {
+                        Text(
+                            text = stringResource(R.string.v13_att_shifts_empty),
+                            style = textStyles.body,
+                            color = FiveHrPalette.TextQuiet,
+                        )
+                    }
+                } else {
+                    state.setupShifts.forEach { shift ->
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("att_shift_${shift.id}"),
+                            shape = RoundedCornerShape(16.dp),
+                            color = FiveHrPalette.Surface,
+                            border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(spacing.CardPadding),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = shift.name,
+                                        style = textStyles.itemTitle,
+                                        color = FiveHrPalette.Ink,
+                                    )
+                                    val hours = listOfNotNull(shift.start, shift.end).joinToString(" – ")
+                                    if (hours.isNotBlank()) {
+                                        Text(
+                                            text = hours,
+                                            style = textStyles.small,
+                                            color = FiveHrPalette.TextQuiet,
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = stringResource(R.string.v13_att_shift_people, shift.assigned),
+                                    style = textStyles.smallBold,
+                                    color = FiveHrPalette.Brand,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                state.workingDays?.let { wd ->
+                    if (wd.week.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.v13_att_workweek_heading),
+                            style = textStyles.sectionTitle,
+                            color = FiveHrPalette.Ink,
+                        )
+                        AttendanceCard {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                listOf("sun", "mon", "tue", "wed", "thu", "fri", "sat").forEach { dayKey ->
+                                    val isWorking = wd.week[dayKey] == "working"
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isWorking) FiveHrPalette.Brand else FiveHrPalette.ProtoMutedSurface),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = dayKey.take(2).replaceFirstChar { it.uppercase(Locale.US) },
+                                            style = textStyles.smallBold,
+                                            color = if (isWorking) FiveHrPalette.Surface else FiveHrPalette.TextQuiet,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PersonMonthDetailDialog(
+    data: AttendancePersonMonthResponse?,
+    isLoading: Boolean,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = FiveHrPalette.Surface,
+        modifier = Modifier.testTag("att_person_month_dialog"),
+        title = {
+            Text(
+                text = data?.person?.name.orEmpty().ifBlank { stringResource(R.string.att_title) },
+                style = FiveHrTheme.textStyles.sectionTitle,
+                color = FiveHrPalette.Ink,
+            )
+        },
+        text = {
+            if (isLoading || data == null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(color = FiveHrPalette.Brand)
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "${stringResource(R.string.v13_att_person_month_hours)}: ${data.summary.hours}",
+                        style = FiveHrTheme.textStyles.itemTitle,
+                        color = FiveHrPalette.Brand,
+                    )
+                    data.days.take(20).forEach { day ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = day.date,
+                                style = FiveHrTheme.textStyles.smallBold,
+                                color = FiveHrPalette.Ink,
+                            )
+                            Text(
+                                text = listOfNotNull(day.firstIn, day.lastOut)
+                                    .joinToString(" – ")
+                                    .ifBlank { day.state },
+                                style = FiveHrTheme.textStyles.small,
+                                color = FiveHrPalette.TextQuiet,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(R.string.ppl_close),
+                    style = FiveHrTheme.textStyles.buttonLabelDense,
+                    color = FiveHrPalette.Brand,
+                )
+            }
+        },
+    )
 }
 
 @Composable

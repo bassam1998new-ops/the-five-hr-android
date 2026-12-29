@@ -12,15 +12,24 @@ import kotlinx.serialization.json.JsonNames
 @Serializable
 data class SignUploadRequest(
     val purpose: String,
-    @SerialName("fileName")
-    @JsonNames("file_name")
+    @SerialName("filename")
+    @JsonNames("fileName", "file_name")
     val fileName: String,
     @SerialName("contentType")
     @JsonNames("content_type", "mimeType", "mime_type")
     val contentType: String,
-    @SerialName("sizeBytes")
-    @JsonNames("size_bytes")
+    @SerialName("byteSize")
+    @JsonNames("sizeBytes", "size_bytes")
     val sizeBytes: Long,
+    @SerialName("candidateId")
+    @JsonNames("candidate_id")
+    val candidateId: String? = null,
+    @SerialName("employeeId")
+    @JsonNames("employee_id")
+    val employeeId: String? = null,
+    @SerialName("requestKey")
+    @JsonNames("request_key")
+    val requestKey: String? = null,
 )
 
 /**

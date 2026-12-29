@@ -51,6 +51,7 @@ import space.thefive.hr.core.network.isPlaySafeInvoicePdfUrl
 import space.thefive.hr.core.network.sanitizeBillingCopy
 import space.thefive.hr.core.ui.RequestAccessDialog
 import space.thefive.hr.ui.components.FiveHrSkeleton
+import space.thefive.hr.ui.components.FiveHrIconBackButton
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -113,21 +114,11 @@ fun BillingScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(spacing.Space1),
             ) {
-                TextButton(
+                FiveHrIconBackButton(
                     onClick = onBack,
-                    contentPadding = PaddingValues(horizontal = spacing.Space2, vertical = spacing.Space1),
-                    modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("bil_back"),
-                ) {
-                    Text(
-                        text = stringResource(R.string.bil_back),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
+                    description = stringResource(R.string.bil_back),
+                    modifier = Modifier.testTag("bil_back"),
+                )
                 Text(
                     text = stringResource(R.string.bil_title),
                     style = textStyles.sectionTitle.copy(fontSize = 20.sp, lineHeight = 26.sp),

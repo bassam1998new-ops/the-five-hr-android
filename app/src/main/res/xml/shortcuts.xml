@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="checkin"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/v13_os_shortcut_checkin_short"
+        android:shortcutLongLabel="@string/v13_os_shortcut_checkin_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="space.thefive.hr"
+            android:targetClass="space.thefive.hr.MainActivity">
+            <extra android:name="area" android:value="attendance" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="dina"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/v13_os_shortcut_dina_short"
+        android:shortcutLongLabel="@string/v13_os_shortcut_dina_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="space.thefive.hr"
+            android:targetClass="space.thefive.hr.MainActivity">
+            <extra android:name="area" android:value="dina" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="approvals"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/v13_os_shortcut_approvals_short"
+        android:shortcutLongLabel="@string/v13_os_shortcut_approvals_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="space.thefive.hr"
+            android:targetClass="space.thefive.hr.MainActivity">
+            <extra android:name="area" android:value="approvals" />
+        </intent>
+    </shortcut>
+</shortcuts>

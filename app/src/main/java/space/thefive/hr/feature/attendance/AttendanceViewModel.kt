@@ -13,12 +13,18 @@ import space.thefive.hr.core.network.ApiV1Client
 import space.thefive.hr.core.network.AttendanceCorrectionItem
 import space.thefive.hr.core.network.AttendanceDayDetailResponse
 import space.thefive.hr.core.network.AttendanceDayItem
+import space.thefive.hr.core.network.AttendancePersonMonthResponse
+import space.thefive.hr.core.network.AttendancePlaceSetupItem
+import space.thefive.hr.core.network.AttendanceShiftItem
 import space.thefive.hr.core.network.AttendanceSummary
+import space.thefive.hr.core.network.AttendanceTeamDayResponse
+import space.thefive.hr.core.network.AttendanceTeamPersonSummary
 import space.thefive.hr.core.network.CommitCheckinAttemptRequest
 import space.thefive.hr.core.network.CommitCheckinAttemptResponse
 import space.thefive.hr.core.network.CreateCheckinAttemptRequest
 import space.thefive.hr.core.network.CreateCheckinAttemptResponse
 import space.thefive.hr.core.network.CreateCorrectionRequest
+import space.thefive.hr.core.network.WorkingDaysResponse
 import space.thefive.hr.core.ui.UndoClass
 import space.thefive.hr.core.ui.UndoController
 import java.util.Calendar
@@ -36,11 +42,20 @@ enum class CameraCheckinStep {
     FaceLiveness,
 }
 
+/** Attendance screen mode (`#2897`): Employee self-service vs HR/Manager Team & Setup. */
+enum class AttendanceSectionMode {
+    MyAttendance,
+    TeamDay,
+    ByPerson,
+    Setup,
+}
+
 /**
  * Immutable UI state for the employee attendance and check-in screen.
  * Summary totals remain null until returned by the server (never fabricated).
  */
 data class AttendanceUiState(
+    val sectionMode: AttendanceSectionMode = AttendanceSectionMode.MyAttendance,
     val isLoading: Boolean = true,
     val isBusy: Boolean = false,
     val month: String = defaultCurrentMonth(),
@@ -76,6 +91,25 @@ data class AttendanceUiState(
     val activeQrScanner: Boolean = false,
     val activeFaceLiveness: Boolean = false,
     val livenessErrorMessage: String? = null,
+    // Wave 2A HR/Manager Team & Setup states (loaded lazily on mode switch)
+    val teamDayLoading: Boolean = false,
+    val teamDayDenied: Boolean = false,
+    val teamDayError: String? = null,
+    val teamDay: AttendanceTeamDayResponse? = null,
+    val teamDayFilter: String = "all",
+    val teamPeopleLoading: Boolean = false,
+    val teamPeopleDenied: Boolean = false,
+    val teamPeopleError: String? = null,
+    val teamPeople: List<AttendanceTeamPersonSummary> = emptyList(),
+    val teamPeopleQuery: String = "",
+    val selectedPersonMonth: AttendancePersonMonthResponse? = null,
+    val isPersonMonthLoading: Boolean = false,
+    val setupLoading: Boolean = false,
+    val setupDenied: Boolean = false,
+    val setupError: String? = null,
+    val setupPlaces: List<AttendancePlaceSetupItem> = emptyList(),
+    val setupShifts: List<AttendanceShiftItem> = emptyList(),
+    val workingDays: WorkingDaysResponse? = null,
 ) {
     companion object {
         const val ACTION_CHECK_IN = "check_in"
@@ -799,6 +833,131 @@ class AttendanceViewModel(
                         )
                     }
                 }
+            }
+        }
+    }
+
+    // ---- Wave 2A HR / Manager Team Day, By Person, and Check-in Setup ----
+
+    fun selectSectionMode(mode: AttendanceSectionMode) {
+        _uiState.update { it.copy(sectionMode = mode) }
+        when (mode) {
+            AttendanceSectionMode.MyAttendance -> {
+                if (_uiState.value.summary == null && !_uiState.value.isLoading) {
+                    loadAttendance()
+                }
+            }
+            AttendanceSectionMode.TeamDay -> loadTeamDay()
+            AttendanceSectionMode.ByPerson -> loadTeamPeople()
+            AttendanceSectionMode.Setup -> loadAttendanceSetup()
+        }
+    }
+
+    fun selectTeamDayFilter(filter: String) {
+        _uiState.update { it.copy(teamDayFilter = filter) }
+    }
+
+    fun onTeamPeopleQueryChanged(query: String) {
+        _uiState.update { it.copy(teamPeopleQuery = query) }
+    }
+
+    fun loadTeamDay(date: String? = null) {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(teamDayLoading = true, teamDayDenied = false, teamDayError = null)
+            }
+            when (val res = apiClient.fetchAttendanceTeamDay(date = date)) {
+                is ApiResult.Success -> {
+                    _uiState.update {
+                        it.copy(teamDayLoading = false, teamDay = res.data, teamDayError = null)
+                    }
+                }
+                is ApiResult.Failure -> {
+                    if (res.statusCode == 403) {
+                        _uiState.update { it.copy(teamDayLoading = false, teamDayDenied = true) }
+                    } else {
+                        _uiState.update { it.copy(teamDayLoading = false, teamDayError = res.message) }
+                    }
+                }
+                is ApiResult.NetworkError -> {
+                    _uiState.update { it.copy(teamDayLoading = false, teamDayError = res.message) }
+                }
+            }
+        }
+    }
+
+    fun loadTeamPeople() {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(teamPeopleLoading = true, teamPeopleDenied = false, teamPeopleError = null)
+            }
+            when (val res = apiClient.fetchAttendanceTeamPeople()) {
+                is ApiResult.Success -> {
+                    _uiState.update {
+                        it.copy(teamPeopleLoading = false, teamPeople = res.data.people)
+                    }
+                }
+                is ApiResult.Failure -> {
+                    if (res.statusCode == 403) {
+                        _uiState.update { it.copy(teamPeopleLoading = false, teamPeopleDenied = true) }
+                    } else {
+                        _uiState.update { it.copy(teamPeopleLoading = false, teamPeopleError = res.message) }
+                    }
+                }
+                is ApiResult.NetworkError -> {
+                    _uiState.update { it.copy(teamPeopleLoading = false, teamPeopleError = res.message) }
+                }
+            }
+        }
+    }
+
+    fun openPersonMonth(employeeId: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isPersonMonthLoading = true, selectedPersonMonth = null) }
+            val res = apiClient.fetchAttendancePersonMonth(employeeId = employeeId, month = _uiState.value.month)
+            if (res is ApiResult.Success) {
+                _uiState.update { it.copy(isPersonMonthLoading = false, selectedPersonMonth = res.data) }
+            } else {
+                _uiState.update { it.copy(isPersonMonthLoading = false) }
+            }
+        }
+    }
+
+    fun dismissPersonMonth() {
+        _uiState.update { it.copy(selectedPersonMonth = null, isPersonMonthLoading = false) }
+    }
+
+    fun loadAttendanceSetup() {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(setupLoading = true, setupDenied = false, setupError = null)
+            }
+            val placesRes = apiClient.fetchAttendancePlacesSetup()
+            val shiftsRes = apiClient.fetchAttendanceShifts()
+            val weekRes = apiClient.fetchAttendanceWorkingDays()
+            val allDenied = (placesRes is ApiResult.Failure && placesRes.statusCode == 403) &&
+                (shiftsRes is ApiResult.Failure && shiftsRes.statusCode == 403)
+            if (allDenied) {
+                _uiState.update { it.copy(setupLoading = false, setupDenied = true) }
+                return@launch
+            }
+            val places = (placesRes as? ApiResult.Success)?.data?.places.orEmpty()
+            val shifts = (shiftsRes as? ApiResult.Success)?.data?.shifts.orEmpty()
+            val week = (weekRes as? ApiResult.Success)?.data
+            val err = when {
+                placesRes is ApiResult.Success || shiftsRes is ApiResult.Success || weekRes is ApiResult.Success -> null
+                placesRes is ApiResult.Failure -> placesRes.message
+                placesRes is ApiResult.NetworkError -> placesRes.message
+                else -> null
+            }
+            _uiState.update {
+                it.copy(
+                    setupLoading = false,
+                    setupPlaces = places,
+                    setupShifts = shifts,
+                    workingDays = week,
+                    setupError = err,
+                )
             }
         }
     }

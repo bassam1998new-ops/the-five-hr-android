@@ -16,6 +16,7 @@ import space.thefive.hr.core.network.CompanySettingsOverview
 import space.thefive.hr.core.network.CompanyTaskItem
 import space.thefive.hr.core.network.CreateAccessRequestBody
 import space.thefive.hr.core.network.CreateSupportTicketRequest
+import space.thefive.hr.core.network.ReportsChartsResponse
 import space.thefive.hr.core.network.UpdateCompanyNotificationPrefsRequest
 import space.thefive.hr.core.network.UpdateCompanyTaskStatusRequest
 import space.thefive.hr.core.ui.UndoClass
@@ -59,6 +60,8 @@ data class CompanyUiState(
     val grantorCount: Int = 0,
     val accessRequestPending: Boolean = false,
     val isSubmittingAccessRequest: Boolean = false,
+    val reportsCharts: ReportsChartsResponse? = null,
+    val isLoadingCharts: Boolean = false,
 ) {
     val filteredOperations: List<CompanyOperationsItem>
         get() = if (selectedOperationsCategory.equals(CATEGORY_ALL, ignoreCase = true)) {
@@ -177,6 +180,23 @@ class CompanyViewModel(
 
     fun selectOperationsCategory(category: String) {
         _uiState.update { it.copy(selectedOperationsCategory = category) }
+        if (category.equals("reports", ignoreCase = true) && _uiState.value.reportsCharts == null) {
+            loadReportsCharts()
+        }
+    }
+
+    /** Loads visual reports charts lazily from `GET /v1/reports/charts`. */
+    fun loadReportsCharts() {
+        if (_uiState.value.isLoadingCharts) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingCharts = true) }
+            val res = apiClient.fetchReportsCharts()
+            if (res is ApiResult.Success) {
+                _uiState.update { it.copy(isLoadingCharts = false, reportsCharts = res.data) }
+            } else {
+                _uiState.update { it.copy(isLoadingCharts = false) }
+            }
+        }
     }
 
     fun togglePushApprovals(

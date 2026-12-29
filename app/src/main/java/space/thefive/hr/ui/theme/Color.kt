@@ -100,6 +100,30 @@ object FiveHrPalette {
     val Scrim = Color(0xB8EEF1F8)          // --fb-scrim rgb(238 241 248 / 72%)
     val OverlayBackdrop = Color(0x73141D19)// .v-overlay::backdrop rgba(20, 29, 25, 0.45)
 
+    // ---- Prototype v13 Surface, Accent & Switcher Tokens (hr-android-proto/app/assets/app.css + switch.js) ----
+    val ProtoPage = Color(0xFFF9F9F9)      // --bg
+    val ProtoBlack = Color(0xFF0D0D0D)     // --ink, --k (primary pills & dark accents)
+    val ProtoMuted = Color(0xFF5D5D5D)     // --mut
+    val ProtoMutedSurface = Color(0xFFF0F1F4) // --gy
+    val ProtoBorder = Color(0xFFE8E8E8)    // --ln
+    val ProtoBrandTint = Color(0xFFE9EBFA) // --bt
+    val ProtoOrange = Color(0xFFF47B20)    // --or (late / action-needed only)
+    val ProtoOrangeInk = Color(0xFFA84A00) // --ort
+    val ProtoGreen = Color(0xFF1F8A4C)     // --gr
+    val ProtoRed = Color(0xFFD93A3F)       // --rd
+
+    // App Switcher cards (switch.js SWC)
+    val SwitchHrBg = Color(0xFF0011A8)
+    val SwitchHrFg = Color(0xFFFFFFFF)
+    val SwitchMySpaceBg = Color(0xFFFCE6B6)
+    val SwitchMySpaceFg = Color(0xFF4A2F00)
+    val SwitchWorkplaceBg = Color(0xFF0D0D0D)
+    val SwitchWorkplaceFg = Color(0xFFFFFFFF)
+    val SwitchFinanceBg = Color(0xFFD2EE4F)
+    val SwitchFinanceFg = Color(0xFF0D0D0D)
+    val SwitchSalesBg = Color(0xFFE9E1FB)
+    val SwitchSalesFg = Color(0xFF3F1D9B)
+
     // ---- Warm-Green Neutral Ramp (--n-0 .. --n-900, app/globals.css) ----
     val Neutral0 = Color(0xFFFFFFFF)       // --n-0
     val Neutral25 = Color(0xFFFBFCFB)      // --n-25

@@ -526,6 +526,7 @@ class ScreenGalleryEmulatorTest {
         val state = PeopleDocumentsUiState(
             activeTab = PeopleDocumentsTab.Directory,
             isLoading = false,
+            totalPeopleCount = 3,
             people = listOf(
                 PersonSummary(
                     id = "p-1",

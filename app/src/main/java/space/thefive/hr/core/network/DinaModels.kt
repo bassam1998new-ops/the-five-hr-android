@@ -191,3 +191,77 @@ data class UpdateDinaPreferencesRequest(
     @JsonNames("expected_version")
     val expectedVersion: Int? = null,
 )
+
+/** Staging `GET /v1/dina/limits` (`packages/contracts/src/dina.ts`). */
+@Serializable
+data class DinaLimitsData(
+    val day: String = "",
+    val period: String = "",
+    val dailyUsed: Int = 0,
+    val dailyLimit: Int? = null,
+    val dailyRemaining: Int? = null,
+    val monthlyCreditsUsed: Int = 0,
+    val monthlyCreditsLimit: Int? = null,
+    val monthlyCreditsRemaining: Int? = null,
+    val isDailyLimitReached: Boolean = false,
+    val isMonthlyLimitReached: Boolean = false,
+)
+
+/** Staging `GET /v1/dina/automations`. */
+@Serializable
+data class DinaAutomationItem(
+    val id: String = "",
+    val name: String = "",
+    val workflowKey: String = "",
+    val state: String = "active",
+    val triggerKind: String = "",
+    val lastRunAt: String? = null,
+    val lastRunStatus: String? = null,
+    val nextRunAt: String? = null,
+    val canPause: Boolean = false,
+)
+
+@Serializable
+data class DinaAutomationsResponse(
+    val automations: List<DinaAutomationItem> = emptyList(),
+    val canManage: Boolean = false,
+)
+
+@Serializable
+data class DinaAutomationActionRequest(
+    val action: String,
+)
+
+@Serializable
+data class DinaAutomationActionResponse(
+    val id: String = "",
+    val action: String = "",
+    val state: String = "",
+    val runId: String? = null,
+)
+
+/** Staging `GET /v1/dina/artifacts`. */
+@Serializable
+data class DinaArtifactItem(
+    val id: String = "",
+    val name: String = "",
+    val mimeType: String = "",
+    val byteSize: Long = 0L,
+    val mediaKind: String = "",
+    val state: String = "",
+    val createdAt: String = "",
+)
+
+@Serializable
+data class DinaArtifactsResponse(
+    val artifacts: List<DinaArtifactItem> = emptyList(),
+)
+
+@Serializable
+data class DinaArtifactDownloadResponse(
+    val id: String = "",
+    val downloadUrl: String = "",
+    val expiresInSeconds: Int = 60,
+    val name: String = "",
+    val mimeType: String = "",
+)
