@@ -11,6 +11,7 @@ import space.thefive.hr.core.network.ApiResult
 import space.thefive.hr.core.network.ApiV1Client
 import space.thefive.hr.core.network.CreateDetailsRequestBody
 import space.thefive.hr.core.network.DetailsRequestItem
+import space.thefive.hr.core.network.OwnCheckinRecordData
 import space.thefive.hr.core.network.ProfileData
 import space.thefive.hr.core.network.ProfileEmergencyContactPair
 import space.thefive.hr.core.network.ProfileEmergencyContactUpdateRequest
@@ -50,6 +51,11 @@ data class ProfileUiState(
     val saveOutcome: ProfileSaveOutcome = ProfileSaveOutcome.Idle,
     val lastIdempotencyKey: String? = null,
     val avatarUploadHintVisible: Boolean = false,
+    // Deployed `GET /v1/profile/checkin-record` own check-in & consent export viewer
+    val showCheckinRecordSheet: Boolean = false,
+    val isLoadingCheckinRecord: Boolean = false,
+    val checkinRecord: OwnCheckinRecordData? = null,
+    val checkinRecordError: String? = null,
 )
 
 class ProfileViewModel(
@@ -193,6 +199,49 @@ class ProfileViewModel(
 
     fun onAvatarUploadClicked() {
         _uiState.update { it.copy(avatarUploadHintVisible = true) }
+    }
+
+    /** Opens the read-only own check-in & consent export sheet (`GET /v1/profile/checkin-record`). */
+    fun openCheckinRecord() {
+        _uiState.update {
+            it.copy(
+                showCheckinRecordSheet = true,
+                isLoadingCheckinRecord = true,
+                checkinRecordError = null,
+            )
+        }
+        viewModelScope.launch {
+            when (val res = apiClient.fetchOwnCheckinRecord()) {
+                is ApiResult.Success -> _uiState.update {
+                    it.copy(
+                        isLoadingCheckinRecord = false,
+                        checkinRecord = res.data,
+                        checkinRecordError = null,
+                    )
+                }
+                is ApiResult.Failure -> _uiState.update {
+                    it.copy(
+                        isLoadingCheckinRecord = false,
+                        checkinRecordError = res.message,
+                    )
+                }
+                is ApiResult.NetworkError -> _uiState.update {
+                    it.copy(
+                        isLoadingCheckinRecord = false,
+                        checkinRecordError = res.message,
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissCheckinRecord() {
+        _uiState.update {
+            it.copy(
+                showCheckinRecordSheet = false,
+                isLoadingCheckinRecord = false,
+            )
+        }
     }
 
     fun toggleLanguage() {

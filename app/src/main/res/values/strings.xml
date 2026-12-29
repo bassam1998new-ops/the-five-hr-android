@@ -839,6 +839,12 @@
     <string name="v13_profile_ask_hr_reason">Note (optional)</string>
     <string name="v13_profile_ask_hr_send">Send to HR</string>
     <string name="v13_profile_ask_hr_sent">Sent to HR</string>
+    <string name="v13_profile_checkin_record_title">My check-in record</string>
+    <string name="v13_profile_checkin_record_sub">View your check-in attempts and consent history</string>
+    <string name="v13_profile_checkin_record_empty">No check-in records yet.</string>
+    <string name="v13_profile_checkin_attempts_heading">Check-in attempts (%1$d)</string>
+    <string name="v13_profile_checkin_consents_heading">Biometric consents (%1$d)</string>
+    <string name="v13_profile_checkin_truncated">Showing the latest 5,000 attempts.</string>
     <string name="v13_profile_requests_heading">Change requests</string>
     <string name="v13_profile_field_legal_name">Legal name</string>
     <string name="v13_profile_field_job_title">Job title</string>
