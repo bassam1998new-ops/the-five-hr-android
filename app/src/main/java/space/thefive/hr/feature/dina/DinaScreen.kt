@@ -1,5 +1,11 @@
 package space.thefive.hr.feature.dina
 
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -49,7 +55,10 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +67,15 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import space.thefive.hr.ui.components.FiveProtoSearchBar
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -771,17 +789,72 @@ private fun DinaAssistantTurn(
             }
 
             if (turn.text.isNotEmpty()) {
+                val clipboard = LocalClipboardManager.current
+                var copied by remember(turn.id) { mutableStateOf(false) }
+                var feedbackVote by remember(turn.id) { mutableStateOf<String?>(null) }
                 val baseModifier = if (!turn.streaming) {
                     Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                 } else {
                     Modifier
                 }
                 Text(
-                    text = turn.text,
+                    text = formatDinaMarkdown(turn.text),
                     style = textStyles.body.copy(textDirection = TextDirection.Content),
                     color = FiveHrPalette.Ink,
                     modifier = baseModifier.testTag("dina_turn_text_${turn.id}"),
                 )
+                if (!turn.streaming) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("dina_turn_actions_${turn.id}"),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(if (copied) R.string.v13_dina_copied else R.string.v13_dina_copy),
+                            style = textStyles.smallBold,
+                            color = FiveHrPalette.Brand,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    clipboard.setText(AnnotatedString(turn.text))
+                                    copied = true
+                                }
+                                .padding(horizontal = 6.dp, vertical = 3.dp)
+                                .testTag("dina_copy_${turn.id}"),
+                        )
+                        if (feedbackVote == null) {
+                            Text(
+                                text = stringResource(R.string.v13_dina_helpful),
+                                style = textStyles.small,
+                                color = FiveHrPalette.TextQuiet,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { feedbackVote = "up" }
+                                    .padding(horizontal = 6.dp, vertical = 3.dp)
+                                    .testTag("dina_vote_up_${turn.id}"),
+                            )
+                            Text(
+                                text = stringResource(R.string.v13_dina_not_helpful),
+                                style = textStyles.small,
+                                color = FiveHrPalette.TextQuiet,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { feedbackVote = "down" }
+                                    .padding(horizontal = 6.dp, vertical = 3.dp)
+                                    .testTag("dina_vote_down_${turn.id}"),
+                            )
+                        } else {
+                            Text(
+                                text = stringResource(R.string.v13_dina_feedback_thanks),
+                                style = textStyles.small,
+                                color = FiveHrPalette.Done,
+                                modifier = Modifier.testTag("dina_vote_done_${turn.id}"),
+                            )
+                        }
+                    }
+                }
             }
 
             val proposal = turn.proposal
@@ -1026,7 +1099,26 @@ private fun DinaComposer(
     val textStyles = FiveHrTheme.textStyles
     val sendCd = stringResource(R.string.dina_chat_send_cd)
     val stopCd = stringResource(R.string.dina_chat_stop_cd)
+    val voicePrompt = stringResource(R.string.v13_dina_voice_prompt)
     val canSend = inputText.isNotBlank()
+    val hasRegistry = LocalActivityResultRegistryOwner.current != null
+    val voiceLauncher = if (hasRegistry) {
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.StartActivityForResult(),
+        ) { result ->
+            if (result.resultCode == Activity.RESULT_OK) {
+                val spoken = result.data
+                    ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                    ?.firstOrNull()
+                    ?.trim()
+                if (!spoken.isNullOrEmpty()) {
+                    onInputChanged(if (inputText.isBlank()) spoken else "$inputText $spoken")
+                }
+            }
+        }
+    } else {
+        null
+    }
 
     Surface(
         modifier = Modifier
@@ -1095,6 +1187,24 @@ private fun DinaComposer(
                             .testTag("dina_input_field"),
                     )
 
+                    if (!isStreaming && inputText.isBlank() && voiceLauncher != null) {
+                        IconButton(
+                            onClick = {
+                                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                    putExtra(RecognizerIntent.EXTRA_PROMPT, voicePrompt)
+                                }
+                                runCatching { voiceLauncher.launch(intent) }
+                            },
+                            modifier = Modifier
+                                .size(spacing.MinTouchTarget)
+                                .clip(CircleShape)
+                                .testTag("dina_voice_button"),
+                        ) {
+                            FiveGlyph("mic", Modifier.size(18.dp), FiveHrPalette.Brand)
+                        }
+                    }
+
                     if (isStreaming) {
                         IconButton(
                             onClick = onStop,
@@ -1145,6 +1255,13 @@ private fun DinaHistoryDialog(
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
+    var historyQuery by remember { mutableStateOf("") }
+    val filteredThreads = remember(threads, historyQuery) {
+        val q = historyQuery.trim().lowercase()
+        if (q.isEmpty()) threads else threads.filter { t ->
+            t.title.lowercase().contains(q)
+        }
+    }
 
     FiveHrBottomSheet(
         title = stringResource(R.string.dina_chat_history_title),
@@ -1226,7 +1343,17 @@ private fun DinaHistoryDialog(
                     )
                 }
                 else -> {
-                    threads.forEachIndexed { index, thread ->
+                    if (threads.size > 2) {
+                        FiveProtoSearchBar(
+                            query = historyQuery,
+                            onQueryChange = { historyQuery = it },
+                            placeholder = stringResource(R.string.v13_dina_history_search),
+                            clearDescription = stringResource(R.string.dina_chat_close),
+                            inputTestTag = "dina_history_search",
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    filteredThreads.forEachIndexed { index, thread ->
                         if (index > 0) {
                             HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
                         }
@@ -1895,6 +2022,87 @@ private fun DinaToolsDialog(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Lightweight Compose Markdown renderer for Dina replies:
+ * renders `###` headings, `- ` / `* ` bullet points, `**bold**`, `*italic*`, and `` `code` ``.
+ */
+internal fun formatDinaMarkdown(raw: String): AnnotatedString = buildAnnotatedString {
+    val lines = raw.lines()
+    lines.forEachIndexed { lineIdx, rawLine ->
+        if (lineIdx > 0) append('\n')
+        val trimmed = rawLine.trimStart()
+        val isHeading = trimmed.startsWith("#")
+        val content = when {
+            trimmed.startsWith("### ") -> trimmed.removePrefix("### ")
+            trimmed.startsWith("## ") -> trimmed.removePrefix("## ")
+            trimmed.startsWith("# ") -> trimmed.removePrefix("# ")
+            trimmed.startsWith("- ") -> "• " + trimmed.removePrefix("- ")
+            trimmed.startsWith("* ") -> "• " + trimmed.removePrefix("* ")
+            else -> rawLine
+        }
+        if (isHeading) {
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                appendInlineMarkdown(content)
+            }
+        } else {
+            appendInlineMarkdown(content)
+        }
+    }
+}
+
+private fun AnnotatedString.Builder.appendInlineMarkdown(text: String) {
+    var i = 0
+    while (i < text.length) {
+        when {
+            text.startsWith("**", i) -> {
+                val end = text.indexOf("**", i + 2)
+                if (end > i + 2) {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                        append(text.substring(i + 2, end))
+                    }
+                    i = end + 2
+                } else {
+                    append(text[i])
+                    i++
+                }
+            }
+            text[i] == '`' -> {
+                val end = text.indexOf('`', i + 1)
+                if (end > i + 1) {
+                    withStyle(
+                        SpanStyle(
+                            fontFamily = FontFamily.Monospace,
+                            background = FiveHrPalette.ProtoMutedSurface,
+                        ),
+                    ) {
+                        append(text.substring(i + 1, end))
+                    }
+                    i = end + 1
+                } else {
+                    append(text[i])
+                    i++
+                }
+            }
+            text[i] == '*' && !text.startsWith("**", i) -> {
+                val end = text.indexOf('*', i + 1)
+                if (end > i + 1) {
+                    withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
+                        append(text.substring(i + 1, end))
+                    }
+                    i = end + 1
+                } else {
+                    append(text[i])
+                    i++
+                }
+            }
+            else -> {
+                append(text[i])
+                i++
             }
         }
     }

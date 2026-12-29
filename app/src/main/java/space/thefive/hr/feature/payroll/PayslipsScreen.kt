@@ -60,6 +60,10 @@ import space.thefive.hr.ui.components.FiveProtoPillButton
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import java.time.Month
+import java.time.format.TextStyle
 import java.util.Locale
 
 /**
@@ -200,6 +204,7 @@ fun PayslipsScreen(
     if (state.showDetailDialog && state.selectedPayslip != null) {
         PayslipDetailDialog(
             detail = state.selectedPayslip,
+            hideAmounts = state.hideAmounts,
             isLoading = state.isDetailLoading,
             isPdfLoading = state.isPdfLoading,
             detailError = state.detailError,
@@ -341,8 +346,13 @@ private fun PayslipHeroCard(
                                         if (isOn) FiveHrPalette.Surface else FiveHrPalette.Surface.copy(alpha = 0.35f),
                                     ),
                             )
+                            val monthShort = slip.period.takeLast(2).toIntOrNull()?.let { m ->
+                                runCatching {
+                                    Month.of(m).getDisplayName(TextStyle.SHORT, Locale.getDefault())
+                                }.getOrNull()
+                            } ?: slip.period.takeLast(2)
                             Text(
-                                text = slip.period.takeLast(2),
+                                text = monthShort,
                                 style = textStyles.small,
                                 color = if (isOn) FiveHrPalette.Surface else FiveHrPalette.Surface.copy(alpha = 0.72f),
                                 maxLines = 1,
@@ -515,6 +525,7 @@ private fun PayslipStatusPill(status: String) {
 @Composable
 private fun PayslipDetailDialog(
     detail: PayslipDetailResponse,
+    hideAmounts: Boolean = false,
     isLoading: Boolean,
     isPdfLoading: Boolean,
     detailError: String?,
@@ -528,6 +539,7 @@ private fun PayslipDetailDialog(
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
     val cleanNotes = sanitizePayslipNotes(detail.notes)
+    var showTaxExplainer by remember { mutableStateOf(false) }
 
     FiveHrBottomSheet(
         title = stringResource(R.string.ps_detail_title, detail.period.ifBlank { detail.id }),
@@ -580,18 +592,18 @@ private fun PayslipDetailDialog(
                 ) {
                     MoneySummaryRow(
                         label = stringResource(R.string.ps_gross_label),
-                        value = formatMinorUnits(detail.grossMinor, detail.currency),
+                        value = if (hideAmounts) "••••••" else formatMinorUnits(detail.grossMinor, detail.currency),
                         isEmphasized = false,
                     )
                     MoneySummaryRow(
                         label = stringResource(R.string.ps_deductions_label),
-                        value = formatMinorUnits(-detail.deductionsMinor, detail.currency),
+                        value = if (hideAmounts) "••••••" else formatMinorUnits(-detail.deductionsMinor, detail.currency),
                         isEmphasized = false,
                     )
                     HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
                     MoneySummaryRow(
                         label = stringResource(R.string.ps_net_label),
-                        value = formatMinorUnits(detail.netMinor, detail.currency),
+                        value = if (hideAmounts) "••••••" else formatMinorUnits(detail.netMinor, detail.currency),
                         isEmphasized = true,
                     )
                 }
@@ -643,6 +655,7 @@ private fun PayslipDetailDialog(
                         PayslipBreakdownRow(
                             line = line,
                             currency = detail.currency,
+                            hideAmounts = hideAmounts,
                             isRtl = isRtl,
                             isDeduction = false,
                         )
@@ -666,8 +679,50 @@ private fun PayslipDetailDialog(
                         PayslipBreakdownRow(
                             line = line,
                             currency = detail.currency,
+                            hideAmounts = hideAmounts,
                             isRtl = isRtl,
                             isDeduction = true,
+                        )
+                    }
+                }
+            }
+
+            TextButton(
+                onClick = { showTaxExplainer = !showTaxExplainer },
+                modifier = Modifier.testTag("ps_tax_explainer_toggle"),
+            ) {
+                Text(
+                    text = stringResource(R.string.v13_pay_why_tax_cta),
+                    style = textStyles.smallBold,
+                    color = FiveHrPalette.Brand,
+                )
+            }
+            if (showTaxExplainer) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("ps_tax_explainer_card"),
+                    shape = RoundedCornerShape(14.dp),
+                    color = FiveHrPalette.BrandTint,
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.v13_pay_explainer_title),
+                            style = textStyles.smallBold,
+                            color = FiveHrPalette.BrandInk,
+                        )
+                        Text(
+                            text = "${stringResource(R.string.v13_pay_explainer_ins_title)}: ${stringResource(R.string.v13_pay_explainer_ins_body)}",
+                            style = textStyles.small,
+                            color = FiveHrPalette.Ink,
+                        )
+                        Text(
+                            text = "${stringResource(R.string.v13_pay_explainer_tax_title)}: ${stringResource(R.string.v13_pay_explainer_tax_body)}",
+                            style = textStyles.small,
+                            color = FiveHrPalette.Ink,
                         )
                     }
                 }
@@ -860,6 +915,7 @@ private fun MoneySummaryRow(
 private fun PayslipBreakdownRow(
     line: PayslipLineItem,
     currency: String,
+    hideAmounts: Boolean = false,
     isRtl: Boolean,
     isDeduction: Boolean,
 ) {
@@ -884,7 +940,7 @@ private fun PayslipBreakdownRow(
         )
         Spacer(modifier = Modifier.size(FiveHrTheme.spacing.Space2))
         Text(
-            text = formatMinorUnits(signedMinor, currency),
+            text = if (hideAmounts) "••••" else formatMinorUnits(signedMinor, currency),
             style = FiveHrTheme.textStyles.smallBold,
             color = if (isDeduction) FiveHrPalette.Failed else FiveHrPalette.Ink,
             maxLines = 1,
@@ -992,7 +1048,16 @@ private fun PayslipsDeniedCard(
 @Composable
 private fun PayslipsEmptyCard(year: Int) {
     PayslipsCard(modifier = Modifier.testTag("ps_empty")) {
-        Column(verticalArrangement = Arrangement.spacedBy(FiveHrTheme.spacing.Space1)) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(FiveHrTheme.spacing.Space2),
+        ) {
+            Image(
+                painter = painterResource(R.drawable.proto_illu_pay_empty),
+                contentDescription = null,
+                modifier = Modifier.size(116.dp),
+            )
             Text(
                 text = stringResource(R.string.ps_empty_title),
                 style = FiveHrTheme.textStyles.sectionTitle,

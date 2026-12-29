@@ -1262,4 +1262,62 @@
     <string name="v13_hir_reject_reason_filled">Role filled</string>
     <string name="v13_hir_interviews_all_days">All</string>
     <string name="v13_hir_link_copied">Copied</string>
+
+    <!-- Wave 5: Payslips (Tax/Insurance Explainer), Salary Calculator, Dina Markdown/Copy/Voice, Notifications Grouping, Company/Billing/Help -->
+    <string name="v13_pay_why_tax_cta">How tax &amp; insurance are calculated</string>
+    <string name="v13_pay_explainer_title">Egypt 2026 tax &amp; insurance</string>
+    <string name="v13_pay_explainer_ins_title">Social insurance (NOSI)</string>
+    <string name="v13_pay_explainer_ins_body" formatted="false">Employee pays 11% and the company pays 18.75% on insurable monthly salary up to the EGP 16,700 cap.</string>
+    <string name="v13_pay_explainer_tax_title">Income tax (Egypt Law 7/2024)</string>
+    <string name="v13_pay_explainer_tax_body">EGP 20,000 annual personal exemption plus progressive tax brackets starting at 0% up to EGP 40,000 taxable annual income.</string>
+    <string name="v13_calc_title">Salary calculator</string>
+    <string name="v13_calc_subtitle">Egypt 2026 gross &amp; net estimate</string>
+    <string name="v13_calc_mode_gross">Gross to net</string>
+    <string name="v13_calc_mode_net">Net to gross</string>
+    <string name="v13_calc_input_gross">Monthly gross salary (EGP)</string>
+    <string name="v13_calc_input_net">Target monthly net (EGP)</string>
+    <string name="v13_calc_person_gets">The person gets</string>
+    <string name="v13_calc_gross_needed">Required gross salary</string>
+    <string name="v13_calc_company_pays">Company pays %1$s / mo</string>
+    <string name="v13_calc_row_gross">Gross salary</string>
+    <string name="v13_calc_row_emp_nosi">Employee social insurance (11%)</string>
+    <string name="v13_calc_row_tax">Monthly income tax</string>
+    <string name="v13_calc_row_net">Net take-home</string>
+    <string name="v13_calc_row_co_nosi">Employer social insurance (18.75%)</string>
+    <string name="v13_calc_row_total_cost">Total company cost</string>
+    <string name="v13_calc_open_cta">Salary calculator</string>
+    <string name="v13_phr_search_employees">Search people in this run…</string>
+
+    <string name="v13_dina_copy">Copy</string>
+    <string name="v13_dina_copied">Copied</string>
+    <string name="v13_dina_helpful">Helpful</string>
+    <string name="v13_dina_not_helpful">Not helpful</string>
+    <string name="v13_dina_feedback_thanks">Thanks for the feedback</string>
+    <string name="v13_dina_history_search">Search conversations…</string>
+    <string name="v13_dina_voice_prompt">Ask Dina in English or Arabic</string>
+    <string name="v13_dina_confirm_del_mem_title">Forget this memory?</string>
+    <string name="v13_dina_confirm_del_mem_body">Dina will stop using this saved preference in future replies.</string>
+    <string name="v13_dina_cmd_picker_title">Quick commands</string>
+
+    <string name="v13_notif_group_today">Today</string>
+    <string name="v13_notif_group_yesterday">Yesterday</string>
+    <string name="v13_notif_group_earlier">Earlier</string>
+    <string name="v13_notif_all_marked_read">All notifications marked as read</string>
+
+    <string name="v13_cmp_help_guides_title">Help &amp; guides</string>
+    <string name="v13_cmp_help_guides_sub">Check-in, leave, payslips, and PIN security</string>
+    <string name="v13_cmp_help_q1">How does check-in work?</string>
+    <string name="v13_cmp_help_a1">Check in with Precise GPS inside your workplace zone, or scan the office door QR code. If your phone cannot verify, submit a correction request to HR.</string>
+    <string name="v13_cmp_help_q2">How are leave workdays counted?</string>
+    <string name="v13_cmp_help_a2">Weekends and company holidays are excluded automatically by the server when previewing your leave range.</string>
+    <string name="v13_cmp_help_q3">Why is billing read-only on Android?</string>
+    <string name="v13_cmp_help_a3">Workspace plans and invoices are viewed here for transparency and managed on the web workspace.</string>
+
+    <string name="v13_bil_compare_plans_cta">Compare plans (view only)</string>
+    <string name="v13_bil_compare_plans_title">Workspace plan tiers</string>
+    <string name="v13_bil_compare_plans_note">Read-only overview of available workspace capabilities. Plan changes are managed on the web.</string>
+    <string name="v13_bil_edge_trial">Your workspace is currently in a trial period.</string>
+    <string name="v13_bil_edge_grace">Billing attention needed — workspace is in grace period.</string>
+    <string name="v13_bil_edge_readonly">Workspace is in read-only mode until billing is updated on the web.</string>
+    <string name="v13_bil_edge_seat_full">Seat capacity reached — contact your company owner to expand seats on the web.</string>
 </resources>

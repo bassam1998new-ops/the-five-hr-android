@@ -1262,4 +1262,62 @@
     <string name="v13_hir_reject_reason_filled">تم شغل الوظيفة</string>
     <string name="v13_hir_interviews_all_days">الكل</string>
     <string name="v13_hir_link_copied">تم النسخ</string>
+
+    <!-- Wave 5: Payslips (Tax/Insurance Explainer), Salary Calculator, Dina Markdown/Copy/Voice, Notifications Grouping, Company/Billing/Help -->
+    <string name="v13_pay_why_tax_cta">كيف تُحسب الضرائب والتأمينات؟</string>
+    <string name="v13_pay_explainer_title">ضرائب وتأمينات مصر 2026</string>
+    <string name="v13_pay_explainer_ins_title">التأمينات الاجتماعية</string>
+    <string name="v13_pay_explainer_ins_body" formatted="false">يدفع الموظف 11% وتدفع الشركة 18.75% من الأجر التأميني الشهري بحد أقصى 16,700 ج.م.</string>
+    <string name="v13_pay_explainer_tax_title">ضريبة الدخل (قانون 7 لسنة 2024)</string>
+    <string name="v13_pay_explainer_tax_body">إعفاء شخصي سنوي 20,000 ج.م بالإضافة لشرائح تصاعدية تبدأ من 0% حتى 40,000 ج.م سنوياً.</string>
+    <string name="v13_calc_title">حاسبة الرواتب</string>
+    <string name="v13_calc_subtitle">تقدير الإجمالي والصافي وفق قانون مصر 2026</string>
+    <string name="v13_calc_mode_gross">من الإجمالي للصافي</string>
+    <string name="v13_calc_mode_net">من الصافي للإجمالي</string>
+    <string name="v13_calc_input_gross">الراتب الإجمالي الشهري (ج.م)</string>
+    <string name="v13_calc_input_net">الصافي الشهري المطلوب (ج.م)</string>
+    <string name="v13_calc_person_gets">صافي ما يحصل عليه الموظف</string>
+    <string name="v13_calc_gross_needed">الراتب الإجمالي المطلوب</string>
+    <string name="v13_calc_company_pays">تكلفة الشركة %1$s / شهرياً</string>
+    <string name="v13_calc_row_gross">الراتب الإجمالي</string>
+    <string name="v13_calc_row_emp_nosi">تأمينات الموظف (11%)</string>
+    <string name="v13_calc_row_tax">ضريبة الدخل الشهرية</string>
+    <string name="v13_calc_row_net">صافي الراتب</string>
+    <string name="v13_calc_row_co_nosi">حصة الشركة التأمينية (18.75%)</string>
+    <string name="v13_calc_row_total_cost">إجمالي تكلفة الشركة</string>
+    <string name="v13_calc_open_cta">حاسبة الرواتب</string>
+    <string name="v13_phr_search_employees">ابحث عن موظف في المسير…</string>
+
+    <string name="v13_dina_copy">نسخ</string>
+    <string name="v13_dina_copied">تم النسخ</string>
+    <string name="v13_dina_helpful">مفيد</string>
+    <string name="v13_dina_not_helpful">غير مفيد</string>
+    <string name="v13_dina_feedback_thanks">شكراً لملاحظتك</string>
+    <string name="v13_dina_history_search">ابحث في المحادثات…</string>
+    <string name="v13_dina_voice_prompt">اسأل دينا بالعربية أو الإنجليزية</string>
+    <string name="v13_dina_confirm_del_mem_title">حذف هذه المعلومة؟</string>
+    <string name="v13_dina_confirm_del_mem_body">ستتوقف دينا عن استخدام هذا التفضيل في الردود القادمة.</string>
+    <string name="v13_dina_cmd_picker_title">أوامر سريعة</string>
+
+    <string name="v13_notif_group_today">اليوم</string>
+    <string name="v13_notif_group_yesterday">أمس</string>
+    <string name="v13_notif_group_earlier">سابقاً</string>
+    <string name="v13_notif_all_marked_read">تم تحديد جميع الإشعارات كمقروءة</string>
+
+    <string name="v13_cmp_help_guides_title">المساعدة والأدلة</string>
+    <string name="v13_cmp_help_guides_sub">الحضور والإجازات وقسائم الراتب وقفل التطبيق</string>
+    <string name="v13_cmp_help_q1">كيف يعمل تسجيل الحضور؟</string>
+    <string name="v13_cmp_help_a1">سجّل الحضور بالموقع الدقيق داخل نطاق المكتب أو امسح رمز QR عند المدخل. عند تعذّر التحقق يمكنك إرسال طلب تصحيح للموارد البشرية.</string>
+    <string name="v13_cmp_help_q2">كيف تُحسب أيام الإجازة؟</string>
+    <string name="v13_cmp_help_a2">يستبعد النظام تلقائياً العطلات الأسبوعية والإجازات الرسمية عند معاينة نطاق الإجازة.</string>
+    <string name="v13_cmp_help_q3">لماذا صفحة الفوترة للعرض فقط على أندرويد؟</string>
+    <string name="v13_cmp_help_a3">يمكنك متابعة الباقة والفواتير هنا بشفافية، بينما تتم إدارة الاشتراك والتغييرات عبر تطبيق الويب.</string>
+
+    <string name="v13_bil_compare_plans_cta">مقارنة الباقات (للعرض فقط)</string>
+    <string name="v13_bil_compare_plans_title">باقات مساحة العمل</string>
+    <string name="v13_bil_compare_plans_note">عرض توضيحي للمزايا المتاحة. تتم إدارة وتغيير الباقات عبر الويب.</string>
+    <string name="v13_bil_edge_trial">مساحة العمل حالياً في فترة تجريبية.</string>
+    <string name="v13_bil_edge_grace">يتطلب الاشتراك مراجعة — مساحة العمل في فترة سماح.</string>
+    <string name="v13_bil_edge_readonly">مساحة العمل في وضع القراءة فقط لحين تحديث الفوترة عبر الويب.</string>
+    <string name="v13_bil_edge_seat_full">تم الوصول للحد الأقصى للمقاعد — تواصل مع مالك الشركة لتوسيع المقاعد عبر الويب.</string>
 </resources>
