@@ -72,15 +72,15 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import space.thefive.hr.R
 import space.thefive.hr.ui.components.FiveGlyph
+import space.thefive.hr.ui.components.FiveHrIconBackButton
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrTheme
 
 /**
- * Sign-Up screen matching the web app (`components/auth/signup-entry.tsx` + `signup-scenes.tsx`
- * + `signup-form.tsx` + `gridwork-create-account.html`):
- * top rounded Cairo office scene card with rotating "Make time for your people / business / decisions"
- * caption and floating language switcher, followed on pure `#FFFFFF` by the centered `The five`
- * wordmark, editorial serif `"Hi, I’m Dina."` welcome, inline `[ Your work email | Go ]` bar,
+ * Native Android Sign-Up screen aligned with the web app's Dina workspace creation flow
+ * and approved black `#161719` brand identity: clean top bar with back & language switcher,
+ * symmetrically rounded `20.dp` Cairo office card, approved black `The five` wordmark,
+ * editorial `"Hi, I’m Dina."` welcome, inline `[ Your work email | Go ]` bar,
  * and smooth continuation into workspace & password details.
  */
 @Composable
@@ -139,28 +139,40 @@ fun SignUpScreen(
             .background(WebAuthColors.Paper)
             .statusBarsPadding()
             .navigationBarsPadding(),
+        contentAlignment = Alignment.TopCenter,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .widthIn(max = 460.dp)
                 .imePadding()
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // 1. Top rounded Cairo office scene banner (matches `.entryFigure` on mobile)
+            // 1. Clean native top navigation bar (back + language switcher, never overlapping the photo)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                FiveHrIconBackButton(
+                    onClick = {
+                        if (detailsStep) detailsStep = false else onBackToSignIn()
+                    },
+                    description = stringResource(R.string.auth_back),
+                )
+                WebAuthLanguageButton(onToggleLanguage = onToggleLanguage)
+            }
+
+            // 2. Symmetrically rounded native Android Cairo office scene card
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 8.dp, end = 8.dp, top = 8.dp)
-                    .height(232.dp)
-                    .clip(
-                        RoundedCornerShape(
-                            topStart = 0.dp,
-                            topEnd = 24.dp,
-                            bottomEnd = 24.dp,
-                            bottomStart = 24.dp,
-                        ),
-                    )
+                    .padding(horizontal = 16.dp)
+                    .height(204.dp)
+                    .clip(RoundedCornerShape(20.dp))
                     .background(Color(0xFF182653)),
             ) {
                 Crossfade(
@@ -176,59 +188,45 @@ fun SignUpScreen(
                     )
                 }
 
-                // Bottom dark-blue frosted gradient (matches `.entryGlass`)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(172.dp)
+                        .height(140.dp)
                         .align(Alignment.BottomCenter)
                         .background(
                             Brush.verticalGradient(
                                 0.0f to Color.Transparent,
-                                0.45f to Color(0x660A123C),
-                                1.0f to Color(0xC90A123C),
+                                0.5f to Color(0x660A123C),
+                                1.0f to Color(0xCC0A123C),
                             ),
                         ),
                 )
 
-                WebAuthLanguageButton(
-                    onToggleLanguage = onToggleLanguage,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 6.dp, end = 10.dp),
-                )
-
-                // Caption (`Make time for your people / business / decisions`)
-                Row(
+                Text(
+                    text = "${stringResource(R.string.auth_signup_scene_prefix)} ${scenes[sceneIndex].second}",
+                    fontSize = 21.sp,
+                    lineHeight = 26.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = if (isRtl) 0.sp else (-0.4).sp,
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "${stringResource(R.string.auth_signup_scene_prefix)} ${scenes[sceneIndex].second}",
-                        fontSize = 22.sp,
-                        lineHeight = 26.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = if (isRtl) 0.sp else (-0.6).sp,
-                        color = Color.White,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
+                )
             }
 
-            // 2. Centered Dina Sign-Up Stage on `#FFFFFF`
+            // 3. Centered Dina Sign-Up stage
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 440.dp)
-                    .padding(horizontal = 22.dp, vertical = 28.dp),
+                    .padding(horizontal = 24.dp, vertical = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                WebAuthWordmark(width = 98.dp)
+                WebAuthWordmark(width = 108.dp, height = 28.dp, withHrSuffix = false)
 
                 if (state.verificationSent) {
                     Column(
@@ -254,10 +252,10 @@ fun SignUpScreen(
                             if (detailsStep) R.string.auth_signup_step2_title else R.string.auth_sign_up_title,
                         ),
                         fontFamily = if (detailsStep && isRtl) FontFamily.Default else FontFamily.Serif,
-                        fontSize = if (detailsStep) 28.sp else 36.sp,
-                        lineHeight = if (detailsStep) 36.sp else 42.sp,
+                        fontSize = if (detailsStep) 26.sp else 34.sp,
+                        lineHeight = if (detailsStep) 34.sp else 40.sp,
                         fontWeight = FontWeight.Normal,
-                        color = WebAuthColors.SignupInk,
+                        color = WebAuthColors.Ink,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.testTag("sign_up_title"),
                     )
@@ -265,8 +263,8 @@ fun SignUpScreen(
                     Text(
                         text = if (detailsStep) state.email.trim() else stringResource(R.string.auth_sign_up_subtitle),
                         fontSize = 15.sp,
-                        lineHeight = 23.sp,
-                        color = WebAuthColors.SignupMuted,
+                        lineHeight = 22.sp,
+                        color = WebAuthColors.Muted,
                         textAlign = TextAlign.Center,
                     )
 
@@ -288,15 +286,14 @@ fun SignUpScreen(
 
                     if (!detailsStep) {
                         Spacer(modifier = Modifier.height(6.dp))
-                        // Exact web app `.entryEmailControl`: white shadowed rounded 12dp bar with Go button inside
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
                             color = WebAuthColors.Paper,
-                            shadowElevation = 4.dp,
+                            shadowElevation = 3.dp,
                             border = BorderStroke(
                                 width = if (emailStepError) 1.5.dp else 1.dp,
-                                color = if (emailStepError) WebAuthColors.DangerBorder else WebAuthColors.SignupLine,
+                                color = if (emailStepError) WebAuthColors.DangerBorder else WebAuthColors.Line,
                             ),
                         ) {
                             Row(
@@ -316,7 +313,7 @@ fun SignUpScreen(
                                         Text(
                                             text = stringResource(R.string.auth_signup_work_email_placeholder),
                                             fontSize = 15.sp,
-                                            color = WebAuthColors.SignupMuted,
+                                            color = WebAuthColors.Subtle,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
@@ -331,7 +328,7 @@ fun SignUpScreen(
                                         singleLine = true,
                                         textStyle = TextStyle(
                                             fontSize = 15.sp,
-                                            color = WebAuthColors.SignupInk,
+                                            color = WebAuthColors.Ink,
                                             textDirection = TextDirection.Ltr,
                                         ),
                                         cursorBrush = SolidColor(WebAuthColors.Brand),
@@ -349,14 +346,14 @@ fun SignUpScreen(
                                 Button(
                                     onClick = advanceFromEmail,
                                     enabled = !state.busy,
-                                    shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 11.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = WebAuthColors.Brand,
                                         contentColor = Color.White,
                                     ),
                                     modifier = Modifier
-                                        .heightIn(min = 42.dp)
+                                        .heightIn(min = 44.dp)
                                         .testTag("sign_up_go_button"),
                                 ) {
                                     Text(
@@ -368,7 +365,6 @@ fun SignUpScreen(
                             }
                         }
                     } else {
-                        // Step 2: Workspace & password completion on `#FFFFFF`
                         Column(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -418,13 +414,13 @@ fun SignUpScreen(
                                     IconButton(
                                         onClick = { passwordVisible = !passwordVisible },
                                         modifier = Modifier
-                                            .size(44.dp)
+                                            .size(48.dp)
                                             .semantics { contentDescription = toggleLabel }
                                             .testTag("sign_up_password_toggle"),
                                     ) {
                                         FiveGlyph(
                                             name = if (passwordVisible) "eye-off" else "eye",
-                                            modifier = Modifier.size(18.dp),
+                                            modifier = Modifier.size(19.dp),
                                             tint = WebAuthColors.IconTint,
                                         )
                                     }
@@ -475,7 +471,7 @@ fun SignUpScreen(
                             ) {
                                 Text(
                                     text = stringResource(R.string.auth_signup_change_email),
-                                    fontSize = 13.sp,
+                                    fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = WebAuthColors.Brand,
                                 )
@@ -493,8 +489,8 @@ fun SignUpScreen(
                     ) {
                         Text(
                             text = stringResource(R.string.auth_already_have_workspace),
-                            fontSize = 13.sp,
-                            color = Color(0xFF647184),
+                            fontSize = 13.5.sp,
+                            color = WebAuthColors.Muted,
                         )
                         TextButton(
                             onClick = onBackToSignIn,
@@ -505,7 +501,7 @@ fun SignUpScreen(
                         ) {
                             Text(
                                 text = stringResource(R.string.auth_back_to_sign_in),
-                                fontSize = 13.sp,
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = WebAuthColors.Brand,
                             )

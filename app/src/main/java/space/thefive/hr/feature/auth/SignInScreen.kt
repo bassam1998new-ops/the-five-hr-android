@@ -4,10 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,11 +16,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,23 +27,17 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -59,6 +49,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -70,11 +61,10 @@ import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrTheme
 
 /**
- * Sign-In screen matching the web app (`app/(auth)/login/page.tsx` + `components/auth/auth-shell.tsx`
- * + `components/auth/auth.module.css` frozen mobile entry layout):
- * centered `The five` wordmark + floating language switch, cropped hero illustration banner,
- * borderless `#FFFFFF` form with `8.dp` `#D8DDEB` inputs & `#0011A8` CTA, legal row,
- * and dark desk reviews & customer marks section below.
+ * Native Android Sign-In screen using The Five HR's approved brand identity:
+ * calm `#FFFFFF` canvas, approved black `#161719` `The five HR` wordmark & compact `five` badge,
+ * balanced above-the-fold native form (zero cropped web banners or marketing carousels),
+ * and clean bottom legal footer.
  */
 @Composable
 fun SignInScreen(
@@ -105,117 +95,86 @@ fun SignInScreen(
             .background(WebAuthColors.Paper)
             .statusBarsPadding()
             .navigationBarsPadding(),
+        contentAlignment = Alignment.TopCenter,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .widthIn(max = 460.dp)
                 .imePadding()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // 1 & 2. Centered approved black `The five` wordmark + cropped hero banner + floating language switch
-            Box(
+            // 1. Clean native top bar: approved compact `five` badge + language pill
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(WebAuthColors.Paper),
+                    .padding(top = 12.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                Surface(
+                    modifier = Modifier.size(40.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = WebAuthColors.WarmSurface,
+                    border = BorderStroke(1.dp, WebAuthColors.Line),
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 10.dp, bottom = 4.dp),
+                            .fillMaxSize()
+                            .padding(6.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        WebAuthWordmark(width = 121.dp)
-                    }
-
-                    // Cropped mobile hero illustration banner (physical LTR positioning so copy never overlaps art)
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        BoxWithConstraints(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(104.dp)
-                                .background(WebAuthColors.Paper),
-                        ) {
-                            val bannerWidth = maxWidth
-                            Image(
-                                painter = painterResource(R.drawable.auth_signin_hero),
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                alignment = BiasAlignment(0f, -0.36f),
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                            CompositionLocalProvider(
-                                LocalLayoutDirection provides if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .align(Alignment.CenterStart)
-                                        .offset(x = bannerWidth * 0.46f)
-                                        .width(bannerWidth * 0.51f)
-                                        .padding(horizontal = 6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.auth_hero_title),
-                                        fontSize = 18.sp,
-                                        lineHeight = if (isRtl) 22.sp else 20.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = WebAuthColors.HeroTitle,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.auth_hero_body),
-                                        fontSize = 12.sp,
-                                        lineHeight = 15.5.sp,
-                                        color = WebAuthColors.HeroText,
-                                        maxLines = 3,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                        }
+                        Image(
+                            painter = painterResource(R.drawable.ic_launcher_mark),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     }
                 }
+                WebAuthLanguageButton(onToggleLanguage = onToggleLanguage)
+            }
 
-                WebAuthLanguageButton(
-                    onToggleLanguage = onToggleLanguage,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 4.dp, end = 10.dp),
+            // 2. Clean native brand & welcome header (zero cropped web images)
+            Spacer(modifier = Modifier.height(24.dp))
+            WebAuthWordmark(
+                width = 168.dp,
+                height = 34.dp,
+                withHrSuffix = true,
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.Start,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.auth_sign_in_title),
+                    fontSize = 30.sp,
+                    lineHeight = if (isRtl) 40.sp else 36.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = if (isRtl) 0.sp else (-0.4).sp,
+                    color = WebAuthColors.Ink,
+                    modifier = Modifier.testTag("sign_in_title"),
+                )
+                Text(
+                    text = stringResource(R.string.auth_sign_in_subtitle),
+                    fontSize = 15.sp,
+                    lineHeight = 22.sp,
+                    color = WebAuthColors.Muted,
                 )
             }
 
-            // 3. Main borderless `#FFFFFF` Sign-In panel (matches `.entryAuthMain` + `.entryPanel`)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 420.dp)
-                    .padding(start = 24.dp, end = 24.dp, top = 26.dp, bottom = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(15.dp),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = stringResource(R.string.auth_sign_in_title),
-                        fontSize = 32.sp,
-                        lineHeight = if (isRtl) 44.sp else 40.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = if (isRtl) 0.sp else (-0.5).sp,
-                        color = WebAuthColors.Ink,
-                        modifier = Modifier.testTag("sign_in_title"),
-                    )
-                    Text(
-                        text = stringResource(R.string.auth_sign_in_subtitle),
-                        fontSize = 16.sp,
-                        lineHeight = 23.sp,
-                        color = WebAuthColors.Muted,
-                    )
-                }
+            Spacer(modifier = Modifier.height(24.dp))
 
+            // 3. Clean native form stack
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
                 if (state.errorResId != null) {
                     AuthMessageBanner(
                         text = stringResource(state.errorResId),
@@ -264,13 +223,13 @@ fun SignInScreen(
                         IconButton(
                             onClick = { passwordVisible = !passwordVisible },
                             modifier = Modifier
-                                .size(44.dp)
+                                .size(48.dp)
                                 .semantics { contentDescription = toggleLabel }
                                 .testTag("sign_in_password_toggle"),
                         ) {
                             FiveGlyph(
                                 name = if (passwordVisible) "eye-off" else "eye",
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(19.dp),
                                 tint = WebAuthColors.IconTint,
                             )
                         }
@@ -321,13 +280,15 @@ fun SignInScreen(
                         Text(
                             text = stringResource(R.string.auth_forgot_password),
                             fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.SemiBold,
                             color = WebAuthColors.Brand,
                             maxLines = 1,
                             softWrap = false,
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(4.dp))
 
                 AuthPrimaryButton(
                     text = stringResource(R.string.auth_sign_in_cta),
@@ -339,6 +300,7 @@ fun SignInScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .padding(top = 4.dp)
                         .heightIn(min = spacing.MinTouchTarget),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
@@ -363,35 +325,42 @@ fun SignInScreen(
                         )
                     }
                 }
-
-                // 4. Legal links row (`Terms · Privacy · Support`)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp, bottom = 18.dp),
-                    horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.auth_legal_terms),
-                        fontSize = 14.sp,
-                        color = WebAuthColors.Muted,
-                    )
-                    Text(
-                        text = stringResource(R.string.auth_legal_privacy),
-                        fontSize = 14.sp,
-                        color = WebAuthColors.Muted,
-                    )
-                    Text(
-                        text = stringResource(R.string.auth_legal_support),
-                        fontSize = 14.sp,
-                        color = WebAuthColors.Muted,
-                    )
-                }
             }
 
-            // 5. Dark desk Reviews & Trust section (exact web app `.entryReviews`)
-            SignInReviewsSection()
+            // 4. Calm bottom-anchored legal footer
+            Spacer(modifier = Modifier.weight(1f, fill = true))
+            Spacer(modifier = Modifier.height(24.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.auth_legal_terms),
+                    fontSize = 13.sp,
+                    color = WebAuthColors.Muted,
+                )
+                Text(
+                    text = stringResource(R.string.auth_legal_privacy),
+                    fontSize = 13.sp,
+                    color = WebAuthColors.Muted,
+                )
+                Text(
+                    text = stringResource(R.string.auth_legal_support),
+                    fontSize = 13.sp,
+                    color = WebAuthColors.Muted,
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.auth_legal_footer),
+                fontSize = 12.sp,
+                color = WebAuthColors.Subtle,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 20.dp),
+            )
         }
     }
 
@@ -446,160 +415,6 @@ fun SignInScreen(
                 keyboardActions = KeyboardActions(onDone = { onSubmitPasswordReset() }),
                 fieldTestTag = "reset_email_field",
             )
-        }
-    }
-}
-
-@Composable
-private fun SignInReviewsSection() {
-    val roleLabel = stringResource(R.string.auth_review_role)
-    val reviews = listOf(
-        Triple(
-            stringResource(R.string.auth_review_1_quote),
-            stringResource(R.string.auth_review_1_name),
-            roleLabel,
-        ),
-        Triple(
-            stringResource(R.string.auth_review_2_quote),
-            stringResource(R.string.auth_review_2_name),
-            roleLabel,
-        ),
-        Triple(
-            stringResource(R.string.auth_review_3_quote),
-            stringResource(R.string.auth_review_3_name),
-            roleLabel,
-        ),
-    )
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(WebAuthColors.ReviewsBg),
-    ) {
-        Image(
-            painter = painterResource(R.drawable.auth_reviews_bg),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.matchParentSize(),
-        )
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(
-                    Brush.horizontalGradient(
-                        0.0f to Color(0x99070D29),
-                        1.0f to Color(0x44070D29),
-                    ),
-                ),
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 34.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(28.dp),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                reviews.forEach { (quote, name, role) ->
-                    Surface(
-                        modifier = Modifier
-                            .width(250.dp)
-                            .heightIn(min = 212.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color(0x8A0B0813),
-                        border = BorderStroke(1.dp, Color(0x22FFFFFF)),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(20.dp),
-                            verticalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = quote,
-                                fontSize = 13.5.sp,
-                                lineHeight = 20.sp,
-                                color = Color(0xDEFFFFFF),
-                            )
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = name,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xE6FFFFFF),
-                                )
-                                Text(
-                                    text = role,
-                                    fontSize = 12.sp,
-                                    color = Color(0x80FFFFFF),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    HorizontalDivider(
-                        modifier = Modifier.weight(1f),
-                        color = Color(0x38FFFFFF),
-                    )
-                    Text(
-                        text = stringResource(R.string.auth_trust_label),
-                        fontSize = 13.5.sp,
-                        color = Color(0xEBFFFFFF),
-                        maxLines = 1,
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.weight(1f),
-                        color = Color(0x38FFFFFF),
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    listOf(
-                        R.drawable.auth_mark_1 to stringResource(R.string.auth_review_1_name),
-                        R.drawable.auth_mark_2 to stringResource(R.string.auth_review_2_name),
-                        R.drawable.auth_mark_3 to stringResource(R.string.auth_review_3_name),
-                    ).forEach { (resId, label) ->
-                        Image(
-                            painter = painterResource(resId),
-                            contentDescription = label,
-                            contentScale = ContentScale.Fit,
-                            colorFilter = ColorFilter.tint(Color.White),
-                            modifier = Modifier
-                                .width(84.dp)
-                                .height(28.dp),
-                        )
-                    }
-                }
-
-                Text(
-                    text = stringResource(R.string.auth_legal_footer),
-                    fontSize = 13.5.sp,
-                    color = Color(0xB3FFFFFF),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
         }
     }
 }
