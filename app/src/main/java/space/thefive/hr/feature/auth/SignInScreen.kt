@@ -113,83 +113,81 @@ fun SignInScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // 1. Centered real `The five` wordmark + floating top-end language switcher
+            // 1 & 2. Centered approved black `The five` wordmark + cropped hero banner + floating language switch
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(WebAuthColors.Paper)
-                    .padding(top = 6.dp, bottom = 4.dp, start = 12.dp, end = 12.dp),
+                    .background(WebAuthColors.Paper),
             ) {
-                WebAuthWordmark(
-                    width = 121.dp,
-                    modifier = Modifier.align(Alignment.Center),
-                )
-                WebAuthLanguageButton(
-                    onToggleLanguage = onToggleLanguage,
-                    modifier = Modifier.align(Alignment.CenterEnd),
-                )
-            }
-
-            // 2. Cropped mobile hero illustration banner (physical LTR positioning so copy never overlaps art)
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                BoxWithConstraints(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(112.dp)
-                        .background(WebAuthColors.Paper),
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    val bannerWidth = maxWidth
-                    Image(
-                        painter = painterResource(R.drawable.auth_signin_hero),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        alignment = BiasAlignment(0f, -0.36f),
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    // Soft right-side readability scrim over the white portion of the banner
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.horizontalGradient(
-                                    0.0f to Color.Transparent,
-                                    0.40f to Color.Transparent,
-                                    0.52f to WebAuthColors.Paper.copy(alpha = 0.85f),
-                                    1.0f to WebAuthColors.Paper.copy(alpha = 0.96f),
-                                ),
-                            ),
-                    )
-                    CompositionLocalProvider(
-                        LocalLayoutDirection provides if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                            .fillMaxWidth()
+                            .padding(top = 10.dp, bottom = 4.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Column(
+                        WebAuthWordmark(width = 121.dp)
+                    }
+
+                    // Cropped mobile hero illustration banner (physical LTR positioning so copy never overlaps art)
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        BoxWithConstraints(
                             modifier = Modifier
-                                .align(Alignment.CenterStart)
-                                .offset(x = bannerWidth * 0.45f)
-                                .width(bannerWidth * 0.52f)
-                                .padding(horizontal = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                .fillMaxWidth()
+                                .height(104.dp)
+                                .background(WebAuthColors.Paper),
                         ) {
-                            Text(
-                                text = stringResource(R.string.auth_hero_title),
-                                fontSize = 18.sp,
-                                lineHeight = if (isRtl) 22.sp else 20.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = WebAuthColors.HeroTitle,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
+                            val bannerWidth = maxWidth
+                            Image(
+                                painter = painterResource(R.drawable.auth_signin_hero),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                alignment = BiasAlignment(0f, -0.36f),
+                                modifier = Modifier.fillMaxSize(),
                             )
-                            Text(
-                                text = stringResource(R.string.auth_hero_body),
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp,
-                                color = WebAuthColors.HeroText,
-                                maxLines = 3,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            CompositionLocalProvider(
+                                LocalLayoutDirection provides if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .align(Alignment.CenterStart)
+                                        .offset(x = bannerWidth * 0.46f)
+                                        .width(bannerWidth * 0.51f)
+                                        .padding(horizontal = 6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.auth_hero_title),
+                                        fontSize = 18.sp,
+                                        lineHeight = if (isRtl) 22.sp else 20.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = WebAuthColors.HeroTitle,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.auth_hero_body),
+                                        fontSize = 12.sp,
+                                        lineHeight = 15.5.sp,
+                                        color = WebAuthColors.HeroText,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
+
+                WebAuthLanguageButton(
+                    onToggleLanguage = onToggleLanguage,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 4.dp, end = 10.dp),
+                )
             }
 
             // 3. Main borderless `#FFFFFF` Sign-In panel (matches `.entryAuthMain` + `.entryPanel`)
