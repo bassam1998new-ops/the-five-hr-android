@@ -163,6 +163,80 @@ def check_legacy_imports(errors: list[str]) -> None:
                 )
 
 
+def check_prototype_parity_guards(errors: list[str]) -> None:
+    """Enforce permanent Prototype v13 UI & contract invariants across app/src/main/java."""
+    base = ROOT / APP_JAVA_ROOT
+    if not base.is_dir():
+        return
+
+    chrome_path = base / "space/thefive/hr/ui/components/FiveChrome.kt"
+    known_glyphs: set[str] = set()
+    if chrome_path.is_file():
+        chrome_text = chrome_path.read_text(encoding="utf-8")
+        # Extract all string-literal case keys inside FiveGlyph's `when(name)` block.
+        in_when = False
+        for line in chrome_text.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("when(name)") or stripped.startswith("when (name)"):
+                in_when = True
+                continue
+            if in_when:
+                if stripped.startswith("else ->"):
+                    in_when = False
+                    continue
+                if "->" in stripped:
+                    lhs = stripped.split("->", 1)[0]
+                    known_glyphs.update(re.findall(r'"([a-z0-9_-]+)"', lhs))
+
+    glyph_call_re = re.compile(
+        r'(?:FiveGlyph|FiveHrIconButton)\(\s*(?:name\s*=\s*|glyph\s*=\s*)?"([a-z0-9_-]+)"'
+    )
+    glyph_arg_re = re.compile(r'\bglyph\s*=\s*"([a-z0-9_-]+)"')
+
+    for kt_file in sorted(base.rglob("*.kt")):
+        rel_path = kt_file.relative_to(ROOT)
+        text = kt_file.read_text(encoding="utf-8")
+
+        # 1. Owner rule: zero Dina woman portrait drawable usage in code (blue star only).
+        if re.search(r"R\.drawable\.dina_guide\b", text):
+            errors.append(
+                f"Forbidden Dina portrait drawable 'R.drawable.dina_guide' in {rel_path} "
+                "(owner rule: use FiveHrDinaMark blue star only)"
+            )
+
+        # 2. Owner rule: zero Hiring AI % match score UI references in code.
+        if re.search(r"R\.string\.hir_match_score\b", text):
+            errors.append(
+                f"Forbidden Hiring AI match score reference 'R.string.hir_match_score' in {rel_path} "
+                "(owner rule: no AI score in Hiring)"
+            )
+
+        # 3. Contract regression guard: never reintroduce combined ProfileUpdateRequest
+        #    or guessed PeopleSetupCompletenessCard.
+        if re.search(r"\bclass\s+ProfileUpdateRequest\b", text):
+            errors.append(
+                f"Forbidden combined ProfileUpdateRequest in {rel_path} "
+                "(deployed PATCH /v1/profile requires strict single-branch payloads returning {changed})"
+            )
+        if re.search(r"\bfun\s+PeopleSetupCompletenessCard\b", text):
+            errors.append(
+                f"Forbidden guessed PeopleSetupCompletenessCard in {rel_path} "
+                "(do not compute setup readiness from filtered directory fields)"
+            )
+
+        # 4. Valid FiveGlyph guard: fail if any literal glyph name is missing from FiveChrome.kt.
+        if known_glyphs and kt_file != chrome_path:
+            for lineno, line in enumerate(text.splitlines(), start=1):
+                for pattern in (glyph_call_re, glyph_arg_re):
+                    for match in pattern.finditer(line):
+                        glyph = match.group(1)
+                        if glyph not in known_glyphs:
+                            errors.append(
+                                f"Unknown FiveGlyph '{glyph}' in {rel_path}:{lineno} "
+                                "(add vector path to FiveChrome.kt or use an existing glyph)"
+                            )
+
+
 def main() -> int:
     errors: list[str] = []
     check_required_files(errors)
@@ -180,6 +254,7 @@ def main() -> int:
         errors,
     )
     check_legacy_imports(errors)
+    check_prototype_parity_guards(errors)
 
     if errors:
         print("Architecture & documentation check FAILED:")

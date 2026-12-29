@@ -46,12 +46,18 @@ Target architecture is **100% Native Kotlin + Jetpack Compose** (see [architectu
   - Decode the standard `{ ok, data, meta }` / `{ ok, error: { code, message, requestId, fieldErrors } }` envelope in one shared network layer.
 - **Scope notes:** Teams Chat and old Workplace are moved/cut from the Android rebuild; Notifications/Push and Hiring stay. Company switcher is deferred (profiles hold one company today).
 
-## Exact Web Mobile UI Parity (Hard Rule)
+## Exact Prototype & Web Mobile UI Parity (Hard Rule)
 
-- Match the existing **web mobile UI** (**Settings V85** design language + **frozen sign-in/sign-up entry faces**) at `360–412dp` in **both English (LTR) and Arabic (RTL)**.
-- Do **not** invent a new visual design, new colors, or new interaction patterns.
+- Match the approved **Android Prototype v13** visual system and deployed `/v1` web-mobile behavior at `360–412dp` in **both English (LTR) and Arabic (RTL)**.
+- Do **not** invent a new visual design, new colors, new interaction patterns, or fake backend readiness/data.
+- **5 Permanent Prototype-Parity Rules (mandatory for every screen PR):**
+  1. **Use the Shared Prototype Kit (`FiveProtoKit` + `FiveV13Primitives` + `FiveHrBottomSheet` + `FiveHrSegmentedControl`):** Never add raw Material 3 `AlertDialog` for forms/pickers/details (reserve dialogs strictly for irreversible destructive confirms) and never add raw `OutlinedTextField` in new or refactored feature screens. Use `FiveProtoField`, `FiveProtoSearchBar`, `FiveProtoGroupedCard`, `FiveProtoListRow`, `FiveProtoHeroCard`, `FiveProtoPillButton`, `FiveHrBottomSheet`, and `FiveHrBlueRingEmptyState`.
+  2. **Spec-Before-Code Table (Zero Fake Data / Zero Contract Drift):** Before editing Kotlin for any screen, map every prototype visual block against the exact **deployed** `/v1` contract schema (`Build` if canonically deployed, or `Held` with honest web-workspace notice if not yet deployed). Never guess readiness counts from filtered directory lists, never send unsupported PATCH keys, and always parse exact response schemas + reload authoritative server state.
+  3. **Side-by-Side Visual Gate:** Before marking any UI screen complete, inspect **Prototype reference vs Android EN (LTR) vs Android AR (RTL)** screenshots at `360–412dp` against the 6-point checklist in [DESIGN.md](DESIGN.md). Never ship a blank, ellipsized, clipped, or fallback-glyph frame.
+  4. **One Vertical Screen at a Time:** Upgrade and verify one screen end-to-end (shared kit + strict contract unit tests + EN/AR screenshots) before moving to the next screen, updating the Screen Parity Matrix in [DESIGN.md](DESIGN.md).
+  5. **Automated Guardrail Gate:** Always run `python3 scripts/check-architecture.py`, which enforces valid `FiveGlyph` names, bans Dina woman portraits (`dina_guide`), bans Hiring AI `% match` scores (`hir_match_score`), and blocks known contract regressions.
 - Honor the **4-class Undo-first toast contract** and the single shared **Request Access** dialog.
-- Full checklist: [DESIGN.md](DESIGN.md).
+- Full checklist & component mapping: [DESIGN.md](DESIGN.md).
 
 ## Security, Updates, Observability & Play Store
 

@@ -47,7 +47,54 @@ When a user lacks permission for a screen or action:
 - Display a calm plain-text note: *"Workspace owners manage plan changes and payments on the web."*
 - **Do not** add external payment checkout buttons or direct links to any payment page inside the app, and remove any pay link inside invoice PDFs.
 
+## Shared Prototype UI Kit Mapping (`FiveProtoKit`)
+
+To keep every Android screen visually identical to the approved Android Prototype v13 (instead of drifting into generic Material 3), assemble new and refactored screens from these shared primitives in `ui/components/`:
+
+| Prototype Part | Compose Component | Rule |
+| --- | --- | --- |
+| Grouped list & rows (`g` / `li`) | `FiveProtoGroupedCard` + `FiveProtoListRow` | Borderless `18.dp` white card, hairline `LineRow` dividers, `>= 56.dp` row height, `fivePressScale`. |
+| Form field (`.fld` / `.bx`) | `FiveProtoField` | Soft muted rounded fill (`14.dp`), clear inline error, forced `TextDirection.Ltr` on phone/email/numeric inputs in Arabic RTL. Do not add raw `OutlinedTextField` in new UI. |
+| Search bar (`psr` / `.srch`) | `FiveProtoSearchBar` | Soft pill search bar with leading `"search"` glyph and inline `"close"` clear action. |
+| Bottom sheet (`sheet`) | `FiveHrBottomSheet` | Use for all forms, details, filters, and pickers. Reserve `AlertDialog` strictly for irreversible destructive confirms. |
+| Sliding segmented pill (`pseg`) | `FiveHrSegmentedControl` | Spring-animated sliding pill control with `>= 48.dp` tab targets. |
+| Blue hero card (`heroB` / `pyh`) | `FiveProtoHeroCard` | `#0011A8` `24.dp` hero card with white/translucent hierarchy and tabular Latin digits. |
+| Pill buttons (`.btn k / b / gy / dg`) | `FiveProtoPillButton` | Full `24.dp` pill buttons (`PrimaryBlack`, `BrandBlue`, `MutedGrey`, `Danger`) with `>= 48.dp` height and tactile press scale. |
+| Empty / Error / Denied (`pemp`) | `FiveHrBlueRingEmptyState` + `FiveHrBlueRingMedallion` | Concentric blue-ring (or red-ring error) medallion, centered title/subtitle, single clear action. |
+| Dina mark (`dn()`) | `FiveHrDinaMark` | Blue four-point star only; **never** render a woman portrait (`dina_guide`). |
+| Rings & avatars (`ringn`, `pring`) | `FiveHrProgressRing`, `FiveHrStatusRingAvatar` | Solid blue (in), solid orange (late), dashed muted (not in — no "Not in" text under avatar). |
+
+## 6-Point Side-by-Side Visual Gate (Required per Screen PR)
+
+Compare the **Prototype reference**, **Android EN (LTR)**, and **Android AR (RTL)** screenshots at `360–412dp`:
+1. Light status/navigation bar contrast + exact top-bar chrome (no search bar in top bars).
+2. Exact card hierarchy, spacing, and tabular Latin digits (`0–9`, LTR on phone/currency/codes in AR).
+3. Zero clipped badges, zero unexpected ellipsis on primary labels, `>= 48.dp` touch targets.
+4. No generic Material 3 leftovers (heavy outline boxes, boxy dialogs for sheets/forms).
+5. Every icon resolves to a verified `FiveGlyph` (zero unintended `"!"` fallbacks; zero `dina_guide`; zero Hiring `% match` score).
+6. Honest loading, empty, error, denied (`RequestAccessDialog`), and held-backend states (zero fabricated readiness/counts).
+
+## Screen Visual Parity Tracker
+
+Track which screens already use the full `FiveProtoKit` visual layout vs which still need a pure-Android visual polish pass (independent of held backend routes):
+
+| Screen | Backend-Safe Flows | `FiveProtoKit` Visual Parity | Next Pure-Android Polish Focus |
+| --- | --- | --- | --- |
+| Shell, Bottom Bar & Switcher | Done | High | Spring tab/switcher transitions |
+| Home (6 Roles) | Done | Medium-High | Match prototype compact hero/agenda card density |
+| Profile & App Lock | Done (strict `PATCH /v1/profile`) | High | Migrate fields to `FiveProtoField`; decide photo upload vs hide |
+| People (5 Doors) | Done (canonical facts only) | High | Convert detail/add/edit dialogs to `FiveHrBottomSheet` + row swipe |
+| Attendance (4 Modes) | Done | Medium-High | Convert day/correction/month dialogs to `FiveHrBottomSheet` |
+| Leave | Done | Medium-High | Convert request/Q&A dialogs to `FiveHrBottomSheet` |
+| Payslips & Payroll Hub | Done | High | Convert breakdown/ask dialogs to `FiveHrBottomSheet` |
+| Hiring & Share CV | Done (no AI score; real CV attach) | Medium | Convert candidate/add/archive dialogs to `FiveHrBottomSheet` + `FiveProtoSearchBar` |
+| Dina AI | Done | High | Convert tools dialog to `FiveHrBottomSheet` |
+| Company, Reports & Billing | Done (Play-safe view-only) | Medium-High | Migrate operations/support fields to `FiveProtoField` |
+| Alerts / Notifications | Done (`3 + N more` grouping) | High | Grouped `FiveProtoGroupedCard` polish |
+
 ## What Every UI PR Must Include
-- Side-by-side EN (LTR) and AR (RTL) screenshots at `360–412dp`.
+- Spec-Before-Code mapping (Prototype block → exact deployed `/v1` contract → Build or Held).
+- Side-by-side EN (LTR) and AR (RTL) screenshots at `360–412dp` inspected for non-blank, unclipped rendering.
 - Proof of loading, empty, error, and denied states.
 - Confirmation that rotating the phone preserves screen state.
+- Passing `python3 scripts/check-architecture.py` and focused contract + UI tests.
