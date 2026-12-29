@@ -1612,6 +1612,7 @@ fun AppNavHost(
                             },
                             onOpenCandidateCv = { hiringViewModel?.openSelectedCandidateCv() },
                             onCvUrlConsumed = { hiringViewModel?.consumePendingCvUrl() },
+                            onPickCvFromDevice = { attachment -> hiringViewModel?.setPendingSharedCv(attachment) },
                             onDismissSharedCv = { hiringViewModel?.dismissPendingSharedCv() },
                             onAttachSharedCvToSelectedCandidate = { attachedMsg ->
                                 hiringViewModel?.attachPendingCvToSelectedCandidate(

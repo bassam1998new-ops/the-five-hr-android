@@ -1,5 +1,7 @@
 package space.thefive.hr.feature.people
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,20 +22,30 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -74,6 +86,7 @@ import java.util.Locale
  * on 403 responses. Follows Settings V85 light-only tokens, 48dp minimum touch targets,
  * 560dp max width, and EN LTR / AR RTL mirroring.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PeopleDocumentsScreen(
     state: PeopleDocumentsUiState,
@@ -112,6 +125,10 @@ fun PeopleDocumentsScreen(
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    var localStatusFilter by remember { mutableStateOf("all") }
+    var sortDescending by remember { mutableStateOf(false) }
+    var selectedLetter by remember { mutableStateOf<String?>(null) }
+    var docsSearchQuery by remember { mutableStateOf("") }
 
     LaunchedEffect(state.pendingDownloadUrl) {
         val url = state.pendingDownloadUrl ?: return@LaunchedEffect
@@ -119,12 +136,15 @@ fun PeopleDocumentsScreen(
         onDownloadUrlConsumed()
     }
 
-    Box(
+    PullToRefreshBox(
+        isRefreshing = false,
+        onRefresh = onRetry,
         modifier = modifier
             .fillMaxSize()
             .background(FiveHrPalette.Page)
             .statusBarsPadding()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .testTag("ppl_pull_refresh"),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(
@@ -293,14 +313,55 @@ fun PeopleDocumentsScreen(
                     onRequestAccess = onOpenRequestAccessDialog,
                 )
                 state.activeTab == PeopleDocumentsTab.Directory -> {
-                    if (state.people.isEmpty()) {
+                    val availableLetters = remember(state.people, isRtl) {
+                        state.people
+                            .mapNotNull { p ->
+                                val n = if (isRtl && !p.fullNameAr.isNullOrBlank()) p.fullNameAr else p.fullName
+                                n.trim().firstOrNull()?.uppercaseChar()?.toString()
+                            }
+                            .distinct()
+                            .sorted()
+                    }
+                    val displayedPeople = remember(state.people, localStatusFilter, sortDescending, selectedLetter, isRtl) {
+                        val filtered = state.people.filter { p ->
+                            val statusOk = when (localStatusFilter) {
+                                "all" -> true
+                                "active" -> p.status.equals("active", ignoreCase = true)
+                                "on_leave" -> p.status.contains("leave", ignoreCase = true)
+                                "inactive" -> p.status.equals("inactive", ignoreCase = true) || p.status.equals("terminated", ignoreCase = true) || p.status.equals("left", ignoreCase = true)
+                                else -> true
+                            }
+                            val name = if (isRtl && !p.fullNameAr.isNullOrBlank()) p.fullNameAr else p.fullName
+                            val letterOk = selectedLetter == null || name.trim().startsWith(selectedLetter!!, ignoreCase = true)
+                            statusOk && letterOk
+                        }
+                        if (sortDescending) {
+                            filtered.sortedByDescending { (if (isRtl && !it.fullNameAr.isNullOrBlank()) it.fullNameAr else it.fullName).lowercase(Locale.US) }
+                        } else {
+                            filtered.sortedBy { (if (isRtl && !it.fullNameAr.isNullOrBlank()) it.fullNameAr else it.fullName).lowercase(Locale.US) }
+                        }
+                    }
+
+                    if (state.people.isNotEmpty()) {
+                        PeopleFilterSortBar(
+                            selectedStatus = localStatusFilter,
+                            sortDescending = sortDescending,
+                            selectedLetter = selectedLetter,
+                            availableLetters = availableLetters,
+                            onSelectStatus = { localStatusFilter = it },
+                            onToggleSort = { sortDescending = !sortDescending },
+                            onSelectLetter = { selectedLetter = it },
+                        )
+                    }
+
+                    if (displayedPeople.isEmpty()) {
                         PeopleEmptyCard(
                             title = stringResource(R.string.ppl_empty_directory_title),
                             body = stringResource(R.string.ppl_empty_directory_body),
                         )
                     } else if (state.viewMode == PeopleViewMode.Faces) {
                         PeopleFaceWall(
-                            people = state.people,
+                            people = displayedPeople,
                             isRtl = isRtl,
                             onPersonClick = onPersonClick,
                         )
@@ -311,7 +372,7 @@ fun PeopleDocumentsScreen(
                                 .testTag("ppl_directory_list"),
                             verticalArrangement = Arrangement.spacedBy(spacing.Space2),
                         ) {
-                            state.people.forEach { person ->
+                            displayedPeople.forEach { person ->
                                 PersonRowCard(
                                     person = person,
                                     isRtl = isRtl,
@@ -347,6 +408,16 @@ fun PeopleDocumentsScreen(
                     )
                 }
                 else -> {
+                    if (state.documents.isNotEmpty()) {
+                        FiveProtoSearchBar(
+                            query = docsSearchQuery,
+                            onQueryChange = { docsSearchQuery = it },
+                            placeholder = stringResource(R.string.v13_ppl_docs_search_placeholder),
+                            clearDescription = stringResource(R.string.ppl_close),
+                            inputTestTag = "ppl_docs_search",
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     if (!state.downloadError.isNullOrBlank()) {
                         val errText = when (state.downloadError) {
                             PeopleDocumentsUiState.DOWNLOAD_NOT_AVAILABLE ->
@@ -362,7 +433,15 @@ fun PeopleDocumentsScreen(
                             modifier = Modifier.testTag("ppl_doc_download_error"),
                         )
                     }
-                    if (state.documents.isEmpty()) {
+                    val filteredDocs = remember(state.documents, docsSearchQuery) {
+                        val q = docsSearchQuery.trim().lowercase(Locale.US)
+                        if (q.isEmpty()) state.documents else state.documents.filter { doc ->
+                            doc.title.lowercase(Locale.US).contains(q) ||
+                                doc.category.lowercase(Locale.US).contains(q) ||
+                                doc.employeeName.orEmpty().lowercase(Locale.US).contains(q)
+                        }
+                    }
+                    if (filteredDocs.isEmpty()) {
                         PeopleEmptyCard(
                             title = stringResource(R.string.ppl_empty_docs_title),
                             body = stringResource(R.string.ppl_empty_docs_body),
@@ -374,7 +453,7 @@ fun PeopleDocumentsScreen(
                                 .testTag("ppl_documents_list"),
                             verticalArrangement = Arrangement.spacedBy(spacing.Space2),
                         ) {
-                            state.documents.forEach { doc ->
+                            filteredDocs.forEach { doc ->
                                 DocumentRowCard(
                                     doc = doc,
                                     isDownloading = state.isDownloadingDocumentId == doc.id,
@@ -391,6 +470,7 @@ fun PeopleDocumentsScreen(
     if (state.showDetailDialog && state.selectedPerson != null) {
         PersonDetailDialog(
             person = state.selectedPerson,
+            documents = state.documents,
             signInStatus = state.selectedPersonSignIn,
             isSignInBusy = state.isSignInActionBusy,
             generatedInviteLink = state.generatedInviteLink,
@@ -401,6 +481,7 @@ fun PeopleDocumentsScreen(
             onInvite = onInvitePerson,
             onResetSignIn = onResetPersonSignIn,
             onRemoveAccess = onRemovePersonAccess,
+            onDownloadDocument = onRequestDownload,
             onDismiss = onDismissDetail,
         )
     }
@@ -984,6 +1065,7 @@ private fun DocumentRowCard(
 @Composable
 private fun PersonDetailDialog(
     person: PersonDetail,
+    documents: List<DocumentItem> = emptyList(),
     signInStatus: PersonSignInStatusResponse?,
     isSignInBusy: Boolean,
     generatedInviteLink: String?,
@@ -994,8 +1076,11 @@ private fun PersonDetailDialog(
     onInvite: () -> Unit,
     onResetSignIn: () -> Unit,
     onRemoveAccess: () -> Unit,
+    onDownloadDocument: (String) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
     val displayName = if (isRtl && !person.fullNameAr.isNullOrBlank()) {
@@ -1003,6 +1088,19 @@ private fun PersonDetailDialog(
     } else {
         person.fullName.ifBlank { person.id }
     }
+    var detailTab by remember(person.id) { mutableStateOf("about") }
+    var inviteCopied by remember(generatedInviteLink) { mutableStateOf(false) }
+    var showConfirmReset by remember { mutableStateOf(false) }
+    var showConfirmRemove by remember { mutableStateOf(false) }
+
+    val personDocs = remember(documents, person.id, person.fullName) {
+        documents.filter { d ->
+            d.employeeId.equals(person.id, ignoreCase = true) ||
+                d.employeeName.equals(person.fullName, ignoreCase = true) ||
+                d.employeeName.equals(person.fullNameAr, ignoreCase = true)
+        }
+    }
+
     FiveHrBottomSheet(
         title = displayName,
         onDismiss = onDismiss,
@@ -1038,139 +1136,340 @@ private fun PersonDetailDialog(
                 .testTag("ppl_detail_dialog"),
             verticalArrangement = Arrangement.spacedBy(spacing.Space3),
         ) {
+            // Hero row: avatar + status + quick Call / Email buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                PersonStatusPill(status = person.status)
-                if (isLoading) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = FiveHrPalette.Brand,
-                        )
-                        Text(
-                            text = stringResource(R.string.ppl_loading_directory),
-                            style = textStyles.small,
-                            color = FiveHrPalette.TextQuiet,
-                        )
-                    }
-                }
-            }
-            FiveProtoGroupedCard {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(spacing.Space2),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    person.jobTitle?.takeIf { it.isNotBlank() }?.let {
-                        DetailRow(label = stringResource(R.string.ppl_field_job_title), value = it)
-                    }
-                    person.department?.takeIf { it.isNotBlank() }?.let {
-                        DetailRow(label = stringResource(R.string.ppl_field_department), value = it)
-                    }
-                    person.email?.takeIf { it.isNotBlank() }?.let {
-                        DetailRow(label = stringResource(R.string.ppl_field_email), value = it)
-                    }
-                    person.phone?.takeIf { it.isNotBlank() }?.let {
-                        DetailRow(label = stringResource(R.string.ppl_field_phone), value = it)
-                    }
-                    person.managerName?.takeIf { it.isNotBlank() }?.let {
-                        DetailRow(label = stringResource(R.string.ppl_field_manager), value = it)
-                    }
-                    person.hireDate?.takeIf { it.isNotBlank() }?.let {
-                        DetailRow(label = stringResource(R.string.ppl_field_hire_date), value = it)
-                    }
+                    FiveHrAvatar(name = displayName, size = 46.dp)
+                    PersonStatusPill(status = person.status)
                 }
-            }
-            if (signInStatus != null) {
-                val statusLabel = when (signInStatus.status) {
-                    "connected" -> stringResource(R.string.v13_ppl_signin_connected)
-                    "invited_pending" -> stringResource(R.string.v13_ppl_signin_pending)
-                    "revoked" -> stringResource(R.string.v13_ppl_signin_revoked)
-                    else -> stringResource(R.string.v13_ppl_signin_not_invited)
-                }
-                DetailRow(
-                    label = stringResource(R.string.v13_ppl_signin_heading),
-                    value = statusLabel,
-                )
-                if (!generatedInviteLink.isNullOrBlank()) {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("ppl_invite_link_box"),
-                        shape = RoundedCornerShape(14.dp),
-                        color = FiveHrPalette.BrandTint,
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    person.phone?.takeIf { it.isNotBlank() }?.let { phone ->
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone"))
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                        )
+                                    }
+                                }
+                                .testTag("ppl_quick_call"),
+                            shape = RoundedCornerShape(10.dp),
+                            color = FiveHrPalette.BrandTint,
                         ) {
                             Text(
-                                text = stringResource(R.string.v13_ppl_invite_link_ready),
+                                text = stringResource(R.string.v13_ppl_action_call),
                                 style = textStyles.smallBold,
-                                color = FiveHrPalette.BrandInk,
-                            )
-                            Text(
-                                text = generatedInviteLink,
-                                style = textStyles.small,
-                                color = FiveHrPalette.Ink,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
+                                color = FiveHrPalette.Brand,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             )
                         }
                     }
-                } else if (!signInMessage.isNullOrBlank()) {
+                    person.email?.takeIf { it.isNotBlank() }?.let { email ->
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$email"))
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                        )
+                                    }
+                                }
+                                .testTag("ppl_quick_email"),
+                            shape = RoundedCornerShape(10.dp),
+                            color = FiveHrPalette.ProtoMutedSurface,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.v13_ppl_action_email),
+                                style = textStyles.smallBold,
+                                color = FiveHrPalette.Ink,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (isLoading) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = FiveHrPalette.Brand,
+                    )
                     Text(
-                        text = signInMessage,
+                        text = stringResource(R.string.ppl_loading_directory),
                         style = textStyles.small,
                         color = FiveHrPalette.TextQuiet,
                     )
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (signInStatus.can.invite) {
-                        FiveProtoPillButton(
-                            label = stringResource(R.string.v13_ppl_invite_link_cta),
-                            onClick = onInvite,
-                            enabled = !isSignInBusy,
-                            variant = FiveProtoButtonVariant.BrandBlue,
+            }
+
+            // Person Profile Tabs: About | Documents (Access controls stay visible on About when signInStatus != null)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("ppl_detail_tabs"),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                listOf(
+                    "about" to R.string.v13_ppl_tab_about,
+                    "docs" to R.string.v13_ppl_tab_docs,
+                ).forEach { (key, labelRes) ->
+                    val on = detailTab == key
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { detailTab = key }
+                            .testTag("ppl_detail_tab_$key"),
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (on) FiveHrPalette.Brand else FiveHrPalette.ProtoMutedSurface,
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp)) {
+                            Text(
+                                text = stringResource(labelRes),
+                                style = textStyles.smallBold,
+                                color = if (on) FiveHrPalette.Surface else FiveHrPalette.Ink,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (detailTab == "docs") {
+                if (personDocs.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.v13_ppl_person_docs_empty),
+                        style = textStyles.body,
+                        color = FiveHrPalette.TextQuiet,
+                        modifier = Modifier.testTag("ppl_person_docs_empty"),
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        personDocs.forEach { doc ->
+                            DocumentRowCard(
+                                doc = doc,
+                                isDownloading = false,
+                                onDownload = { onDownloadDocument(doc.id) },
+                            )
+                        }
+                    }
+                }
+            } else {
+                FiveProtoGroupedCard {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(spacing.Space2),
+                    ) {
+                        person.jobTitle?.takeIf { it.isNotBlank() }?.let {
+                            DetailRow(label = stringResource(R.string.ppl_field_job_title), value = it)
+                        }
+                        person.department?.takeIf { it.isNotBlank() }?.let {
+                            DetailRow(label = stringResource(R.string.ppl_field_department), value = it)
+                        }
+                        person.email?.takeIf { it.isNotBlank() }?.let {
+                            DetailRow(label = stringResource(R.string.ppl_field_email), value = it)
+                        }
+                        person.phone?.takeIf { it.isNotBlank() }?.let {
+                            DetailRow(label = stringResource(R.string.ppl_field_phone), value = it)
+                        }
+                        person.managerName?.takeIf { it.isNotBlank() }?.let {
+                            DetailRow(label = stringResource(R.string.ppl_field_manager), value = it)
+                        }
+                        person.hireDate?.takeIf { it.isNotBlank() }?.let {
+                            DetailRow(label = stringResource(R.string.ppl_field_hire_date), value = it)
+                        }
+                    }
+                }
+                if (signInStatus != null) {
+                    val statusLabel = when (signInStatus.status) {
+                        "connected" -> stringResource(R.string.v13_ppl_signin_connected)
+                        "invited_pending" -> stringResource(R.string.v13_ppl_signin_pending)
+                        "revoked" -> stringResource(R.string.v13_ppl_signin_revoked)
+                        else -> stringResource(R.string.v13_ppl_signin_not_invited)
+                    }
+                    DetailRow(
+                        label = stringResource(R.string.v13_ppl_signin_heading),
+                        value = statusLabel,
+                    )
+                    if (!generatedInviteLink.isNullOrBlank()) {
+                        Surface(
                             modifier = Modifier
-                                .weight(1f)
-                                .testTag("ppl_invite_cta"),
+                                .fillMaxWidth()
+                                .testTag("ppl_invite_link_box"),
+                            shape = RoundedCornerShape(14.dp),
+                            color = FiveHrPalette.BrandTint,
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.v13_ppl_invite_link_ready),
+                                    style = textStyles.smallBold,
+                                    color = FiveHrPalette.BrandInk,
+                                )
+                                Text(
+                                    text = generatedInviteLink,
+                                    style = textStyles.small,
+                                    color = FiveHrPalette.Ink,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    FiveProtoPillButton(
+                                        label = stringResource(
+                                            if (inviteCopied) R.string.v13_ppl_copied else R.string.v13_ppl_copy_link,
+                                        ),
+                                        onClick = {
+                                            clipboard.setText(AnnotatedString(generatedInviteLink))
+                                            inviteCopied = true
+                                        },
+                                        variant = FiveProtoButtonVariant.PrimaryBlack,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("ppl_invite_copy_cta"),
+                                    )
+                                    FiveProtoPillButton(
+                                        label = stringResource(R.string.v13_ppl_share_link),
+                                        onClick = {
+                                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                                type = "text/plain"
+                                                putExtra(Intent.EXTRA_TEXT, generatedInviteLink)
+                                            }
+                                            runCatching {
+                                                context.startActivity(
+                                                    Intent.createChooser(shareIntent, null)
+                                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                                )
+                                            }
+                                        },
+                                        variant = FiveProtoButtonVariant.MutedGrey,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("ppl_invite_share_cta"),
+                                    )
+                                }
+                            }
+                        }
+                    } else if (!signInMessage.isNullOrBlank()) {
+                        Text(
+                            text = signInMessage,
+                            style = textStyles.small,
+                            color = FiveHrPalette.TextQuiet,
                         )
                     }
-                    if (signInStatus.can.resetSignIn) {
-                        FiveProtoPillButton(
-                            label = stringResource(R.string.v13_ppl_reset_signin_cta),
-                            onClick = onResetSignIn,
-                            enabled = !isSignInBusy,
-                            variant = FiveProtoButtonVariant.MutedGrey,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("ppl_reset_signin_cta"),
-                        )
-                    }
-                    if (signInStatus.can.removeAccess) {
-                        FiveProtoPillButton(
-                            label = stringResource(R.string.v13_ppl_remove_access_cta),
-                            onClick = onRemoveAccess,
-                            enabled = !isSignInBusy,
-                            variant = FiveProtoButtonVariant.Danger,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("ppl_remove_access_cta"),
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (signInStatus.can.invite) {
+                            FiveProtoPillButton(
+                                label = stringResource(R.string.v13_ppl_invite_link_cta),
+                                onClick = onInvite,
+                                enabled = !isSignInBusy,
+                                variant = FiveProtoButtonVariant.BrandBlue,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("ppl_invite_cta"),
+                            )
+                        }
+                        if (signInStatus.can.resetSignIn) {
+                            FiveProtoPillButton(
+                                label = stringResource(R.string.v13_ppl_reset_signin_cta),
+                                onClick = { showConfirmReset = true },
+                                enabled = !isSignInBusy,
+                                variant = FiveProtoButtonVariant.MutedGrey,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("ppl_reset_signin_cta"),
+                            )
+                        }
+                        if (signInStatus.can.removeAccess) {
+                            FiveProtoPillButton(
+                                label = stringResource(R.string.v13_ppl_remove_access_cta),
+                                onClick = { showConfirmRemove = true },
+                                enabled = !isSignInBusy,
+                                variant = FiveProtoButtonVariant.Danger,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("ppl_remove_access_cta"),
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+
+    if (showConfirmReset) {
+        AlertDialog(
+            onDismissRequest = { showConfirmReset = false },
+            containerColor = FiveHrPalette.Surface,
+            modifier = Modifier.testTag("ppl_confirm_reset_dialog"),
+            title = { Text(stringResource(R.string.v13_ppl_confirm_reset_title), style = textStyles.sectionTitle, color = FiveHrPalette.Ink) },
+            text = { Text(stringResource(R.string.v13_ppl_confirm_reset_body), style = textStyles.body, color = FiveHrPalette.TextQuiet) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showConfirmReset = false
+                        onResetSignIn()
+                    },
+                    modifier = Modifier.testTag("ppl_confirm_reset_yes"),
+                ) {
+                    Text(stringResource(R.string.v13_ppl_reset_signin_cta), color = FiveHrPalette.Brand)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmReset = false }) {
+                    Text(stringResource(R.string.v13_cancel), color = FiveHrPalette.TextQuiet)
+                }
+            },
+        )
+    }
+
+    if (showConfirmRemove) {
+        AlertDialog(
+            onDismissRequest = { showConfirmRemove = false },
+            containerColor = FiveHrPalette.Surface,
+            modifier = Modifier.testTag("ppl_confirm_remove_dialog"),
+            title = { Text(stringResource(R.string.v13_ppl_confirm_remove_title), style = textStyles.sectionTitle, color = FiveHrPalette.Ink) },
+            text = { Text(stringResource(R.string.v13_ppl_confirm_remove_body), style = textStyles.body, color = FiveHrPalette.TextQuiet) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showConfirmRemove = false
+                        onRemoveAccess()
+                    },
+                    modifier = Modifier.testTag("ppl_confirm_remove_yes"),
+                ) {
+                    Text(stringResource(R.string.v13_ppl_remove_access_cta), color = FiveHrPalette.Failed)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmRemove = false }) {
+                    Text(stringResource(R.string.v13_cancel), color = FiveHrPalette.TextQuiet)
+                }
+            },
+        )
     }
 }
 

@@ -1216,4 +1216,50 @@
     <string name="v13_lv_gantt_empty">Nobody is scheduled away in the next 2 weeks.</string>
     <string name="v13_lv_team_balances_empty">No team leave balances available yet.</string>
     <string name="v13_lv_team_balances_remaining">%1$s left</string>
+
+    <!-- Wave 4: People (4-Tab Profile, Copy/Share Invite, Confirmations, Filters/Sort/A-Z, Doc Search) & Hiring (Role Detail, Blind Compare, 4-Tab Candidate, CV Picker, 9-Day Strip) -->
+    <string name="v13_ppl_copy_link">Copy link</string>
+    <string name="v13_ppl_copied">Copied</string>
+    <string name="v13_ppl_share_link">Share</string>
+    <string name="v13_ppl_confirm_reset_title">Reset sign-in?</string>
+    <string name="v13_ppl_confirm_reset_body">This signs the person out and prepares a fresh sign-in link for them.</string>
+    <string name="v13_ppl_confirm_remove_title">Remove workspace access?</string>
+    <string name="v13_ppl_confirm_remove_body">They will immediately lose access to The Five HR until re-invited.</string>
+    <string name="v13_ppl_tab_about">About</string>
+    <string name="v13_ppl_tab_access">Access</string>
+    <string name="v13_ppl_tab_docs">Documents</string>
+    <string name="v13_ppl_action_call">Call</string>
+    <string name="v13_ppl_action_email">Email</string>
+    <string name="v13_ppl_filter_all">All</string>
+    <string name="v13_ppl_filter_active">Working</string>
+    <string name="v13_ppl_filter_leave">On leave</string>
+    <string name="v13_ppl_filter_inactive">Left</string>
+    <string name="v13_ppl_sort_az">A–Z</string>
+    <string name="v13_ppl_sort_za">Z–A</string>
+    <string name="v13_ppl_docs_search_placeholder">Search documents…</string>
+    <string name="v13_ppl_person_docs_empty">No documents linked to this person yet.</string>
+
+    <string name="v13_hir_compare_cta">Compare 2</string>
+    <string name="v13_hir_compare_title">Compare candidates</string>
+    <string name="v13_hir_compare_blind">Blind review (hide names)</string>
+    <string name="v13_hir_compare_cand_a">Candidate A</string>
+    <string name="v13_hir_compare_cand_b">Candidate B</string>
+    <string name="v13_hir_role_tab_people">People</string>
+    <string name="v13_hir_role_tab_job">The job</string>
+    <string name="v13_hir_role_tab_numbers">Numbers</string>
+    <string name="v13_hir_role_people_empty">No candidates matched this role yet.</string>
+    <string name="v13_hir_cand_tab_about">About</string>
+    <string name="v13_hir_cand_tab_cv">CV</string>
+    <string name="v13_hir_cand_tab_notes">Notes</string>
+    <string name="v13_hir_cand_tab_history">History</string>
+    <string name="v13_hir_upload_cv_device">Upload CV from device</string>
+    <string name="v13_hir_action_call">Call</string>
+    <string name="v13_hir_action_email">Email</string>
+    <string name="v13_hir_action_whatsapp">WhatsApp</string>
+    <string name="v13_hir_reject_reason_skills">Skills mismatch</string>
+    <string name="v13_hir_reject_reason_salary">Salary expectation</string>
+    <string name="v13_hir_reject_reason_withdrew">Withdrew</string>
+    <string name="v13_hir_reject_reason_filled">Role filled</string>
+    <string name="v13_hir_interviews_all_days">All</string>
+    <string name="v13_hir_link_copied">Copied</string>
 </resources>

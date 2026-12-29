@@ -1216,4 +1216,50 @@
     <string name="v13_lv_gantt_empty">لا يوجد أحد في إجازة خلال الأسبوعين القادمين.</string>
     <string name="v13_lv_team_balances_empty">لا تتوفر أرصدة إجازات للفريق بعد.</string>
     <string name="v13_lv_team_balances_remaining">المتبقي %1$s</string>
+
+    <!-- Wave 4: People (4-Tab Profile, Copy/Share Invite, Confirmations, Filters/Sort/A-Z, Doc Search) & Hiring (Role Detail, Blind Compare, 4-Tab Candidate, CV Picker, 9-Day Strip) -->
+    <string name="v13_ppl_copy_link">نسخ الرابط</string>
+    <string name="v13_ppl_copied">تم النسخ</string>
+    <string name="v13_ppl_share_link">مشاركة</string>
+    <string name="v13_ppl_confirm_reset_title">إعادة ضبط تسجيل الدخول؟</string>
+    <string name="v13_ppl_confirm_reset_body">سيؤدي ذلك لتسجيل خروج الموظف وتجهيز رابط دخول جديد له.</string>
+    <string name="v13_ppl_confirm_remove_title">إزالة صلاحية الدخول؟</string>
+    <string name="v13_ppl_confirm_remove_body">سيفقد الموظف الوصول إلى The Five HR فوراً حتى إعادة دعوته.</string>
+    <string name="v13_ppl_tab_about">نبذة</string>
+    <string name="v13_ppl_tab_access">الدخول</string>
+    <string name="v13_ppl_tab_docs">المستندات</string>
+    <string name="v13_ppl_action_call">اتصال</string>
+    <string name="v13_ppl_action_email">بريد</string>
+    <string name="v13_ppl_filter_all">الكل</string>
+    <string name="v13_ppl_filter_active">على رأس العمل</string>
+    <string name="v13_ppl_filter_leave">في إجازة</string>
+    <string name="v13_ppl_filter_inactive">مغادر</string>
+    <string name="v13_ppl_sort_az">أ–ي</string>
+    <string name="v13_ppl_sort_za">ي–أ</string>
+    <string name="v13_ppl_docs_search_placeholder">ابحث في المستندات…</string>
+    <string name="v13_ppl_person_docs_empty">لا توجد مستندات مرتبطة بهذا الموظف بعد.</string>
+
+    <string name="v13_hir_compare_cta">مقارنة مرشحين</string>
+    <string name="v13_hir_compare_title">مقارنة المرشحين</string>
+    <string name="v13_hir_compare_blind">تقييم محايد (إخفاء الأسماء)</string>
+    <string name="v13_hir_compare_cand_a">المرشح أ</string>
+    <string name="v13_hir_compare_cand_b">المرشح ب</string>
+    <string name="v13_hir_role_tab_people">المرشحون</string>
+    <string name="v13_hir_role_tab_job">الوظيفة</string>
+    <string name="v13_hir_role_tab_numbers">الأرقام</string>
+    <string name="v13_hir_role_people_empty">لا يوجد مرشحون لهذه الوظيفة بعد.</string>
+    <string name="v13_hir_cand_tab_about">نبذة</string>
+    <string name="v13_hir_cand_tab_cv">السيرة الذاتية</string>
+    <string name="v13_hir_cand_tab_notes">الملاحظات</string>
+    <string name="v13_hir_cand_tab_history">المراحل</string>
+    <string name="v13_hir_upload_cv_device">رفع سيرة ذاتية من الجهاز</string>
+    <string name="v13_hir_action_call">اتصال</string>
+    <string name="v13_hir_action_email">بريد</string>
+    <string name="v13_hir_action_whatsapp">واتساب</string>
+    <string name="v13_hir_reject_reason_skills">عدم تطابق المهارات</string>
+    <string name="v13_hir_reject_reason_salary">فرق الراتب</string>
+    <string name="v13_hir_reject_reason_withdrew">انسحب المرشح</string>
+    <string name="v13_hir_reject_reason_filled">تم شغل الوظيفة</string>
+    <string name="v13_hir_interviews_all_days">الكل</string>
+    <string name="v13_hir_link_copied">تم النسخ</string>
 </resources>
