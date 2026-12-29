@@ -53,11 +53,11 @@
     <string name="auth_keep_signed_in">تذكرني</string>
     <string name="auth_forgot_password">نسيت كلمة المرور؟</string>
     <string name="auth_sign_in_cta">تسجيل الدخول</string>
-    <string name="auth_new_here_prefix">جديد في The Five؟</string>
+    <string name="auth_new_here_prefix">جديد في &#x2066;The Five&#x2069;؟</string>
     <string name="auth_create_company_account">إنشاء مساحة عمل</string>
     <string name="auth_already_have_workspace">لديك مساحة عمل بالفعل؟</string>
     <string name="auth_back_to_sign_in">تسجيل الدخول</string>
-    <string name="auth_legal_footer">© 2026 The Five</string>
+    <string name="auth_legal_footer">&#x2066;© 2026 The Five&#x2069;</string>
     <string name="auth_sign_out">تسجيل الخروج</string>
     <string name="auth_back">رجوع</string>
 

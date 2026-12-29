@@ -1,6 +1,5 @@
 package space.thefive.hr.feature.auth
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,7 +28,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -49,7 +49,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -61,10 +60,11 @@ import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrTheme
 
 /**
- * Native Android Sign-In screen using The Five HR's approved brand identity:
- * calm `#FFFFFF` canvas, approved black `#161719` `The five HR` wordmark & compact `five` badge,
- * balanced above-the-fold native form (zero cropped web banners or marketing carousels),
- * and clean bottom legal footer.
+ * Native Android Sign-In screen:
+ * - Single compact top bar (`The five HR` logo on the start + language pill on the end)
+ * - Uncropped 16:9 Sign-In illustration blending cleanly into the white canvas
+ * - Balanced form stack (`Welcome back.`, Email, Password, Remember me, Forgot password, Sign in)
+ * - Clean bottom legal footer
  */
 @Composable
 fun SignInScreen(
@@ -102,139 +102,121 @@ fun SignInScreen(
                 .fillMaxSize()
                 .widthIn(max = 460.dp)
                 .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp),
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // 1. Clean native top bar: approved compact `five` badge + language pill
-            Row(
+            // 1. Simple compact top bar: The five HR logo on the left, language button on the right
+            AuthTopBar(
+                onToggleLanguage = onToggleLanguage,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            )
+
+            // 2. Full uncropped 16:9 Sign-In illustration aligned to the same 20dp grid
+            Image(
+                painter = painterResource(R.drawable.auth_signin_hero),
+                contentDescription = null,
+                contentScale = ContentScale.FillWidth,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 12.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Surface(
-                    modifier = Modifier.size(40.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    color = WebAuthColors.WarmSurface,
-                    border = BorderStroke(1.dp, WebAuthColors.Line),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(6.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Image(
-                            painter = painterResource(R.drawable.ic_launcher_mark),
-                            contentDescription = null,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                }
-                WebAuthLanguageButton(onToggleLanguage = onToggleLanguage)
-            }
-
-            // 2. Clean native brand & welcome header (zero cropped web images)
-            Spacer(modifier = Modifier.height(24.dp))
-            WebAuthWordmark(
-                width = 168.dp,
-                height = 34.dp,
-                withHrSuffix = true,
+                    .padding(horizontal = 20.dp, vertical = 2.dp)
+                    .aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(16.dp)),
             )
-            Spacer(modifier = Modifier.height(24.dp))
 
+            // 3. Clean native Sign-In form
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.Start,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
             ) {
+                Spacer(modifier = Modifier.height(14.dp))
+
                 Text(
                     text = stringResource(R.string.auth_sign_in_title),
-                    fontSize = 30.sp,
-                    lineHeight = if (isRtl) 40.sp else 36.sp,
+                    fontSize = 25.sp,
+                    lineHeight = if (isRtl) 34.sp else 30.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = if (isRtl) 0.sp else (-0.4).sp,
+                    letterSpacing = if (isRtl) 0.sp else (-0.3).sp,
                     color = WebAuthColors.Ink,
                     modifier = Modifier.testTag("sign_in_title"),
                 )
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = stringResource(R.string.auth_sign_in_subtitle),
-                    fontSize = 15.sp,
-                    lineHeight = 22.sp,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
                     color = WebAuthColors.Muted,
                 )
-            }
 
-            Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
-            // 3. Clean native form stack
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                if (state.errorResId != null) {
-                    AuthMessageBanner(
-                        text = stringResource(state.errorResId),
-                        tone = AuthBannerTone.Failed,
-                        assertive = true,
-                        modifier = Modifier.testTag("sign_in_error"),
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (state.errorResId != null) {
+                        AuthMessageBanner(
+                            text = stringResource(state.errorResId),
+                            tone = AuthBannerTone.Failed,
+                            assertive = true,
+                            modifier = Modifier.testTag("sign_in_error"),
+                        )
+                    }
+
+                    AuthLabeledTextField(
+                        label = stringResource(R.string.auth_email_label),
+                        value = state.email,
+                        onValueChange = onEmailChanged,
+                        enabled = !state.busy,
+                        forceLtrText = true,
+                        leadingGlyph = "mail",
+                        placeholder = stringResource(R.string.auth_email_placeholder),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Email,
+                            imeAction = ImeAction.Next,
+                        ),
+                        fieldTestTag = "sign_in_email",
+                    )
+
+                    AuthLabeledTextField(
+                        label = stringResource(R.string.auth_password_label),
+                        value = state.password,
+                        onValueChange = onPasswordChanged,
+                        enabled = !state.busy,
+                        forceLtrText = true,
+                        leadingGlyph = "lock",
+                        placeholder = stringResource(R.string.auth_password_placeholder),
+                        visualTransformation = if (passwordVisible) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { onSubmit() }),
+                        fieldTestTag = "sign_in_password",
+                        trailingIcon = {
+                            val toggleLabel = if (passwordVisible) hidePasswordLabel else showPasswordLabel
+                            IconButton(
+                                onClick = { passwordVisible = !passwordVisible },
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .semantics { contentDescription = toggleLabel }
+                                    .testTag("sign_in_password_toggle"),
+                            ) {
+                                FiveGlyph(
+                                    name = if (passwordVisible) "eye-off" else "eye",
+                                    modifier = Modifier.size(19.dp),
+                                    tint = WebAuthColors.IconTint,
+                                )
+                            }
+                        },
                     )
                 }
 
-                AuthLabeledTextField(
-                    label = stringResource(R.string.auth_email_label),
-                    value = state.email,
-                    onValueChange = onEmailChanged,
-                    enabled = !state.busy,
-                    forceLtrText = true,
-                    leadingGlyph = "mail",
-                    placeholder = stringResource(R.string.auth_email_placeholder),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Email,
-                        imeAction = ImeAction.Next,
-                    ),
-                    fieldTestTag = "sign_in_email",
-                )
-
-                AuthLabeledTextField(
-                    label = stringResource(R.string.auth_password_label),
-                    value = state.password,
-                    onValueChange = onPasswordChanged,
-                    enabled = !state.busy,
-                    forceLtrText = true,
-                    leadingGlyph = "lock",
-                    placeholder = stringResource(R.string.auth_password_placeholder),
-                    visualTransformation = if (passwordVisible) {
-                        VisualTransformation.None
-                    } else {
-                        PasswordVisualTransformation()
-                    },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Password,
-                        imeAction = ImeAction.Done,
-                    ),
-                    keyboardActions = KeyboardActions(onDone = { onSubmit() }),
-                    fieldTestTag = "sign_in_password",
-                    trailingIcon = {
-                        val toggleLabel = if (passwordVisible) hidePasswordLabel else showPasswordLabel
-                        IconButton(
-                            onClick = { passwordVisible = !passwordVisible },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .semantics { contentDescription = toggleLabel }
-                                .testTag("sign_in_password_toggle"),
-                        ) {
-                            FiveGlyph(
-                                name = if (passwordVisible) "eye-off" else "eye",
-                                modifier = Modifier.size(19.dp),
-                                tint = WebAuthColors.IconTint,
-                            )
-                        }
-                    },
-                )
+                Spacer(modifier = Modifier.height(6.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -288,7 +270,7 @@ fun SignInScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 AuthPrimaryButton(
                     text = stringResource(R.string.auth_sign_in_cta),
@@ -300,7 +282,7 @@ fun SignInScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 4.dp)
+                        .padding(top = 6.dp)
                         .heightIn(min = spacing.MinTouchTarget),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
@@ -327,39 +309,10 @@ fun SignInScreen(
                 }
             }
 
-            // 4. Calm bottom-anchored legal footer
+            // 4. Clean bottom-anchored legal footer
             Spacer(modifier = Modifier.weight(1f, fill = true))
-            Spacer(modifier = Modifier.height(24.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.auth_legal_terms),
-                    fontSize = 13.sp,
-                    color = WebAuthColors.Muted,
-                )
-                Text(
-                    text = stringResource(R.string.auth_legal_privacy),
-                    fontSize = 13.sp,
-                    color = WebAuthColors.Muted,
-                )
-                Text(
-                    text = stringResource(R.string.auth_legal_support),
-                    fontSize = 13.sp,
-                    color = WebAuthColors.Muted,
-                )
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = stringResource(R.string.auth_legal_footer),
-                fontSize = 12.sp,
-                color = WebAuthColors.Subtle,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 20.dp),
+            AuthLegalFooter(
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
             )
         }
     }
