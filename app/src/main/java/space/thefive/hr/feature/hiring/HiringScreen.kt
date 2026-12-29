@@ -7,7 +7,9 @@ import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -1998,7 +2000,16 @@ private fun HiringEmptyCard(
     body: String,
 ) {
     HiringCard(modifier = Modifier.testTag("hir_empty")) {
-        Column(verticalArrangement = Arrangement.spacedBy(FiveHrTheme.spacing.Space2)) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(FiveHrTheme.spacing.Space2),
+        ) {
+            Image(
+                painter = painterResource(R.drawable.proto_illu_hire),
+                contentDescription = null,
+                modifier = Modifier.size(116.dp),
+            )
             Text(
                 text = title,
                 style = FiveHrTheme.textStyles.sectionTitle,

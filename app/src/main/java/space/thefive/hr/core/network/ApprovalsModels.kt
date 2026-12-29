@@ -16,11 +16,15 @@ data class ApprovalQueueItem(
     val kind: String = "",
     val status: String = "pending",
     val bucket: String = "needs_you",
+    @SerialName("title")
+    @JsonNames("summary", "subject", "label", "leave_type", "leaveType")
     val title: String = "",
+    @SerialName("detail")
+    @JsonNames("subtitle", "description", "details")
     val detail: String? = null,
     val reason: String? = null,
     @SerialName("requesterName")
-    @JsonNames("requester_name")
+    @JsonNames("requester_name", "employee_name", "employeeName", "person_name", "personName", "actor_name")
     val requesterName: String? = null,
     val number: String? = null,
     @SerialName("raisedAt")

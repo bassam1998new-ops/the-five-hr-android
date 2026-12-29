@@ -38,6 +38,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -194,7 +198,9 @@ fun CompanyScreen(
             when {
                 state.isLoading -> CompanyLoadingCard()
                 state.isDenied -> CompanyDeniedCard(onRequestAccess = onOpenRequestAccessDialog)
-                state.errorMessage != null && state.settings == null -> CompanyErrorCard(
+                state.errorMessage != null &&
+                    state.settings == null &&
+                    state.activeTab != CompanySectionTab.Support -> CompanyErrorCard(
                     message = resolveCompanyErrorText(state.errorMessage),
                     onRetry = onRetry,
                 )
@@ -1007,6 +1013,71 @@ private fun SupportTabContent(
                     .fillMaxWidth()
                     .testTag("cmp_support_submit"),
             )
+        }
+    }
+
+    // Prototype v13 Help & Guides interactive FAQ accordion
+    var expandedFaqIndex by remember { mutableIntStateOf(0) }
+    val faqs = listOf(
+        stringResource(R.string.v13_cmp_help_q1) to stringResource(R.string.v13_cmp_help_a1),
+        stringResource(R.string.v13_cmp_help_q2) to stringResource(R.string.v13_cmp_help_a2),
+        stringResource(R.string.v13_cmp_help_q3) to stringResource(R.string.v13_cmp_help_a3),
+    )
+    CompanyCard(modifier = Modifier.testTag("cmp_help_guides_card")) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(spacing.Space2),
+        ) {
+            Text(
+                text = stringResource(R.string.v13_cmp_help_guides_title),
+                style = textStyles.sectionTitle,
+                color = FiveHrPalette.Ink,
+            )
+            Text(
+                text = stringResource(R.string.v13_cmp_help_guides_sub),
+                style = textStyles.small,
+                color = FiveHrPalette.TextQuiet,
+            )
+            faqs.forEachIndexed { idx, (question, answer) ->
+                val expanded = expandedFaqIndex == idx
+                if (idx > 0) {
+                    HorizontalDivider(color = FiveHrPalette.Line)
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { expandedFaqIndex = if (expanded) -1 else idx }
+                        .padding(vertical = spacing.Space1)
+                        .testTag("cmp_help_faq_$idx"),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = question,
+                            style = textStyles.smallBold,
+                            color = FiveHrPalette.Ink,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = if (expanded) "−" else "+",
+                            style = textStyles.sectionTitle,
+                            color = FiveHrPalette.Brand,
+                        )
+                    }
+                    if (expanded) {
+                        Text(
+                            text = answer,
+                            style = textStyles.small,
+                            color = FiveHrPalette.TextQuiet,
+                        )
+                    }
+                }
+            }
         }
     }
 }

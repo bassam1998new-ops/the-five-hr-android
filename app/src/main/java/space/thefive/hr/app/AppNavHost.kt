@@ -772,6 +772,7 @@ fun AppNavHost(
                             onOpenLeave = { backStack.add(NavRoute.Leave) },
                             onOpenPayslips = { backStack.add(NavRoute.Payslips) },
                             onOpenPayrollHub = { backStack.add(NavRoute.PayrollHub) },
+                            onOpenSalaryCalculator = { backStack.add(NavRoute.SalaryCalculator) },
                             onOpenPeople = { backStack.add(NavRoute.People) },
                             onOpenDocuments = { backStack.add(NavRoute.Documents) },
                             onOpenApprovals = { backStack.add(NavRoute.Approvals) },
@@ -896,7 +897,6 @@ fun AppNavHost(
                             onToggleLanguage = {
                                 profileViewModel?.toggleLanguage() ?: onToggleLanguage()
                             },
-                            onAvatarUploadClicked = { profileViewModel?.onAvatarUploadClicked() },
                             onPreferredNameChanged = { profileViewModel?.onPreferredNameChanged(it) },
                             onHomeAddressChanged = { profileViewModel?.onHomeAddressChanged(it) },
                             onEmergencyRelationshipChanged = { profileViewModel?.onEmergencyRelationshipChanged(it) },

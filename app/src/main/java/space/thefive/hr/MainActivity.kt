@@ -6,6 +6,8 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
@@ -161,13 +163,22 @@ internal fun FoundationScreen(
             },
         )
     }
-    CompositionLocalProvider(
-        LocalContext provides localized,
-        LocalConfiguration provides localized.resources.configuration,
-        LocalFiveHrResources provides localized.resources,
-        LocalFiveHrDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
-        LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
-    ) {
+    val activityResultRegistryOwner = LocalActivityResultRegistryOwner.current
+    val onBackPressedDispatcherOwner = LocalOnBackPressedDispatcherOwner.current
+    val localizedProviders = buildList {
+        add(LocalContext provides localized)
+        add(LocalConfiguration provides localized.resources.configuration)
+        add(LocalFiveHrResources provides localized.resources)
+        add(LocalFiveHrDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr)
+        add(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr)
+        if (activityResultRegistryOwner != null) {
+            add(LocalActivityResultRegistryOwner provides activityResultRegistryOwner)
+        }
+        if (onBackPressedDispatcherOwner != null) {
+            add(LocalOnBackPressedDispatcherOwner provides onBackPressedDispatcherOwner)
+        }
+    }
+    CompositionLocalProvider(*localizedProviders.toTypedArray()) {
         TheFiveHrTheme(isRtlOverride = arabic) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 AppNavHost(

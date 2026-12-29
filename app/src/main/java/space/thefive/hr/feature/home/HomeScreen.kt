@@ -779,9 +779,12 @@ private fun HomeLoadedContent(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(spacing.Space3),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(spacing.Space1)) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(spacing.Space1),
+                ) {
                     Text(
                         text = stringResource(R.string.home_today_attendance_title),
                         style = textStyles.smallBold,
@@ -791,6 +794,8 @@ private fun HomeLoadedContent(
                         text = today?.status ?: stringResource(R.string.home_not_checked_in),
                         style = textStyles.sectionTitle,
                         color = FiveHrPalette.Ink,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("home_today_status"),
                     )
                     if (!today?.checkInTime.isNullOrBlank()) {
@@ -815,6 +820,8 @@ private fun HomeLoadedContent(
                             if (isCheckedIn) R.string.home_check_out_cta else R.string.home_check_in_cta,
                         ),
                         style = textStyles.buttonLabelDense,
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
             }

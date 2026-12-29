@@ -7,9 +7,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -94,6 +96,7 @@ fun MoreHubScreen(
     onOpenLeave: () -> Unit,
     onOpenPayslips: () -> Unit,
     onOpenPayrollHub: () -> Unit,
+    onOpenSalaryCalculator: (() -> Unit)? = null,
     onOpenPeople: () -> Unit,
     onOpenDocuments: () -> Unit,
     onOpenApprovals: () -> Unit,
@@ -289,6 +292,18 @@ fun MoreHubScreen(
                     ),
                 )
             }
+            if (onOpenSalaryCalculator != null && (canSeePayrollHub || canSeeHiring)) {
+                add(
+                    HubGridTile(
+                        label = stringResource(R.string.v13_calc_title),
+                        glyph = "chart",
+                        bgColor = Color(0xFFE0F2FE),
+                        iconColor = Color(0xFF0369A1),
+                        testTag = "more_open_salary_calc",
+                        onClick = onOpenSalaryCalculator,
+                    ),
+                )
+            }
             add(
                 HubGridTile(
                     label = stringResource(R.string.ps_more_row),
@@ -463,13 +478,16 @@ fun MoreHubScreen(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             tiles.chunked(2).forEach { pair ->
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     pair.forEach { tile ->
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
+                                .fillMaxHeight()
                                 .heightIn(min = 84.dp)
                                 .clip(RoundedCornerShape(18.dp))
                                 .clickable(role = Role.Button, onClick = tile.onClick)
@@ -488,7 +506,7 @@ fun MoreHubScreen(
                                     text = tile.label,
                                     style = textStyles.itemTitle,
                                     color = FiveHrPalette.Ink,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }

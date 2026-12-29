@@ -3,7 +3,9 @@ package space.thefive.hr.feature.people
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -1807,7 +1809,11 @@ private fun PeopleEmptyCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(FiveHrTheme.spacing.Space2),
         ) {
-            FiveHrBlueRingMedallion(glyph = "users", size = 76.dp)
+            Image(
+                painter = painterResource(R.drawable.proto_illu_nothing),
+                contentDescription = null,
+                modifier = Modifier.size(116.dp),
+            )
             Text(
                 text = title,
                 style = FiveHrTheme.textStyles.sectionTitle,

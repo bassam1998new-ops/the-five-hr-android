@@ -50,7 +50,6 @@ data class ProfileUiState(
     val errorMessage: String? = null,
     val saveOutcome: ProfileSaveOutcome = ProfileSaveOutcome.Idle,
     val lastIdempotencyKey: String? = null,
-    val avatarUploadHintVisible: Boolean = false,
     // Deployed `GET /v1/profile/checkin-record` own check-in & consent export viewer
     val showCheckinRecordSheet: Boolean = false,
     val isLoadingCheckinRecord: Boolean = false,
@@ -195,10 +194,6 @@ class ProfileViewModel(
                 is ApiResult.NetworkError -> _uiState.update { it.copy(errorMessage = res.message) }
             }
         }
-    }
-
-    fun onAvatarUploadClicked() {
-        _uiState.update { it.copy(avatarUploadHintVisible = true) }
     }
 
     /** Opens the read-only own check-in & consent export sheet (`GET /v1/profile/checkin-record`). */
