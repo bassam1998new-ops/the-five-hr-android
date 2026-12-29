@@ -84,8 +84,8 @@ Track which screens already use the full `FiveProtoKit` visual layout vs which s
 | Home (6 Roles) | Done | Medium-High | Match prototype compact hero/agenda card density |
 | Profile & App Lock | Done (strict `PATCH /v1/profile` + `GET /v1/profile/checkin-record`) | Full `FiveProtoKit` | Done (zero `OutlinedTextField`, zero fake Change Photo) |
 | People (5 Doors) | Done (canonical facts only) | Full `FiveProtoKit` | Done (`FiveProtoSearchBar`, `FiveHrBottomSheet`, `FiveProtoField`, `FiveProtoPillButton`) |
-| Attendance (4 Modes) | Done | Medium-High | Convert day/correction/month dialogs to `FiveHrBottomSheet` |
-| Leave | Done | Medium-High | Convert request/Q&A dialogs to `FiveHrBottomSheet` |
+| Attendance (4 Modes) | Done | Full `FiveProtoKit` | Done (`FiveProtoSearchBar`, `FiveHrBottomSheet`, `FiveProtoField`, `FiveProtoPillButton`) |
+| Leave | Done | Full `FiveProtoKit` | Done (`FiveHrBottomSheet` with pinned footers, `FiveProtoField`, `FiveProtoPillButton`) |
 | Payslips & Payroll Hub | Done | High | Convert breakdown/ask dialogs to `FiveHrBottomSheet` |
 | Hiring & Share CV | Done (no AI score; fail-closed CV attach) | Full `FiveProtoKit` | Done (`FiveProtoSearchBar`, `FiveHrBottomSheet`, `FiveProtoField`, `FiveProtoPillButton`) |
 | Dina AI | Done | High | Convert tools dialog to `FiveHrBottomSheet` |

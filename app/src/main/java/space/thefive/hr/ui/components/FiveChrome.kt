@@ -267,6 +267,7 @@ fun FiveHrScreenScaffold(topBar: @Composable ()->Unit, bottomBar: @Composable ()
 fun FiveHrBottomSheet(
     title: String,
     onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
     canDismiss: () -> Boolean = { true },
     footer: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -278,7 +279,7 @@ fun FiveHrBottomSheet(
         containerColor=FiveHrTheme.colors.surface,
         shape=FiveHrTheme.shapes.bottomSheet,scrimColor=FiveHrTheme.colors.scrimOverlay) {
         FiveHrModalContent {
-            Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 20.dp, vertical = 16.dp),
+            Column(modifier.fillMaxWidth().imePadding().padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text(title,style=FiveHrTheme.textStyles.sectionTitle)
                 Column(
