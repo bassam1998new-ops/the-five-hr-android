@@ -86,9 +86,9 @@ Track which screens already use the full `FiveProtoKit` visual layout vs which s
 | People (5 Doors) | Done (canonical facts only) | Full `FiveProtoKit` | Done (`FiveProtoSearchBar`, `FiveHrBottomSheet`, `FiveProtoField`, `FiveProtoPillButton`) |
 | Attendance (4 Modes) | Done | Full `FiveProtoKit` | Done (`FiveProtoSearchBar`, `FiveHrBottomSheet`, `FiveProtoField`, `FiveProtoPillButton`) |
 | Leave | Done | Full `FiveProtoKit` | Done (`FiveHrBottomSheet` with pinned footers, `FiveProtoField`, `FiveProtoPillButton`) |
-| Payslips & Payroll Hub | Done | High | Convert breakdown/ask dialogs to `FiveHrBottomSheet` |
+| Payslips & Payroll Hub | Done | Full `FiveProtoKit` | Done (`FiveHrBottomSheet` with pinned footers, `FiveProtoField`, `FiveProtoPillButton`; irreversible Approve/Mark Paid `AlertDialog` preserved) |
 | Hiring & Share CV | Done (no AI score; fail-closed CV attach) | Full `FiveProtoKit` | Done (`FiveProtoSearchBar`, `FiveHrBottomSheet`, `FiveProtoField`, `FiveProtoPillButton`) |
-| Dina AI | Done | High | Convert tools dialog to `FiveHrBottomSheet` |
+| Dina AI | Done | Full `FiveProtoKit` | Done (`FiveHrBottomSheet` with pinned footers for history, settings, automations & artifacts; destructive reset confirm preserved) |
 | Company, Reports & Billing | Done (Play-safe view-only) | Medium-High | Migrate operations/support fields to `FiveProtoField` |
 | Alerts / Notifications | Done (`3 + N more` grouping) | High | Grouped `FiveProtoGroupedCard` polish |
 

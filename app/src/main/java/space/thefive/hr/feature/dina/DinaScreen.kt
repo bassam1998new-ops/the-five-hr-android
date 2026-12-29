@@ -84,9 +84,12 @@ import space.thefive.hr.core.network.DinaProposal
 import space.thefive.hr.core.network.DinaThreadSummary
 import space.thefive.hr.core.ui.RequestAccessDialog
 import space.thefive.hr.ui.components.FiveGlyph
+import space.thefive.hr.ui.components.FiveHrBottomSheet
 import space.thefive.hr.ui.components.FiveHrDinaMark
 import space.thefive.hr.ui.components.FiveHrIconButton
 import space.thefive.hr.ui.components.FiveHrModalContent
+import space.thefive.hr.ui.components.FiveProtoButtonVariant
+import space.thefive.hr.ui.components.FiveProtoPillButton
 import space.thefive.hr.ui.components.fiveHrLatinDigits
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
@@ -1143,165 +1146,136 @@ private fun DinaHistoryDialog(
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = FiveHrPalette.Surface,
+    FiveHrBottomSheet(
+        title = stringResource(R.string.dina_chat_history_title),
+        onDismiss = onDismiss,
         modifier = Modifier.testTag("dina_history_sheet"),
-        title = {
-            FiveHrModalContent {
-                Text(
-                    text = stringResource(R.string.dina_chat_history_title),
-                    style = textStyles.sectionTitle,
-                    color = FiveHrPalette.Ink,
+        footer = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+            ) {
+                FiveProtoPillButton(
+                    label = stringResource(R.string.dina_chat_close),
+                    onClick = onDismiss,
+                    variant = FiveProtoButtonVariant.MutedGrey,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("dina_history_close"),
+                )
+                FiveProtoPillButton(
+                    label = stringResource(R.string.dina_chat_new_cd),
+                    onClick = onNewChat,
+                    variant = FiveProtoButtonVariant.PrimaryBlack,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("dina_history_new_chat"),
                 )
             }
         },
-        text = {
-            FiveHrModalContent {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 360.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(spacing.Space2),
-                ) {
-                    when {
-                        isLoading -> {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = spacing.Space3)
-                                    .testTag("dina_history_loading"),
-                                horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                    color = FiveHrPalette.Brand,
-                                )
-                                Text(
-                                    text = stringResource(R.string.dina_chat_history_loading),
-                                    style = textStyles.body,
-                                    color = FiveHrPalette.TextQuiet,
-                                )
-                            }
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(spacing.Space2),
+        ) {
+            when {
+                isLoading -> {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = spacing.Space3)
+                            .testTag("dina_history_loading"),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = FiveHrPalette.Brand,
+                        )
+                        Text(
+                            text = stringResource(R.string.dina_chat_history_loading),
+                            style = textStyles.body,
+                            color = FiveHrPalette.TextQuiet,
+                        )
+                    }
+                }
+                errorMessage != null -> {
+                    Column(
+                        modifier = Modifier.testTag("dina_history_error"),
+                        verticalArrangement = Arrangement.spacedBy(spacing.Space2),
+                    ) {
+                        Text(
+                            text = errorMessage,
+                            style = textStyles.smallBold,
+                            color = FiveHrPalette.Failed,
+                        )
+                        FiveProtoPillButton(
+                            label = stringResource(R.string.dina_chat_retry),
+                            onClick = onRetry,
+                            variant = FiveProtoButtonVariant.BrandBlue,
+                        )
+                    }
+                }
+                threads.isEmpty() -> {
+                    Text(
+                        text = stringResource(R.string.dina_chat_history_empty),
+                        style = textStyles.body,
+                        color = FiveHrPalette.TextQuiet,
+                        modifier = Modifier.testTag("dina_history_empty"),
+                    )
+                }
+                else -> {
+                    threads.forEachIndexed { index, thread ->
+                        if (index > 0) {
+                            HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
                         }
-                        errorMessage != null -> {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = spacing.RowMinHeight)
+                                .clickable(role = Role.Button) { onSelectThread(thread.id) }
+                                .padding(vertical = spacing.Space2)
+                                .testTag("dina_thread_row_${thread.id}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+                        ) {
                             Column(
-                                modifier = Modifier.testTag("dina_history_error"),
-                                verticalArrangement = Arrangement.spacedBy(spacing.Space2),
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
                                 Text(
-                                    text = errorMessage,
-                                    style = textStyles.smallBold,
-                                    color = FiveHrPalette.Failed,
+                                    text = thread.title,
+                                    style = textStyles.itemTitle,
+                                    color = FiveHrPalette.Ink,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
-                                OutlinedButton(
-                                    onClick = onRetry,
-                                    modifier = Modifier.heightIn(min = spacing.MinTouchTarget),
-                                ) {
+                                val metaParts = buildList {
+                                    if (thread.messageCount > 0) {
+                                        add(stringResource(R.string.dina_chat_thread_messages, thread.messageCount))
+                                    }
+                                    if (thread.updatedAt.isNotBlank()) {
+                                        add(fiveHrLatinDigits(thread.updatedAt))
+                                    }
+                                }
+                                if (metaParts.isNotEmpty()) {
                                     Text(
-                                        text = stringResource(R.string.dina_chat_retry),
-                                        style = textStyles.buttonLabelDense,
-                                        color = FiveHrPalette.Brand,
+                                        text = metaParts.joinToString(" • "),
+                                        style = textStyles.small.copy(textDirection = TextDirection.Content),
+                                        color = FiveHrPalette.TextQuiet,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
-                        }
-                        threads.isEmpty() -> {
-                            Text(
-                                text = stringResource(R.string.dina_chat_history_empty),
-                                style = textStyles.body,
-                                color = FiveHrPalette.TextQuiet,
-                                modifier = Modifier.testTag("dina_history_empty"),
-                            )
-                        }
-                        else -> {
-                            threads.forEachIndexed { index, thread ->
-                                if (index > 0) {
-                                    HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
-                                }
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = spacing.RowMinHeight)
-                                        .clickable(role = Role.Button) { onSelectThread(thread.id) }
-                                        .padding(vertical = spacing.Space2)
-                                        .testTag("dina_thread_row_${thread.id}"),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
-                                ) {
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                                    ) {
-                                        Text(
-                                            text = thread.title,
-                                            style = textStyles.itemTitle,
-                                            color = FiveHrPalette.Ink,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        val metaParts = buildList {
-                                            if (thread.messageCount > 0) {
-                                                add(stringResource(R.string.dina_chat_thread_messages, thread.messageCount))
-                                            }
-                                            if (thread.updatedAt.isNotBlank()) {
-                                                add(fiveHrLatinDigits(thread.updatedAt))
-                                            }
-                                        }
-                                        if (metaParts.isNotEmpty()) {
-                                            Text(
-                                                text = metaParts.joinToString(" • "),
-                                                style = textStyles.small.copy(textDirection = TextDirection.Content),
-                                                color = FiveHrPalette.TextQuiet,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                    }
-                                    FiveGlyph("chevron", Modifier.size(18.dp), FiveHrPalette.TextQuiet)
-                                }
-                            }
+                            FiveGlyph("chevron", Modifier.size(18.dp), FiveHrPalette.TextQuiet)
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            FiveHrModalContent {
-                TextButton(
-                    onClick = onNewChat,
-                    modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("dina_history_new_chat"),
-                ) {
-                    Text(
-                        text = stringResource(R.string.dina_chat_new_cd),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
-                    )
-                }
-            }
-        },
-        dismissButton = {
-            FiveHrModalContent {
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("dina_history_close"),
-                ) {
-                    Text(
-                        text = stringResource(R.string.dina_chat_close),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.TextQuiet,
-                    )
-                }
-            }
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -1322,318 +1296,284 @@ private fun DinaSettingsDialog(
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = FiveHrPalette.Surface,
+    FiveHrBottomSheet(
+        title = stringResource(R.string.dina_chat_settings_title),
+        onDismiss = onDismiss,
         modifier = Modifier.testTag("dina_settings_sheet"),
-        title = {
-            FiveHrModalContent {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
-                ) {
-                    FiveHrDinaMark(
-                        size = FiveHrSpacing.DinaMenu,
-                    )
-                    Text(
-                        text = stringResource(R.string.dina_chat_settings_title),
-                        style = textStyles.sectionTitle,
-                        color = FiveHrPalette.Ink,
-                    )
-                }
-            }
+        footer = {
+            FiveProtoPillButton(
+                label = stringResource(R.string.dina_chat_close),
+                onClick = onDismiss,
+                variant = FiveProtoButtonVariant.MutedGrey,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("dina_settings_close"),
+            )
         },
-        text = {
-            FiveHrModalContent {
-                Column(
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(spacing.Space3),
+        ) {
+            if (errorMessage != null) {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 440.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(spacing.Space3),
-                ) {
-                    if (errorMessage != null) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(FiveHrPalette.FailedTint)
-                                .padding(spacing.Space2)
-                                .testTag("dina_settings_error"),
-                        ) {
-                            Text(
-                                text = errorMessage,
-                                style = textStyles.smallBold,
-                                color = FiveHrPalette.Failed,
-                            )
-                        }
-                    }
-
-                    when {
-                        isLoading && preferences == null -> {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = spacing.Space3)
-                                    .testTag("dina_settings_loading"),
-                                horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                    color = FiveHrPalette.Brand,
-                                )
-                                Text(
-                                    text = stringResource(R.string.dina_chat_settings_loading),
-                                    style = textStyles.body,
-                                    color = FiveHrPalette.TextQuiet,
-                                )
-                            }
-                        }
-                        preferences == null -> {
-                            OutlinedButton(
-                                onClick = onRetry,
-                                modifier = Modifier.heightIn(min = spacing.MinTouchTarget),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.dina_chat_retry),
-                                    style = textStyles.buttonLabelDense,
-                                    color = FiveHrPalette.Brand,
-                                )
-                            }
-                        }
-                        else -> {
-                            // Preferences section
-                            Text(
-                                text = stringResource(R.string.dina_chat_pref_section),
-                                style = textStyles.smallBold,
-                                color = FiveHrPalette.TextQuiet,
-                            )
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                color = FiveHrPalette.Group,
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(spacing.Space3),
-                                    verticalArrangement = Arrangement.spacedBy(spacing.Space2),
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.dina_chat_pref_language),
-                                        style = textStyles.smallBold,
-                                        color = FiveHrPalette.Ink,
-                                    )
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(spacing.Space1),
-                                    ) {
-                                        LanguageOptionPill(
-                                            label = stringResource(R.string.dina_chat_lang_auto),
-                                            selected = preferences.language == "auto",
-                                            enabled = !isSaving,
-                                            testTag = "dina_settings_lang_auto",
-                                            onClick = { onUpdateLanguage("auto") },
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        LanguageOptionPill(
-                                            label = stringResource(R.string.dina_chat_lang_en),
-                                            selected = preferences.language == "en",
-                                            enabled = !isSaving,
-                                            testTag = "dina_settings_lang_en",
-                                            onClick = { onUpdateLanguage("en") },
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        LanguageOptionPill(
-                                            label = stringResource(R.string.dina_chat_lang_ar),
-                                            selected = preferences.language == "ar",
-                                            enabled = !isSaving,
-                                            testTag = "dina_settings_lang_ar",
-                                            onClick = { onUpdateLanguage("ar") },
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                    }
-                                    HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
-                                    DinaSettingSwitchRow(
-                                        label = stringResource(R.string.dina_chat_pref_typing_sound),
-                                        checked = preferences.typingSound,
-                                        enabled = !isSaving,
-                                        testTag = "dina_settings_typing_sound",
-                                        onCheckedChange = onToggleTypingSound,
-                                    )
-                                    HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
-                                    DinaSettingSwitchRow(
-                                        label = stringResource(R.string.dina_chat_pref_send_vibration),
-                                        checked = preferences.sendVibration,
-                                        enabled = !isSaving,
-                                        testTag = "dina_settings_send_vibration",
-                                        onCheckedChange = onToggleSendVibration,
-                                    )
-                                    HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
-                                    DinaSettingSwitchRow(
-                                        label = stringResource(R.string.dina_chat_pref_memory_enabled),
-                                        checked = preferences.memoryEnabled,
-                                        enabled = !isSaving,
-                                        testTag = "dina_settings_memory_enabled",
-                                        onCheckedChange = onToggleMemoryEnabled,
-                                    )
-                                }
-                            }
-
-                            // Permissions section
-                            Text(
-                                text = stringResource(R.string.dina_chat_perm_section),
-                                style = textStyles.smallBold,
-                                color = FiveHrPalette.TextQuiet,
-                            )
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                color = FiveHrPalette.Group,
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(spacing.Space3),
-                                    verticalArrangement = Arrangement.spacedBy(spacing.Space1),
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.dina_chat_perm_note),
-                                        style = textStyles.small,
-                                        color = FiveHrPalette.Ink,
-                                    )
-                                    if (preferences.permissions.isNotEmpty()) {
-                                        Text(
-                                            text = preferences.permissions.joinToString(" • "),
-                                            style = textStyles.smallBold,
-                                            color = FiveHrPalette.BrandInk,
-                                        )
-                                    }
-                                }
-                            }
-
-                            // Saved memories section
-                            Text(
-                                text = stringResource(R.string.dina_chat_memories_section),
-                                style = textStyles.smallBold,
-                                color = FiveHrPalette.TextQuiet,
-                            )
-                            if (preferences.memories.isEmpty()) {
-                                Text(
-                                    text = stringResource(R.string.dina_chat_memories_empty),
-                                    style = textStyles.small,
-                                    color = FiveHrPalette.TextQuiet,
-                                    modifier = Modifier.testTag("dina_memories_empty"),
-                                )
-                            } else {
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = FiveHrPalette.Group,
-                                ) {
-                                    Column(modifier = Modifier.fillMaxWidth()) {
-                                        preferences.memories.forEachIndexed { index, memory ->
-                                            if (index > 0) {
-                                                HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
-                                            }
-                                            DinaMemoryRow(
-                                                memory = memory,
-                                                enabled = !isSaving,
-                                                onDelete = { onDeleteMemory(memory.id) },
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Usage bar with Latin digits 0-9
-                            Text(
-                                text = stringResource(R.string.dina_chat_usage_section),
-                                style = textStyles.smallBold,
-                                color = FiveHrPalette.TextQuiet,
-                            )
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("dina_usage_card"),
-                                shape = RoundedCornerShape(12.dp),
-                                color = FiveHrPalette.Group,
-                            ) {
-                                val limit = preferences.creditsLimit.coerceAtLeast(1)
-                                val ratio = (preferences.creditsUsed.toFloat() / limit.toFloat()).coerceIn(0f, 1f)
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(spacing.Space3),
-                                    verticalArrangement = Arrangement.spacedBy(spacing.Space2),
-                                ) {
-                                    Text(
-                                        text = stringResource(
-                                            R.string.dina_chat_usage_count,
-                                            preferences.creditsUsed,
-                                            preferences.creditsLimit,
-                                        ),
-                                        style = textStyles.smallBold,
-                                        color = FiveHrPalette.Ink,
-                                        modifier = Modifier.testTag("dina_usage_text"),
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(8.dp)
-                                            .clip(CircleShape)
-                                            .background(FiveHrPalette.BrandTint),
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth(ratio)
-                                                .fillMaxHeight()
-                                                .clip(CircleShape)
-                                                .background(FiveHrPalette.Brand),
-                                        )
-                                    }
-                                }
-                            }
-
-                            // Quiet reset button
-                            TextButton(
-                                onClick = onRequestReset,
-                                enabled = !isSaving,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = spacing.MinTouchTarget)
-                                    .testTag("dina_settings_reset_button"),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.dina_chat_reset_button),
-                                    style = textStyles.buttonLabelDense,
-                                    color = FiveHrPalette.Failed,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            FiveHrModalContent {
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .heightIn(min = spacing.MinTouchTarget)
-                        .testTag("dina_settings_close"),
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(FiveHrPalette.FailedTint)
+                        .padding(spacing.Space2)
+                        .testTag("dina_settings_error"),
                 ) {
                     Text(
-                        text = stringResource(R.string.dina_chat_close),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
+                        text = errorMessage,
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.Failed,
                     )
                 }
             }
-        },
-    )
+
+            when {
+                isLoading && preferences == null -> {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = spacing.Space3)
+                            .testTag("dina_settings_loading"),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = FiveHrPalette.Brand,
+                        )
+                        Text(
+                            text = stringResource(R.string.dina_chat_settings_loading),
+                            style = textStyles.body,
+                            color = FiveHrPalette.TextQuiet,
+                        )
+                    }
+                }
+                preferences == null -> {
+                    FiveProtoPillButton(
+                        label = stringResource(R.string.dina_chat_retry),
+                        onClick = onRetry,
+                        variant = FiveProtoButtonVariant.BrandBlue,
+                    )
+                }
+                else -> {
+                    // Preferences section
+                    Text(
+                        text = stringResource(R.string.dina_chat_pref_section),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.TextQuiet,
+                    )
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = FiveHrPalette.Group,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(spacing.Space3),
+                            verticalArrangement = Arrangement.spacedBy(spacing.Space2),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.dina_chat_pref_language),
+                                style = textStyles.smallBold,
+                                color = FiveHrPalette.Ink,
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(spacing.Space1),
+                            ) {
+                                LanguageOptionPill(
+                                    label = stringResource(R.string.dina_chat_lang_auto),
+                                    selected = preferences.language == "auto",
+                                    enabled = !isSaving,
+                                    testTag = "dina_settings_lang_auto",
+                                    onClick = { onUpdateLanguage("auto") },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                LanguageOptionPill(
+                                    label = stringResource(R.string.dina_chat_lang_en),
+                                    selected = preferences.language == "en",
+                                    enabled = !isSaving,
+                                    testTag = "dina_settings_lang_en",
+                                    onClick = { onUpdateLanguage("en") },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                LanguageOptionPill(
+                                    label = stringResource(R.string.dina_chat_lang_ar),
+                                    selected = preferences.language == "ar",
+                                    enabled = !isSaving,
+                                    testTag = "dina_settings_lang_ar",
+                                    onClick = { onUpdateLanguage("ar") },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                            DinaSettingSwitchRow(
+                                label = stringResource(R.string.dina_chat_pref_typing_sound),
+                                checked = preferences.typingSound,
+                                enabled = !isSaving,
+                                testTag = "dina_settings_typing_sound",
+                                onCheckedChange = onToggleTypingSound,
+                            )
+                            HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                            DinaSettingSwitchRow(
+                                label = stringResource(R.string.dina_chat_pref_send_vibration),
+                                checked = preferences.sendVibration,
+                                enabled = !isSaving,
+                                testTag = "dina_settings_send_vibration",
+                                onCheckedChange = onToggleSendVibration,
+                            )
+                            HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                            DinaSettingSwitchRow(
+                                label = stringResource(R.string.dina_chat_pref_memory_enabled),
+                                checked = preferences.memoryEnabled,
+                                enabled = !isSaving,
+                                testTag = "dina_settings_memory_enabled",
+                                onCheckedChange = onToggleMemoryEnabled,
+                            )
+                        }
+                    }
+
+                    // Permissions section
+                    Text(
+                        text = stringResource(R.string.dina_chat_perm_section),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.TextQuiet,
+                    )
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = FiveHrPalette.Group,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(spacing.Space3),
+                            verticalArrangement = Arrangement.spacedBy(spacing.Space1),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.dina_chat_perm_note),
+                                style = textStyles.small,
+                                color = FiveHrPalette.Ink,
+                            )
+                            if (preferences.permissions.isNotEmpty()) {
+                                Text(
+                                    text = preferences.permissions.joinToString(" • "),
+                                    style = textStyles.smallBold,
+                                    color = FiveHrPalette.BrandInk,
+                                )
+                            }
+                        }
+                    }
+
+                    // Saved memories section
+                    Text(
+                        text = stringResource(R.string.dina_chat_memories_section),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.TextQuiet,
+                    )
+                    if (preferences.memories.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.dina_chat_memories_empty),
+                            style = textStyles.small,
+                            color = FiveHrPalette.TextQuiet,
+                            modifier = Modifier.testTag("dina_memories_empty"),
+                        )
+                    } else {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = FiveHrPalette.Group,
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                preferences.memories.forEachIndexed { index, memory ->
+                                    if (index > 0) {
+                                        HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                                    }
+                                    DinaMemoryRow(
+                                        memory = memory,
+                                        enabled = !isSaving,
+                                        onDelete = { onDeleteMemory(memory.id) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Usage bar with Latin digits 0-9
+                    Text(
+                        text = stringResource(R.string.dina_chat_usage_section),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.TextQuiet,
+                    )
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("dina_usage_card"),
+                        shape = RoundedCornerShape(12.dp),
+                        color = FiveHrPalette.Group,
+                    ) {
+                        val limit = preferences.creditsLimit.coerceAtLeast(1)
+                        val ratio = (preferences.creditsUsed.toFloat() / limit.toFloat()).coerceIn(0f, 1f)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(spacing.Space3),
+                            verticalArrangement = Arrangement.spacedBy(spacing.Space2),
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.dina_chat_usage_count,
+                                    preferences.creditsUsed,
+                                    preferences.creditsLimit,
+                                ),
+                                style = textStyles.smallBold,
+                                color = FiveHrPalette.Ink,
+                                modifier = Modifier.testTag("dina_usage_text"),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(CircleShape)
+                                    .background(FiveHrPalette.BrandTint),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(ratio)
+                                        .fillMaxHeight()
+                                        .clip(CircleShape)
+                                        .background(FiveHrPalette.Brand),
+                                )
+                            }
+                        }
+                    }
+
+                    // Quiet reset button
+                    TextButton(
+                        onClick = onRequestReset,
+                        enabled = !isSaving,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = spacing.MinTouchTarget)
+                            .testTag("dina_settings_reset_button"),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.dina_chat_reset_button),
+                            style = textStyles.buttonLabelDense,
+                            color = FiveHrPalette.Failed,
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -1803,177 +1743,159 @@ private fun DinaToolsDialog(
     onDismiss: () -> Unit,
 ) {
     val textStyles = FiveHrTheme.textStyles
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = FiveHrPalette.Surface,
+    FiveHrBottomSheet(
+        title = stringResource(R.string.v13_dina_tools_title),
+        onDismiss = onDismiss,
         modifier = Modifier.testTag("dina_tools_dialog"),
-        title = {
-            FiveHrModalContent {
-                Text(
-                    text = stringResource(R.string.v13_dina_tools_title),
-                    style = textStyles.sectionTitle,
-                    color = FiveHrPalette.Ink,
-                )
-            }
+        footer = {
+            FiveProtoPillButton(
+                label = stringResource(R.string.ppl_close),
+                onClick = onDismiss,
+                variant = FiveProtoButtonVariant.MutedGrey,
+                modifier = Modifier.fillMaxWidth(),
+            )
         },
-        text = {
-            FiveHrModalContent {
-                if (isLoading) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularProgressIndicator(color = FiveHrPalette.Brand)
-                    }
+    ) {
+        if (isLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(color = FiveHrPalette.Brand)
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.v13_dina_automations_heading),
+                    style = textStyles.smallBold,
+                    color = FiveHrPalette.TextQuiet,
+                )
+                if (automations.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.v13_dina_automations_empty),
+                        style = textStyles.small,
+                        color = FiveHrPalette.TextQuiet,
+                    )
                 } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 420.dp)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.v13_dina_automations_heading),
-                            style = textStyles.smallBold,
-                            color = FiveHrPalette.TextQuiet,
-                        )
-                        if (automations.isEmpty()) {
-                            Text(
-                                text = stringResource(R.string.v13_dina_automations_empty),
-                                style = textStyles.small,
-                                color = FiveHrPalette.TextQuiet,
-                            )
-                        } else {
-                            automations.forEach { auto ->
-                                val isPaused = auto.state.equals("paused", ignoreCase = true)
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("dina_auto_${auto.id}"),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = FiveHrPalette.Page,
-                                    border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(10.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        Text(
-                                            text = auto.name,
-                                            style = textStyles.itemTitle,
-                                            color = FiveHrPalette.Ink,
-                                        )
-                                        Text(
-                                            text = "${auto.triggerKind} · ${auto.state}",
-                                            style = textStyles.small,
-                                            color = FiveHrPalette.TextQuiet,
-                                        )
-                                        if (canManageAutomations || auto.canPause) {
-                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                OutlinedButton(
-                                                    onClick = {
-                                                        onRunAutomationAction(
-                                                            auto.id,
-                                                            if (isPaused) "resume" else "pause",
-                                                        )
-                                                    },
-                                                    enabled = busyAutomationId == null,
-                                                    modifier = Modifier.testTag("dina_auto_toggle_${auto.id}"),
-                                                    shape = RoundedCornerShape(10.dp),
-                                                ) {
-                                                    Text(
-                                                        text = stringResource(
-                                                            if (isPaused) R.string.v13_dina_action_resume else R.string.v13_dina_action_pause,
-                                                        ),
-                                                        style = textStyles.smallBold,
-                                                        color = FiveHrPalette.Brand,
-                                                    )
-                                                }
-                                                OutlinedButton(
-                                                    onClick = { onRunAutomationAction(auto.id, "run_now") },
-                                                    enabled = busyAutomationId == null,
-                                                    modifier = Modifier.testTag("dina_auto_run_${auto.id}"),
-                                                    shape = RoundedCornerShape(10.dp),
-                                                ) {
-                                                    Text(
-                                                        text = stringResource(R.string.v13_dina_action_run),
-                                                        style = textStyles.smallBold,
-                                                        color = FiveHrPalette.Ink,
-                                                    )
-                                                }
-                                            }
+                    automations.forEach { auto ->
+                        val isPaused = auto.state.equals("paused", ignoreCase = true)
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("dina_auto_${auto.id}"),
+                            shape = RoundedCornerShape(12.dp),
+                            color = FiveHrPalette.Page,
+                            border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = auto.name,
+                                    style = textStyles.itemTitle,
+                                    color = FiveHrPalette.Ink,
+                                )
+                                Text(
+                                    text = "${auto.triggerKind} · ${auto.state}",
+                                    style = textStyles.small,
+                                    color = FiveHrPalette.TextQuiet,
+                                )
+                                if (canManageAutomations || auto.canPause) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                onRunAutomationAction(
+                                                    auto.id,
+                                                    if (isPaused) "resume" else "pause",
+                                                )
+                                            },
+                                            enabled = busyAutomationId == null,
+                                            modifier = Modifier.testTag("dina_auto_toggle_${auto.id}"),
+                                            shape = RoundedCornerShape(10.dp),
+                                        ) {
+                                            Text(
+                                                text = stringResource(
+                                                    if (isPaused) R.string.v13_dina_action_resume else R.string.v13_dina_action_pause,
+                                                ),
+                                                style = textStyles.smallBold,
+                                                color = FiveHrPalette.Brand,
+                                            )
+                                        }
+                                        OutlinedButton(
+                                            onClick = { onRunAutomationAction(auto.id, "run_now") },
+                                            enabled = busyAutomationId == null,
+                                            modifier = Modifier.testTag("dina_auto_run_${auto.id}"),
+                                            shape = RoundedCornerShape(10.dp),
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.v13_dina_action_run),
+                                                style = textStyles.smallBold,
+                                                color = FiveHrPalette.Ink,
+                                            )
                                         }
                                     }
                                 }
                             }
                         }
+                    }
+                }
 
-                        HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
 
-                        Text(
-                            text = stringResource(R.string.v13_dina_artifacts_heading),
-                            style = textStyles.smallBold,
-                            color = FiveHrPalette.TextQuiet,
-                        )
-                        if (artifacts.isEmpty()) {
-                            Text(
-                                text = stringResource(R.string.v13_dina_artifacts_empty),
-                                style = textStyles.small,
-                                color = FiveHrPalette.TextQuiet,
-                            )
-                        } else {
-                            artifacts.forEach { art ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("dina_art_${art.id}"),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = art.name,
-                                            style = textStyles.smallBold,
-                                            color = FiveHrPalette.Ink,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Text(
-                                            text = art.mediaKind.ifBlank { art.mimeType },
-                                            style = textStyles.small,
-                                            color = FiveHrPalette.TextQuiet,
-                                        )
-                                    }
-                                    TextButton(
-                                        onClick = { onDownloadArtifact(art.id) },
-                                        modifier = Modifier.testTag("dina_art_open_${art.id}"),
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.v13_dina_download_artifact),
-                                            style = textStyles.smallBold,
-                                            color = FiveHrPalette.Brand,
-                                        )
-                                    }
-                                }
+                Text(
+                    text = stringResource(R.string.v13_dina_artifacts_heading),
+                    style = textStyles.smallBold,
+                    color = FiveHrPalette.TextQuiet,
+                )
+                if (artifacts.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.v13_dina_artifacts_empty),
+                        style = textStyles.small,
+                        color = FiveHrPalette.TextQuiet,
+                    )
+                } else {
+                    artifacts.forEach { art ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("dina_art_${art.id}"),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = art.name,
+                                    style = textStyles.smallBold,
+                                    color = FiveHrPalette.Ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = art.mediaKind.ifBlank { art.mimeType },
+                                    style = textStyles.small,
+                                    color = FiveHrPalette.TextQuiet,
+                                )
+                            }
+                            TextButton(
+                                onClick = { onDownloadArtifact(art.id) },
+                                modifier = Modifier.testTag("dina_art_open_${art.id}"),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.v13_dina_download_artifact),
+                                    style = textStyles.smallBold,
+                                    color = FiveHrPalette.Brand,
+                                )
                             }
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            FiveHrModalContent {
-                TextButton(onClick = onDismiss) {
-                    Text(
-                        text = stringResource(R.string.ppl_close),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
-                    )
-                }
-            }
-        },
-    )
+        }
+    }
 }
