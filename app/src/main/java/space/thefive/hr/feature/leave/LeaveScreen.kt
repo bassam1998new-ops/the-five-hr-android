@@ -21,13 +21,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,8 +46,12 @@ import space.thefive.hr.R
 import space.thefive.hr.core.network.LeaveBalanceItem
 import space.thefive.hr.core.network.LeaveRequestItem
 import space.thefive.hr.core.ui.RequestAccessDialog
+import space.thefive.hr.ui.components.FiveHrBottomSheet
 import space.thefive.hr.ui.components.FiveHrIconBackButton
 import space.thefive.hr.ui.components.FiveHrProgressRing
+import space.thefive.hr.ui.components.FiveProtoButtonVariant
+import space.thefive.hr.ui.components.FiveProtoField
+import space.thefive.hr.ui.components.FiveProtoPillButton
 import space.thefive.hr.ui.components.FiveTextRules
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
@@ -625,196 +627,156 @@ private fun LeaveRequestDetailDialog(
     val isMoreInfo = item.status.equals("more_info", ignoreCase = true)
     var messageDraft by remember(item.id) { mutableStateOf("") }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = FiveHrPalette.Surface,
-        modifier = Modifier.testTag("lv_detail_dialog"),
-        title = {
+    FiveHrBottomSheet(
+        title = stringResource(R.string.lv_detail_title),
+        onDismiss = onDismiss,
+        footer = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+            ) {
+                FiveProtoPillButton(
+                    label = stringResource(R.string.lv_close),
+                    onClick = onDismiss,
+                    variant = FiveProtoButtonVariant.MutedGrey,
+                    modifier = Modifier.weight(1f),
+                )
+                when {
+                    canReview && isPending && !selfApprovalBlocked -> {
+                        FiveProtoPillButton(
+                            label = stringResource(R.string.lv_open_decision_cta),
+                            onClick = onReview,
+                            enabled = !isBusy,
+                            variant = FiveProtoButtonVariant.PrimaryBlack,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("lv_open_decision_cta"),
+                        )
+                    }
+                    item.isOwn && isPending -> {
+                        FiveProtoPillButton(
+                            label = stringResource(R.string.lv_cancel_request_cta),
+                            onClick = onCancel,
+                            enabled = !isBusy,
+                            variant = FiveProtoButtonVariant.Danger,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("lv_cancel_request_cta"),
+                        )
+                    }
+                    else -> Unit
+                }
+            }
+        },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("lv_detail_dialog"),
+            verticalArrangement = Arrangement.spacedBy(spacing.Space2),
+        ) {
             Text(
-                text = stringResource(R.string.lv_detail_title),
-                style = textStyles.sectionTitle,
+                text = typeLabel,
+                style = textStyles.itemTitle,
                 color = FiveHrPalette.Ink,
             )
-        },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(spacing.Space2),
-            ) {
+            Text(
+                text = "${item.fromDate} – ${item.toDate}",
+                style = textStyles.body,
+                color = FiveHrPalette.TextQuiet,
+            )
+            Text(
+                text = stringResource(R.string.lv_workdays_count, formatDays(item.workdays)),
+                style = textStyles.smallBold,
+                color = FiveHrPalette.Brand,
+            )
+            StatusBadge(status = item.status)
+            if (item.reason.isNotBlank()) {
                 Text(
-                    text = typeLabel,
-                    style = textStyles.itemTitle,
+                    text = "${stringResource(R.string.lv_detail_reason_label)}: ${item.reason}",
+                    style = textStyles.small,
                     color = FiveHrPalette.Ink,
                 )
+            }
+            if (!item.decisionNote.isNullOrBlank()) {
                 Text(
-                    text = "${item.fromDate} – ${item.toDate}",
-                    style = textStyles.body,
+                    text = "${stringResource(R.string.lv_detail_decision_note_label)}: ${item.decisionNote}",
+                    style = textStyles.small,
                     color = FiveHrPalette.TextQuiet,
                 )
+            }
+            if (canReview && isPending && selfApprovalBlocked) {
                 Text(
-                    text = stringResource(R.string.lv_workdays_count, formatDays(item.workdays)),
+                    text = stringResource(R.string.lv_self_approval_blocked),
                     style = textStyles.smallBold,
-                    color = FiveHrPalette.Brand,
+                    color = FiveHrPalette.AttentionInk,
+                    modifier = Modifier.testTag("lv_detail_self_blocked"),
                 )
-                StatusBadge(status = item.status)
-                if (item.reason.isNotBlank()) {
-                    Text(
-                        text = "${stringResource(R.string.lv_detail_reason_label)}: ${item.reason}",
-                        style = textStyles.small,
-                        color = FiveHrPalette.Ink,
-                    )
-                }
-                if (!item.decisionNote.isNullOrBlank()) {
-                    Text(
-                        text = "${stringResource(R.string.lv_detail_decision_note_label)}: ${item.decisionNote}",
-                        style = textStyles.small,
-                        color = FiveHrPalette.TextQuiet,
-                    )
-                }
-                if (canReview && isPending && selfApprovalBlocked) {
-                    Text(
-                        text = stringResource(R.string.lv_self_approval_blocked),
-                        style = textStyles.smallBold,
-                        color = FiveHrPalette.AttentionInk,
-                        modifier = Modifier.testTag("lv_detail_self_blocked"),
-                    )
-                }
-                if (item.messages.isNotEmpty()) {
-                    HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
-                    Text(
-                        text = stringResource(R.string.v13_lv_qa_heading),
-                        style = textStyles.smallBold,
-                        color = FiveHrPalette.Ink,
-                    )
-                    Column(
-                        modifier = Modifier.testTag("lv_qa_thread"),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        item.messages.forEach { msg ->
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (msg.kind == "question") FiveHrPalette.BrandTint else FiveHrPalette.ProtoMutedSurface,
-                            ) {
-                                Text(
-                                    text = msg.text,
-                                    style = textStyles.small,
-                                    color = FiveHrPalette.Ink,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                )
-                            }
+            }
+            if (item.messages.isNotEmpty()) {
+                HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                Text(
+                    text = stringResource(R.string.v13_lv_qa_heading),
+                    style = textStyles.smallBold,
+                    color = FiveHrPalette.Ink,
+                )
+                Column(
+                    modifier = Modifier.testTag("lv_qa_thread"),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    item.messages.forEach { msg ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (msg.kind == "question") FiveHrPalette.BrandTint else FiveHrPalette.ProtoMutedSurface,
+                        ) {
+                            Text(
+                                text = msg.text,
+                                style = textStyles.small,
+                                color = FiveHrPalette.Ink,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            )
                         }
                     }
                 }
-                if ((canReview && isPending && !selfApprovalBlocked) || (item.isOwn && (isPending || isMoreInfo))) {
-                    OutlinedTextField(
-                        value = messageDraft,
-                        onValueChange = { messageDraft = it },
-                        singleLine = true,
-                        placeholder = {
-                            Text(
-                                text = stringResource(
-                                    if (canReview) R.string.v13_lv_question_placeholder else R.string.v13_lv_reply_placeholder,
-                                ),
-                                style = textStyles.small,
-                            )
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("lv_qa_input"),
-                        shape = RoundedCornerShape(10.dp),
-                    )
-                    TextButton(
-                        onClick = {
-                            val trimmed = messageDraft.trim()
-                            if (trimmed.isNotEmpty()) {
-                                if (canReview) onAskQuestion(trimmed) else onReplyQuestion(trimmed)
-                                messageDraft = ""
-                            }
-                        },
-                        enabled = !isBusy && messageDraft.isNotBlank(),
-                        modifier = Modifier.testTag("lv_qa_send"),
-                    ) {
-                        Text(
-                            text = stringResource(
-                                if (canReview) R.string.v13_lv_send_question else R.string.v13_lv_send_reply,
-                            ),
-                            style = textStyles.buttonLabelDense,
-                            color = FiveHrPalette.Brand,
-                        )
-                    }
-                }
-                if (item.canUndo && canReview && item.status.equals(LeaveUiState.FILTER_APPROVED, ignoreCase = true)) {
-                    OutlinedButton(
-                        onClick = onUnapprove,
-                        enabled = !isBusy,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = spacing.MinTouchTarget)
-                            .testTag("lv_unapprove_cta"),
-                        shape = RoundedCornerShape(10.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.v13_lv_unapprove_cta),
-                            style = textStyles.buttonLabelDense,
-                            color = FiveHrPalette.Failed,
-                        )
-                    }
-                }
             }
-        },
-        confirmButton = {
-            when {
-                canReview && isPending && !selfApprovalBlocked -> {
-                    Button(
-                        onClick = onReview,
-                        enabled = !isBusy,
-                        modifier = Modifier
-                            .heightIn(min = spacing.MinTouchTarget)
-                            .testTag("lv_open_decision_cta"),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = FiveHrPalette.Brand,
-                            contentColor = FiveHrPalette.Surface,
-                        ),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.lv_open_decision_cta),
-                            style = textStyles.buttonLabelDense,
-                        )
-                    }
-                }
-                item.isOwn && isPending -> {
-                    OutlinedButton(
-                        onClick = onCancel,
-                        enabled = !isBusy,
-                        modifier = Modifier
-                            .heightIn(min = spacing.MinTouchTarget)
-                            .testTag("lv_cancel_request_cta"),
-                        shape = RoundedCornerShape(10.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.lv_cancel_request_cta),
-                            style = textStyles.buttonLabelDense,
-                            color = FiveHrPalette.Failed,
-                        )
-                    }
-                }
-                else -> Unit
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.heightIn(min = spacing.MinTouchTarget),
-            ) {
-                Text(
-                    text = stringResource(R.string.lv_close),
-                    style = textStyles.buttonLabelDense,
-                    color = FiveHrPalette.Brand,
+            if ((canReview && isPending && !selfApprovalBlocked) || (item.isOwn && (isPending || isMoreInfo))) {
+                FiveProtoField(
+                    value = messageDraft,
+                    onValueChange = { messageDraft = it },
+                    placeholder = stringResource(
+                        if (canReview) R.string.v13_lv_question_placeholder else R.string.v13_lv_reply_placeholder,
+                    ),
+                    inputTestTag = "lv_qa_input",
+                )
+                FiveProtoPillButton(
+                    label = stringResource(
+                        if (canReview) R.string.v13_lv_send_question else R.string.v13_lv_send_reply,
+                    ),
+                    onClick = {
+                        val trimmed = messageDraft.trim()
+                        if (trimmed.isNotEmpty()) {
+                            if (canReview) onAskQuestion(trimmed) else onReplyQuestion(trimmed)
+                            messageDraft = ""
+                        }
+                    },
+                    enabled = !isBusy && messageDraft.isNotBlank(),
+                    variant = FiveProtoButtonVariant.BrandBlue,
+                    modifier = Modifier.testTag("lv_qa_send"),
                 )
             }
-        },
-    )
+            if (item.canUndo && canReview && item.status.equals(LeaveUiState.FILTER_APPROVED, ignoreCase = true)) {
+                FiveProtoPillButton(
+                    label = stringResource(R.string.v13_lv_unapprove_cta),
+                    onClick = onUnapprove,
+                    enabled = !isBusy,
+                    variant = FiveProtoButtonVariant.Danger,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("lv_unapprove_cta"),
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -831,193 +793,174 @@ private fun LeaveRequestFormDialog(
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = FiveHrPalette.Surface,
-        modifier = Modifier.testTag("lv_request_dialog"),
-        title = {
-            Text(
-                text = stringResource(R.string.lv_request_dialog_title),
-                style = textStyles.sectionTitle,
-                color = FiveHrPalette.Ink,
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(spacing.Space2),
+    FiveHrBottomSheet(
+        title = stringResource(R.string.lv_request_dialog_title),
+        onDismiss = onDismiss,
+        footer = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
             ) {
-                if (state.types.isNotEmpty()) {
-                    Text(
-                        text = stringResource(R.string.lv_type_label),
-                        style = textStyles.smallBold,
-                        color = FiveHrPalette.TextQuiet,
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
-                    ) {
-                        state.types.forEach { leaveType ->
-                            val label = if (isRtl && !leaveType.nameAr.isNullOrBlank()) {
-                                leaveType.nameAr
-                            } else {
-                                leaveType.name.ifBlank { leaveType.code }
-                            }
-                            LeaveFilterChip(
-                                label = label,
-                                selected = state.formTypeId == leaveType.id,
-                                testTag = "lv_type_${leaveType.code.ifBlank { leaveType.id }}",
-                                onClick = { onTypeChanged(leaveType.id) },
-                            )
-                        }
-                    }
-                }
-
-                OutlinedTextField(
-                    value = state.formFromDate,
-                    onValueChange = onFromDateChanged,
-                    label = { Text(stringResource(R.string.lv_from_date_label)) },
-                    singleLine = true,
+                FiveProtoPillButton(
+                    label = stringResource(R.string.lv_close),
+                    onClick = onDismiss,
+                    variant = FiveProtoButtonVariant.MutedGrey,
+                    modifier = Modifier.weight(1f),
+                )
+                FiveProtoPillButton(
+                    label = stringResource(R.string.lv_submit_request_cta),
+                    onClick = onSubmit,
+                    enabled = !state.isBusy,
+                    variant = FiveProtoButtonVariant.PrimaryBlack,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("lv_submit_request_cta"),
+                )
+            }
+        },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("lv_request_dialog"),
+            verticalArrangement = Arrangement.spacedBy(spacing.Space3),
+        ) {
+            if (state.types.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.lv_type_label),
+                    style = textStyles.smallBold,
+                    color = FiveHrPalette.TextQuiet,
+                )
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("lv_from_date"),
-                )
-                OutlinedTextField(
-                    value = state.formToDate,
-                    onValueChange = onToDateChanged,
-                    label = { Text(stringResource(R.string.lv_to_date_label)) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("lv_to_date"),
-                )
-
-                // Live server workdays preview pill
-                when {
-                    state.isWorkdaysLoading -> {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                                color = FiveHrPalette.Brand,
-                            )
-                            Text(
-                                text = stringResource(R.string.lv_workdays_loading),
-                                style = textStyles.small,
-                                color = FiveHrPalette.TextQuiet,
-                            )
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+                ) {
+                    state.types.forEach { leaveType ->
+                        val label = if (isRtl && !leaveType.nameAr.isNullOrBlank()) {
+                            leaveType.nameAr
+                        } else {
+                            leaveType.name.ifBlank { leaveType.code }
                         }
-                    }
-                    state.workdaysPreview != null -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(FiveHrPalette.BrandTint)
-                                .padding(horizontal = spacing.Space3, vertical = spacing.Space2)
-                                .testTag("lv_workdays_preview"),
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = stringResource(
-                                        R.string.lv_workdays_preview_pill,
-                                        formatDays(state.workdaysPreview.workdays),
-                                    ),
-                                    style = textStyles.smallBold,
-                                    color = FiveHrPalette.Brand,
-                                )
-                                Text(
-                                    text = stringResource(R.string.lv_workdays_weekend_note),
-                                    style = textStyles.small,
-                                    color = FiveHrPalette.BrandInk,
-                                )
-                            }
-                        }
-                    }
-                    state.workdaysError != null -> {
-                        Text(
-                            text = state.workdaysError,
-                            style = textStyles.small,
-                            color = FiveHrPalette.Failed,
+                        LeaveFilterChip(
+                            label = label,
+                            selected = state.formTypeId == leaveType.id,
+                            testTag = "lv_type_${leaveType.code.ifBlank { leaveType.id }}",
+                            onClick = { onTypeChanged(leaveType.id) },
                         )
                     }
                 }
+            }
 
-                OutlinedTextField(
-                    value = state.formReason,
-                    onValueChange = onReasonChanged,
-                    label = { Text(stringResource(R.string.lv_reason_label)) },
-                    minLines = 2,
-                    maxLines = 4,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("lv_reason_input"),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+            ) {
+                FiveProtoField(
+                    value = state.formFromDate,
+                    onValueChange = onFromDateChanged,
+                    label = stringResource(R.string.lv_from_date_label),
+                    inputTestTag = "lv_from_date",
+                    modifier = Modifier.weight(1f),
                 )
+                FiveProtoField(
+                    value = state.formToDate,
+                    onValueChange = onToDateChanged,
+                    label = stringResource(R.string.lv_to_date_label),
+                    inputTestTag = "lv_to_date",
+                    modifier = Modifier.weight(1f),
+                )
+            }
 
-                if (!state.formAttachmentPath.isNullOrBlank()) {
-                    Text(
-                        text = stringResource(R.string.lv_attachment_label),
-                        style = textStyles.smallBold,
-                        color = FiveHrPalette.Brand,
-                        modifier = Modifier.testTag("lv_attachment_badge"),
-                    )
+            when {
+                state.isWorkdaysLoading -> {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = FiveHrPalette.Brand,
+                        )
+                        Text(
+                            text = stringResource(R.string.lv_workdays_loading),
+                            style = textStyles.small,
+                            color = FiveHrPalette.TextQuiet,
+                        )
+                    }
                 }
-
-                if (state.formValidationError != null) {
+                state.workdaysPreview != null -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(FiveHrPalette.BrandTint)
+                            .padding(horizontal = spacing.Space3, vertical = spacing.Space2)
+                            .testTag("lv_workdays_preview"),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = stringResource(
+                                    R.string.lv_workdays_preview_pill,
+                                    formatDays(state.workdaysPreview.workdays),
+                                ),
+                                style = textStyles.smallBold,
+                                color = FiveHrPalette.Brand,
+                            )
+                            Text(
+                                text = stringResource(R.string.lv_workdays_weekend_note),
+                                style = textStyles.small,
+                                color = FiveHrPalette.BrandInk,
+                            )
+                        }
+                    }
+                }
+                state.workdaysError != null -> {
                     Text(
-                        text = stringResource(R.string.lv_form_validation_error),
+                        text = state.workdaysError,
                         style = textStyles.small,
                         color = FiveHrPalette.Failed,
-                        modifier = Modifier.testTag("lv_form_validation_error"),
-                    )
-                }
-                if (state.formSubmitError != null) {
-                    Text(
-                        text = state.formSubmitError,
-                        style = textStyles.small,
-                        color = FiveHrPalette.Failed,
-                        modifier = Modifier.testTag("lv_form_submit_error"),
                     )
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = onSubmit,
-                enabled = !state.isBusy,
-                modifier = Modifier
-                    .heightIn(min = spacing.MinTouchTarget)
-                    .testTag("lv_submit_request_cta"),
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = FiveHrPalette.Brand,
-                    contentColor = FiveHrPalette.Surface,
-                ),
-            ) {
+
+            FiveProtoField(
+                value = state.formReason,
+                onValueChange = onReasonChanged,
+                label = stringResource(R.string.lv_reason_label),
+                singleLine = false,
+                inputTestTag = "lv_reason_input",
+            )
+
+            if (!state.formAttachmentPath.isNullOrBlank()) {
                 Text(
-                    text = stringResource(R.string.lv_submit_request_cta),
-                    style = textStyles.buttonLabelDense,
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.heightIn(min = spacing.MinTouchTarget),
-            ) {
-                Text(
-                    text = stringResource(R.string.lv_close),
-                    style = textStyles.buttonLabelDense,
+                    text = stringResource(R.string.lv_attachment_label),
+                    style = textStyles.smallBold,
                     color = FiveHrPalette.Brand,
+                    modifier = Modifier.testTag("lv_attachment_badge"),
                 )
             }
-        },
-    )
+
+            if (state.formValidationError != null) {
+                Text(
+                    text = stringResource(R.string.lv_form_validation_error),
+                    style = textStyles.smallBold,
+                    color = FiveHrPalette.Failed,
+                    modifier = Modifier.testTag("lv_form_validation_error"),
+                )
+            }
+            if (state.formSubmitError != null) {
+                Text(
+                    text = state.formSubmitError,
+                    style = textStyles.smallBold,
+                    color = FiveHrPalette.Failed,
+                    modifier = Modifier.testTag("lv_form_submit_error"),
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -1035,120 +978,95 @@ private fun LeaveDecisionDialog(
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = FiveHrPalette.Surface,
-        modifier = Modifier.testTag("lv_decision_dialog"),
-        title = {
-            Text(
-                text = stringResource(R.string.lv_decision_dialog_title),
-                style = textStyles.sectionTitle,
-                color = FiveHrPalette.Ink,
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(spacing.Space2),
-            ) {
-                if (!item.employeeName.isNullOrBlank()) {
-                    Text(
-                        text = item.employeeName,
-                        style = textStyles.itemTitle,
-                        color = FiveHrPalette.Ink,
-                    )
-                }
-                Text(
-                    text = "${item.fromDate} – ${item.toDate} • ${stringResource(R.string.lv_workdays_count, formatDays(item.workdays))}",
-                    style = textStyles.small,
-                    color = FiveHrPalette.TextQuiet,
-                )
-                if (selfApprovalBlocked) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(FiveHrPalette.AttentionTint)
-                            .padding(spacing.Space3)
-                            .testTag("lv_self_approval_blocked"),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.lv_self_approval_blocked),
-                            style = textStyles.smallBold,
-                            color = FiveHrPalette.AttentionInk,
-                        )
-                    }
-                } else {
-                    OutlinedTextField(
-                        value = note,
-                        onValueChange = onNoteChanged,
-                        label = { Text(stringResource(R.string.lv_decision_note_label)) },
-                        minLines = 2,
-                        maxLines = 4,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("lv_decision_note"),
-                    )
-                }
-                if (errorMessage != null && !selfApprovalBlocked) {
-                    Text(
-                        text = errorMessage,
-                        style = textStyles.small,
-                        color = FiveHrPalette.Failed,
-                    )
-                }
-            }
-        },
-        confirmButton = {
+    FiveHrBottomSheet(
+        title = stringResource(R.string.lv_decision_dialog_title),
+        onDismiss = onDismiss,
+        footer = {
             if (!selfApprovalBlocked) {
-                Row(horizontalArrangement = Arrangement.spacedBy(spacing.Space2)) {
-                    OutlinedButton(
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+                ) {
+                    FiveProtoPillButton(
+                        label = stringResource(R.string.lv_reject_cta),
                         onClick = onReject,
                         enabled = !isBusy,
+                        variant = FiveProtoButtonVariant.Danger,
                         modifier = Modifier
-                            .heightIn(min = spacing.MinTouchTarget)
+                            .weight(1f)
                             .testTag("lv_reject_cta"),
-                        shape = RoundedCornerShape(10.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.lv_reject_cta),
-                            style = textStyles.buttonLabelDense,
-                            color = FiveHrPalette.Failed,
-                        )
-                    }
-                    Button(
+                    )
+                    FiveProtoPillButton(
+                        label = stringResource(R.string.lv_approve_cta),
                         onClick = onApprove,
                         enabled = !isBusy,
+                        variant = FiveProtoButtonVariant.PrimaryBlack,
                         modifier = Modifier
-                            .heightIn(min = spacing.MinTouchTarget)
+                            .weight(1f)
                             .testTag("lv_approve_cta"),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = FiveHrPalette.Brand,
-                            contentColor = FiveHrPalette.Surface,
-                        ),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.lv_approve_cta),
-                            style = textStyles.buttonLabelDense,
-                        )
-                    }
+                    )
                 }
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.heightIn(min = spacing.MinTouchTarget),
-            ) {
-                Text(
-                    text = stringResource(R.string.lv_close),
-                    style = textStyles.buttonLabelDense,
-                    color = FiveHrPalette.Brand,
+            } else {
+                FiveProtoPillButton(
+                    label = stringResource(R.string.lv_close),
+                    onClick = onDismiss,
+                    variant = FiveProtoButtonVariant.MutedGrey,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
-    )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("lv_decision_dialog"),
+            verticalArrangement = Arrangement.spacedBy(spacing.Space3),
+        ) {
+            if (!item.employeeName.isNullOrBlank()) {
+                Text(
+                    text = item.employeeName,
+                    style = textStyles.itemTitle,
+                    color = FiveHrPalette.Ink,
+                )
+            }
+            Text(
+                text = "${item.fromDate} – ${item.toDate} • ${stringResource(R.string.lv_workdays_count, formatDays(item.workdays))}",
+                style = textStyles.small,
+                color = FiveHrPalette.TextQuiet,
+            )
+            if (selfApprovalBlocked) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(FiveHrPalette.AttentionTint)
+                        .padding(spacing.Space3)
+                        .testTag("lv_self_approval_blocked"),
+                ) {
+                    Text(
+                        text = stringResource(R.string.lv_self_approval_blocked),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.AttentionInk,
+                    )
+                }
+            } else {
+                FiveProtoField(
+                    value = note,
+                    onValueChange = onNoteChanged,
+                    label = stringResource(R.string.lv_decision_note_label),
+                    singleLine = false,
+                    inputTestTag = "lv_decision_note",
+                )
+            }
+            if (errorMessage != null && !selfApprovalBlocked) {
+                Text(
+                    text = errorMessage,
+                    style = textStyles.smallBold,
+                    color = FiveHrPalette.Failed,
+                )
+            }
+        }
+    }
 }
 
 @Composable

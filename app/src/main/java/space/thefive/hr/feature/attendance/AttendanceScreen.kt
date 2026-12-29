@@ -28,7 +28,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,9 +48,14 @@ import space.thefive.hr.core.network.AttendanceSummary
 import space.thefive.hr.core.network.CreateCheckinAttemptResponse
 import space.thefive.hr.ui.components.FiveHrAvatar
 import space.thefive.hr.ui.components.FiveHrBlueRingMedallion
+import space.thefive.hr.ui.components.FiveHrBottomSheet
 import space.thefive.hr.ui.components.FiveHrIconBackButton
 import space.thefive.hr.ui.components.FiveHrProgressRing
 import space.thefive.hr.ui.components.FiveHrSegmentedRing
+import space.thefive.hr.ui.components.FiveProtoButtonVariant
+import space.thefive.hr.ui.components.FiveProtoField
+import space.thefive.hr.ui.components.FiveProtoPillButton
+import space.thefive.hr.ui.components.FiveProtoSearchBar
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -1213,15 +1217,13 @@ private fun AttendanceTeamPeopleSection(
         }
         state.teamPeopleError != null -> AttendanceErrorCard(message = state.teamPeopleError, onRetry = onRetry)
         else -> {
-            OutlinedTextField(
-                value = state.teamPeopleQuery,
-                onValueChange = onQueryChanged,
-                singleLine = true,
-                placeholder = { Text(stringResource(R.string.ppl_search_placeholder)) },
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("att_people_search"),
+            FiveProtoSearchBar(
+                query = state.teamPeopleQuery,
+                onQueryChange = onQueryChanged,
+                placeholder = stringResource(R.string.ppl_search_placeholder),
+                clearDescription = stringResource(R.string.ppl_close),
+                inputTestTag = "att_people_search",
+                modifier = Modifier.fillMaxWidth(),
             )
             val q = state.teamPeopleQuery.trim().lowercase(Locale.US)
             val filtered = state.teamPeople.filter { p ->
@@ -1452,71 +1454,60 @@ private fun PersonMonthDetailDialog(
     isLoading: Boolean,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = FiveHrPalette.Surface,
+    FiveHrBottomSheet(
+        title = data?.person?.name.orEmpty().ifBlank { stringResource(R.string.att_title) },
+        onDismiss = onDismiss,
         modifier = Modifier.testTag("att_person_month_dialog"),
-        title = {
-            Text(
-                text = data?.person?.name.orEmpty().ifBlank { stringResource(R.string.att_title) },
-                style = FiveHrTheme.textStyles.sectionTitle,
-                color = FiveHrPalette.Ink,
+        footer = {
+            FiveProtoPillButton(
+                label = stringResource(R.string.ppl_close),
+                onClick = onDismiss,
+                variant = FiveProtoButtonVariant.MutedGrey,
+                modifier = Modifier.fillMaxWidth(),
             )
         },
-        text = {
-            if (isLoading || data == null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(color = FiveHrPalette.Brand)
-                }
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = "${stringResource(R.string.v13_att_person_month_hours)}: ${data.summary.hours}",
-                        style = FiveHrTheme.textStyles.itemTitle,
-                        color = FiveHrPalette.Brand,
-                    )
-                    data.days.take(20).forEach { day ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = day.date,
-                                style = FiveHrTheme.textStyles.smallBold,
-                                color = FiveHrPalette.Ink,
-                            )
-                            Text(
-                                text = listOfNotNull(day.firstIn, day.lastOut)
-                                    .joinToString(" – ")
-                                    .ifBlank { day.state },
-                                style = FiveHrTheme.textStyles.small,
-                                color = FiveHrPalette.TextQuiet,
-                            )
-                        }
+    ) {
+        if (isLoading || data == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(color = FiveHrPalette.Brand)
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "${stringResource(R.string.v13_att_person_month_hours)}: ${data.summary.hours}",
+                    style = FiveHrTheme.textStyles.itemTitle,
+                    color = FiveHrPalette.Brand,
+                )
+                data.days.take(20).forEach { day ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = day.date,
+                            style = FiveHrTheme.textStyles.smallBold,
+                            color = FiveHrPalette.Ink,
+                        )
+                        Text(
+                            text = listOfNotNull(day.firstIn, day.lastOut)
+                                .joinToString(" – ")
+                                .ifBlank { day.state },
+                            style = FiveHrTheme.textStyles.small,
+                            color = FiveHrPalette.TextQuiet,
+                        )
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = stringResource(R.string.ppl_close),
-                    style = FiveHrTheme.textStyles.buttonLabelDense,
-                    color = FiveHrPalette.Brand,
-                )
-            }
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -1686,113 +1677,100 @@ private fun DayDetailDialog(
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = FiveHrPalette.Surface,
-        title = {
-            Text(
-                text = detail?.date ?: stringResource(R.string.att_day_detail_title),
-                style = textStyles.sectionTitle,
-                color = FiveHrPalette.Ink,
-            )
-        },
-        text = {
-            when {
-                isLoading -> {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = FiveHrPalette.Brand,
-                        )
-                        Text(
-                            text = stringResource(R.string.att_loading),
-                            style = textStyles.body,
-                            color = FiveHrPalette.TextQuiet,
-                        )
-                    }
-                }
-                errorMessage != null -> {
-                    Text(
-                        text = errorMessage,
-                        style = textStyles.body,
-                        color = FiveHrPalette.Failed,
+    FiveHrBottomSheet(
+        title = detail?.date ?: stringResource(R.string.att_day_detail_title),
+        onDismiss = onDismiss,
+        footer = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+            ) {
+                FiveProtoPillButton(
+                    label = stringResource(R.string.att_close),
+                    onClick = onDismiss,
+                    variant = FiveProtoButtonVariant.MutedGrey,
+                    modifier = Modifier.weight(1f),
+                )
+                if (detail != null) {
+                    FiveProtoPillButton(
+                        label = stringResource(R.string.att_request_correction_cta),
+                        onClick = { onRequestCorrection(detail.date) },
+                        variant = FiveProtoButtonVariant.PrimaryBlack,
+                        modifier = Modifier.weight(1f),
                     )
                 }
-                detail != null -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(spacing.Space2)) {
+            }
+        },
+    ) {
+        when {
+            isLoading -> {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = FiveHrPalette.Brand,
+                    )
+                    Text(
+                        text = stringResource(R.string.att_loading),
+                        style = textStyles.body,
+                        color = FiveHrPalette.TextQuiet,
+                    )
+                }
+            }
+            errorMessage != null -> {
+                Text(
+                    text = errorMessage,
+                    style = textStyles.body,
+                    color = FiveHrPalette.Failed,
+                )
+            }
+            detail != null -> {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.Space2)) {
+                    Text(
+                        text = "${stringResource(R.string.att_status_label)}: ${detail.status}",
+                        style = textStyles.body,
+                        color = FiveHrPalette.Ink,
+                    )
+                    if (detail.correctionPending) {
                         Text(
-                            text = "${stringResource(R.string.att_status_label)}: ${detail.status}",
-                            style = textStyles.body,
-                            color = FiveHrPalette.Ink,
+                            text = stringResource(R.string.att_correction_pending_badge),
+                            style = textStyles.smallBold,
+                            color = FiveHrPalette.AttentionInk,
+                            modifier = Modifier.testTag("att_detail_correction_pending"),
                         )
-                        if (detail.correctionPending) {
-                            Text(
-                                text = stringResource(R.string.att_correction_pending_badge),
-                                style = textStyles.smallBold,
-                                color = FiveHrPalette.AttentionInk,
-                                modifier = Modifier.testTag("att_detail_correction_pending"),
-                            )
-                        }
-                        if (detail.events.isEmpty()) {
-                            Text(
-                                text = stringResource(R.string.att_no_events),
-                                style = textStyles.small,
-                                color = FiveHrPalette.TextQuiet,
-                            )
-                        } else {
-                            detail.events.forEach { ev ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(
-                                        text = ev.type,
-                                        style = textStyles.smallBold,
-                                        color = FiveHrPalette.Ink,
-                                    )
-                                    Text(
-                                        text = ev.timestamp,
-                                        style = textStyles.small,
-                                        color = FiveHrPalette.TextQuiet,
-                                    )
-                                }
+                    }
+                    if (detail.events.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.att_no_events),
+                            style = textStyles.small,
+                            color = FiveHrPalette.TextQuiet,
+                        )
+                    } else {
+                        detail.events.forEach { ev ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = ev.type,
+                                    style = textStyles.smallBold,
+                                    color = FiveHrPalette.Ink,
+                                )
+                                Text(
+                                    text = ev.timestamp,
+                                    style = textStyles.small,
+                                    color = FiveHrPalette.TextQuiet,
+                                )
                             }
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            if (detail != null) {
-                TextButton(
-                    onClick = { onRequestCorrection(detail.date) },
-                    modifier = Modifier.heightIn(min = spacing.MinTouchTarget),
-                ) {
-                    Text(
-                        text = stringResource(R.string.att_request_correction_cta),
-                        style = textStyles.buttonLabelDense,
-                        color = FiveHrPalette.Brand,
-                    )
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.heightIn(min = spacing.MinTouchTarget),
-            ) {
-                Text(
-                    text = stringResource(R.string.att_close),
-                    style = textStyles.buttonLabelDense,
-                    color = FiveHrPalette.TextQuiet,
-                )
-            }
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -1807,131 +1785,109 @@ private fun CorrectionRequestDialog(
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = FiveHrPalette.Surface,
+    FiveHrBottomSheet(
+        title = stringResource(R.string.att_correction_dialog_title),
+        onDismiss = onDismiss,
         modifier = Modifier.testTag("att_correction_dialog"),
-        title = {
-            Text(
-                text = stringResource(R.string.att_correction_dialog_title),
-                style = textStyles.sectionTitle,
-                color = FiveHrPalette.Ink,
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.Space2)) {
-                OutlinedTextField(
-                    value = state.correctionDate,
-                    onValueChange = onDateChanged,
-                    label = { Text(stringResource(R.string.att_correction_date_label)) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("att_correction_date_input"),
+        footer = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.Space2),
+            ) {
+                FiveProtoPillButton(
+                    label = stringResource(R.string.att_cancel),
+                    onClick = onDismiss,
+                    variant = FiveProtoButtonVariant.MutedGrey,
+                    modifier = Modifier.weight(1f),
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.Space1),
-                ) {
-                    listOf(
-                        AttendanceUiState.CORRECTION_CHECK_IN to R.string.att_type_check_in,
-                        AttendanceUiState.CORRECTION_CHECK_OUT to R.string.att_type_check_out,
-                        AttendanceUiState.CORRECTION_BOTH to R.string.att_type_both,
-                    ).forEach { (typeValue, labelRes) ->
-                        val selected = state.correctionType == typeValue
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = spacing.MinTouchTarget)
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { onTypeChanged(typeValue) }
-                                .testTag("att_type_$typeValue"),
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (selected) FiveHrPalette.BrandTint else FiveHrPalette.Surface,
-                            border = BorderStroke(
-                                1.dp,
-                                if (selected) FiveHrPalette.Brand else FiveHrPalette.Line,
-                            ),
-                        ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(spacing.Space1)) {
-                                Text(
-                                    text = stringResource(labelRes),
-                                    style = textStyles.smallBold,
-                                    color = if (selected) FiveHrPalette.Brand else FiveHrPalette.TextQuiet,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                FiveProtoPillButton(
+                    label = stringResource(R.string.att_submit_correction_cta),
+                    onClick = onSubmit,
+                    enabled = !state.isBusy,
+                    variant = FiveProtoButtonVariant.PrimaryBlack,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("att_correction_submit"),
+                )
+            }
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.Space3)) {
+            FiveProtoField(
+                label = stringResource(R.string.att_correction_date_label),
+                value = state.correctionDate,
+                onValueChange = onDateChanged,
+                singleLine = true,
+                inputTestTag = "att_correction_date_input",
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.Space1),
+            ) {
+                listOf(
+                    AttendanceUiState.CORRECTION_CHECK_IN to R.string.att_type_check_in,
+                    AttendanceUiState.CORRECTION_CHECK_OUT to R.string.att_type_check_out,
+                    AttendanceUiState.CORRECTION_BOTH to R.string.att_type_both,
+                ).forEach { (typeValue, labelRes) ->
+                    val selected = state.correctionType == typeValue
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = spacing.MinTouchTarget)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onTypeChanged(typeValue) }
+                            .testTag("att_type_$typeValue"),
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (selected) FiveHrPalette.BrandTint else FiveHrPalette.Surface,
+                        border = BorderStroke(
+                            1.dp,
+                            if (selected) FiveHrPalette.Brand else FiveHrPalette.Line,
+                        ),
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(spacing.Space1)) {
+                            Text(
+                                text = stringResource(labelRes),
+                                style = textStyles.smallBold,
+                                color = if (selected) FiveHrPalette.Brand else FiveHrPalette.TextQuiet,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
-                OutlinedTextField(
-                    value = state.correctionRequestedTime,
-                    onValueChange = onTimeChanged,
-                    label = { Text(stringResource(R.string.att_correction_time_label)) },
-                    placeholder = { Text("09:00") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("att_correction_time_input"),
-                )
-                OutlinedTextField(
-                    value = state.correctionReason,
-                    onValueChange = onReasonChanged,
-                    label = { Text(stringResource(R.string.att_correction_reason_label)) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("att_correction_reason_input"),
-                )
-                if (state.correctionValidationError != null) {
-                    Text(
-                        text = stringResource(R.string.att_correction_validation_error),
-                        style = textStyles.small,
-                        color = FiveHrPalette.Failed,
-                        modifier = Modifier.testTag("att_correction_validation_error"),
-                    )
-                }
-                if (state.correctionSubmitError != null) {
-                    Text(
-                        text = state.correctionSubmitError,
-                        style = textStyles.small,
-                        color = FiveHrPalette.Failed,
-                    )
-                }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = onSubmit,
-                enabled = !state.isBusy,
-                modifier = Modifier
-                    .heightIn(min = spacing.MinTouchTarget)
-                    .testTag("att_correction_submit"),
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = FiveHrPalette.Brand,
-                    contentColor = FiveHrPalette.Surface,
-                ),
-            ) {
+            FiveProtoField(
+                label = stringResource(R.string.att_correction_time_label),
+                value = state.correctionRequestedTime,
+                onValueChange = onTimeChanged,
+                placeholder = "09:00",
+                singleLine = true,
+                inputTestTag = "att_correction_time_input",
+            )
+            FiveProtoField(
+                label = stringResource(R.string.att_correction_reason_label),
+                value = state.correctionReason,
+                onValueChange = onReasonChanged,
+                singleLine = false,
+                inputTestTag = "att_correction_reason_input",
+            )
+            if (state.correctionValidationError != null) {
                 Text(
-                    text = stringResource(R.string.att_submit_correction_cta),
-                    style = textStyles.buttonLabelDense,
+                    text = stringResource(R.string.att_correction_validation_error),
+                    style = textStyles.small,
+                    color = FiveHrPalette.Failed,
+                    modifier = Modifier.testTag("att_correction_validation_error"),
                 )
             }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.heightIn(min = spacing.MinTouchTarget),
-            ) {
+            if (state.correctionSubmitError != null) {
                 Text(
-                    text = stringResource(R.string.att_cancel),
-                    style = textStyles.buttonLabelDense,
-                    color = FiveHrPalette.TextQuiet,
+                    text = state.correctionSubmitError,
+                    style = textStyles.small,
+                    color = FiveHrPalette.Failed,
                 )
             }
-        },
-    )
+        }
+    }
 }
 
 @Composable
