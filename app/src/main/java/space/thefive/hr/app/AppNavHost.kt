@@ -9,13 +9,19 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -25,10 +31,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -43,12 +53,16 @@ import org.koin.androidx.compose.koinViewModel
 import org.koin.core.context.GlobalContext
 import space.thefive.hr.R
 import space.thefive.hr.core.config.AppGateDecision
+import space.thefive.hr.core.network.FiveOfflineBanner
+import space.thefive.hr.core.network.rememberIsOffline
 import space.thefive.hr.core.push.DeepLinkRouter
 import space.thefive.hr.core.push.PushTarget
 import space.thefive.hr.core.settings.AppLockPreferencesStore
 import space.thefive.hr.core.ui.UndoController
 import space.thefive.hr.core.ui.UndoToastHost
+import space.thefive.hr.feature.security.AppLockMode
 import space.thefive.hr.feature.security.AppLockScreen
+import space.thefive.hr.feature.security.PinSecurityScreen
 import space.thefive.hr.feature.approvals.ApprovalsScreen
 import space.thefive.hr.feature.approvals.ApprovalsUiState
 import space.thefive.hr.feature.approvals.ApprovalsViewModel
@@ -67,6 +81,7 @@ import space.thefive.hr.feature.billing.BillingScreen
 import space.thefive.hr.feature.billing.BillingUiState
 import space.thefive.hr.feature.billing.BillingViewModel
 import space.thefive.hr.feature.company.CompanyScreen
+import space.thefive.hr.feature.company.CompanySectionTab
 import space.thefive.hr.feature.company.CompanyUiState
 import space.thefive.hr.feature.company.CompanyViewModel
 import space.thefive.hr.feature.dina.DinaScreen
@@ -75,6 +90,7 @@ import space.thefive.hr.feature.dina.DinaViewModel
 import space.thefive.hr.feature.gate.ForceUpdateGateScreen
 import space.thefive.hr.feature.gate.MaintenanceGateScreen
 import space.thefive.hr.feature.hiring.HiringScreen
+import space.thefive.hr.feature.hiring.HiringSectionTab
 import space.thefive.hr.feature.hiring.HiringUiState
 import space.thefive.hr.feature.hiring.HiringViewModel
 import space.thefive.hr.feature.hiring.SharedCvAttachment
@@ -104,8 +120,16 @@ import space.thefive.hr.feature.security.SessionsScreen
 import space.thefive.hr.feature.security.SessionsUiState
 import space.thefive.hr.feature.security.SessionsViewModel
 import space.thefive.hr.feature.shell.FiveAppProduct
+import space.thefive.hr.feature.shell.FiveAppSpaceLogic
+import space.thefive.hr.feature.shell.FiveHrRole
+import space.thefive.hr.feature.shell.FiveRootTab
+import space.thefive.hr.feature.shell.MoreHubScreen
+import space.thefive.hr.feature.shell.ProfileHubScreen
 import space.thefive.hr.feature.shell.ShellScreen
 import space.thefive.hr.feature.shell.ShellUiState
+import space.thefive.hr.ui.components.FiveGlobalSearchSheet
+import space.thefive.hr.ui.components.FiveHrRoleBottomBar
+import space.thefive.hr.ui.components.QuickSearchShortcut
 import space.thefive.hr.ui.components.fiveHrStringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 
@@ -223,24 +247,91 @@ fun AppNavHost(
     } else {
         FiveAppProduct.HR
     }
+    var homeBaseRole by rememberSaveable { mutableStateOf(FiveHrRole.HR.name) }
+    var homeViewerName by rememberSaveable { mutableStateOf("") }
+    var homeViewerRoleLabel by rememberSaveable { mutableStateOf("") }
+    var homeCompanyName by rememberSaveable { mutableStateOf("") }
+    var homePendingApprovals by rememberSaveable { mutableIntStateOf(0) }
+    var pendingHiringTab by remember { mutableStateOf<HiringSectionTab?>(null) }
+    var pendingCompanyTab by remember { mutableStateOf<CompanySectionTab?>(null) }
+    var pendingCompanyOpsCategory by remember { mutableStateOf<String?>(null) }
+    var pendingCompanySearchQuery by remember { mutableStateOf<String?>(null) }
+    var pendingDinaPrompt by remember { mutableStateOf<String?>(null) }
+    var showPersistentSearchSheet by remember { mutableStateOf(false) }
+
     val appLockScope = rememberCoroutineScope()
     val resolvedAppLockStore = remember(dependencies.appLockStore) {
         dependencies.appLockStore ?: GlobalContext.getOrNull()?.getOrNull<AppLockPreferencesStore>()
     }
     var appLockEnabled by remember { mutableStateOf(false) }
+    var biometricEnabled by remember { mutableStateOf(false) }
+    var autoLockMinutes by remember { mutableIntStateOf(0) }
+    var notifiedSoonProducts by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var avatarColorIndex by remember { mutableIntStateOf(0) }
     var appLockUnlocked by rememberSaveable { mutableStateOf(false) }
-    var showAppLockSetup by rememberSaveable { mutableStateOf(false) }
+    var appLockOverlayMode by rememberSaveable { mutableStateOf<String?>(null) }
     var appLockError by remember { mutableStateOf<String?>(null) }
+    var backgroundedAtMs by rememberSaveable { mutableLongStateOf(0L) }
+    val isOffline = rememberIsOffline()
+
     LaunchedEffect(resolvedAppLockStore) {
         if (resolvedAppLockStore != null) {
-            resolvedAppLockStore.isLockEnabled.collect { enabled ->
-                appLockEnabled = enabled
-                if (!enabled) {
-                    appLockUnlocked = false
-                    appLockError = null
+            launch {
+                resolvedAppLockStore.isLockEnabled.collect { enabled ->
+                    appLockEnabled = enabled
+                    if (!enabled) {
+                        appLockUnlocked = false
+                        appLockError = null
+                    }
                 }
             }
+            launch {
+                resolvedAppLockStore.biometricEnabled.collect { biometricEnabled = it }
+            }
+            launch {
+                resolvedAppLockStore.autoLockMinutes.collect { autoLockMinutes = it }
+            }
+            launch {
+                resolvedAppLockStore.activeSpaceId.collect { saved ->
+                    if (saved == FiveAppProduct.HR.id || saved == FiveAppProduct.MY_SPACE.id) {
+                        activeSpaceId = saved
+                    }
+                }
+            }
+            launch {
+                resolvedAppLockStore.notifiedSoonProducts.collect { notifiedSoonProducts = it }
+            }
+            launch {
+                resolvedAppLockStore.profileAvatarColorIndex.collect { avatarColorIndex = it }
+            }
         }
+    }
+
+    // Background auto-lock observer (`profile.js` `mylock` timeout: Every time / 1m / 5m)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, appLockEnabled, autoLockMinutes) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> {
+                    if (appLockEnabled) {
+                        backgroundedAtMs = System.currentTimeMillis()
+                    }
+                }
+                Lifecycle.Event.ON_START -> {
+                    if (appLockEnabled && appLockUnlocked && backgroundedAtMs > 0L) {
+                        val elapsedMs = System.currentTimeMillis() - backgroundedAtMs
+                        val thresholdMs = autoLockMinutes * 60_000L
+                        if (elapsedMs >= thresholdMs) {
+                            appLockUnlocked = false
+                        }
+                        backgroundedAtMs = 0L
+                    }
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val authState = if (authViewModel != null) {
@@ -257,7 +348,7 @@ fun AppNavHost(
                 sessionEpoch += 1
                 activeSpaceId = FiveAppProduct.HR.id
                 appLockUnlocked = false
-                showAppLockSetup = false
+                appLockOverlayMode = null
                 appLockScope.launch { resolvedAppLockStore?.disableLock() }
                 backStack.clear()
                 backStack.add(NavRoute.SignIn)
@@ -283,7 +374,7 @@ fun AppNavHost(
             sessionEpoch += 1
             activeSpaceId = FiveAppProduct.HR.id
             appLockUnlocked = false
-            showAppLockSetup = false
+            appLockOverlayMode = null
             appLockScope.launch { resolvedAppLockStore?.disableLock() }
         }
         backStack.clear()
@@ -324,20 +415,122 @@ fun AppNavHost(
         }
     }
 
+    val resolvedBaseRole = runCatching { FiveHrRole.valueOf(homeBaseRole) }.getOrDefault(FiveHrRole.HR)
+    val effectiveShellRole = FiveAppSpaceLogic.effectiveRole(
+        baseRole = resolvedBaseRole,
+        activeSpace = activeSpace,
+    )
+    val shellTabs = FiveAppSpaceLogic.tabsForRole(effectiveShellRole)
+    val activeRootTab: FiveRootTab? = when (currentTopRoute) {
+        NavRoute.Home -> FiveRootTab.HOME
+        NavRoute.People -> if (FiveRootTab.TEAM in shellTabs) FiveRootTab.TEAM else FiveRootTab.PEOPLE
+        NavRoute.Hiring -> when {
+            pendingHiringTab == HiringSectionTab.Interviews && FiveRootTab.INTERVIEWS in shellTabs -> FiveRootTab.INTERVIEWS
+            FiveRootTab.CANDIDATES in shellTabs && FiveRootTab.HIRING !in shellTabs -> FiveRootTab.CANDIDATES
+            else -> FiveRootTab.HIRING
+        }
+        NavRoute.PayrollHub -> FiveRootTab.PAYROLL
+        NavRoute.Payslips -> FiveRootTab.PAY
+        NavRoute.Attendance -> FiveRootTab.ATTENDANCE
+        NavRoute.Leave -> FiveRootTab.LEAVE
+        NavRoute.Company -> if (FiveRootTab.REPORTS in shellTabs) FiveRootTab.REPORTS else null
+        NavRoute.MoreHub -> if (FiveRootTab.ME in shellTabs) FiveRootTab.ME else FiveRootTab.MORE
+        else -> null
+    }
+    val shellTabBadges = buildMap {
+        if (homePendingApprovals > 0) {
+            put(FiveRootTab.HOME, homePendingApprovals)
+            put(FiveRootTab.MORE, homePendingApprovals)
+        }
+    }
+
+    val navigateToRootRoute: (NavRoute) -> Unit = { target ->
+        if (backStack.lastOrNull() != target) {
+            if (target == NavRoute.Home) {
+                backStack.clear()
+                backStack.add(NavRoute.Home)
+            } else {
+                // Keep Home as root so hardware Back always returns cleanly to Home
+                while (backStack.size > 1) {
+                    backStack.removeAt(backStack.lastIndex)
+                }
+                if (backStack.firstOrNull() != NavRoute.Home) {
+                    backStack.clear()
+                    backStack.add(NavRoute.Home)
+                }
+                backStack.add(target)
+            }
+        }
+    }
+
+    val selectShellTab: (FiveRootTab) -> Unit = { tab ->
+        when (tab) {
+            FiveRootTab.HOME -> navigateToRootRoute(NavRoute.Home)
+            FiveRootTab.PEOPLE, FiveRootTab.TEAM -> navigateToRootRoute(NavRoute.People)
+            FiveRootTab.HIRING -> {
+                pendingHiringTab = HiringSectionTab.Roles
+                navigateToRootRoute(NavRoute.Hiring)
+            }
+            FiveRootTab.CANDIDATES -> {
+                pendingHiringTab = HiringSectionTab.Pipeline
+                navigateToRootRoute(NavRoute.Hiring)
+            }
+            FiveRootTab.INTERVIEWS -> {
+                pendingHiringTab = HiringSectionTab.Interviews
+                navigateToRootRoute(NavRoute.Hiring)
+            }
+            FiveRootTab.PAYROLL -> navigateToRootRoute(NavRoute.PayrollHub)
+            FiveRootTab.PAY -> navigateToRootRoute(NavRoute.Payslips)
+            FiveRootTab.ATTENDANCE -> navigateToRootRoute(NavRoute.Attendance)
+            FiveRootTab.LEAVE -> navigateToRootRoute(NavRoute.Leave)
+            FiveRootTab.REPORTS -> {
+                pendingCompanyTab = CompanySectionTab.Operations
+                pendingCompanyOpsCategory = "reports"
+                navigateToRootRoute(NavRoute.Company)
+            }
+            FiveRootTab.MORE, FiveRootTab.ME -> navigateToRootRoute(NavRoute.MoreHub)
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
-        key(sessionEpoch) {
-            NavDisplay(
-                backStack = backStack,
-                onBack = {
-                    if (backStack.size > 1) {
-                        backStack.removeAt(backStack.lastIndex)
-                    }
-                },
-                entryDecorators = listOf(
-                    rememberSaveableStateHolderNavEntryDecorator(),
-                    rememberViewModelStoreNavEntryDecorator(viewModelStoreOwner = sessionStoreOwner),
-                ),
-                entryProvider = entryProvider<NavKey> {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = FiveHrPalette.Page,
+            topBar = {
+                if (isOffline && canHandlePush) {
+                    FiveOfflineBanner()
+                }
+            },
+            bottomBar = {
+                if (activeRootTab != null && activeRootTab in shellTabs) {
+                    FiveHrRoleBottomBar(
+                        tabs = shellTabs,
+                        activeTab = activeRootTab,
+                        badges = shellTabBadges,
+                        onSelectTab = selectShellTab,
+                        onLongPressMoreOrMe = { showPersistentSearchSheet = true },
+                    )
+                }
+            },
+        ) { shellInnerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = shellInnerPadding.calculateBottomPadding()),
+            ) {
+                key(sessionEpoch) {
+                    NavDisplay(
+                        backStack = backStack,
+                        onBack = {
+                            if (backStack.size > 1) {
+                                backStack.removeAt(backStack.lastIndex)
+                            }
+                        },
+                        entryDecorators = listOf(
+                            rememberSaveableStateHolderNavEntryDecorator(),
+                            rememberViewModelStoreNavEntryDecorator(viewModelStoreOwner = sessionStoreOwner),
+                        ),
+                        entryProvider = entryProvider<NavKey> {
                     entry<NavRoute.Launch> {
                         LaunchedEffect(Unit) {
                             authViewModel?.bootstrapSession()
@@ -391,11 +584,37 @@ fun AppNavHost(
                         } else {
                             HomeUiState.Empty()
                         }
+                        LaunchedEffect(homeState) {
+                            when (homeState) {
+                                is HomeUiState.Loaded -> {
+                                    val viewer = homeState.data.viewer
+                                    homeBaseRole = FiveHrRole.fromApiRole(viewer?.role).name
+                                    homeViewerName = viewer?.displayName.orEmpty()
+                                    homeViewerRoleLabel = viewer?.role.orEmpty()
+                                    homeCompanyName = viewer?.companyName.orEmpty()
+                                    homePendingApprovals = homeState.data.pendingApprovalsCount
+                                }
+                                is HomeUiState.Empty -> {
+                                    if (!homeState.role.isNullOrBlank()) {
+                                        homeBaseRole = FiveHrRole.fromApiRole(homeState.role).name
+                                        homeViewerRoleLabel = homeState.role
+                                    }
+                                    if (!homeState.displayName.isNullOrBlank()) {
+                                        homeViewerName = homeState.displayName
+                                    }
+                                    if (!homeState.companyName.isNullOrBlank()) {
+                                        homeCompanyName = homeState.companyName
+                                    }
+                                }
+                                else -> Unit
+                            }
+                        }
+                        val recommendedGate = shellState.gateDecision as? AppGateDecision.RecommendedUpdate
                         HomeScreen(
                             state = homeState,
                             onRetry = { homeViewModel?.loadHome() },
                             onOpenProfile = {
-                                backStack.add(NavRoute.Profile)
+                                backStack.add(NavRoute.ProfileHub)
                             },
                             onOpenSessions = {
                                 backStack.add(NavRoute.Sessions)
@@ -428,6 +647,19 @@ fun AppNavHost(
                             onOpenHiring = {
                                 backStack.add(NavRoute.Hiring)
                             },
+                            onOpenHiringCandidates = {
+                                pendingHiringTab = HiringSectionTab.Pipeline
+                                backStack.add(NavRoute.Hiring)
+                            },
+                            onOpenHiringInterviews = {
+                                pendingHiringTab = HiringSectionTab.Interviews
+                                backStack.add(NavRoute.Hiring)
+                            },
+                            onOpenReports = {
+                                pendingCompanyTab = CompanySectionTab.Operations
+                                pendingCompanyOpsCategory = "reports"
+                                backStack.add(NavRoute.Company)
+                            },
                             onOpenCompany = {
                                 backStack.add(NavRoute.Company)
                             },
@@ -446,6 +678,138 @@ fun AppNavHost(
                             onSelectSpace = { target ->
                                 if (target == FiveAppProduct.HR || target == FiveAppProduct.MY_SPACE) {
                                     activeSpaceId = target.id
+                                    appLockScope.launch { resolvedAppLockStore?.setActiveSpaceId(target.id) }
+                                }
+                            },
+                            showBottomBar = false,
+                            recommendedUpdate = recommendedGate,
+                            onOpenUpdateUrl = { url ->
+                                if (recommendedGate != null && onLaunchAppUpdate != null) {
+                                    onLaunchAppUpdate(recommendedGate)
+                                } else {
+                                    onOpenUpdateUrl(url)
+                                }
+                            },
+                            onDismissUpdate = onDismissUpdate,
+                            persistedNotifiedSoon = notifiedSoonProducts,
+                            onNotifySoon = { product ->
+                                appLockScope.launch { resolvedAppLockStore?.markSoonNotified(product.id) }
+                            },
+                            onOpenMoreHub = { navigateToRootRoute(NavRoute.MoreHub) },
+                            onOpenWorkspaceSearchWithQuery = { q ->
+                                pendingCompanySearchQuery = q
+                                backStack.add(NavRoute.Company)
+                            },
+                            onAskDinaWithQuery = { q ->
+                                pendingDinaPrompt = q
+                                backStack.add(NavRoute.Dina)
+                            },
+                        )
+                    }
+                    entry<NavRoute.MoreHub> {
+                        MoreHubScreen(
+                            role = effectiveShellRole,
+                            viewerName = homeViewerName,
+                            companyName = homeCompanyName,
+                            isLockEnabled = appLockEnabled,
+                            autoLockMinutes = autoLockMinutes,
+                            avatarColorIndex = avatarColorIndex,
+                            onOpenProfileHub = { backStack.add(NavRoute.ProfileHub) },
+                            onOpenProfileDetails = { backStack.add(NavRoute.Profile) },
+                            onOpenSessions = { backStack.add(NavRoute.Sessions) },
+                            onOpenPinSecurity = { backStack.add(NavRoute.PinSecurity) },
+                            onOpenNotifications = { backStack.add(NavRoute.Notifications) },
+                            onOpenAttendance = { backStack.add(NavRoute.Attendance) },
+                            onOpenLeave = { backStack.add(NavRoute.Leave) },
+                            onOpenPayslips = { backStack.add(NavRoute.Payslips) },
+                            onOpenPayrollHub = { backStack.add(NavRoute.PayrollHub) },
+                            onOpenPeople = { backStack.add(NavRoute.People) },
+                            onOpenDocuments = { backStack.add(NavRoute.Documents) },
+                            onOpenApprovals = { backStack.add(NavRoute.Approvals) },
+                            onOpenDina = { backStack.add(NavRoute.Dina) },
+                            onOpenHiring = { backStack.add(NavRoute.Hiring) },
+                            onOpenReports = {
+                                pendingCompanyTab = CompanySectionTab.Operations
+                                pendingCompanyOpsCategory = "reports"
+                                backStack.add(NavRoute.Company)
+                            },
+                            onOpenCompany = { backStack.add(NavRoute.Company) },
+                            onOpenBilling = { backStack.add(NavRoute.Billing) },
+                            onOpenAccountDeletion = {
+                                authViewModel?.loadAccountDeletionState()
+                                backStack.add(NavRoute.AccountDeletion)
+                            },
+                            onOpenGlobalSearch = { showPersistentSearchSheet = true },
+                            onToggleLanguage = onToggleLanguage,
+                            onSignOut = { authViewModel?.signOut() },
+                            onOpenDiagnostics = null,
+                        )
+                    }
+                    entry<NavRoute.ProfileHub> {
+                        ProfileHubScreen(
+                            viewerName = homeViewerName,
+                            viewerRoleLabel = homeViewerRoleLabel,
+                            role = effectiveShellRole,
+                            activeSpace = activeSpace,
+                            canSwitchSpace = FiveAppSpaceLogic.availableSpaces(resolvedBaseRole).isNotEmpty(),
+                            isLockEnabled = appLockEnabled,
+                            autoLockMinutes = autoLockMinutes,
+                            avatarColorIndex = avatarColorIndex,
+                            onSelectAvatarColor = { idx ->
+                                avatarColorIndex = idx
+                                appLockScope.launch { resolvedAppLockStore?.setProfileAvatarColorIndex(idx) }
+                            },
+                            onOpenMyDetails = { backStack.add(NavRoute.Profile) },
+                            onSwitchSpace = { target ->
+                                activeSpaceId = target.id
+                                appLockScope.launch { resolvedAppLockStore?.setActiveSpaceId(target.id) }
+                                navigateToRootRoute(NavRoute.Home)
+                            },
+                            onOpenNotifications = { backStack.add(NavRoute.Notifications) },
+                            onOpenPinSecurity = { backStack.add(NavRoute.PinSecurity) },
+                            onOpenSessions = { backStack.add(NavRoute.Sessions) },
+                            onToggleLanguage = onToggleLanguage,
+                            onSignOut = { authViewModel?.signOut() },
+                            onBack = {
+                                if (backStack.size > 1) {
+                                    backStack.removeAt(backStack.lastIndex)
+                                } else {
+                                    backStack.add(NavRoute.Home)
+                                }
+                            },
+                        )
+                    }
+                    entry<NavRoute.PinSecurity> {
+                        PinSecurityScreen(
+                            isLockEnabled = appLockEnabled,
+                            biometricEnabled = biometricEnabled,
+                            autoLockMinutes = autoLockMinutes,
+                            onRequestEnablePin = {
+                                appLockError = null
+                                appLockOverlayMode = AppLockMode.SETUP.name
+                            },
+                            onRequestDisablePin = {
+                                appLockError = null
+                                appLockOverlayMode = AppLockMode.VERIFY_DISABLE.name
+                            },
+                            onRequestChangePin = {
+                                appLockError = null
+                                appLockOverlayMode = AppLockMode.CHANGE_PIN.name
+                            },
+                            onToggleBiometric = { enabled ->
+                                biometricEnabled = enabled
+                                appLockScope.launch { resolvedAppLockStore?.setBiometricEnabled(enabled) }
+                            },
+                            onSelectAutoLockMinutes = { mins ->
+                                autoLockMinutes = mins
+                                appLockScope.launch { resolvedAppLockStore?.setAutoLockMinutes(mins) }
+                            },
+                            onOpenSessions = { backStack.add(NavRoute.Sessions) },
+                            onBack = {
+                                if (backStack.size > 1) {
+                                    backStack.removeAt(backStack.lastIndex)
+                                } else {
+                                    backStack.add(NavRoute.Home)
                                 }
                             },
                         )
@@ -491,18 +855,15 @@ fun AppNavHost(
                             isAppLockEnabled = appLockEnabled,
                             onOpenAppLockSetup = if (resolvedAppLockStore != null) {
                                 {
-                                    appLockError = null
-                                    showAppLockSetup = true
+                                    backStack.add(NavRoute.PinSecurity)
                                 }
                             } else {
                                 null
                             },
                             onDisableAppLock = if (resolvedAppLockStore != null) {
                                 {
-                                    appLockScope.launch {
-                                        resolvedAppLockStore.disableLock()
-                                        appLockUnlocked = false
-                                    }
+                                    appLockError = null
+                                    appLockOverlayMode = AppLockMode.VERIFY_DISABLE.name
                                 }
                             } else {
                                 null
@@ -1018,6 +1379,13 @@ fun AppNavHost(
                     }
                     entry<NavRoute.Dina> {
                         val dinaViewModel = resolveEntryViewModel(dependencies.dinaViewModel)
+                        LaunchedEffect(dinaViewModel, pendingDinaPrompt) {
+                            val prompt = pendingDinaPrompt
+                            if (dinaViewModel != null && !prompt.isNullOrBlank()) {
+                                dinaViewModel.onInputChanged(prompt)
+                                pendingDinaPrompt = null
+                            }
+                        }
                         val dinaState = if (dinaViewModel != null) {
                             val collected by dinaViewModel.uiState.collectAsStateWithLifecycle()
                             collected
@@ -1086,6 +1454,13 @@ fun AppNavHost(
                             if (hiringViewModel != null && sharedCvAttachment != null) {
                                 hiringViewModel.setPendingSharedCv(sharedCvAttachment)
                                 onSharedCvConsumed()
+                            }
+                        }
+                        LaunchedEffect(hiringViewModel, pendingHiringTab) {
+                            val targetTab = pendingHiringTab
+                            if (hiringViewModel != null && targetTab != null) {
+                                hiringViewModel.selectTab(targetTab)
+                                pendingHiringTab = null
                             }
                         }
                         LaunchedEffect(hiringViewModel) {
@@ -1166,6 +1541,26 @@ fun AppNavHost(
                     }
                     entry<NavRoute.Company> {
                         val companyViewModel = resolveEntryViewModel(dependencies.companyViewModel)
+                        LaunchedEffect(companyViewModel, pendingCompanyTab, pendingCompanyOpsCategory, pendingCompanySearchQuery) {
+                            if (companyViewModel != null) {
+                                val targetTab = pendingCompanyTab
+                                if (targetTab != null) {
+                                    companyViewModel.selectTab(targetTab)
+                                    pendingCompanyTab = null
+                                }
+                                val targetCat = pendingCompanyOpsCategory
+                                if (targetCat != null) {
+                                    companyViewModel.selectOperationsCategory(targetCat)
+                                    pendingCompanyOpsCategory = null
+                                }
+                                val targetQuery = pendingCompanySearchQuery
+                                if (!targetQuery.isNullOrBlank()) {
+                                    companyViewModel.onSearchQueryChanged(targetQuery)
+                                    companyViewModel.submitSearch()
+                                    pendingCompanySearchQuery = null
+                                }
+                            }
+                        }
                         LaunchedEffect(companyViewModel) {
                             if (companyViewModel != null &&
                                 companyViewModel.uiState.value.isLoading &&
@@ -1292,6 +1687,7 @@ fun AppNavHost(
                             onVerify = { authViewModel?.submitMfaCode() },
                             onSignOut = { authViewModel?.signOut() },
                             onToggleLanguage = onToggleLanguage,
+                            onSelectFactor = { authViewModel?.onMfaFactorSelected(it) },
                         )
                     }
                     entry<NavRoute.TermsAccept> {
@@ -1323,34 +1719,66 @@ fun AppNavHost(
                 },
             )
         }
+            }
+        }
         val wrongPinLabel = fiveHrStringResource(R.string.v13_lock_wrong_pin)
+        val activeOverlayMode = appLockOverlayMode?.let { runCatching { AppLockMode.valueOf(it) }.getOrNull() }
         val shouldShowLockGate = canHandlePush &&
             resolvedAppLockStore != null &&
             appLockEnabled &&
             !appLockUnlocked &&
-            !showAppLockSetup
+            activeOverlayMode == null
 
-        if (showAppLockSetup && resolvedAppLockStore != null) {
+        if (activeOverlayMode != null && resolvedAppLockStore != null) {
             AppLockScreen(
-                isSetupMode = true,
+                mode = activeOverlayMode,
                 errorMessage = appLockError,
+                onVerifyCurrentPin = { pin -> resolvedAppLockStore.verifyPin(pin) },
                 onSubmitPin = { pin ->
                     appLockScope.launch {
-                        resolvedAppLockStore.setPin(pin)
-                        appLockUnlocked = true
-                        showAppLockSetup = false
-                        appLockError = null
+                        when (activeOverlayMode) {
+                            AppLockMode.SETUP, AppLockMode.CHANGE_PIN -> {
+                                resolvedAppLockStore.setPin(pin)
+                                appLockUnlocked = true
+                                appLockOverlayMode = null
+                                appLockError = null
+                            }
+                            AppLockMode.VERIFY_DISABLE -> {
+                                if (resolvedAppLockStore.verifyPin(pin)) {
+                                    resolvedAppLockStore.disableLock()
+                                    appLockUnlocked = false
+                                    appLockOverlayMode = null
+                                    appLockError = null
+                                } else {
+                                    appLockError = wrongPinLabel
+                                }
+                            }
+                            AppLockMode.UNLOCK -> {
+                                if (resolvedAppLockStore.verifyPin(pin)) {
+                                    appLockUnlocked = true
+                                    appLockOverlayMode = null
+                                    appLockError = null
+                                } else {
+                                    appLockError = wrongPinLabel
+                                }
+                            }
+                        }
                     }
                 },
                 onCancelSetup = {
-                    showAppLockSetup = false
+                    appLockOverlayMode = null
                     appLockError = null
                 },
             )
         } else if (shouldShowLockGate) {
             AppLockScreen(
-                isSetupMode = false,
+                mode = AppLockMode.UNLOCK,
                 errorMessage = appLockError,
+                biometricEnabled = biometricEnabled,
+                onBiometricSuccess = {
+                    appLockUnlocked = true
+                    appLockError = null
+                },
                 onSubmitPin = { pin ->
                     appLockScope.launch {
                         if (resolvedAppLockStore.verifyPin(pin)) {
@@ -1369,6 +1797,38 @@ fun AppNavHost(
                 } else {
                     null
                 },
+            )
+        }
+        if (showPersistentSearchSheet) {
+            val isEmployee = effectiveShellRole == FiveHrRole.EMPLOYEE
+            val shortcuts = buildList {
+                add(QuickSearchShortcut("attendance", fiveHrStringResource(R.string.home_tab_attendance), "clock") { backStack.add(NavRoute.Attendance) })
+                add(QuickSearchShortcut("leave", fiveHrStringResource(R.string.v13_tab_leave), "palmtree") { backStack.add(NavRoute.Leave) })
+                if (!isEmployee) {
+                    add(QuickSearchShortcut("people", fiveHrStringResource(R.string.v13_tab_people), "people") { backStack.add(NavRoute.People) })
+                    add(QuickSearchShortcut("approvals", fiveHrStringResource(R.string.home_tab_requests), "check") { backStack.add(NavRoute.Approvals) })
+                }
+                if (!isEmployee && effectiveShellRole != FiveHrRole.MANAGER) {
+                    add(QuickSearchShortcut("hiring", fiveHrStringResource(R.string.v13_tab_hiring), "briefcase") { backStack.add(NavRoute.Hiring) })
+                    add(QuickSearchShortcut("payroll", fiveHrStringResource(R.string.v13_tab_payroll), "payroll") { backStack.add(NavRoute.PayrollHub) })
+                    add(QuickSearchShortcut("billing", fiveHrStringResource(R.string.bil_more_row), "document") { backStack.add(NavRoute.Billing) })
+                }
+                add(QuickSearchShortcut("payslips", fiveHrStringResource(R.string.v13_tab_pay), "payroll") { backStack.add(NavRoute.Payslips) })
+                add(QuickSearchShortcut("dina", fiveHrStringResource(R.string.dina_more_row), "bell_ring") { backStack.add(NavRoute.Dina) })
+                add(QuickSearchShortcut("profile", fiveHrStringResource(R.string.home_more_profile), "user") { backStack.add(NavRoute.ProfileHub) })
+            }
+            FiveGlobalSearchSheet(
+                shortcuts = shortcuts,
+                onOpenWorkspaceSearch = { backStack.add(NavRoute.Company) },
+                onOpenWorkspaceSearchWithQuery = { q ->
+                    pendingCompanySearchQuery = q
+                    backStack.add(NavRoute.Company)
+                },
+                onAskDinaWithQuery = { q ->
+                    pendingDinaPrompt = q
+                    backStack.add(NavRoute.Dina)
+                },
+                onDismiss = { showPersistentSearchSheet = false },
             )
         }
         if (undoController != null) {

@@ -8,10 +8,12 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 import java.security.MessageDigest
@@ -102,14 +104,24 @@ class DataStoreUpdateBannerPreferences(
 }
 
 /**
- * Local-only app lock PIN store (`#2893` / prototype `gpin`).
+ * Local-only app lock PIN, biometric, timeout, and shell UI preferences store.
  * Stores only a salted SHA-256 digest of a 4-digit PIN (never plaintext); cleared on sign-out.
  */
 interface AppLockPreferencesStore {
     val isLockEnabled: Flow<Boolean>
+    val biometricEnabled: Flow<Boolean> get() = flowOf(false)
+    val autoLockMinutes: Flow<Int> get() = flowOf(0)
+    val activeSpaceId: Flow<String> get() = flowOf("hr")
+    val notifiedSoonProducts: Flow<Set<String>> get() = flowOf(emptySet())
+    val profileAvatarColorIndex: Flow<Int> get() = flowOf(0)
     suspend fun setPin(pin: String)
     suspend fun verifyPin(pin: String): Boolean
     suspend fun disableLock()
+    suspend fun setBiometricEnabled(enabled: Boolean) {}
+    suspend fun setAutoLockMinutes(minutes: Int) {}
+    suspend fun setActiveSpaceId(spaceId: String) {}
+    suspend fun markSoonNotified(productId: String) {}
+    suspend fun setProfileAvatarColorIndex(index: Int) {}
 }
 
 class DataStoreAppLockPreferences(
@@ -121,6 +133,36 @@ class DataStoreAppLockPreferences(
             if (cause is IOException) emit(emptyPreferences()) else throw cause
         }
         .map { prefs -> !prefs[KEY_PIN_HASH].isNullOrBlank() }
+
+    override val biometricEnabled: Flow<Boolean> = dataStore.data
+        .catch { cause ->
+            if (cause is IOException) emit(emptyPreferences()) else throw cause
+        }
+        .map { prefs -> prefs[KEY_BIOMETRIC_ENABLED] ?: false }
+
+    override val autoLockMinutes: Flow<Int> = dataStore.data
+        .catch { cause ->
+            if (cause is IOException) emit(emptyPreferences()) else throw cause
+        }
+        .map { prefs -> prefs[KEY_AUTO_LOCK_MINUTES] ?: 0 }
+
+    override val activeSpaceId: Flow<String> = dataStore.data
+        .catch { cause ->
+            if (cause is IOException) emit(emptyPreferences()) else throw cause
+        }
+        .map { prefs -> prefs[KEY_ACTIVE_SPACE_ID] ?: "hr" }
+
+    override val notifiedSoonProducts: Flow<Set<String>> = dataStore.data
+        .catch { cause ->
+            if (cause is IOException) emit(emptyPreferences()) else throw cause
+        }
+        .map { prefs -> prefs[KEY_NOTIFIED_SOON] ?: emptySet() }
+
+    override val profileAvatarColorIndex: Flow<Int> = dataStore.data
+        .catch { cause ->
+            if (cause is IOException) emit(emptyPreferences()) else throw cause
+        }
+        .map { prefs -> prefs[KEY_AVATAR_COLOR_INDEX] ?: 0 }
 
     override suspend fun setPin(pin: String) {
         val digest = hashPin(pin)
@@ -143,11 +185,49 @@ class DataStoreAppLockPreferences(
     override suspend fun disableLock() {
         dataStore.edit { prefs ->
             prefs.remove(KEY_PIN_HASH)
+            prefs.remove(KEY_BIOMETRIC_ENABLED)
+            prefs.remove(KEY_AUTO_LOCK_MINUTES)
+        }
+    }
+
+    override suspend fun setBiometricEnabled(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[KEY_BIOMETRIC_ENABLED] = enabled
+        }
+    }
+
+    override suspend fun setAutoLockMinutes(minutes: Int) {
+        dataStore.edit { prefs ->
+            prefs[KEY_AUTO_LOCK_MINUTES] = minutes.coerceIn(0, 60)
+        }
+    }
+
+    override suspend fun setActiveSpaceId(spaceId: String) {
+        dataStore.edit { prefs ->
+            prefs[KEY_ACTIVE_SPACE_ID] = spaceId
+        }
+    }
+
+    override suspend fun markSoonNotified(productId: String) {
+        dataStore.edit { prefs ->
+            val current = prefs[KEY_NOTIFIED_SOON] ?: emptySet()
+            prefs[KEY_NOTIFIED_SOON] = current + productId
+        }
+    }
+
+    override suspend fun setProfileAvatarColorIndex(index: Int) {
+        dataStore.edit { prefs ->
+            prefs[KEY_AVATAR_COLOR_INDEX] = index.coerceIn(0, 5)
         }
     }
 
     companion object {
         val KEY_PIN_HASH = stringPreferencesKey("app_lock_pin_hash")
+        val KEY_BIOMETRIC_ENABLED = booleanPreferencesKey("app_lock_biometric")
+        val KEY_AUTO_LOCK_MINUTES = intPreferencesKey("app_lock_timeout_minutes")
+        val KEY_ACTIVE_SPACE_ID = stringPreferencesKey("active_space_id")
+        val KEY_NOTIFIED_SOON = stringSetPreferencesKey("notified_soon_products")
+        val KEY_AVATAR_COLOR_INDEX = intPreferencesKey("profile_avatar_color_index")
         private const val PIN_SALT = "space.thefive.hr.lock.v1"
 
         fun hashPin(pin: String): String {

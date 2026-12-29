@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import space.thefive.hr.R
@@ -81,6 +83,7 @@ fun TermsAcceptScreen(
             }
 
             AuthCard {
+                val uriHandler = LocalUriHandler.current
                 Text(
                     text = stringResource(R.string.auth_terms_summary_heading),
                     style = textStyles.itemTitle,
@@ -91,6 +94,28 @@ fun TermsAcceptScreen(
                     style = textStyles.body,
                     color = FiveHrPalette.Text,
                 )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    TextButton(
+                        onClick = { runCatching { uriHandler.openUri("https://thefive.space/terms") } },
+                        modifier = Modifier.testTag("terms_read_full_button"),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.v13_terms_read_full),
+                            style = textStyles.smallBold,
+                            color = FiveHrPalette.Brand,
+                        )
+                    }
+                    TextButton(
+                        onClick = { runCatching { uriHandler.openUri("https://thefive.space/privacy") } },
+                        modifier = Modifier.testTag("terms_read_privacy_button"),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.v13_terms_read_privacy),
+                            style = textStyles.smallBold,
+                            color = FiveHrPalette.Brand,
+                        )
+                    }
+                }
 
                 AuthPrimaryButton(
                     text = stringResource(R.string.auth_terms_accept_cta),

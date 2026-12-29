@@ -422,9 +422,15 @@ fun FiveAppSwitcherSheet(
     workplaceEnabled: Boolean,
     onSelectSpace: (FiveAppProduct) -> Unit,
     onDismiss: () -> Unit,
+    persistedNotifiedSoon: Set<String> = emptySet(),
+    onNotifySoon: (FiveAppProduct) -> Unit = {},
 ) {
     var flippedSoonCard by remember { mutableStateOf<FiveAppProduct?>(null) }
-    var notifiedSoon by remember { mutableStateOf<Set<FiveAppProduct>>(emptySet()) }
+    var localNotifiedSoon by remember(persistedNotifiedSoon) {
+        mutableStateOf(
+            availableSpaces.filter { it.id in persistedNotifiedSoon }.toSet(),
+        )
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -495,7 +501,7 @@ fun FiveAppSwitcherSheet(
                     checkedInTime = checkedInTime,
                     workplaceEnabled = workplaceEnabled,
                     isFlipped = flippedSoonCard == lead,
-                    isNotified = lead in notifiedSoon,
+                    isNotified = lead in localNotifiedSoon,
                     onClick = {
                         if (lead.isComingSoon) {
                             flippedSoonCard = lead
@@ -504,7 +510,10 @@ fun FiveAppSwitcherSheet(
                             onDismiss()
                         }
                     },
-                    onNotifyMe = { notifiedSoon = notifiedSoon + lead },
+                    onNotifyMe = {
+                        localNotifiedSoon = localNotifiedSoon + lead
+                        onNotifySoon(lead)
+                    },
                     onCloseFlip = { flippedSoonCard = null },
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -524,7 +533,7 @@ fun FiveAppSwitcherSheet(
                             checkedInTime = checkedInTime,
                             workplaceEnabled = workplaceEnabled,
                             isFlipped = flippedSoonCard == product,
-                            isNotified = product in notifiedSoon,
+                            isNotified = product in localNotifiedSoon,
                             onClick = {
                                 if (product.isComingSoon) {
                                     flippedSoonCard = product
@@ -533,7 +542,10 @@ fun FiveAppSwitcherSheet(
                                     onDismiss()
                                 }
                             },
-                            onNotifyMe = { notifiedSoon = notifiedSoon + product },
+                            onNotifyMe = {
+                                localNotifiedSoon = localNotifiedSoon + product
+                                onNotifySoon(product)
+                            },
                             onCloseFlip = { flippedSoonCard = null },
                             modifier = Modifier.weight(1f),
                         )
@@ -773,6 +785,8 @@ fun FiveGlobalSearchSheet(
     shortcuts: List<QuickSearchShortcut>,
     onOpenWorkspaceSearch: () -> Unit,
     onDismiss: () -> Unit,
+    onOpenWorkspaceSearchWithQuery: ((String) -> Unit)? = null,
+    onAskDinaWithQuery: ((String) -> Unit)? = null,
 ) {
     var query by remember { mutableStateOf("") }
     val filtered = remember(query, shortcuts) {
@@ -872,10 +886,46 @@ fun FiveGlobalSearchSheet(
                 }
             }
 
+            val trimmedQuery = query.trim()
+            if (trimmedQuery.isNotEmpty() && onAskDinaWithQuery != null) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable {
+                            onDismiss()
+                            onAskDinaWithQuery(trimmedQuery)
+                        }
+                        .testTag("global_search_ask_dina"),
+                    shape = RoundedCornerShape(16.dp),
+                    color = FiveHrPalette.ProtoBrandTint,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        FiveGlyph("bell_ring", Modifier.size(18.dp), FiveHrPalette.Brand)
+                        Text(
+                            text = stringResource(R.string.v13_search_ask_dina, trimmedQuery),
+                            style = FiveHrTheme.textStyles.smallBold,
+                            color = FiveHrPalette.Brand,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
             Button(
                 onClick = {
                     onDismiss()
-                    onOpenWorkspaceSearch()
+                    if (onOpenWorkspaceSearchWithQuery != null && trimmedQuery.isNotEmpty()) {
+                        onOpenWorkspaceSearchWithQuery(trimmedQuery)
+                    } else {
+                        onOpenWorkspaceSearch()
+                    }
                 },
                 modifier = Modifier
                     .fillMaxWidth()

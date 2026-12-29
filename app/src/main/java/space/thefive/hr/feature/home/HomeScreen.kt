@@ -45,8 +45,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import space.thefive.hr.R
+import space.thefive.hr.core.config.AppGateDecision
 import space.thefive.hr.core.network.ActivityItem
 import space.thefive.hr.core.network.HomeDashboardData
+import space.thefive.hr.feature.gate.RecommendedUpdateBanner
 import space.thefive.hr.feature.shell.FiveAppProduct
 import space.thefive.hr.feature.shell.FiveAppSpaceLogic
 import space.thefive.hr.feature.shell.FiveHrRole
@@ -94,6 +96,18 @@ fun HomeScreen(
     workplaceEnabled: Boolean = false,
     onSelectSpace: (FiveAppProduct) -> Unit = {},
     roleOverride: FiveHrRole? = null,
+    showBottomBar: Boolean = true,
+    recommendedUpdate: AppGateDecision.RecommendedUpdate? = null,
+    onOpenUpdateUrl: (String) -> Unit = {},
+    onDismissUpdate: (Int) -> Unit = {},
+    persistedNotifiedSoon: Set<String> = emptySet(),
+    onNotifySoon: (FiveAppProduct) -> Unit = {},
+    onOpenMoreHub: (() -> Unit)? = null,
+    onOpenHiringCandidates: () -> Unit = onOpenHiring,
+    onOpenHiringInterviews: () -> Unit = onOpenHiring,
+    onOpenReports: () -> Unit = onOpenCompany,
+    onOpenWorkspaceSearchWithQuery: ((String) -> Unit)? = null,
+    onAskDinaWithQuery: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val spacing = FiveHrTheme.spacing
@@ -137,13 +151,17 @@ fun HomeScreen(
         when (tab) {
             FiveRootTab.HOME -> Unit
             FiveRootTab.PEOPLE, FiveRootTab.TEAM -> onOpenPeople()
-            FiveRootTab.HIRING, FiveRootTab.CANDIDATES, FiveRootTab.INTERVIEWS -> onOpenHiring()
+            FiveRootTab.HIRING -> onOpenHiring()
+            FiveRootTab.CANDIDATES -> onOpenHiringCandidates()
+            FiveRootTab.INTERVIEWS -> onOpenHiringInterviews()
             FiveRootTab.PAYROLL -> onOpenPayrollHub()
             FiveRootTab.PAY -> onOpenPayslips()
             FiveRootTab.ATTENDANCE -> onOpenAttendance()
             FiveRootTab.LEAVE -> onOpenLeave()
-            FiveRootTab.REPORTS -> onOpenCompany()
-            FiveRootTab.MORE, FiveRootTab.ME -> showMoreSheet = true
+            FiveRootTab.REPORTS -> onOpenReports()
+            FiveRootTab.MORE, FiveRootTab.ME -> {
+                if (onOpenMoreHub != null) onOpenMoreHub() else showMoreSheet = true
+            }
         }
     }
 
@@ -153,13 +171,15 @@ fun HomeScreen(
             .background(FiveHrPalette.Page),
         containerColor = FiveHrPalette.Page,
         bottomBar = {
-            FiveHrRoleBottomBar(
-                tabs = tabs,
-                activeTab = FiveRootTab.HOME,
-                badges = tabBadges,
-                onSelectTab = openTab,
-                onLongPressMoreOrMe = { showGlobalSearchSheet = true },
-            )
+            if (showBottomBar) {
+                FiveHrRoleBottomBar(
+                    tabs = tabs,
+                    activeTab = FiveRootTab.HOME,
+                    badges = tabBadges,
+                    onSelectTab = openTab,
+                    onLongPressMoreOrMe = { showGlobalSearchSheet = true },
+                )
+            }
         },
     ) { innerPadding ->
         Column(
@@ -181,6 +201,15 @@ fun HomeScreen(
                 onOpenAlerts = onOpenNotifications,
                 onOpenProfile = onOpenProfile,
             )
+
+            if (recommendedUpdate != null) {
+                RecommendedUpdateBanner(
+                    latestName = recommendedUpdate.latestName,
+                    isStagingBuild = recommendedUpdate.isStagingBuild,
+                    onOpenUpdate = { onOpenUpdateUrl(recommendedUpdate.updateUrl) },
+                    onDismiss = { onDismissUpdate(recommendedUpdate.latestCode) },
+                )
+            }
 
             when (state) {
                 HomeUiState.Loading -> HomeLoadingCard()
@@ -274,24 +303,30 @@ fun HomeScreen(
                         onOpenPayslips()
                     },
                 )
-                HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
-                MoreSheetRow(
-                    label = stringResource(R.string.phr_more_row),
-                    testTag = "more_open_payroll_hub",
-                    onClick = {
-                        showMoreSheet = false
-                        onOpenPayrollHub()
-                    },
-                )
-                HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
-                MoreSheetRow(
-                    label = stringResource(R.string.ppl_more_row),
-                    testTag = "more_open_people",
-                    onClick = {
-                        showMoreSheet = false
-                        onOpenPeople()
-                    },
-                )
+                val isEmployeeRole = effectiveRole == FiveHrRole.EMPLOYEE
+                val isManagerRole = effectiveRole == FiveHrRole.MANAGER
+                if (!isEmployeeRole && !isManagerRole) {
+                    HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                    MoreSheetRow(
+                        label = stringResource(R.string.phr_more_row),
+                        testTag = "more_open_payroll_hub",
+                        onClick = {
+                            showMoreSheet = false
+                            onOpenPayrollHub()
+                        },
+                    )
+                }
+                if (!isEmployeeRole) {
+                    HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                    MoreSheetRow(
+                        label = stringResource(R.string.ppl_more_row),
+                        testTag = "more_open_people",
+                        onClick = {
+                            showMoreSheet = false
+                            onOpenPeople()
+                        },
+                    )
+                }
                 HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
                 MoreSheetRow(
                     label = stringResource(R.string.dina_more_row),
@@ -301,33 +336,35 @@ fun HomeScreen(
                         onOpenDina()
                     },
                 )
-                HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
-                MoreSheetRow(
-                    label = stringResource(R.string.hir_more_row),
-                    testTag = "more_open_hiring",
-                    onClick = {
-                        showMoreSheet = false
-                        onOpenHiring()
-                    },
-                )
-                HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
-                MoreSheetRow(
-                    label = stringResource(R.string.cmp_more_row),
-                    testTag = "more_open_company",
-                    onClick = {
-                        showMoreSheet = false
-                        onOpenCompany()
-                    },
-                )
-                HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
-                MoreSheetRow(
-                    label = stringResource(R.string.bil_more_row),
-                    testTag = "more_open_billing",
-                    onClick = {
-                        showMoreSheet = false
-                        onOpenBilling()
-                    },
-                )
+                if (!isEmployeeRole && !isManagerRole) {
+                    HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                    MoreSheetRow(
+                        label = stringResource(R.string.hir_more_row),
+                        testTag = "more_open_hiring",
+                        onClick = {
+                            showMoreSheet = false
+                            onOpenHiring()
+                        },
+                    )
+                    HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                    MoreSheetRow(
+                        label = stringResource(R.string.cmp_more_row),
+                        testTag = "more_open_company",
+                        onClick = {
+                            showMoreSheet = false
+                            onOpenCompany()
+                        },
+                    )
+                    HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                    MoreSheetRow(
+                        label = stringResource(R.string.bil_more_row),
+                        testTag = "more_open_billing",
+                        onClick = {
+                            showMoreSheet = false
+                            onOpenBilling()
+                        },
+                    )
+                }
                 HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
                 MoreSheetRow(
                     label = stringResource(R.string.home_more_language),
@@ -413,6 +450,8 @@ fun HomeScreen(
             waitingCount = pendingApprovals,
             checkedInTime = loadedData?.todayAttendance?.checkInTime,
             workplaceEnabled = workplaceEnabled,
+            persistedNotifiedSoon = persistedNotifiedSoon,
+            onNotifySoon = onNotifySoon,
             onSelectSpace = { target ->
                 if (target == FiveAppProduct.HR || target == FiveAppProduct.MY_SPACE) {
                     localSpace = target
@@ -427,21 +466,28 @@ fun HomeScreen(
     }
 
     if (showGlobalSearchSheet) {
-        val shortcuts = listOf(
-            QuickSearchShortcut("attendance", stringResource(R.string.home_tab_attendance), "clock", onOpenAttendance),
-            QuickSearchShortcut("leave", stringResource(R.string.v13_tab_leave), "palmtree", onOpenLeave),
-            QuickSearchShortcut("people", stringResource(R.string.v13_tab_people), "people", onOpenPeople),
-            QuickSearchShortcut("hiring", stringResource(R.string.v13_tab_hiring), "briefcase", onOpenHiring),
-            QuickSearchShortcut("payroll", stringResource(R.string.v13_tab_payroll), "payroll", onOpenPayrollHub),
-            QuickSearchShortcut("payslips", stringResource(R.string.v13_tab_pay), "payroll", onOpenPayslips),
-            QuickSearchShortcut("approvals", stringResource(R.string.home_tab_requests), "check", onOpenRequests),
-            QuickSearchShortcut("dina", stringResource(R.string.dina_more_row), "bell", onOpenDina),
-            QuickSearchShortcut("billing", stringResource(R.string.bil_more_row), "document", onOpenBilling),
-            QuickSearchShortcut("profile", stringResource(R.string.home_more_profile), "user", onOpenProfile),
-        )
+        val isEmployee = effectiveRole == FiveHrRole.EMPLOYEE
+        val shortcuts = buildList {
+            add(QuickSearchShortcut("attendance", stringResource(R.string.home_tab_attendance), "clock", onOpenAttendance))
+            add(QuickSearchShortcut("leave", stringResource(R.string.v13_tab_leave), "palmtree", onOpenLeave))
+            if (!isEmployee) {
+                add(QuickSearchShortcut("people", stringResource(R.string.v13_tab_people), "people", onOpenPeople))
+                add(QuickSearchShortcut("approvals", stringResource(R.string.home_tab_requests), "check", onOpenRequests))
+            }
+            if (!isEmployee && effectiveRole != FiveHrRole.MANAGER) {
+                add(QuickSearchShortcut("hiring", stringResource(R.string.v13_tab_hiring), "briefcase", onOpenHiring))
+                add(QuickSearchShortcut("payroll", stringResource(R.string.v13_tab_payroll), "payroll", onOpenPayrollHub))
+                add(QuickSearchShortcut("billing", stringResource(R.string.bil_more_row), "document", onOpenBilling))
+            }
+            add(QuickSearchShortcut("payslips", stringResource(R.string.v13_tab_pay), "payroll", onOpenPayslips))
+            add(QuickSearchShortcut("dina", stringResource(R.string.dina_more_row), "bell_ring", onOpenDina))
+            add(QuickSearchShortcut("profile", stringResource(R.string.home_more_profile), "user", onOpenProfile))
+        }
         FiveGlobalSearchSheet(
             shortcuts = shortcuts,
             onOpenWorkspaceSearch = onOpenCompany,
+            onOpenWorkspaceSearchWithQuery = onOpenWorkspaceSearchWithQuery,
+            onAskDinaWithQuery = onAskDinaWithQuery,
             onDismiss = { showGlobalSearchSheet = false },
         )
     }
