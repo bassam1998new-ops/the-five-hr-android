@@ -336,3 +336,127 @@ private fun GateTopBar(
         }
     }
 }
+
+enum class AccountStatusGateKind {
+    PAUSED,
+    NOT_IN_COMPANY,
+    SCHEDULED_DELETION,
+    RATE_LIMITED,
+}
+
+/**
+ * Prototype v13 Account & Company status gates (`first.js` `gsusp`):
+ * covers paused workspace, unattached email, scheduled deletion recovery, and 15-min rate limit.
+ */
+@Composable
+fun AccountStatusGateScreen(
+    kind: AccountStatusGateKind,
+    onPrimaryAction: () -> Unit,
+    onSignOut: () -> Unit,
+    onToggleLanguage: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val spacing = FiveHrTheme.spacing
+    val textStyles = FiveHrTheme.textStyles
+    val (titleRes, bodyRes, primaryRes) = when (kind) {
+        AccountStatusGateKind.PAUSED -> Triple(
+            R.string.v13_gate_paused_title,
+            R.string.v13_gate_paused_body,
+            R.string.auth_sign_out,
+        )
+        AccountStatusGateKind.NOT_IN_COMPANY -> Triple(
+            R.string.v13_gate_none_title,
+            R.string.v13_gate_none_body,
+            R.string.v13_gate_none_start_web,
+        )
+        AccountStatusGateKind.SCHEDULED_DELETION -> Triple(
+            R.string.v13_gate_del_title,
+            R.string.v13_gate_del_body,
+            R.string.v13_gate_none_start_web,
+        )
+        AccountStatusGateKind.RATE_LIMITED -> Triple(
+            R.string.v13_gate_rate_title,
+            R.string.v13_gate_rate_body,
+            R.string.gate_retry_button,
+        )
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(FiveHrPalette.Page)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = spacing.PageEdgePhone, vertical = spacing.Space4)
+            .testTag("account_status_gate_${kind.name.lowercase()}"),
+        verticalArrangement = Arrangement.spacedBy(spacing.CardGapPhone),
+    ) {
+        GateTopBar(onToggleLanguage = onToggleLanguage)
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = FiveHrPalette.Surface,
+            shadowElevation = FiveHrTheme.elevation.Card,
+            border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(spacing.Space4),
+                verticalArrangement = Arrangement.spacedBy(spacing.TitleToText),
+            ) {
+                Text(
+                    text = stringResource(titleRes),
+                    style = textStyles.screenTitle,
+                    color = FiveHrPalette.Ink,
+                    modifier = Modifier.testTag("account_gate_title"),
+                )
+                Text(
+                    text = stringResource(bodyRes),
+                    style = textStyles.body,
+                    color = FiveHrPalette.TextQuiet,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.weight(1f, fill = true))
+
+        Button(
+            onClick = if (kind == AccountStatusGateKind.PAUSED) onSignOut else onPrimaryAction,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = spacing.ButtonHeightPhone)
+                .testTag("account_gate_primary"),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = FiveHrPalette.Brand,
+                contentColor = FiveHrPalette.Surface,
+            ),
+        ) {
+            Text(
+                text = stringResource(primaryRes),
+                style = textStyles.buttonLabel,
+            )
+        }
+
+        if (kind != AccountStatusGateKind.PAUSED) {
+            OutlinedButton(
+                onClick = onSignOut,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = spacing.ButtonHeightPhone)
+                    .testTag("account_gate_sign_out"),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, FiveHrPalette.LineStrong),
+            ) {
+                Text(
+                    text = stringResource(R.string.auth_sign_out),
+                    style = textStyles.buttonLabel,
+                    color = FiveHrPalette.Ink,
+                )
+            }
+        }
+    }
+}

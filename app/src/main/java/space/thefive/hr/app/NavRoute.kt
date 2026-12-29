@@ -34,6 +34,15 @@ sealed interface NavRoute : NavKey {
     data object Home : NavRoute
 
     @Serializable
+    data object MoreHub : NavRoute
+
+    @Serializable
+    data object ProfileHub : NavRoute
+
+    @Serializable
+    data object PinSecurity : NavRoute
+
+    @Serializable
     data object Profile : NavRoute
 
     @Serializable
