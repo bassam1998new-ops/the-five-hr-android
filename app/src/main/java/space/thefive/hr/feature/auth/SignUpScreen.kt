@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -304,12 +305,22 @@ fun SignUpScreen(
 
                     if (state.errorResId != null) {
                         Spacer(modifier = Modifier.height(14.dp))
+                        val isWebHold = state.errorResId == R.string.v13_sign_up_hold_notice
                         AuthMessageBanner(
                             text = stringResource(state.errorResId),
-                            tone = AuthBannerTone.Failed,
-                            assertive = true,
+                            tone = if (isWebHold) AuthBannerTone.Info else AuthBannerTone.Failed,
+                            assertive = !isWebHold,
                             modifier = Modifier.testTag("sign_up_error"),
                         )
+                        if (isWebHold) {
+                            val uriHandler = LocalUriHandler.current
+                            Spacer(modifier = Modifier.height(10.dp))
+                            AuthSecondaryButton(
+                                text = stringResource(R.string.auth_signup_open_web_cta),
+                                onClick = { runCatching { uriHandler.openUri("https://hr.thefive.space/signup") } },
+                                modifier = Modifier.testTag("sign_up_open_web"),
+                            )
+                        }
                     } else if (emailStepError) {
                         Spacer(modifier = Modifier.height(14.dp))
                         AuthMessageBanner(

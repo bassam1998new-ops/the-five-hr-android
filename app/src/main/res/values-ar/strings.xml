@@ -66,6 +66,7 @@
     <string name="auth_reset_subtitle">أدخل بريدك الإلكتروني لإعادة تعيين كلمة المرور.</string>
     <string name="auth_reset_cta">إرسال رابط إعادة التعيين</string>
     <string name="auth_reset_sent">إذا كان هناك حساب مرتبط بهذا البريد، فقد تم إرسال رابط إعادة التعيين.</string>
+    <string name="auth_reset_try_another">تجربة بريد إلكتروني آخر</string>
 
     <!-- Sign Up -->
     <string name="auth_sign_up_title">أهلًا، أنا دينا</string>
@@ -878,6 +879,7 @@
     <string name="v13_profile_field_other">شيء آخر</string>
     <string name="v13_profile_devices_tile">الأجهزة المسجلة</string>
     <string name="v13_sign_up_hold_notice">إنشاء شركة جديدة متاح حالياً عبر الويب. سجّل الدخول هنا بعد تجهيز مساحة شركتك.</string>
+    <string name="auth_signup_open_web_cta">المتابعة عبر الويب</string>
 
     <!-- Prototype v13 Wave 2A: People Doors, Setup Ring, Add/Invite, Attendance HR/Team/Setup -->
     <string name="v13_ppl_door_everyone">الجميع</string>

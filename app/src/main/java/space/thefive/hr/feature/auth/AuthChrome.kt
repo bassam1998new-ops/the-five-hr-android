@@ -36,6 +36,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -171,24 +172,32 @@ internal fun AuthTopBar(
     }
 }
 
-/** Shared legal links and copyright footer for Sign-In and Sign-Up. */
+/** Shared clickable legal links (Terms, Privacy, Support) and copyright footer for Sign-In and Sign-Up. */
 @Composable
 internal fun AuthLegalFooter(
     modifier: Modifier = Modifier,
 ) {
+    val uriHandler = LocalUriHandler.current
+    val openExternal: (String) -> Unit = { url ->
+        runCatching { uriHandler.openUri(url) }
+    }
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = stringResource(R.string.auth_legal_terms),
                 fontSize = 12.5.sp,
                 color = WebAuthColors.Muted,
+                modifier = Modifier
+                    .clickable(role = Role.Button) { openExternal("https://thefive.space/terms") }
+                    .padding(horizontal = 6.dp, vertical = 6.dp)
+                    .testTag("auth_legal_terms"),
             )
             Text(
                 text = "·",
@@ -199,6 +208,10 @@ internal fun AuthLegalFooter(
                 text = stringResource(R.string.auth_legal_privacy),
                 fontSize = 12.5.sp,
                 color = WebAuthColors.Muted,
+                modifier = Modifier
+                    .clickable(role = Role.Button) { openExternal("https://thefive.space/privacy") }
+                    .padding(horizontal = 6.dp, vertical = 6.dp)
+                    .testTag("auth_legal_privacy"),
             )
             Text(
                 text = "·",
@@ -209,6 +222,10 @@ internal fun AuthLegalFooter(
                 text = stringResource(R.string.auth_legal_support),
                 fontSize = 12.5.sp,
                 color = WebAuthColors.Muted,
+                modifier = Modifier
+                    .clickable(role = Role.Button) { openExternal("mailto:hello@thefive.space") }
+                    .padding(horizontal = 6.dp, vertical = 6.dp)
+                    .testTag("auth_legal_support"),
             )
         }
         Text(
