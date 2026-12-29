@@ -8,5 +8,5 @@
     <string name="attendance_methods">Check-in methods</string>
     <string name="attendance_qr">Workplace QR</string>
     <string name="attendance_face">Face verification</string>
-    <string name="attendance_unavailable">This local preview cannot verify your identity or location. Connect a staging account to use this method.</string>
+    <string name="attendance_unavailable">Sign in to your account to verify your identity and location.</string>
 </resources>

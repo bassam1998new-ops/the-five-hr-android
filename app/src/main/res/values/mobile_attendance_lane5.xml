@@ -219,12 +219,12 @@
     <string name="att2_week_apply">Apply the change</string>
     <string name="att2_week_nothing">Nothing would change: the week already says this.</string>
     <string name="att2_week_stale">The week changed while you were deciding. Review it again.</string>
-    <string name="att2_week_expired">That preview has expired. Review it again.</string>
+    <string name="att2_week_expired">That summary has expired. Review it again.</string>
     <string name="att2_week_hold_payroll">Payroll is locked for this period, so the week cannot be changed now.</string>
     <string name="att2_week_hold_leave">Some of these people are on leave, so the week cannot be changed now.</string>
     <string name="att2_week_refused">The change was not applied.</string>
     <string name="att2_week_unreachable">The change did not reach the server. Nothing was changed; try again.</string>
-    <string name="att2_week_preview_failed">The preview could not be read. Try again.</string>
+    <string name="att2_week_preview_failed">The summary could not be loaded. Try again.</string>
     <string name="att2_week_invalid">Those days were not accepted. Change them and review again.</string>
     <string name="att2_week_key_mismatch">That change was already sent as a different one. Review it again.</string>
     <string name="wp2_layout_publish">Publish the floor</string>
@@ -269,8 +269,8 @@
     <string name="att2_shift_nothing">Nothing would change for these people.</string>
     <string name="att2_shift_refused">This cannot be applied as it stands.</string>
     <string name="att2_shift_stale">The shift changed while you were deciding. Review it again.</string>
-    <string name="att2_shift_expired">That preview has expired. Review it again.</string>
-    <string name="att2_shift_preview_failed">The preview could not be read. Try again.</string>
+    <string name="att2_shift_expired">That summary has expired. Review it again.</string>
+    <string name="att2_shift_preview_failed">The summary could not be loaded. Try again.</string>
     <string name="att2_spot_label_needed">Give the spot a name before turning it on.</string>
     <string name="att2_shift_affected">%1$s of %2$s people this moves</string>
     <string name="att2_shift_hold_schedule">Some of these people have a hand-set schedule.</string>

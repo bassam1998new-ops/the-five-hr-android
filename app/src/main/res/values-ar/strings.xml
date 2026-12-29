@@ -1,21 +1,21 @@
 <resources>
     <string name="app_name">The Five HR</string>
-    <string name="foundation_status">&#x623;&#x633;&#x627;&#x633; Android</string>
-    <string name="foundation_description">&#x646;&#x633;&#x62E;&#x629; &#x62A;&#x637;&#x648;&#x64A;&#x631; &#x645;&#x62D;&#x644;&#x64A;&#x629;. &#x644;&#x627; &#x62A;&#x648;&#x62C;&#x62F; &#x628;&#x64A;&#x627;&#x646;&#x627;&#x62A; &#x645;&#x62A;&#x635;&#x644;&#x629;.</string>
+    <string name="foundation_status">ذا فايف HR</string>
+    <string name="foundation_description">تطبيق ذا فايف HR لنظام أندرويد.</string>
 
     <!-- Clean Shell (Slice 0.5) -->
-    <string name="shell_eyebrow">الواجهة الأصلية لنظام أندرويد</string>
+    <string name="shell_eyebrow">THE FIVE HR</string>
     <string name="shell_title">مرحباً بك في ذا فايف HR</string>
-    <string name="shell_subtitle">بنية Kotlin وJetpack Compose وNavigation 3 وKoin وKtor وDataStore جاهزة لنقل الشاشات تدريجياً.</string>
+    <string name="shell_subtitle">سجّل الدخول للوصول إلى مساحة عملك.</string>
     <string name="shell_language_toggle">English</string>
-    <string name="shell_environment_label">البيئة</string>
-    <string name="shell_env_staging">تجريبية (Staging)</string>
-    <string name="shell_env_production">إنتاجية (Production)</string>
-    <string name="shell_api_label">عنوان API v1</string>
+    <string name="shell_environment_label">مساحة العمل</string>
+    <string name="shell_env_staging">The Five HR</string>
+    <string name="shell_env_production">The Five HR</string>
+    <string name="shell_api_label">الخادم</string>
     <string name="shell_status_label">حالة الاتصال</string>
-    <string name="shell_status_checking">جارٍ التحقق من API v1...</string>
-    <string name="shell_status_live">تم الاتصال بـ API v1</string>
-    <string name="shell_status_offline">وضع المعاينة دون اتصال (API v1 غير متاح حالياً)</string>
+    <string name="shell_status_checking">جارٍ التحقق من الاتصال…</string>
+    <string name="shell_status_live">متصل</string>
+    <string name="shell_status_offline">تعذر الوصول إلى الخادم حالياً</string>
     <string name="shell_status_refused">ردّ الخادم برمز %1$s</string>
     <string name="shell_retry_status">إعادة الفحص</string>
     <string name="shell_back_to_shell">العودة إلى الرئيسية</string>
@@ -25,12 +25,12 @@
     <string name="gate_maintenance_default_body">تطبيق ذا فايف HR غير متاح مؤقتاً أثناء إجراء التحديثات. يرجى المحاولة مجدداً بعد قليل.</string>
     <string name="gate_retry_button">إعادة المحاولة</string>
     <string name="gate_force_update_title">تحديث مطلوب</string>
-    <string name="gate_force_update_body_staging">هذه النسخة التجريبية قديمة. يرجى تنزيل أحدث نسخة تجريبية (%1$s) للمتابعة.</string>
+    <string name="gate_force_update_body_staging">يرجى تحديث تطبيق ذا فايف HR إلى الإصدار %1$s للمتابعة.</string>
     <string name="gate_force_update_body_prod">يرجى تحديث تطبيق ذا فايف HR إلى الإصدار %1$s عبر Google Play للمتابعة.</string>
-    <string name="gate_update_cta_staging">تنزيل النسخة التجريبية</string>
+    <string name="gate_update_cta_staging">تنزيل التحديث</string>
     <string name="gate_update_cta_prod">التحديث عبر Google Play</string>
     <string name="gate_recommended_title">يتوفر تحديث</string>
-    <string name="gate_recommended_body_staging">تتوفر نسخة تجريبية أحدث (%1$s) للتنزيل.</string>
+    <string name="gate_recommended_body_staging">يتوفر الإصدار %1$s مع تحسينات وإصلاحات.</string>
     <string name="gate_recommended_body_prod">يتوفر الإصدار %1$s عبر Google Play مع تحسينات وإصلاحات.</string>
     <string name="gate_recommended_dismiss">لاحقاً</string>
 
@@ -39,33 +39,37 @@
     <string name="shell_open_account_deletion">حذف الحساب</string>
 
     <!-- Auth Entry (Slice 1) -->
-    <string name="auth_sign_in_title">تسجيل الدخول</string>
-    <string name="auth_sign_in_subtitle">استخدم بريد العمل وكلمة المرور للمتابعة.</string>
-    <string name="auth_email_label">البريد الإلكتروني للعمل</string>
-    <string name="auth_email_placeholder">you@company.com</string>
+    <string name="auth_sign_in_title">أهلًا بعودتك</string>
+    <string name="auth_sign_in_subtitle">سجّل الدخول إلى مساحة عملك في The Five</string>
+    <string name="auth_email_label">البريد الإلكتروني</string>
+    <string name="auth_email_placeholder">أدخل بريدك الإلكتروني</string>
     <string name="auth_password_label">كلمة المرور</string>
+    <string name="auth_password_placeholder">أدخل كلمة المرور</string>
     <string name="auth_password_hint">استخدم 8 أحرف على الأقل.</string>
     <string name="auth_show_password">إظهار كلمة المرور</string>
     <string name="auth_hide_password">إخفاء كلمة المرور</string>
     <string name="auth_show_short">إظهار</string>
     <string name="auth_hide_short">إخفاء</string>
-    <string name="auth_keep_signed_in">إبقائي مسجل الدخول</string>
+    <string name="auth_keep_signed_in">تذكرني</string>
     <string name="auth_forgot_password">نسيت كلمة المرور؟</string>
     <string name="auth_sign_in_cta">تسجيل الدخول</string>
-    <string name="auth_create_company_account">إنشاء حساب شركة</string>
-    <string name="auth_back_to_sign_in">العودة إلى تسجيل الدخول</string>
+    <string name="auth_new_here_prefix">جديد في The Five؟</string>
+    <string name="auth_create_company_account">إنشاء مساحة عمل</string>
+    <string name="auth_already_have_workspace">لديك مساحة عمل بالفعل؟</string>
+    <string name="auth_back_to_sign_in">تسجيل الدخول</string>
+    <string name="auth_legal_footer">© 2026 The Five</string>
     <string name="auth_sign_out">تسجيل الخروج</string>
     <string name="auth_back">رجوع</string>
 
     <!-- Password Reset -->
     <string name="auth_reset_title">إعادة تعيين كلمة المرور</string>
-    <string name="auth_reset_subtitle">أدخل بريد العمل الإلكتروني وسنرسل لك رابط إعادة التعيين.</string>
+    <string name="auth_reset_subtitle">أدخل بريدك الإلكتروني لإعادة تعيين كلمة المرور.</string>
     <string name="auth_reset_cta">إرسال رابط إعادة التعيين</string>
     <string name="auth_reset_sent">إذا كان هناك حساب مرتبط بهذا البريد، فقد تم إرسال رابط إعادة التعيين.</string>
 
     <!-- Sign Up -->
-    <string name="auth_sign_up_title">إنشاء حساب شركة</string>
-    <string name="auth_sign_up_subtitle">أنشئ مساحة عمل شركتك على ذا فايف HR.</string>
+    <string name="auth_sign_up_title">أنشئ مساحة عملك</string>
+    <string name="auth_sign_up_subtitle">جهّز فريقك على ذا فايف HR.</string>
     <string name="auth_full_name_label">الاسم الكامل</string>
     <string name="auth_company_name_label">اسم الشركة</string>
     <string name="auth_sign_up_terms_label">أوافق على شروط الخدمة وسياسة الخصوصية.</string>
@@ -259,7 +263,7 @@
     <string name="att_hw_camera_denied">تم رفض إذن الكاميرا. فعّل إذن الكاميرا من إعدادات التطبيق للمتابعة.</string>
     <string name="att_hw_qr_title">مسح رمز QR للمكتب</string>
     <string name="att_hw_qr_hint">وجّه الكاميرا نحو رمز QR المباشر في المكتب.</string>
-    <string name="att_hw_qr_unavailable">معاينة الكاميرا غير متوفرة على هذا الجهاز. يمكنك الإلغاء والمحاولة مجدداً.</string>
+    <string name="att_hw_qr_unavailable">الكاميرا غير متوفرة على هذا الجهاز. يمكنك الإلغاء والمحاولة مجدداً.</string>
     <string name="att_hw_face_title">التحقق من الوجه</string>
     <string name="att_hw_face_hint">أبقِ وجهك داخل الإطار مع إضاءة واضحة.</string>
     <string name="att_hw_start_face_check">بدء التحقق من الوجه</string>
@@ -299,7 +303,7 @@
     <string name="lv_status_cancelled">ملغى</string>
     <string name="lv_workdays_count">%1$s يوم عمل</string>
     <string name="lv_workdays_loading">جارٍ حساب أيام العمل…</string>
-    <string name="lv_workdays_preview_pill">معاينة الخادم: %1$s يوم عمل</string>
+    <string name="lv_workdays_preview_pill">%1$s يوم عمل</string>
     <string name="lv_workdays_weekend_note">باستثناء عطلة نهاية الأسبوع (الجمعة/السبت) والعطلات الرسمية</string>
     <string name="lv_detail_title">تفاصيل طلب الإجازة</string>
     <string name="lv_detail_reason_label">السبب</string>

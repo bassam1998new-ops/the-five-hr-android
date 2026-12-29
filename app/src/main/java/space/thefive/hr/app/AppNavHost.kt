@@ -441,11 +441,7 @@ fun AppNavHost(
                             onSignOut = {
                                 authViewModel?.signOut()
                             },
-                            onOpenDiagnostics = if (shellState.isStagingBuild) {
-                                { backStack.add(NavRoute.ShellHome) }
-                            } else {
-                                null
-                            },
+                            onOpenDiagnostics = null,
                             activeSpace = activeSpace,
                             onSelectSpace = { target ->
                                 if (target == FiveAppProduct.HR || target == FiveAppProduct.MY_SPACE) {

@@ -5,7 +5,7 @@
     <string name="mobile_leave_reason">Reason</string>
     <string name="mobile_leave_reason_hint">Optional, up to 500 characters</string>
     <string name="mobile_leave_send">Send request</string>
-    <string name="mobile_leave_sending">Sending&#8230;</string>
+    <string name="mobile_leave_sending">Sending…</string>
     <string name="mobile_leave_cancel">Cancel</string>
     <string name="mobile_leave_type_annual">Annual</string>
     <string name="mobile_leave_type_sick">Sick</string>
@@ -17,8 +17,8 @@
     <string name="mobile_leave_too_far">The first day is more than a year away.</string>
     <string name="mobile_leave_reason_long">Keep the reason under 500 characters.</string>
     <string name="mobile_leave_date_format">Use the date format 2026-12-19.</string>
-    <string name="mobile_leave_not_ready">Leave requests are not available on staging yet.</string>
-    <string name="mobile_leave_types_unavailable">Leave types are not available on staging yet.</string>
+    <string name="mobile_leave_not_ready">Leave requests are temporarily unavailable.</string>
+    <string name="mobile_leave_types_unavailable">Leave types are temporarily unavailable.</string>
     <string name="mobile_leave_confirm_days">This is %1$s working day(s).</string>
     <string name="mobile_leave_confirm_send">Send with this count</string>
     <string name="mobile_leave_conflict">The request changed. Try again.</string>
