@@ -13,4 +13,18 @@
     <string name="people_finance">Finance</string>
     <string name="people_department">Department</string>
     <string name="people_active">Active (sample)</string>
+    <string name="ppl_edit_not_confirmed">The server did not confirm the save.</string>
+    <string name="ppl_edit_reload_required">Saved, but the latest employee record could not be reloaded. Refresh to check it.</string>
+    <string name="ppl_scope_retired">Your account or workspace changed. Reopen People.</string>
+    <string name="ppl_edit_conflict">This record changed. Reopen it and check your changes before saving.</string>
+    <string name="ppl_save_unknown">The result is unclear. Retry the same request without changing the form.</string>
+    <string name="ppl_bad_detail">The server record is incomplete or unavailable. Refresh before editing.</string>
+    <string name="ppl_person_docs_unavailable">Documents could not be verified. Reopen this person to try again.</string>
+    <string name="ppl_docs_latest_limit">Showing the latest 100 documents. Use the website for the full list.</string>
+    <string name="ppl_invite_unknown">Invitation result is unclear. Check on the website before trying again; do not send another link here.</string>
+    <string name="ppl_signin_unknown">The result is unclear. Check current access; retry the same action if it is still available.</string>
+    <string name="ppl_reset_sent">Reset sent.</string>
+    <string name="ppl_access_removed">Access removed.</string>
+    <string name="ppl_signin_checking">Checking current sign-in access…</string>
+    <string name="ppl_signin_unavailable">Current sign-in access could not be verified. Reopen this person to check.</string>
 </resources>

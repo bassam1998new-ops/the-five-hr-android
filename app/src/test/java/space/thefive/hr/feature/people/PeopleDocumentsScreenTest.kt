@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -24,6 +25,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import space.thefive.hr.core.network.DocumentItem
 import space.thefive.hr.core.network.PersonSummary
+import space.thefive.hr.core.network.PersonDetail
 import space.thefive.hr.ui.components.LocalFiveHrDirection
 import space.thefive.hr.ui.components.LocalFiveHrResources
 import space.thefive.hr.ui.theme.TheFiveHrTheme
@@ -53,7 +55,7 @@ class PeopleDocumentsScreenTest {
                     status = "active",
                 ),
             ),
-            canEditPeople = true,
+            canAddPeople = true,
         )
 
         composeRule.setContent {
@@ -189,4 +191,47 @@ class PeopleDocumentsScreenTest {
         downloadRequestedId = "verified"
         assertEquals("verified", downloadRequestedId)
     }
+    @Test
+    fun personDocumentsTabDistinguishesUnknownFromEmptyAndOnlyRendersMatchingUuid() {
+        val personId = "a3c92008-b6de-4f72-b313-71d8a2347db3"
+        val ownDoc = "a2c92008-b6de-4f72-b313-71d8a2347db3"
+        val otherDoc = "b2c92008-b6de-4f72-b313-71d8a2347db3"
+        val otherEmployee = "a0c92008-b6de-4f72-b313-71d8a2347db3"
+        val model = mutableStateOf(PeopleDocumentsUiState(
+            isLoading = false, showDetailDialog = true, personPresentationId = 1,
+            selectedPerson = PersonDetail(id = personId, fullName = "Fake Person"),
+            personDocumentsStatus = PersonDocumentsStatus.Unavailable,
+        ))
+        var opened = false
+        composeRule.setContent {
+            TheFiveHrTheme {
+                PeopleDocumentsScreen(
+                    state = model.value, onBack = {}, onRetry = {}, onSelectTab = {}, onSearchQueryChanged = {},
+                    onSubmitSearch = {}, onPersonClick = {}, onDismissDetail = {}, onOpenEditSheet = {},
+                    onDismissEditSheet = {}, onEditFullNameChanged = {}, onEditJobTitleChanged = {},
+                    onEditDepartmentChanged = {}, onEditPhoneChanged = {}, onSavePersonEdits = {},
+                    onRequestDownload = {}, onOpenDownloadUrl = {}, onDownloadUrlConsumed = {},
+                    onOpenRequestAccessDialog = {}, onDismissRequestAccessDialog = {}, onSubmitAccessRequest = {},
+                    onOpenPersonDocuments = { opened = true },
+                )
+            }
+        }
+        composeRule.onNodeWithTag("ppl_detail_tab_docs").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertTrue(opened)
+        composeRule.onNodeWithTag("ppl_person_docs_unavailable").assertIsDisplayed()
+        composeRule.onNodeWithTag("ppl_person_docs_empty").assertDoesNotExist()
+        composeRule.runOnIdle { model.value = model.value.copy(personDocumentsStatus = PersonDocumentsStatus.Ready) }
+        composeRule.onNodeWithTag("ppl_person_docs_empty").assertIsDisplayed()
+        composeRule.runOnIdle {
+            model.value = model.value.copy(personDocuments = listOf(
+                DocumentItem(id = ownDoc, employeeId = personId, title = "Own document"),
+                DocumentItem(id = otherDoc, employeeId = otherEmployee, title = "Other employee document"),
+            ), personDocumentsLimited = true)
+        }
+        composeRule.onNodeWithTag("ppl_doc_download_$ownDoc", useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag("ppl_doc_download_$otherDoc", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag("ppl_person_docs_limit").assertExists()
+    }
+
 }

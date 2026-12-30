@@ -34,6 +34,7 @@ class Wave4PeopleHiringTest {
     @Test
     fun peopleDetailRequiresConfirmationBeforeRemoveAccessAndShowsCopyInvite() {
         var removed = false
+        var checkedInvite: String? = null
         val person = PersonDetail(
             id = "p1",
             fullName = "Mona Hassan",
@@ -81,6 +82,7 @@ class Wave4PeopleHiringTest {
                     onDismissRequestAccessDialog = {},
                     onSubmitAccessRequest = {},
                     onRemovePersonAccess = { removed = true },
+                    onValidateInviteLink = { checkedInvite = it; it },
                 )
             }
         }
@@ -88,6 +90,7 @@ class Wave4PeopleHiringTest {
         // Copy & Share invite link buttons visible
         composeRule.onNodeWithTag("ppl_invite_copy_cta").performScrollTo().assertIsDisplayed().performClick()
         composeRule.onNodeWithTag("ppl_invite_share_cta").assertIsDisplayed()
+        assertTrue(checkedInvite == "https://hr.thefive.space/invite/demo-token")
 
         // Remove access requires explicit confirmation dialog
         composeRule.onNodeWithTag("ppl_remove_access_cta").performScrollTo().performClick()

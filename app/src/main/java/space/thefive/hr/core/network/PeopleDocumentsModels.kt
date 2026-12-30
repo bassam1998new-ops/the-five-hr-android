@@ -40,9 +40,6 @@ data class PeopleListResponse(
     @SerialName("totalCount")
     @JsonNames("total_count", "total")
     val totalCount: Int? = null,
-    @SerialName("canEdit")
-    @JsonNames("can_edit")
-    val canEdit: Boolean = false,
     @SerialName("accessDenied")
     @JsonNames("access_denied")
     val accessDenied: Boolean? = null,
@@ -52,7 +49,7 @@ data class PeopleListResponse(
 )
 
 /**
- * Detailed employee record returned by `GET /v1/people/{id}` and `PATCH /v1/people/{id}`.
+ * Detailed employee record returned by `GET /v1/people/{id}` only.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -104,9 +101,6 @@ data class PersonDetail(
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class UpdatePersonRequest(
-    @SerialName("fullName")
-    @JsonNames("full_name")
-    val fullName: String? = null,
     @SerialName("jobTitle")
     @JsonNames("job_title")
     val jobTitle: String? = null,
@@ -114,6 +108,10 @@ data class UpdatePersonRequest(
     val phone: String? = null,
     val status: String? = null,
 )
+
+/** Exact server receipt from PATCH /v1/people/{id}. */
+@Serializable
+data class UpdatePersonReceipt(val id: String, val updated: Boolean)
 
 /**
  * Single document record returned by `GET /v1/documents`.
@@ -145,64 +143,24 @@ data class DocumentItem(
     val uploadedAt: String? = null,
 )
 
-/**
- * Response payload for `GET /v1/documents?scope=...&employeeId=...`.
- */
-@OptIn(ExperimentalSerializationApi::class)
+/** Exact dormant metadata-registration contract; not an upload UI or permission grant. */
 @Serializable
-data class DocumentsListResponse(
-    val items: List<DocumentItem> = emptyList(),
-    @SerialName("canUpload")
-    @JsonNames("can_upload")
-    val canUpload: Boolean = false,
-    @SerialName("accessDenied")
-    @JsonNames("access_denied")
-    val accessDenied: Boolean? = null,
-    @SerialName("grantorCount")
-    @JsonNames("grantor_count")
-    val grantorCount: Int? = null,
-)
-
-/**
- * Request payload to register a document metadata record after signed upload
- * via `POST /v1/documents`.
- */
-@OptIn(ExperimentalSerializationApi::class)
-@Serializable
-data class RegisterDocumentRequest(
+internal data class RegisterDocumentRequest(
+    val employeeId: String,
     val title: String,
-    @SerialName("fileName")
-    @JsonNames("file_name")
-    val fileName: String,
-    val category: String = "general",
-    val scope: String = "company",
-    @SerialName("employeeId")
-    @JsonNames("employee_id")
-    val employeeId: String? = null,
-    @SerialName("storageKey")
-    @JsonNames("storage_key")
-    val storageKey: String,
-    @SerialName("mimeType")
-    @JsonNames("mime_type")
-    val mimeType: String? = null,
-    @SerialName("sizeBytes")
-    @JsonNames("size_bytes")
-    val sizeBytes: Long = 0L,
+    val category: String,
+    val storagePath: String,
+    val contentType: String,
+    val byteSize: Long,
+    val expiresAt: String? = null,
 )
 
-/**
- * Short-lived signed URL response for `GET /v1/documents/{id}/download`.
- * Never persisted to disk or shared cache.
- */
-@OptIn(ExperimentalSerializationApi::class)
 @Serializable
-data class DocumentDownloadResponse(
-    @SerialName("url")
-    @JsonNames("signed_url", "signedUrl", "download_url", "downloadUrl")
-    val url: String = "",
-    @SerialName("expiresInSeconds")
-    @JsonNames("expires_in_seconds", "expiresIn")
-    val expiresInSeconds: Int? = null,
+internal data class RegisterDocumentReceipt(
+    val id: String,
+    val employeeId: String,
+    val title: String,
+    val category: String,
 )
 
 /**
@@ -263,25 +221,6 @@ data class PersonSignInStatusResponse(
 data class InvitePersonRequest(
     val send: String? = null,
     val replace: Boolean? = null,
-)
-
-@Serializable
-data class InvitePersonResponse(
-    val orgId: String? = null,
-    val link: String? = null,
-    val email: String? = null,
-)
-
-@Serializable
-data class ResetSignInResponse(
-    val orgId: String? = null,
-    val sent: Boolean = true,
-)
-
-@Serializable
-data class RemoveAccessResponse(
-    val orgId: String? = null,
-    val removed: Boolean = true,
 )
 
 /** Staging `POST /v1/requests/details/:id/decision`. */

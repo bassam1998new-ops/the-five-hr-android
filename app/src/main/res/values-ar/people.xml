@@ -13,4 +13,18 @@
     <string name="people_finance">&#1575;&#1604;&#1605;&#1575;&#1604;&#1610;&#1577;</string>
     <string name="people_department">&#1575;&#1604;&#1602;&#1587;&#1605;</string>
     <string name="people_active">&#1606;&#1588;&#1591; (&#1578;&#1580;&#1585;&#1610;&#1576;&#1610;)</string>
+    <string name="ppl_edit_not_confirmed">لم يؤكد الخادم حفظ التعديلات.</string>
+    <string name="ppl_edit_reload_required">تم الحفظ، لكن تعذّر تحميل أحدث بيانات الموظف. حدّث الصفحة للتحقق.</string>
+    <string name="ppl_scope_retired">تغيّر حسابك أو مساحة العمل. افتح الأشخاص مرة أخرى.</string>
+    <string name="ppl_edit_conflict">تغيّر هذا السجل. افتحه مرة أخرى وتحقق من تغييراتك قبل الحفظ.</string>
+    <string name="ppl_save_unknown">نتيجة الطلب غير واضحة. أعد محاولة الطلب نفسه دون تغيير النموذج.</string>
+    <string name="ppl_bad_detail">سجل الخادم غير مكتمل أو غير متاح. حدّث البيانات قبل التعديل.</string>
+    <string name="ppl_person_docs_unavailable">تعذّر التحقق من المستندات. افتح سجل الشخص مرة أخرى للمحاولة.</string>
+    <string name="ppl_docs_latest_limit">يتم عرض أحدث ١٠٠ مستند. استخدم الموقع لعرض القائمة الكاملة.</string>
+    <string name="ppl_invite_unknown">نتيجة الدعوة غير واضحة. تحقق من الموقع قبل المحاولة مرة أخرى، ولا ترسل رابطاً آخر من هنا.</string>
+    <string name="ppl_signin_unknown">النتيجة غير واضحة. تحقق من حالة الوصول الحالية وأعد محاولة الإجراء نفسه إن كان متاحاً.</string>
+    <string name="ppl_reset_sent">تم إرسال إعادة تعيين تسجيل الدخول.</string>
+    <string name="ppl_access_removed">تمت إزالة الوصول.</string>
+    <string name="ppl_signin_checking">جارٍ التحقق من صلاحية تسجيل الدخول الحالية…</string>
+    <string name="ppl_signin_unavailable">تعذّر التحقق من صلاحية تسجيل الدخول الحالية. افتح سجل الشخص مرة أخرى للتحقق.</string>
 </resources>
