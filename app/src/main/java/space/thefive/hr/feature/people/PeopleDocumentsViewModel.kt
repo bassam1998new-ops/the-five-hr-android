@@ -578,7 +578,8 @@ class PeopleDocumentsViewModel(
         }
     }
 
-    fun dismissPersonDetail() {
+    fun dismissPersonDetail(presentationId: Long? = _uiState.value.personPresentationId) {
+        if (!personCallbackCurrent(presentationId, editing = false)) return
         retireDownloads()
         invalidateSignInRead()
         personGeneration++
@@ -1009,14 +1010,24 @@ class PeopleDocumentsViewModel(
         }
     }
 
+    /** A callback belongs to the exact visible detail or edit that originally presented it. */
+    private fun personCallbackCurrent(presentationId: Long?, editing: Boolean): Boolean {
+        val state = _uiState.value
+        return presentationId != null && presentationId == personGeneration &&
+            state.personPresentationId == presentationId &&
+            (if (editing) state.showEditSheet else state.showDetailDialog)
+    }
+
     /** The edit form starts only from the strict, current caller-scoped record. */
-    fun openEditSheet() {
+    fun openEditSheet(presentationId: Long? = _uiState.value.personPresentationId) {
+        val generation = presentationId ?: return
+        if (!personCallbackCurrent(generation, editing = false)) return
         val current = _uiState.value
         val scope = personScope ?: return
         val source = editSource ?: return
         val person = current.selectedPerson ?: return
         if (editInFlight || !source.canEdit || source.id != person.id || current.isDetailLoading || current.accessDenied) return
-        if (!personCurrent(personGeneration, scope, person.id)) { retireEdit(personGeneration); return }
+        if (!detailCurrent(generation, scope, person.id)) { retireEdit(generation); return }
         val prior = pendingEdits[scope.identity to source.id]
         retireDownloads()
         invalidateSignInRead()
@@ -1036,23 +1047,40 @@ class PeopleDocumentsViewModel(
         }
     }
 
-    fun dismissEditSheet() {
-        if (_uiState.value.isSavingPerson) return
+    fun dismissEditSheet(presentationId: Long? = _uiState.value.personPresentationId) {
+        val generation = presentationId ?: return
+        if (!personCallbackCurrent(generation, editing = true) || _uiState.value.isSavingPerson) return
+        val scope = personScope ?: return
+        val person = _uiState.value.selectedPerson ?: return
+        if (!personCurrent(generation, scope, person.id)) { retireEdit(generation); return }
         personGeneration++
         personScope = null
         editSource = null
         _uiState.update { it.copy(showEditSheet = false, selectedPerson = null, personPresentationId = null, editError = null, editSaveUnknown = false) }
     }
 
-    private fun changeEditDraft(change: (PersonEditDraft) -> PersonEditDraft) {
+    private fun changeEditDraft(presentationId: Long?, change: (PersonEditDraft) -> PersonEditDraft) {
+        val generation = presentationId ?: return
+        if (!personCallbackCurrent(generation, editing = true)) return
+        val scope = personScope ?: return
+        val source = editSource ?: return
+        if (!personCurrent(generation, scope, source.id)) { retireEdit(generation); return }
         _uiState.update {
-            if (it.isSavingPerson || it.editSaveUnknown) it else it.copy(editDraft = change(it.editDraft), editError = null)
+            if (it.isSavingPerson || it.editSaveUnknown || it.accessDenied || !source.canEdit ||
+                it.editDraft.personId != source.id) it else it.copy(editDraft = change(it.editDraft), editError = null)
         }
     }
-    fun onEditFullNameChanged(value: String) = changeEditDraft { it.copy(fullName = value) }
-    fun onEditJobTitleChanged(value: String) = changeEditDraft { it.copy(jobTitle = value) }
-    fun onEditDepartmentChanged(value: String) = changeEditDraft { it.copy(department = value) }
-    fun onEditPhoneChanged(value: String) = changeEditDraft { it.copy(phone = value) }
+    fun onEditFullNameChanged(value: String, presentationId: Long? = _uiState.value.personPresentationId) =
+        changeEditDraft(presentationId) { it.copy(fullName = value) }
+
+    fun onEditJobTitleChanged(value: String, presentationId: Long? = _uiState.value.personPresentationId) =
+        changeEditDraft(presentationId) { it.copy(jobTitle = value) }
+
+    fun onEditDepartmentChanged(value: String, presentationId: Long? = _uiState.value.personPresentationId) =
+        changeEditDraft(presentationId) { it.copy(department = value) }
+
+    fun onEditPhoneChanged(value: String, presentationId: Long? = _uiState.value.personPresentationId) =
+        changeEditDraft(presentationId) { it.copy(phone = value) }
 
     private fun retireEdit(generation: Long) {
         if (personGeneration != generation) return
@@ -1092,11 +1120,12 @@ class PeopleDocumentsViewModel(
      * current hidden manager/dates and abort any conflicting visible change.
      * There is no server row-version/CAS guarantee; this is a preflight + postflight.
      */
-    fun savePersonEdits() {
+    fun savePersonEdits(presentationId: Long? = _uiState.value.personPresentationId) {
+        val generation = presentationId ?: return
+        if (!personCallbackCurrent(generation, editing = true)) return
         val current = _uiState.value
         val scope = personScope ?: return
         val baseline = editSource ?: return
-        val generation = personGeneration
         val draft = current.editDraft
         if (editInFlight || current.isSavingPerson || !current.showEditSheet || current.accessDenied ||
             baseline.id != draft.personId || !baseline.canEdit) return
