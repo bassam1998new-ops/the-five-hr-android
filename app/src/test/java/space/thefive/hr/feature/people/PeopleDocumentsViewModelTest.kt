@@ -203,6 +203,103 @@ class PeopleDocumentsViewModelTest {
     }
 
     @Test
+    fun lateEditCallbacksCannotChangeDismissOrSaveAReplacementPerson() = runTest(testDispatcher) {
+        var savedName = "Second Person"
+        val patches = mutableListOf<Pair<String, JsonObject>>()
+        val businessCalls = mutableListOf<Pair<HttpMethod, String>>()
+        val client = buildClient { request ->
+            businessCalls += request.method to request.url.encodedPath
+            when {
+                request.url.encodedPath == "/v1/people" -> respond(
+                    list(directory(), directory(otherEmployee, otherPerson, name = "Second Person")),
+                    HttpStatusCode.OK, jsonHeaders(),
+                )
+                request.url.encodedPath == "/v1/people/options" -> respond(options(false), HttpStatusCode.OK, jsonHeaders())
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/people/$employeeId" ->
+                    respond(envelope(detail().toString()), HttpStatusCode.OK, jsonHeaders())
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/people/$otherEmployee" ->
+                    respond(envelope(detail(otherEmployee, otherPerson, name = savedName).toString()), HttpStatusCode.OK, jsonHeaders())
+                request.method == HttpMethod.Patch && request.url.encodedPath.endsWith("/details") -> {
+                    val payload = body(request)
+                    patches += request.url.encodedPath to payload
+                    savedName = payload["name"]!!.jsonPrimitive.content
+                    assertEquals("/v1/people/$otherEmployee/details", request.url.encodedPath)
+                    assertTrue(request.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY] != null)
+                    respond(envelope("""{"orgId":"$orgId","updated":true}"""), HttpStatusCode.OK, jsonHeaders())
+                }
+                else -> respond("{}", HttpStatusCode.NotFound, jsonHeaders())
+            }
+        }
+        try {
+            val vm = PeopleDocumentsViewModel(client)
+            vm.loadPeople()
+            advanceUntilIdle()
+            vm.openPersonDetail(vm.uiState.value.people.single { it.id == employeeId })
+            advanceUntilIdle()
+            val first = requireNotNull(vm.uiState.value.personPresentationId)
+            vm.openEditSheet(first)
+            assertTrue(vm.uiState.value.showEditSheet)
+            vm.onEditFullNameChanged("First private draft", first)
+            vm.openEditSheet(first)
+            // Duplicate open/dismiss from the originating detail must not reset or close its active edit.
+            vm.dismissPersonDetail(first)
+            assertTrue(vm.uiState.value.showEditSheet)
+            assertEquals("First private draft", vm.uiState.value.editDraft.fullName)
+            vm.dismissEditSheet(first)
+
+            vm.openPersonDetail(vm.uiState.value.people.single { it.id == otherEmployee })
+            advanceUntilIdle()
+            val second = requireNotNull(vm.uiState.value.personPresentationId)
+            assertTrue(first != second)
+            vm.openEditSheet(first)
+            vm.dismissPersonDetail(first)
+            assertTrue(vm.uiState.value.showDetailDialog)
+            assertFalse(vm.uiState.value.showEditSheet)
+            assertEquals(otherEmployee, vm.uiState.value.selectedPerson?.id)
+
+            vm.openEditSheet(second)
+            assertTrue(vm.uiState.value.showEditSheet)
+            vm.onEditFullNameChanged("Second reviewed name", second)
+            val reviewed = vm.uiState.value.editDraft
+            val beforeLateCalls = businessCalls.toList()
+            vm.onEditFullNameChanged("First late name", first)
+            vm.onEditJobTitleChanged("First late job", first)
+            vm.onEditDepartmentChanged("First late department", first)
+            vm.onEditPhoneChanged("+201222222222", first)
+            vm.savePersonEdits(first)
+            vm.dismissEditSheet(first)
+            vm.openEditSheet(first)
+            vm.openEditSheet(second)
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.showEditSheet)
+            assertEquals(second, vm.uiState.value.personPresentationId)
+            assertEquals(reviewed, vm.uiState.value.editDraft)
+            assertTrue(patches.isEmpty())
+            assertEquals(beforeLateCalls, businessCalls)
+
+            vm.savePersonEdits(second)
+            advanceUntilIdle()
+            assertEquals(1, patches.size)
+            assertEquals("/v1/people/$otherEmployee/details", patches.single().first)
+            assertEquals("Second reviewed name", patches.single().second["name"]!!.jsonPrimitive.content)
+            assertFalse(vm.uiState.value.showEditSheet)
+            assertEquals("Second reviewed name", vm.uiState.value.selectedPerson?.fullName)
+            assertEquals("Omar Zaid", vm.uiState.value.people.single { it.id == employeeId }.fullName)
+
+            vm.openPersonDetail(vm.uiState.value.people.single { it.id == otherEmployee })
+            advanceUntilIdle()
+            val third = requireNotNull(vm.uiState.value.personPresentationId)
+            assertTrue(third != second && vm.uiState.value.showDetailDialog)
+            vm.dismissPersonDetail(third)
+            assertFalse(vm.uiState.value.showDetailDialog)
+            assertNull(vm.uiState.value.selectedPerson)
+            assertNull(vm.uiState.value.personPresentationId)
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
     fun editPreservesNewHiddenFactsAndUntouchedVisibleValuesAndVerifiesReceipt() = runTest(testDispatcher) {
         var saved = false
         var getDetailCount = 0
