@@ -765,7 +765,7 @@ class ApiV1ClientTest {
             }
             val (status, body) = when (key) {
                 "GET /v1/session" -> HttpStatusCode.OK to
-                    """{"ok":true,"data":{"user_id":"$employee","session_id":"$registerKey","org_id":"$org","person_id":"$employee","email":"fake@example.invalid","aal":"aal2","lifecycle":"active","org_name":"Fake","authority":{}}}""",
+                    """{"ok":true,"data":{"user_id":"$employee","session_id":"$registerKey","org_id":"$org","person_id":"$employee","email":"fake@example.invalid","aal":"aal2","lifecycle":"active","org_name":"Fake","authority":{}}}"""
                 "GET /v1/people?q=Sara&status=active" -> HttpStatusCode.OK to
                     """{"ok":true,"data":{"items":[{"id":"emp-1","full_name":"Sara Ali","full_name_ar":"سارة علي","job_title":"Product Lead","department":"Product","status":"active"}],"can_edit":true,"total_count":1}}"""
                 "GET /v1/people/emp-1" -> HttpStatusCode.OK to
