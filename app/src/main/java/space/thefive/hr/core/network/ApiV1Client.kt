@@ -850,11 +850,21 @@ class ApiV1Client(
     /** Authenticated single HR payroll run detail against `/v1/payroll/runs/{runId}`. */
     suspend fun fetchPayrollRunDetail(runId: String): ApiResult<PayrollRunDetailResponse> {
         val encodedRunId = encodePathSegment(runId, "runId")
-        return getEnvelope(
-            path = "/v1/payroll/runs/$encodedRunId",
-            serializer = PayrollRunDetailResponse.serializer(),
-            includeAuth = true,
-        )
+        return when (
+            val wire = getEnvelope(
+                path = "/v1/payroll/runs/$encodedRunId",
+                serializer = PayrollRunDetailWireResponse.serializer(),
+                includeAuth = true,
+            )
+        ) {
+            is ApiResult.Success -> ApiResult.Success(
+                data = wire.data.toDetailResponse(),
+                requestId = wire.requestId,
+                statusCode = wire.statusCode,
+            )
+            is ApiResult.Failure -> wire
+            is ApiResult.NetworkError -> wire
+        }
     }
 
     /** Authenticated draft payroll calculation trigger against `/v1/payroll/runs/{runId}/calculate`. */
@@ -873,38 +883,68 @@ class ApiV1Client(
         )
     }
 
-    /** Authenticated irreversible approval of a payroll run against `/v1/payroll/runs/{runId}/approve`. */
+    /** Authenticated irreversible approval of a payroll run against canonical `POST /v1/payroll/runs/{runId}/actions`. */
     suspend fun approvePayrollRun(
         runId: String,
         request: PayrollTransitionRequest,
         idempotencyKey: String? = null,
-    ): ApiResult<PayrollRunDetailResponse> {
-        val encodedRunId = encodePathSegment(runId, "runId")
-        return postEnvelope(
-            path = "/v1/payroll/runs/$encodedRunId/approve",
-            requestBody = request,
-            requestSerializer = PayrollTransitionRequest.serializer(),
-            responseSerializer = PayrollRunDetailResponse.serializer(),
-            includeAuth = true,
+    ): ApiResult<PayrollRunDetailResponse> =
+        performPayrollRunAction(
+            runId = runId,
+            action = "approve",
+            request = request,
             idempotencyKey = idempotencyKey,
         )
-    }
 
-    /** Authenticated irreversible mark-paid transition against `/v1/payroll/runs/{runId}/pay`. */
+    /** Authenticated irreversible mark-paid transition against canonical `POST /v1/payroll/runs/{runId}/actions`. */
     suspend fun markPayrollRunPaid(
         runId: String,
         request: PayrollTransitionRequest,
         idempotencyKey: String? = null,
-    ): ApiResult<PayrollRunDetailResponse> {
-        val encodedRunId = encodePathSegment(runId, "runId")
-        return postEnvelope(
-            path = "/v1/payroll/runs/$encodedRunId/pay",
-            requestBody = request,
-            requestSerializer = PayrollTransitionRequest.serializer(),
-            responseSerializer = PayrollRunDetailResponse.serializer(),
-            includeAuth = true,
+    ): ApiResult<PayrollRunDetailResponse> =
+        performPayrollRunAction(
+            runId = runId,
+            action = "mark_paid",
+            request = request,
             idempotencyKey = idempotencyKey,
         )
+
+    private suspend fun performPayrollRunAction(
+        runId: String,
+        action: String,
+        request: PayrollTransitionRequest,
+        idempotencyKey: String?,
+    ): ApiResult<PayrollRunDetailResponse> {
+        val encodedRunId = encodePathSegment(runId, "runId")
+        val wireReq = PayrollRunActionWireRequest(
+            action = action,
+            calculationVersion = request.expectedVersion,
+            note = request.note,
+        )
+        return when (
+            val res = postEnvelope(
+                path = "/v1/payroll/runs/$encodedRunId/actions",
+                requestBody = wireReq,
+                requestSerializer = PayrollRunActionWireRequest.serializer(),
+                responseSerializer = PayrollRunDetailWireResponse.serializer(),
+                includeAuth = true,
+                idempotencyKey = idempotencyKey,
+            )
+        ) {
+            is ApiResult.Success -> {
+                val mapped = res.data.toDetailResponse()
+                if (res.data.run != null || res.data.items.isNotEmpty() || res.data.totals != null) {
+                    ApiResult.Success(mapped, res.requestId, res.statusCode)
+                } else {
+                    when (val fresh = fetchPayrollRunDetail(runId)) {
+                        is ApiResult.Success -> fresh
+                        else -> ApiResult.Success(mapped, res.requestId, res.statusCode)
+                    }
+                }
+            }
+            is ApiResult.Failure -> res
+            is ApiResult.NetworkError -> res
+        }
     }
 
     /** Authenticated reopen-to-draft transition against `/v1/payroll/runs/{runId}/reopen`. */
@@ -914,33 +954,61 @@ class ApiV1Client(
         idempotencyKey: String? = null,
     ): ApiResult<PayrollRunDetailResponse> {
         val encodedRunId = encodePathSegment(runId, "runId")
-        return postEnvelope(
-            path = "/v1/payroll/runs/$encodedRunId/reopen",
-            requestBody = request,
-            requestSerializer = PayrollTransitionRequest.serializer(),
-            responseSerializer = PayrollRunDetailResponse.serializer(),
-            includeAuth = true,
-            idempotencyKey = idempotencyKey,
-        )
+        return when (
+            val res = postEnvelope(
+                path = "/v1/payroll/runs/$encodedRunId/reopen",
+                requestBody = request,
+                requestSerializer = PayrollTransitionRequest.serializer(),
+                responseSerializer = PayrollRunDetailWireResponse.serializer(),
+                includeAuth = true,
+                idempotencyKey = idempotencyKey,
+            )
+        ) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toDetailResponse(), res.requestId, res.statusCode)
+            is ApiResult.Failure -> res
+            is ApiResult.NetworkError -> res
+        }
     }
 
-    /** Authenticated draft payroll adjustment mutation against `/v1/payroll/runs/{runId}/items/{itemId}/adjustments`. */
+    /** Authenticated draft payroll adjustment mutation against canonical `POST /v1/payroll/runs/{runId}/people/{employeeId}/pay-items`. */
     suspend fun addPayrollAdjustment(
         runId: String,
         itemId: String,
         request: PayrollAdjustmentRequest,
         idempotencyKey: String? = null,
+        employeeId: String? = null,
     ): ApiResult<PayrollRunDetailResponse> {
         val encodedRunId = encodePathSegment(runId, "runId")
-        val encodedItemId = encodePathSegment(itemId, "itemId")
-        return postEnvelope(
-            path = "/v1/payroll/runs/$encodedRunId/items/$encodedItemId/adjustments",
-            requestBody = request,
-            requestSerializer = PayrollAdjustmentRequest.serializer(),
-            responseSerializer = PayrollRunDetailResponse.serializer(),
-            includeAuth = true,
-            idempotencyKey = idempotencyKey,
+        val encodedEmpId = encodePathSegment(employeeId ?: itemId, "employeeId")
+        val wireBody = AddPayItemWireRequest(
+            type = request.kind.trim().lowercase().takeIf { it in setOf("bonus", "deduction", "advance", "loan") } ?: "bonus",
+            label = request.label,
+            amountMinor = request.amountMinor,
+            inputVersion = (request.expectedVersion ?: 1).coerceAtLeast(1),
         )
+        return when (
+            val res = postEnvelope(
+                path = "/v1/payroll/runs/$encodedRunId/people/$encodedEmpId/pay-items",
+                requestBody = wireBody,
+                requestSerializer = AddPayItemWireRequest.serializer(),
+                responseSerializer = PayrollRunDetailWireResponse.serializer(),
+                includeAuth = true,
+                idempotencyKey = idempotencyKey,
+            )
+        ) {
+            is ApiResult.Success -> {
+                if (res.data.run != null || res.data.totals != null) {
+                    ApiResult.Success(res.data.toDetailResponse(), res.requestId, res.statusCode)
+                } else {
+                    when (val fresh = fetchPayrollRunDetail(runId)) {
+                        is ApiResult.Success -> fresh
+                        else -> ApiResult.Success(res.data.toDetailResponse(), res.requestId, res.statusCode)
+                    }
+                }
+            }
+            is ApiResult.Failure -> res
+            is ApiResult.NetworkError -> res
+        }
     }
 
     /** Authenticated removal of an employee item from a draft run against `/v1/payroll/runs/{runId}/items/{itemId}`. */
@@ -1016,13 +1084,16 @@ class ApiV1Client(
             it.workplaceId == scope.identity.workplaceId && it.digest() == scope.credentialDigest
         } == true
 
-    internal suspend fun verifyPeopleScope(presentationCurrent: () -> Boolean): ApiResult<PeopleActorScope> {
+    internal suspend fun verifyPeopleScope(
+        allowTokenRefresh: Boolean = false,
+        presentationCurrent: () -> Boolean,
+    ): ApiResult<PeopleActorScope> {
         if (!presentationCurrent()) return retiredPeopleScope()
-        val credentials = peopleCredentials() ?: return retiredPeopleScope()
+        var credentials = peopleCredentials() ?: return retiredPeopleScope()
         verifiedPeopleScope?.takeIf { isPeopleScopeCurrent(it) }?.let {
             return ApiResult.Success(it, requestIdProvider(), 200)
         }
-        val result = executeOnce(
+        var result = executeOnce(
             method = HttpMethod.Get,
             path = "/v1/session",
             requestBody = null as JsonElement?,
@@ -1035,6 +1106,53 @@ class ApiV1Client(
             preWireGuard = { presentationCurrent() && peopleCredentials() == credentials },
         ).result
         if (!presentationCurrent() || peopleCredentials() != credentials) return retiredPeopleScope()
+        if (allowTokenRefresh && result is ApiResult.Failure && result.statusCode == HTTP_UNAUTHORIZED) {
+            val refreshedBearer = try {
+                tokenOwner.refreshSingleFlight(
+                    staleAccessToken = credentials.bearer,
+                    clearOnFailure = true,
+                ) { currentRefresh ->
+                    when (val refreshResult = refreshToken(RefreshRequest(refreshToken = currentRefresh))) {
+                        is ApiResult.Success -> refreshResult.data.accessToken to refreshResult.data.refreshToken
+                        is ApiResult.Failure -> {
+                            if (refreshResult.statusCode in AUTH_REJECTION_STATUS_CODES) {
+                                throw RefreshRejectedException(refreshResult)
+                            } else {
+                                throw RefreshTransientOutcomeException(refreshResult)
+                            }
+                        }
+                        is ApiResult.NetworkError -> throw RefreshTransientOutcomeException(refreshResult)
+                    }
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (transient: RefreshTransientOutcomeException) {
+                return transient.result
+            } catch (_: Throwable) {
+                tokenOwner.clearSessionTokens()
+                tokenOwner.notifySessionExpired()
+                return result
+            }
+            if (!presentationCurrent()) return retiredPeopleScope()
+            val refreshedCredentials = peopleCredentials() ?: return retiredPeopleScope()
+            if (refreshedCredentials.bearer != refreshedBearer || refreshedCredentials.workplaceId != credentials.workplaceId) {
+                return retiredPeopleScope()
+            }
+            credentials = refreshedCredentials
+            result = executeOnce(
+                method = HttpMethod.Get,
+                path = "/v1/session",
+                requestBody = null as JsonElement?,
+                requestSerializer = null,
+                responseSerializer = JsonElement.serializer(),
+                includeAuth = true,
+                idempotencyKey = null,
+                bearerOverride = credentials.bearer,
+                workplaceOverride = credentials.workplaceId,
+                preWireGuard = { presentationCurrent() && peopleCredentials() == credentials },
+            ).result
+            if (!presentationCurrent() || peopleCredentials() != credentials) return retiredPeopleScope()
+        }
         return when (result) {
             is ApiResult.Success -> {
                 val session = runCatching { peopleSessionJson.decodeFromJsonElement(PeopleSessionIdentity.serializer(), result.data) }.getOrNull()
@@ -1904,13 +2022,135 @@ class ApiV1Client(
         )
     }
 
-    /** Authenticated company hub overview (settings, tasks, events, operations) against `/v1/company/hub`. */
-    suspend fun fetchCompanyHub(): ApiResult<CompanyHubResponse> =
-        getEnvelope(
-            path = "/v1/company/hub",
-            serializer = CompanyHubResponse.serializer(),
+    /**
+     * Authenticated company hub overview composed from canonical `/v1` routes:
+     * `GET /v1/company/settings`, `GET /v1/tasks`, `GET /v1/calendar/events`,
+     * `GET /v1/projects`, `GET /v1/assets`, `GET /v1/finance/summary`, `GET /v1/reports`, `GET /v1/audit`.
+     */
+    suspend fun fetchCompanyHub(): ApiResult<CompanyHubResponse> {
+        val settingsResult = getEnvelope(
+            path = "/v1/company/settings",
+            serializer = CompanySettingsOverview.serializer(),
             includeAuth = true,
         )
+        val settingsSuccess = when (settingsResult) {
+            is ApiResult.Success -> settingsResult
+            is ApiResult.Failure -> return settingsResult
+            is ApiResult.NetworkError -> return settingsResult
+        }
+
+        val tasks = when (
+            val res = getEnvelope(
+                path = "/v1/tasks",
+                serializer = TasksListWireResponse.serializer(),
+                includeAuth = true,
+            )
+        ) {
+            is ApiResult.Success -> res.data.tasks.map { it.toCompanyTaskItem() }
+            else -> emptyList()
+        }
+
+        val events = when (
+            val res = getEnvelope(
+                path = "/v1/calendar/events",
+                serializer = CalendarEventsListWireResponse.serializer(),
+                includeAuth = true,
+            )
+        ) {
+            is ApiResult.Success -> res.data.events.map { it.toCalendarEvent() }
+            else -> emptyList()
+        }
+
+        val operations = buildList {
+            when (val res = getEnvelope("/v1/projects", ProjectsListWireResponse.serializer(), true)) {
+                is ApiResult.Success -> res.data.projects.forEach { p ->
+                    add(
+                        CompanyOperationsItem(
+                            id = p.id,
+                            category = "projects",
+                            title = p.name,
+                            subtitle = p.description,
+                            status = p.status,
+                            timestamp = p.updatedAt,
+                        ),
+                    )
+                }
+                else -> Unit
+            }
+            when (val res = getEnvelope("/v1/assets", AssetsListWireResponse.serializer(), true)) {
+                is ApiResult.Success -> res.data.assets.forEach { a ->
+                    add(
+                        CompanyOperationsItem(
+                            id = a.id,
+                            category = "assets",
+                            title = a.name,
+                            subtitle = a.category ?: a.description,
+                            status = a.status,
+                            timestamp = a.updatedAt,
+                        ),
+                    )
+                }
+                else -> Unit
+            }
+            when (val res = getEnvelope("/v1/finance/summary", FinanceSummaryWireResponse.serializer(), true)) {
+                is ApiResult.Success -> res.data.totals.forEach { t ->
+                    add(
+                        CompanyOperationsItem(
+                            id = "finance-${res.data.period}-${t.currency}",
+                            category = "finance",
+                            title = "Payroll ${res.data.period}",
+                            subtitle = "${t.payslips} payslips",
+                            status = "paid",
+                            amountMinor = t.netTotalMinor,
+                            currency = t.currency,
+                            timestamp = res.data.period,
+                        ),
+                    )
+                }
+                else -> Unit
+            }
+            when (val res = getEnvelope("/v1/reports", ReportsListWireResponse.serializer(), true)) {
+                is ApiResult.Success -> res.data.reports.forEach { r ->
+                    add(
+                        CompanyOperationsItem(
+                            id = r.id,
+                            category = "reports",
+                            title = r.title,
+                            subtitle = r.recordCount?.let { "$it records" } ?: r.category,
+                            status = if (r.available) "ready" else "unavailable",
+                        ),
+                    )
+                }
+                else -> Unit
+            }
+            when (val res = getEnvelope("/v1/audit", AuditTrailWireResponse.serializer(), true)) {
+                is ApiResult.Success -> res.data.items.forEach { a ->
+                    add(
+                        CompanyOperationsItem(
+                            id = a.id,
+                            category = "audit",
+                            title = a.summary?.takeIf { it.isNotBlank() } ?: a.action,
+                            subtitle = a.entity,
+                            status = a.action,
+                            timestamp = a.at,
+                        ),
+                    )
+                }
+                else -> Unit
+            }
+        }
+
+        return ApiResult.Success(
+            data = CompanyHubResponse(
+                settings = settingsSuccess.data,
+                tasks = tasks,
+                events = events,
+                operations = operations,
+            ),
+            requestId = settingsSuccess.requestId,
+            statusCode = settingsSuccess.statusCode,
+        )
+    }
 
     /** Authenticated visual reports charts against `/v1/reports/charts`. */
     suspend fun fetchReportsCharts(): ApiResult<ReportsChartsResponse> =
@@ -1934,31 +2174,38 @@ class ApiV1Client(
             idempotencyKey = idempotencyKey,
         )
 
-    /** Authenticated company task status update against `/v1/company/tasks/{taskId}`. */
+    /** Authenticated company task status update against canonical `PATCH /v1/tasks/{taskId}`. */
     suspend fun updateCompanyTaskStatus(
         taskId: String,
         request: UpdateCompanyTaskStatusRequest,
         idempotencyKey: String? = null,
     ): ApiResult<CompanyTaskItem> {
         val encodedTaskId = encodePathSegment(taskId, "taskId")
-        return patchEnvelope(
-            path = "/v1/company/tasks/$encodedTaskId",
-            requestBody = request,
-            requestSerializer = UpdateCompanyTaskStatusRequest.serializer(),
-            responseSerializer = CompanyTaskItem.serializer(),
-            includeAuth = true,
-            idempotencyKey = idempotencyKey,
-        )
+        val wireBody = PatchTaskWireRequest(done = request.status.equals("done", ignoreCase = true))
+        return when (
+            val res = patchEnvelope(
+                path = "/v1/tasks/$encodedTaskId",
+                requestBody = wireBody,
+                requestSerializer = PatchTaskWireRequest.serializer(),
+                responseSerializer = TaskWireItem.serializer(),
+                includeAuth = true,
+                idempotencyKey = idempotencyKey,
+            )
+        ) {
+            is ApiResult.Success -> ApiResult.Success(res.data.toCompanyTaskItem(), res.requestId, res.statusCode)
+            is ApiResult.Failure -> res
+            is ApiResult.NetworkError -> res
+        }
     }
 
-    /** Authenticated company workspace search against `/v1/company/search?q=...`. */
+    /** Authenticated workspace search against canonical `GET /v1/search?q=...`. */
     suspend fun searchCompany(query: String): ApiResult<CompanySearchResponse> {
         val trimmed = query.trim()
         val path = if (trimmed.isEmpty()) {
-            "/v1/company/search"
+            "/v1/search"
         } else {
             val encodedQuery = java.net.URLEncoder.encode(trimmed, Charsets.UTF_8.name())
-            "/v1/company/search?q=$encodedQuery"
+            "/v1/search?q=$encodedQuery"
         }
         return getEnvelope(
             path = path,
@@ -1967,15 +2214,18 @@ class ApiV1Client(
         )
     }
 
-    /** Authenticated support ticket creation against `/v1/company/support`. */
+    /** Authenticated support ticket creation against canonical `POST /v1/support/tickets`. */
     suspend fun createSupportTicket(
         request: CreateSupportTicketRequest,
         idempotencyKey: String? = null,
     ): ApiResult<CompanyActionResponse> =
         postEnvelope(
-            path = "/v1/company/support",
-            requestBody = request,
-            requestSerializer = CreateSupportTicketRequest.serializer(),
+            path = "/v1/support/tickets",
+            requestBody = CreateSupportTicketWireRequest(
+                subject = request.subject,
+                body = request.message,
+            ),
+            requestSerializer = CreateSupportTicketWireRequest.serializer(),
             responseSerializer = CompanyActionResponse.serializer(),
             includeAuth = true,
             idempotencyKey = idempotencyKey,

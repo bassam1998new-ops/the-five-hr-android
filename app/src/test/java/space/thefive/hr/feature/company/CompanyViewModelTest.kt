@@ -75,30 +75,63 @@ class CompanyViewModelTest {
         )
     }
 
-    private val sampleHubJson = """
+    private val sampleSettingsJson = """
         {
           "ok": true,
           "data": {
-            "settings": {
-              "company_name": "The Five HR Co",
-              "country": "EG",
-              "timezone": "Africa/Cairo",
-              "workweek_days": ["Sun", "Mon", "Tue", "Wed", "Thu"],
-              "push_approvals_enabled": true,
-              "push_payroll_enabled": true,
-              "push_announcements_enabled": false,
-              "version": 3,
-              "grantor_count": 2
-            },
+            "company_name": "The Five HR Co",
+            "country": "EG",
+            "timezone": "Africa/Cairo",
+            "workweek_days": ["Sun", "Mon", "Tue", "Wed", "Thu"],
+            "push_approvals_enabled": true,
+            "push_payroll_enabled": true,
+            "push_announcements_enabled": false,
+            "version": 3,
+            "grantor_count": 2
+          }
+        }
+    """.trimIndent()
+
+    private val sampleTasksJson = """
+        {
+          "ok": true,
+          "data": {
             "tasks": [
-              {"id": "t-1", "title": "Update Ramadan schedule", "assignee_name": "Nadia", "due_date": "2027-01-10", "status": "open", "priority": "high"}
-            ],
+              {"id": "t-1", "title": "Update Ramadan schedule", "assignee_name": "Nadia", "dueLocalDate": "2027-01-10", "doneAt": null, "priority": "high"}
+            ]
+          }
+        }
+    """.trimIndent()
+
+    private val sampleEventsJson = """
+        {
+          "ok": true,
+          "data": {
             "events": [
-              {"id": "ev-1", "title": "New Year Holiday", "date": "2027-01-01", "kind": "holiday"}
-            ],
-            "operations": [
-              {"id": "op-1", "category": "projects", "title": "Mobile Rebuild", "subtitle": "Q4", "status": "active"},
-              {"id": "op-2", "category": "finance", "title": "Q4 Budget", "subtitle": "Operations", "status": "approved", "amount_minor": 500000, "currency": "SAR", "timestamp": "2026-12-20"}
+              {"id": "ev-1", "title": "New Year Holiday", "startsAt": "2027-01-01T00:00:00Z", "kind": "holiday"}
+            ]
+          }
+        }
+    """.trimIndent()
+
+    private val sampleProjectsJson = """
+        {
+          "ok": true,
+          "data": {
+            "projects": [
+              {"id": "op-1", "name": "Mobile Rebuild", "description": "Q4", "status": "active"}
+            ]
+          }
+        }
+    """.trimIndent()
+
+    private val sampleFinanceJson = """
+        {
+          "ok": true,
+          "data": {
+            "period": "2026-12",
+            "totals": [
+              {"currency": "SAR", "payslips": 5, "netTotalMinor": 500000}
             ]
           }
         }
@@ -110,8 +143,28 @@ class CompanyViewModelTest {
         val capturedBodies = mutableListOf<String>()
         val client = buildClient { request ->
             when {
-                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/company/hub" -> respond(
-                    sampleHubJson,
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/company/settings" -> respond(
+                    sampleSettingsJson,
+                    HttpStatusCode.OK,
+                    jsonHeaders(),
+                )
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/tasks" -> respond(
+                    sampleTasksJson,
+                    HttpStatusCode.OK,
+                    jsonHeaders(),
+                )
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/calendar/events" -> respond(
+                    sampleEventsJson,
+                    HttpStatusCode.OK,
+                    jsonHeaders(),
+                )
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/projects" -> respond(
+                    sampleProjectsJson,
+                    HttpStatusCode.OK,
+                    jsonHeaders(),
+                )
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/finance/summary" -> respond(
+                    sampleFinanceJson,
                     HttpStatusCode.OK,
                     jsonHeaders(),
                 )
@@ -148,7 +201,7 @@ class CompanyViewModelTest {
         // Category filtering on Operations tab
         vm.selectTab(CompanySectionTab.Operations)
         vm.selectOperationsCategory("finance")
-        assertEquals(listOf("op-2"), vm.uiState.value.filteredOperations.map { it.id })
+        assertEquals(listOf("finance-2026-12-SAR"), vm.uiState.value.filteredOperations.map { it.id })
 
         // First toggle gets 409 Conflict -> rolls back to true and sets conflict error marker
         vm.selectTab(CompanySectionTab.Settings)
@@ -174,18 +227,23 @@ class CompanyViewModelTest {
         val capturedIdempotency = mutableListOf<String?>()
         val client = buildClient { request ->
             when {
-                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/company/hub" -> respond(
-                    sampleHubJson,
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/company/settings" -> respond(
+                    sampleSettingsJson,
                     HttpStatusCode.OK,
                     jsonHeaders(),
                 )
-                request.method == HttpMethod.Patch && request.url.encodedPath == "/v1/company/tasks/t-1" -> {
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/tasks" -> respond(
+                    sampleTasksJson,
+                    HttpStatusCode.OK,
+                    jsonHeaders(),
+                )
+                request.method == HttpMethod.Patch && request.url.encodedPath == "/v1/tasks/t-1" -> {
                     val body = readBodyText(request.body)
                     capturedStatuses += body
                     capturedIdempotency += request.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY]
-                    val nextStatus = if (body.contains("done")) "done" else "open"
+                    val doneAt = if (body.contains("\"done\":true")) "\"2026-12-28T10:00:00Z\"" else "null"
                     respond(
-                        """{"ok":true,"data":{"id":"t-1","title":"Update Ramadan schedule","status":"$nextStatus","priority":"high"}}""",
+                        """{"ok":true,"data":{"id":"t-1","title":"Update Ramadan schedule","doneAt":$doneAt,"priority":"high"}}""",
                         HttpStatusCode.OK,
                         jsonHeaders(),
                     )
@@ -214,7 +272,7 @@ class CompanyViewModelTest {
         advanceUntilIdle()
 
         assertEquals(2, capturedStatuses.size)
-        assertTrue(capturedStatuses[1].contains("open"))
+        assertTrue(capturedStatuses[1].contains("\"done\":false"))
         assertEquals("open", vm.uiState.value.tasks.first().status)
         client.close()
     }
@@ -225,17 +283,17 @@ class CompanyViewModelTest {
         val capturedSupportBodies = mutableListOf<String>()
         val client = buildClient { request ->
             when {
-                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/company/hub" -> respond(
-                    sampleHubJson,
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/company/settings" -> respond(
+                    sampleSettingsJson,
                     HttpStatusCode.OK,
                     jsonHeaders(),
                 )
-                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/company/search" -> respond(
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/search" -> respond(
                     """{"ok":true,"data":{"results":[{"id":"sr-1","kind":"asset","title":"MacBook Pro","subtitle":"Assigned to Nadia"}]}}""",
                     HttpStatusCode.OK,
                     jsonHeaders(),
                 )
-                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/company/support" -> {
+                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/support/tickets" -> {
                     capturedSupportIdempotency += request.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY]
                     capturedSupportBodies += readBodyText(request.body)
                     respond(
@@ -291,7 +349,7 @@ class CompanyViewModelTest {
         var capturedBody: String? = null
         val client = buildClient { request ->
             when {
-                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/company/hub" -> respond(
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/company/settings" -> respond(
                     """{"ok":false,"error":{"code":"forbidden","message":"Forbidden"}}""",
                     HttpStatusCode.Forbidden,
                     jsonHeaders(),

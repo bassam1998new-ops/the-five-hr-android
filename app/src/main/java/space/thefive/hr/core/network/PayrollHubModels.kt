@@ -18,13 +18,13 @@ data class PayrollRunSummary(
     val period: String = "",
     val status: String = "draft",
     @SerialName("headcount")
-    @JsonNames("employees_count", "employee_count", "employeesCount")
+    @JsonNames("employees_count", "employee_count", "employeesCount", "itemCount", "item_count")
     val headcount: Int? = null,
     @SerialName("grossMinor")
     @JsonNames("gross_minor")
     val grossMinor: Long? = null,
     @SerialName("deductionsMinor")
-    @JsonNames("deductions_minor")
+    @JsonNames("deductions_minor", "totalDeductionsMinor", "total_deductions_minor")
     val deductionsMinor: Long? = null,
     @SerialName("netMinor")
     @JsonNames("net_minor")
@@ -40,6 +40,8 @@ data class PayrollRunSummary(
     @JsonNames("paid_at")
     val paidAt: String? = null,
     val version: Int = 1,
+    val inputVersion: Int? = null,
+    val calculationVersion: Int? = null,
 )
 
 /**
@@ -71,16 +73,20 @@ data class PayrollRunEmployeeItem(
     @SerialName("employeeId")
     @JsonNames("employee_id")
     val employeeId: String = "",
+    @SerialName("name")
+    @JsonNames("employeeName", "employee_name")
     val name: String = "",
+    @SerialName("role")
+    @JsonNames("jobTitle", "job_title")
     val role: String? = null,
     @SerialName("baseMinor")
-    @JsonNames("base_minor")
+    @JsonNames("base_minor", "grossMinor", "gross_minor")
     val baseMinor: Long? = null,
     @SerialName("bonusesMinor")
     @JsonNames("bonuses_minor")
     val bonusesMinor: Long? = null,
     @SerialName("deductionsMinor")
-    @JsonNames("deductions_minor")
+    @JsonNames("deductions_minor", "totalDeductionsMinor", "total_deductions_minor")
     val deductionsMinor: Long? = null,
     @SerialName("loansMinor")
     @JsonNames("loans_minor")
@@ -91,8 +97,10 @@ data class PayrollRunEmployeeItem(
     val currency: String = "SAR",
     val status: String = "ready",
     @SerialName("deliveryStatus")
-    @JsonNames("delivery_status")
+    @JsonNames("delivery_status", "emailStatus", "email_status")
     val deliveryStatus: String = "pending",
+    @SerialName("notes")
+    @JsonNames("note")
     val notes: String? = null,
 )
 
@@ -160,7 +168,7 @@ data class PayrollSettingsData(
     @JsonNames("default_currency")
     val defaultCurrency: String = "SAR",
     @SerialName("paydayOfMonth")
-    @JsonNames("payday_of_month")
+    @JsonNames("payday_of_month", "payDay", "pay_day")
     val paydayOfMonth: Int = 28,
     @SerialName("autoEmailPayslips")
     @JsonNames("auto_email_payslips")
@@ -230,4 +238,88 @@ data class CalculatePayrollRunResponse(
     val id: String = "",
     val status: String = "draft",
     val calculationState: String? = null,
+)
+
+/** Canonical server `GET /v1/payroll/runs/:id` money summary. */
+@Serializable
+internal data class PayrollMoneySummaryWire(
+    val itemCount: Int? = null,
+    val grossMinor: Long? = null,
+    val totalDeductionsMinor: Long? = null,
+    val netMinor: Long? = null,
+    val employerCostMinor: Long? = null,
+)
+
+/** Canonical server `GET /v1/payroll/runs/:id` wire payload (supports both flat canonical and nested test shapes). */
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+internal data class PayrollRunDetailWireResponse(
+    val run: PayrollRunSummary? = null,
+    val blockers: List<PayrollBlocker> = emptyList(),
+    val employees: List<PayrollRunEmployeeItem> = emptyList(),
+    @SerialName("partialNotice")
+    @JsonNames("partial_notice")
+    val partialNotice: String? = null,
+    // Canonical flat HrPayrollRunDetailDataSchema fields
+    val id: String? = null,
+    val period: String? = null,
+    val status: String? = null,
+    val currency: String? = null,
+    val paidAt: String? = null,
+    val inputVersion: Int? = null,
+    val calculationVersion: Int? = null,
+    val totals: PayrollMoneySummaryWire? = null,
+    val items: List<PayrollRunEmployeeItem> = emptyList(),
+) {
+    fun toDetailResponse(): PayrollRunDetailResponse {
+        if (run != null) {
+            return PayrollRunDetailResponse(
+                run = run,
+                blockers = blockers,
+                employees = employees,
+                partialNotice = partialNotice,
+            )
+        }
+        val runCurrency = currency ?: "EGP"
+        val resolvedRun = PayrollRunSummary(
+            id = id.orEmpty(),
+            period = period.orEmpty(),
+            status = status ?: "draft",
+            headcount = totals?.itemCount ?: items.size,
+            grossMinor = totals?.grossMinor,
+            deductionsMinor = totals?.totalDeductionsMinor,
+            netMinor = totals?.netMinor,
+            currency = runCurrency,
+            paidAt = paidAt,
+            version = calculationVersion ?: inputVersion ?: 1,
+            inputVersion = inputVersion,
+            calculationVersion = calculationVersion,
+        )
+        val mappedEmployees = items.map { item ->
+            if (item.currency == "SAR" && runCurrency != "SAR") item.copy(currency = runCurrency) else item
+        }
+        return PayrollRunDetailResponse(
+            run = resolvedRun,
+            blockers = blockers,
+            employees = mappedEmployees,
+            partialNotice = partialNotice,
+        )
+    }
+}
+
+/** Canonical server `POST /v1/payroll/runs/:id/actions` request body. */
+@Serializable
+internal data class PayrollRunActionWireRequest(
+    val action: String,
+    val calculationVersion: Int? = null,
+    val note: String? = null,
+)
+
+/** Canonical server `POST /v1/payroll/runs/:id/people/:employeeId/pay-items` request body. */
+@Serializable
+internal data class AddPayItemWireRequest(
+    val type: String,
+    val label: String,
+    val amountMinor: Long,
+    val inputVersion: Int,
 )

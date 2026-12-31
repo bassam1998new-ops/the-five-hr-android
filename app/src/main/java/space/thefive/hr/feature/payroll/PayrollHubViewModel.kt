@@ -439,7 +439,7 @@ class PayrollHubViewModel(
             kind = current.adjustmentKind,
             label = label,
             amountMinor = amountMinor,
-            expectedVersion = detail.run.version,
+            expectedVersion = detail.run.inputVersion ?: detail.run.version,
         )
         viewModelScope.launch {
             _uiState.update {
@@ -455,6 +455,7 @@ class PayrollHubViewModel(
                     itemId = employee.id,
                     request = request,
                     idempotencyKey = idempotencyKey,
+                    employeeId = employee.employeeId.takeIf { it.isNotBlank() },
                 )
             ) {
                 is ApiResult.Success -> {
