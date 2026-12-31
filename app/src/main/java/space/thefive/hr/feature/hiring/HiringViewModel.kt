@@ -261,6 +261,42 @@ class HiringViewModel(
         if (hasSharedCv) {
             loadCandidateCvRightsSilently(candidate.id)
         }
+        if (candidate.applicationId.isNullOrBlank()) {
+            hydrateCandidateDetailSilently(candidate.id)
+        }
+    }
+
+    private fun hydrateCandidateDetailSilently(candidateId: String) {
+        viewModelScope.launch {
+            when (val res = apiClient.fetchHiringCandidateDetail(candidateId)) {
+                is ApiResult.Success -> {
+                    val activeApp = res.data.applications.firstOrNull { it.archivedAt.isNullOrBlank() }
+                        ?: res.data.applications.firstOrNull()
+                        ?: return@launch
+                    _uiState.update { state ->
+                        val stageLabel = state.stages.firstOrNull { it.key == activeApp.stageKey }?.label
+                            ?: activeApp.stageKey
+                        fun enrich(item: HiringCandidateItem): HiringCandidateItem =
+                            if (item.id == candidateId) {
+                                item.copy(
+                                    applicationId = activeApp.id.takeIf { it.isNotBlank() } ?: item.applicationId,
+                                    roleId = activeApp.roleId.takeIf { it.isNotBlank() } ?: item.roleId,
+                                    stageKey = activeApp.stageKey.takeIf { it.isNotBlank() } ?: item.stageKey,
+                                    stageLabel = stageLabel.ifBlank { item.stageLabel },
+                                    matchScore = activeApp.matchScore?.toInt() ?: item.matchScore,
+                                )
+                            } else {
+                                item
+                            }
+                        state.copy(
+                            candidates = state.candidates.map(::enrich),
+                            selectedCandidate = state.selectedCandidate?.let(::enrich),
+                        )
+                    }
+                }
+                else -> Unit
+            }
+        }
     }
 
     private fun loadCandidateCvRightsSilently(candidateId: String) {
@@ -559,6 +595,7 @@ class HiringViewModel(
                     note = note,
                 ),
                 idempotencyKey = idempotencyKey,
+                candidateId = candidate.id,
             )
             when (result) {
                 is ApiResult.Success -> {
@@ -968,6 +1005,7 @@ class HiringViewModel(
                     expectedVersion = expectedVersion,
                 ),
                 idempotencyKey = UUID.randomUUID().toString(),
+                candidateId = candidateId,
             )
             when (result) {
                 is ApiResult.Success -> {

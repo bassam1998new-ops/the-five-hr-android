@@ -532,7 +532,7 @@ class ApiV1ClientTest {
 
         val req = checkNotNull(captured)
         assertEquals(HttpMethod.Get, req.method)
-        assertEquals("https://api.staging.thefive.space/v1/attendance/month?month=2026-12", req.url.toString())
+        assertEquals("https://api.staging.thefive.space/v1/attendance/me?month=2026-12", req.url.toString())
         assertEquals("Bearer acc-att", req.headers[HttpHeaders.Authorization])
     }
 
@@ -589,7 +589,7 @@ class ApiV1ClientTest {
 
         val req = checkNotNull(captured)
         assertEquals(HttpMethod.Post, req.method)
-        assertEquals("https://api.staging.thefive.space/v1/attendance/check-in/attempts/att-100/commit", req.url.toString())
+        assertEquals("https://api.staging.thefive.space/v1/checkin/attempts/att-100/commit", req.url.toString())
         assertEquals("Bearer acc-att", req.headers[HttpHeaders.Authorization])
         assertEquals("idem-commit-100", req.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY])
     }
@@ -1357,14 +1357,16 @@ class ApiV1ClientTest {
             val key = "${request.method.value} ${request.url.encodedPath}"
             capturedIdempotency[key] = request.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY]
             val (status, body) = when (key) {
-                "GET /v1/dina/threads" -> HttpStatusCode.OK to
-                    """{"ok":true,"data":{"threads":[{"id":"chat 1","title":"Leave check","updated_at":"Today","message_count":3}]}}"""
-                "GET /v1/dina/threads/chat%201" -> HttpStatusCode.OK to
-                    """{"ok":true,"data":{"chat_id":"chat 1","title":"Leave check","messages":[{"id":"m-1","role":"user","text":"Hi"}]}}"""
+                "GET /v1/dina/conversations" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"conversations":[{"id":"chat 1","title":"Leave check","updatedAt":"Today"}]}}"""
+                "GET /v1/dina/conversations/chat%201" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"conversation":{"id":"chat 1","title":"Leave check"},"messages":[{"id":"m-1","role":"user","content":"Hi"}]}}"""
                 "POST /v1/dina/runs/run%201/cancel" -> HttpStatusCode.OK to
                     """{"ok":true,"data":{"cancelled":true,"run_id":"run 1"}}"""
-                "GET /v1/dina/preferences" -> HttpStatusCode.OK to
-                    """{"ok":true,"data":{"language":"en","typing_sound":true,"send_vibration":false,"memory_enabled":true,"credits_used":10,"credits_limit":200,"memories":[{"id":"mem 1","content":"Prefers EN"}],"permissions":["leave.read"],"version":4}}"""
+                "GET /v1/dina/memories" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"memories":[{"id":"mem 1","content":"Prefers EN"}]}}"""
+                "GET /v1/dina/limits" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"day":"2026-12-28","period":"2026-12","dailyUsed":1,"monthlyCreditsUsed":10,"monthlyCreditsLimit":200}}"""
                 "PATCH /v1/dina/preferences" -> HttpStatusCode.OK to
                     """{"ok":true,"data":{"language":"ar","typing_sound":true,"send_vibration":true,"memory_enabled":true,"credits_used":10,"credits_limit":200,"memories":[],"permissions":[],"version":5}}"""
                 "DELETE /v1/dina/memories/mem%201" -> HttpStatusCode.OK to
@@ -1420,7 +1422,7 @@ class ApiV1ClientTest {
         assertTrue(threads is ApiResult.Success && threads.data.threads.first().id == "chat 1")
         assertTrue(detail is ApiResult.Success && detail.data.chatId == "chat 1")
         assertTrue(cancelled is ApiResult.Success && cancelled.data.cancelled)
-        assertTrue(prefs is ApiResult.Success && prefs.data.version == 4)
+        assertTrue(prefs is ApiResult.Success && prefs.data.creditsUsed == 10 && prefs.data.creditsLimit == 200 && prefs.data.memories.size == 1)
         assertTrue(updated is ApiResult.Success && updated.data.version == 5)
         assertTrue(deletedMem is ApiResult.Success && deletedMem.data.cancelled)
         assertTrue(reset is ApiResult.Success && reset.data.version == 6)
@@ -1611,9 +1613,9 @@ class ApiV1ClientTest {
                 else -> b.toString()
             }
             val (status, body) = when (key) {
-                "GET /v1/hiring/board" -> HttpStatusCode.OK to
+                "GET /v1/hiring/candidates" -> HttpStatusCode.OK to
                     """{"ok":true,"data":{"stages":[{"key":"applied","label":"Applied","label_ar":"تم التقديم"},{"key":"interview","label":"Interview","label_ar":"مقابلة"}],"candidates":[{"id":"c-1","application_id":"app 1","name":"Nadia Ali","headline":"Android Eng","stage_key":"applied","stage_label":"Applied","role_id":"r-1","role_title":"Mobile Engineer","source":"LinkedIn","days_in_stage":3,"match_score":92,"application_version":"v1","warm":true,"archived":false}],"grantor_count":2}}"""
-                "GET /v1/hiring/board?archived=true" -> HttpStatusCode.OK to
+                "GET /v1/hiring/candidates?archived=true" -> HttpStatusCode.OK to
                     """{"ok":true,"data":{"stages":[],"candidates":[{"id":"c-arch","application_id":"app-arch","name":"Omar Tariq","stage_key":"applied","stage_label":"Applied","archived":true}]}}"""
                 "GET /v1/hiring/roles" -> HttpStatusCode.OK to
                     """{"ok":true,"data":{"roles":[{"id":"r-1","title":"Mobile Engineer","state":"open","department":"Engineering","city":"Cairo","seniority":"Senior","vacancies":2,"applicants_count":14,"in_offer_count":1,"filled_count":0,"deadline":"2027-01-15","public_apply_url":"https://thefive.space/apply/r-1","version":3}]}}"""
@@ -1621,8 +1623,8 @@ class ApiV1ClientTest {
                     """{"ok":true,"data":{"interviews":[{"id":"int-1","candidate_id":"c-1","candidate_name":"Nadia Ali","role_title":"Mobile Engineer","scheduled_at":"2026-12-28 11:00","duration_minutes":45,"mode":"video","status":"scheduled","interviewer_name":"Hana","meeting_url":"https://meet.thefive.space/room-1"}]}}"""
                 "GET /v1/hiring/links" -> HttpStatusCode.OK to
                     """{"ok":true,"data":{"links":[{"id":"lnk-1","role_id":"r-1","role_title":"Mobile Engineer","label":"LinkedIn Campaign","url":"https://thefive.space/jobs/r-1","active":true,"views_count":120,"applications_count":14,"expires_at":"2027-02-01"}]}}"""
-                "POST /v1/hiring/applications/app%201/stage" -> HttpStatusCode.OK to
-                    """{"ok":true,"data":{"id":"app 1","status":"ok","stage_key":"interview","application_version":"v2"}}"""
+                "POST /v1/hiring/candidates/app%201/stage" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"candidateId":"app 1","applicationId":"app 1","toStage":"interview","application_version":"v2"}}"""
                 "POST /v1/hiring/applications/app%201/archive" -> HttpStatusCode.OK to
                     """{"ok":true,"data":{"id":"app 1","status":"archived","application_version":"v3"}}"""
                 "POST /v1/hiring/applications/app%201/restore" -> HttpStatusCode.OK to
@@ -1699,10 +1701,10 @@ class ApiV1ClientTest {
         assertTrue(archRes is ApiResult.Success && archRes.data.status == "archived")
         assertTrue(restoreRes is ApiResult.Success && restoreRes.data.status == "restored")
 
-        assertEquals("idem-hir-move", capturedIdempotency["POST /v1/hiring/applications/app%201/stage"])
+        assertEquals("idem-hir-move", capturedIdempotency["POST /v1/hiring/candidates/app%201/stage"])
         assertEquals("idem-hir-archive", capturedIdempotency["POST /v1/hiring/applications/app%201/archive"])
         assertEquals("idem-hir-restore", capturedIdempotency["POST /v1/hiring/applications/app%201/restore"])
-        assertTrue(capturedBodies["POST /v1/hiring/applications/app%201/stage"]?.contains("Strong portfolio") == true)
+        assertTrue(capturedBodies["POST /v1/hiring/candidates/app%201/stage"]?.contains("\"toStage\":\"interview\"") == true)
     }
 
     @Test

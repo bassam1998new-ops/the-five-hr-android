@@ -57,15 +57,85 @@ data class HiringCandidateItem(
     val applicationVersion: String? = null,
     val warm: Boolean = false,
     val archived: Boolean = false,
+    @SerialName("archivedAt")
+    @JsonNames("archived_at")
+    val archivedAt: String? = null,
     val email: String? = null,
     val phone: String? = null,
     val notes: String? = null,
 ) {
     val inPool: Boolean get() = applicationId.isNullOrBlank()
+    val isArchived: Boolean get() = archived || !archivedAt.isNullOrBlank()
+}
+
+/** Canonical server `GET /v1/hiring/candidates/{id}` application entry. */
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+data class HiringCandidateApplicationSummary(
+    val id: String = "",
+    @SerialName("roleId")
+    @JsonNames("role_id")
+    val roleId: String = "",
+    @SerialName("stageKey")
+    @JsonNames("stage_key")
+    val stageKey: String = "",
+    @SerialName("matchScore")
+    @JsonNames("match_score")
+    val matchScore: Double? = null,
+    @SerialName("sourceChannel")
+    @JsonNames("source_channel")
+    val sourceChannel: String? = null,
+    @SerialName("enteredStageAt")
+    @JsonNames("entered_stage_at")
+    val enteredStageAt: String? = null,
+    @SerialName("archivedAt")
+    @JsonNames("archived_at")
+    val archivedAt: String? = null,
+)
+
+/** Canonical server `GET /v1/hiring/candidates/{id}` response. */
+@Serializable
+data class HiringCandidateDetailResponse(
+    val candidate: HiringCandidateItem = HiringCandidateItem(),
+    val applications: List<HiringCandidateApplicationSummary> = emptyList(),
+    val canEdit: Boolean = false,
+    val canArchive: Boolean = false,
+    val canEditPay: Boolean = false,
+)
+
+/** Canonical server `POST /v1/hiring/candidates/{id}/stage` request body. */
+@Serializable
+internal data class TransitionCandidateStageWireRequest(
+    val toStage: String,
+    val applicationId: String? = null,
+    val notifyCandidate: Boolean? = null,
+)
+
+/** Canonical server `POST /v1/hiring/candidates/{id}/stage` response body. */
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+internal data class TransitionCandidateStageWireResponse(
+    val candidateId: String = "",
+    val applicationId: String = "",
+    val id: String = "",
+    val status: String = "ok",
+    @SerialName("toStage")
+    @JsonNames("stageKey", "stage_key")
+    val toStage: String? = null,
+    @SerialName("applicationVersion")
+    @JsonNames("application_version")
+    val applicationVersion: String? = null,
+) {
+    fun toMutationResponse(): HiringMutationResponse = HiringMutationResponse(
+        id = applicationId.ifBlank { id },
+        status = status,
+        stageKey = toStage,
+        applicationVersion = applicationVersion,
+    )
 }
 
 /**
- * Response payload for `GET /v1/hiring/board` and `GET /v1/hiring/board?archived=true`.
+ * Response payload for `GET /v1/hiring/candidates` (adapted to board state).
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -75,7 +145,18 @@ data class HiringBoardResponse(
     @SerialName("grantorCount")
     @JsonNames("grantor_count")
     val grantorCount: Int? = null,
-)
+    val total: Int? = null,
+) {
+    companion object {
+        val DEFAULT_CANONICAL_STAGES: List<HiringStageItem> = listOf(
+            HiringStageItem(key = "applied", label = "Applied", labelAr = "تم التقديم"),
+            HiringStageItem(key = "screening", label = "Screening", labelAr = "فرز"),
+            HiringStageItem(key = "interview", label = "Interview", labelAr = "مقابلة"),
+            HiringStageItem(key = "offer", label = "Offer", labelAr = "عرض"),
+            HiringStageItem(key = "hired", label = "Hired", labelAr = "تم التعيين"),
+        )
+    }
+}
 
 /**
  * Open, paused, closed, or draft hiring role returned by `GET /v1/hiring/roles`.
@@ -88,6 +169,8 @@ data class HiringRoleItem(
     @SerialName("status")
     @JsonNames("state")
     val status: String = "open",
+    @SerialName("department")
+    @JsonNames("dept")
     val department: String? = null,
     val city: String? = null,
     val seniority: String? = null,
@@ -138,13 +221,15 @@ data class HiringInterviewItem(
     @SerialName("durationMinutes")
     @JsonNames("duration_minutes", "minutes")
     val durationMinutes: Int? = null,
+    @SerialName("mode")
+    @JsonNames("kind")
     val mode: String = "video",
     val status: String = "scheduled",
     @SerialName("interviewerName")
     @JsonNames("interviewer_name")
     val interviewerName: String? = null,
     @SerialName("meetingUrl")
-    @JsonNames("meeting_url")
+    @JsonNames("meeting_url", "locationOrLink", "location_or_link")
     val meetingUrl: String? = null,
     val notes: String? = null,
 )

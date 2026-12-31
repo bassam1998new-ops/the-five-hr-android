@@ -78,7 +78,7 @@ class AttendanceViewModelTest {
     @Test
     fun loadsMonthSummaryAndDays() = runTest(testDispatcher) {
         val client = buildClient { request ->
-            if (request.method == HttpMethod.Get && request.url.encodedPath == "/v1/attendance/month") {
+            if (request.method == HttpMethod.Get && request.url.encodedPath == "/v1/attendance/me") {
                 respond(
                     content = """
                         {
@@ -137,7 +137,7 @@ class AttendanceViewModelTest {
     @Test
     fun loadsDayDetailWithEvents() = runTest(testDispatcher) {
         val client = buildClient { request ->
-            if (request.url.encodedPath == "/v1/attendance/day") {
+            if (request.url.encodedPath == "/v1/attendance/me/day") {
                 assertEquals("2026-12-22", request.url.parameters["date"])
                 respond(
                     content = """
@@ -181,7 +181,7 @@ class AttendanceViewModelTest {
         val capturedKeys = mutableMapOf<String, String?>()
         val client = buildClient { request ->
             when {
-                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/attendance/check-in/attempts" -> {
+                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/checkin/attempts" -> {
                     capturedKeys["create"] = request.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY]
                     respond(
                         content = """
@@ -201,7 +201,7 @@ class AttendanceViewModelTest {
                         headers = jsonHeaders(),
                     )
                 }
-                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/attendance/check-in/attempts/att-42/commit" -> {
+                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/checkin/attempts/att-42/commit" -> {
                     capturedKeys["commit"] = request.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY]
                     respond(
                         content = """
@@ -253,7 +253,7 @@ class AttendanceViewModelTest {
     @Test
     fun handlesBiometricConsentRefusal() = runTest(testDispatcher) {
         val client = buildClient { request ->
-            if (request.method == HttpMethod.Post && request.url.encodedPath == "/v1/attendance/check-in/attempts") {
+            if (request.method == HttpMethod.Post && request.url.encodedPath == "/v1/checkin/attempts") {
                 respond(
                     content = """
                         {
@@ -333,7 +333,7 @@ class AttendanceViewModelTest {
     fun gpsSuccessForwardsCoordinatesAndDecodesLivenessCredentials() = runTest(testDispatcher) {
         var capturedBody = ""
         val client = buildClient { request ->
-            if (request.method == HttpMethod.Post && request.url.encodedPath == "/v1/attendance/check-in/attempts") {
+            if (request.method == HttpMethod.Post && request.url.encodedPath == "/v1/checkin/attempts") {
                 capturedBody = readBodyText(request.body)
                 respond(
                     content = """
@@ -445,30 +445,42 @@ class AttendanceViewModelTest {
     fun qrCodeScannedClosesScannerAndPostsQrToken() = runTest(testDispatcher) {
         var capturedBody = ""
         val client = buildClient { request ->
-            if (request.method == HttpMethod.Post && request.url.encodedPath == "/v1/attendance/check-in/attempts") {
-                capturedBody = readBodyText(request.body)
-                respond(
-                    content = """
-                        {
-                          "ok": true,
-                          "data": {
-                            "attemptId": "att-qr-1",
-                            "action": "check_in",
-                            "status": "requires_liveness",
-                            "requiresLiveness": true,
-                            "livenessRegion": "eu-west-1",
-                            "livenessAccessKeyId": "AKIA_CAMEL",
-                            "livenessSecretAccessKey": "SECRET_CAMEL",
-                            "livenessSessionToken": "TOKEN_CAMEL",
-                            "livenessExpiration": "2026-12-26T12:00:00Z"
-                          }
-                        }
-                    """.trimIndent(),
-                    status = HttpStatusCode.OK,
-                    headers = jsonHeaders(),
-                )
-            } else {
-                respond("{}", HttpStatusCode.NotFound, jsonHeaders())
+            when {
+                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/checkin/office-qr" -> {
+                    capturedBody = readBodyText(request.body)
+                    respond(
+                        content = """{"ok":true,"data":{"redemptionId":"red-1","placeId":"pl-1","attendanceCounted":false}}""",
+                        status = HttpStatusCode.OK,
+                        headers = jsonHeaders(),
+                    )
+                }
+                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/checkin/attempts" -> {
+                    capturedBody += "|" + readBodyText(request.body)
+                    respond(
+                        content = """
+                            {
+                              "ok": true,
+                              "data": {
+                                "attemptId": "att-qr-1",
+                                "liveness": {
+                                  "sessionId": "liv-1",
+                                  "region": "eu-west-1",
+                                  "expiresAt": "2026-12-26T12:00:00Z",
+                                  "credentials": {
+                                    "accessKeyId": "AKIA_CAMEL",
+                                    "secretAccessKey": "SECRET_CAMEL",
+                                    "sessionToken": "TOKEN_CAMEL",
+                                    "expiration": "2026-12-26T12:00:00Z"
+                                  }
+                                }
+                              }
+                            }
+                        """.trimIndent(),
+                        status = HttpStatusCode.OK,
+                        headers = jsonHeaders(),
+                    )
+                }
+                else -> respond("{}", HttpStatusCode.NotFound, jsonHeaders())
             }
         }
 
@@ -496,7 +508,7 @@ class AttendanceViewModelTest {
         var commitCalled = false
         val client = buildClient { request ->
             when {
-                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/attendance/check-in/attempts" -> {
+                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/checkin/attempts" -> {
                     respond(
                         content = """
                             {
@@ -513,7 +525,7 @@ class AttendanceViewModelTest {
                         headers = jsonHeaders(),
                     )
                 }
-                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/attendance/check-in/attempts/att-face-1/commit" -> {
+                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/checkin/attempts/att-face-1/commit" -> {
                     commitCalled = true
                     respond(
                         content = """

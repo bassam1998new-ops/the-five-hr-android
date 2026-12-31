@@ -422,72 +422,166 @@ class ApiV1Client(
             includeAuth = true,
         )
 
-    /** Authenticated employee monthly attendance summary and day log against `/v1/attendance/month`. */
+    /** Authenticated employee monthly attendance summary and day log against `/v1/attendance/me`. */
     suspend fun fetchAttendanceMonth(month: String): ApiResult<AttendanceMonthResponse> =
         getEnvelope(
-            path = "/v1/attendance/month?month=$month",
+            path = "/v1/attendance/me?month=$month",
             serializer = AttendanceMonthResponse.serializer(),
             includeAuth = true,
         )
 
-    /** Authenticated employee single-day attendance detail against `/v1/attendance/day`. */
+    /** Authenticated employee single-day attendance detail against `/v1/attendance/me/day`. */
     suspend fun fetchAttendanceDay(date: String): ApiResult<AttendanceDayDetailResponse> =
         getEnvelope(
-            path = "/v1/attendance/day?date=$date",
+            path = "/v1/attendance/me/day?date=$date",
             serializer = AttendanceDayDetailResponse.serializer(),
             includeAuth = true,
         )
 
-    /** Authenticated check-in or check-out attempt creation against `/v1/attendance/check-in/attempts`. */
+    /**
+     * Authenticated check-in or check-out attempt creation against canonical `/v1/checkin/attempts`
+     * (redeeming an office QR via `POST /v1/checkin/office-qr` first when [CreateCheckinAttemptRequest.qrToken] is set).
+     */
     suspend fun createCheckinAttempt(
         request: CreateCheckinAttemptRequest,
         idempotencyKey: String? = null,
-    ): ApiResult<CreateCheckinAttemptResponse> =
-        postEnvelope(
-            path = "/v1/attendance/check-in/attempts",
-            requestBody = request,
-            requestSerializer = CreateCheckinAttemptRequest.serializer(),
-            responseSerializer = CreateCheckinAttemptResponse.serializer(),
-            includeAuth = true,
-            idempotencyKey = idempotencyKey,
+    ): ApiResult<CreateCheckinAttemptResponse> {
+        val kind = if (request.action.equals("check_out", ignoreCase = true) || request.action.equals("out", ignoreCase = true)) {
+            "out"
+        } else {
+            "in"
+        }
+        val nowIso = java.time.Instant.now().toString()
+        val qrCode = request.qrToken?.trim()?.takeIf { it.isNotEmpty() }
+        val redemptionId = if (qrCode != null) {
+            when (
+                val redeem = postEnvelope(
+                    path = "/v1/checkin/office-qr",
+                    requestBody = RedeemCheckinOfficeCodeWireRequest(code = qrCode, kind = kind),
+                    requestSerializer = RedeemCheckinOfficeCodeWireRequest.serializer(),
+                    responseSerializer = RedeemCheckinOfficeCodeWireResponse.serializer(),
+                    includeAuth = true,
+                )
+            ) {
+                is ApiResult.Success -> redeem.data.redemptionId.takeIf { it.isNotBlank() }
+                is ApiResult.Failure -> return redeem
+                is ApiResult.NetworkError -> return redeem
+            }
+        } else {
+            null
+        }
+        val gpsFix = if (request.latitude != null && request.longitude != null) {
+            CheckinGpsFixWire(
+                lat = request.latitude,
+                lng = request.longitude,
+                accuracyM = (request.accuracyMeters ?: 10.0).coerceAtLeast(0.0),
+                fixAt = nowIso,
+            )
+        } else {
+            null
+        }
+        val wireBody = CreateCheckinAttemptWireRequest(
+            kind = kind,
+            clientReportedAt = nowIso,
+            gps = gpsFix,
+            officeQrRedemptionId = redemptionId,
         )
+        return when (
+            val result = postEnvelope(
+                path = "/v1/checkin/attempts",
+                requestBody = wireBody,
+                requestSerializer = CreateCheckinAttemptWireRequest.serializer(),
+                responseSerializer = CreateCheckinAttemptWireResponse.serializer(),
+                includeAuth = true,
+                idempotencyKey = idempotencyKey ?: UUID.randomUUID().toString(),
+            )
+        ) {
+            is ApiResult.Success -> ApiResult.Success(
+                data = result.data.toAttemptResponse(request.action),
+                requestId = result.requestId,
+                statusCode = result.statusCode,
+            )
+            is ApiResult.Failure -> result
+            is ApiResult.NetworkError -> result
+        }
+    }
 
-    /** Authenticated commit of an open check-in attempt against `/v1/attendance/check-in/attempts/{attemptId}/commit`. */
+    /** Authenticated liveness confirmation against `POST /v1/checkin/attempts/{attemptId}/confirm`. */
+    suspend fun confirmCheckinAttempt(
+        attemptId: String,
+    ): ApiResult<ConfirmCheckinAttemptResponse> {
+        val encodedAttemptId = encodePathSegment(attemptId, "attemptId")
+        return postEnvelope(
+            path = "/v1/checkin/attempts/$encodedAttemptId/confirm",
+            requestBody = EmptyJsonBody(),
+            requestSerializer = EmptyJsonBody.serializer(),
+            responseSerializer = ConfirmCheckinAttemptResponse.serializer(),
+            includeAuth = true,
+        )
+    }
+
+    /** Authenticated commit of an open check-in attempt against `POST /v1/checkin/attempts/{attemptId}/commit`. */
     suspend fun commitCheckinAttempt(
         attemptId: String,
         request: CommitCheckinAttemptRequest,
         idempotencyKey: String? = null,
-    ): ApiResult<CommitCheckinAttemptResponse> =
-        postEnvelope(
-            path = "/v1/attendance/check-in/attempts/$attemptId/commit",
-            requestBody = request,
-            requestSerializer = CommitCheckinAttemptRequest.serializer(),
-            responseSerializer = CommitCheckinAttemptResponse.serializer(),
-            includeAuth = true,
-            idempotencyKey = idempotencyKey,
-        )
+    ): ApiResult<CommitCheckinAttemptResponse> {
+        val encodedAttemptId = encodePathSegment(attemptId, "attemptId")
+        return when (
+            val result = postEnvelope(
+                path = "/v1/checkin/attempts/$encodedAttemptId/commit",
+                requestBody = EmptyJsonBody(),
+                requestSerializer = EmptyJsonBody.serializer(),
+                responseSerializer = CommitCheckinAttemptWireResponse.serializer(),
+                includeAuth = true,
+                idempotencyKey = idempotencyKey,
+            )
+        ) {
+            is ApiResult.Success -> ApiResult.Success(
+                data = result.data.toCommitResponse(),
+                requestId = result.requestId,
+                statusCode = result.statusCode,
+            )
+            is ApiResult.Failure -> result
+            is ApiResult.NetworkError -> result
+        }
+    }
 
-    /** Authenticated list of the employee's own attendance correction requests. */
+    /** Authenticated list of the employee's own attendance correction requests against `/v1/attendance/corrections/me`. */
     suspend fun fetchMyCorrections(): ApiResult<AttendanceCorrectionsResponse> =
         getEnvelope(
-            path = "/v1/attendance/corrections/mine",
+            path = "/v1/attendance/corrections/me",
             serializer = AttendanceCorrectionsResponse.serializer(),
             includeAuth = true,
         )
 
-    /** Authenticated creation of an employee attendance correction request. */
+    /** Authenticated creation of an employee attendance correction request against `POST /v1/attendance/corrections`. */
     suspend fun createCorrection(
         request: CreateCorrectionRequest,
         idempotencyKey: String? = null,
-    ): ApiResult<CreateCorrectionResponse> =
-        postEnvelope(
+    ): ApiResult<CreateCorrectionResponse> {
+        val kind = if (request.correctionType.equals("check_out", ignoreCase = true) ||
+            request.correctionType.equals("out", ignoreCase = true)
+        ) {
+            "out"
+        } else {
+            "in"
+        }
+        val wireBody = CreateCorrectionWireRequest(
+            date = request.date,
+            kind = kind,
+            time = request.requestedTime,
+            reason = request.reason,
+        )
+        return postEnvelope(
             path = "/v1/attendance/corrections",
-            requestBody = request,
-            requestSerializer = CreateCorrectionRequest.serializer(),
+            requestBody = wireBody,
+            requestSerializer = CreateCorrectionWireRequest.serializer(),
             responseSerializer = CreateCorrectionResponse.serializer(),
             includeAuth = true,
             idempotencyKey = idempotencyKey,
         )
+    }
 
     /** Authenticated HR/Manager team attendance day view against `/v1/attendance/team/day`. */
     suspend fun fetchAttendanceTeamDay(date: String? = null): ApiResult<AttendanceTeamDayResponse> {
@@ -1372,22 +1466,32 @@ class ApiV1Client(
         )
     }
 
-    /** Authenticated list of Dina chat threads against `/v1/dina/threads`. */
+    /** Authenticated list of Dina conversations against `/v1/dina/conversations`. */
     suspend fun fetchDinaThreads(): ApiResult<DinaThreadsResponse> =
         getEnvelope(
-            path = "/v1/dina/threads",
+            path = "/v1/dina/conversations",
             serializer = DinaThreadsResponse.serializer(),
             includeAuth = true,
         )
 
-    /** Authenticated single Dina chat thread detail against `/v1/dina/threads/{chatId}`. */
+    /** Authenticated single Dina conversation detail against `/v1/dina/conversations/{chatId}`. */
     suspend fun fetchDinaThread(chatId: String): ApiResult<DinaThreadDetailResponse> {
         val encodedChatId = encodePathSegment(chatId, "chatId")
-        return getEnvelope(
-            path = "/v1/dina/threads/$encodedChatId",
-            serializer = DinaThreadDetailResponse.serializer(),
-            includeAuth = true,
-        )
+        return when (
+            val wire = getEnvelope(
+                path = "/v1/dina/conversations/$encodedChatId",
+                serializer = DinaConversationDetailWireResponse.serializer(),
+                includeAuth = true,
+            )
+        ) {
+            is ApiResult.Success -> ApiResult.Success(
+                data = wire.data.toThreadDetail(chatId),
+                requestId = wire.requestId,
+                statusCode = wire.statusCode,
+            )
+            is ApiResult.Failure -> wire
+            is ApiResult.NetworkError -> wire
+        }
     }
 
     /** Authenticated best-effort cancellation of an active Dina run against `/v1/dina/runs/{runId}/cancel`. */
@@ -1406,13 +1510,35 @@ class ApiV1Client(
         )
     }
 
-    /** Authenticated Dina user preferences, saved memories, permissions & usage against `/v1/dina/preferences`. */
-    suspend fun fetchDinaPreferences(): ApiResult<DinaPreferencesData> =
-        getEnvelope(
-            path = "/v1/dina/preferences",
-            serializer = DinaPreferencesData.serializer(),
+    /**
+     * Authenticated Dina saved memories & usage limits composed from canonical
+     * `GET /v1/dina/memories` and `GET /v1/dina/limits`.
+     */
+    suspend fun fetchDinaPreferences(): ApiResult<DinaPreferencesData> {
+        val memoriesResult = getEnvelope(
+            path = "/v1/dina/memories",
+            serializer = DinaMemoriesListWireResponse.serializer(),
             includeAuth = true,
         )
+        val memories = when (memoriesResult) {
+            is ApiResult.Success -> memoriesResult
+            is ApiResult.Failure -> return memoriesResult
+            is ApiResult.NetworkError -> return memoriesResult
+        }
+        val limits = when (val limitsRes = fetchDinaLimits()) {
+            is ApiResult.Success -> limitsRes.data
+            else -> null
+        }
+        return ApiResult.Success(
+            data = DinaPreferencesData(
+                creditsUsed = limits?.monthlyCreditsUsed ?: 0,
+                creditsLimit = limits?.monthlyCreditsLimit ?: 0,
+                memories = memories.data.memories,
+            ),
+            requestId = memories.requestId,
+            statusCode = memories.statusCode,
+        )
+    }
 
     /** Authenticated Dina preferences update with compare-and-set version against `/v1/dina/preferences`. */
     suspend fun updateDinaPreferences(
@@ -1498,12 +1624,47 @@ class ApiV1Client(
             includeAuth = true,
         )
 
-    /** Authenticated hiring board read against `/v1/hiring/board` or `/v1/hiring/board?archived=true`. */
+    /** Authenticated hiring candidates read against canonical `/v1/hiring/candidates` (or `?archived=true`). */
     suspend fun fetchHiringBoard(includeArchived: Boolean = false): ApiResult<HiringBoardResponse> {
-        val path = if (includeArchived) "/v1/hiring/board?archived=true" else "/v1/hiring/board"
+        val path = if (includeArchived) "/v1/hiring/candidates?archived=true" else "/v1/hiring/candidates"
+        return when (
+            val result = getEnvelope(
+                path = path,
+                serializer = HiringBoardResponse.serializer(),
+                includeAuth = true,
+            )
+        ) {
+            is ApiResult.Success -> {
+                val data = result.data
+                val stages = if (data.stages.isNotEmpty() || includeArchived) {
+                    data.stages
+                } else {
+                    HiringBoardResponse.DEFAULT_CANONICAL_STAGES
+                }
+                val normalizedCandidates = data.candidates.map { candidate ->
+                    if (candidate.isArchived && !candidate.archived) {
+                        candidate.copy(archived = true)
+                    } else {
+                        candidate
+                    }
+                }
+                ApiResult.Success(
+                    data = data.copy(stages = stages, candidates = normalizedCandidates),
+                    requestId = result.requestId,
+                    statusCode = result.statusCode,
+                )
+            }
+            is ApiResult.Failure -> result
+            is ApiResult.NetworkError -> result
+        }
+    }
+
+    /** Authenticated hiring candidate detail + applications against `GET /v1/hiring/candidates/{candidateId}`. */
+    suspend fun fetchHiringCandidateDetail(candidateId: String): ApiResult<HiringCandidateDetailResponse> {
+        val encodedCandidateId = encodePathSegment(candidateId, "candidateId")
         return getEnvelope(
-            path = path,
-            serializer = HiringBoardResponse.serializer(),
+            path = "/v1/hiring/candidates/$encodedCandidateId",
+            serializer = HiringCandidateDetailResponse.serializer(),
             includeAuth = true,
         )
     }
@@ -1532,21 +1693,38 @@ class ApiV1Client(
             includeAuth = true,
         )
 
-    /** Authenticated candidate application stage move against `/v1/hiring/applications/{applicationId}/stage`. */
+    /**
+     * Authenticated candidate stage transition against canonical `POST /v1/hiring/candidates/{candidateId}/stage`.
+     */
     suspend fun moveHiringCandidateStage(
         applicationId: String,
         request: MoveCandidateStageRequest,
         idempotencyKey: String? = null,
+        candidateId: String? = null,
     ): ApiResult<HiringMutationResponse> {
-        val encodedAppId = encodePathSegment(applicationId, "applicationId")
-        return postEnvelope(
-            path = "/v1/hiring/applications/$encodedAppId/stage",
-            requestBody = request,
-            requestSerializer = MoveCandidateStageRequest.serializer(),
-            responseSerializer = HiringMutationResponse.serializer(),
-            includeAuth = true,
-            idempotencyKey = idempotencyKey,
+        val targetId = encodePathSegment(candidateId ?: applicationId, "candidateId")
+        val wireBody = TransitionCandidateStageWireRequest(
+            toStage = request.stageKey,
+            applicationId = if (!candidateId.isNullOrBlank()) applicationId.takeIf { it.isNotBlank() } else null,
         )
+        return when (
+            val result = postEnvelope(
+                path = "/v1/hiring/candidates/$targetId/stage",
+                requestBody = wireBody,
+                requestSerializer = TransitionCandidateStageWireRequest.serializer(),
+                responseSerializer = TransitionCandidateStageWireResponse.serializer(),
+                includeAuth = true,
+                idempotencyKey = idempotencyKey,
+            )
+        ) {
+            is ApiResult.Success -> ApiResult.Success(
+                data = result.data.toMutationResponse(),
+                requestId = result.requestId,
+                statusCode = result.statusCode,
+            )
+            is ApiResult.Failure -> result
+            is ApiResult.NetworkError -> result
+        }
     }
 
     /** Authenticated candidate application archive against `/v1/hiring/applications/{applicationId}/archive`. */

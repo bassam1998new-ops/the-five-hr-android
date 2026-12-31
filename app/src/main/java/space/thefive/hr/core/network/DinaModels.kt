@@ -42,15 +42,25 @@ data class DinaProposal(
 )
 
 /**
+ * Canonical strict wire body for `POST /v1/dina/stream` (`DinaStreamRequestSchema`).
+ */
+@Serializable
+internal data class DinaStreamWireRequest(
+    val prompt: String,
+    val conversationId: String? = null,
+    val locale: String? = null,
+)
+
+/**
  * JSON payload carried by individual SSE `data:` frames from `/v1/dina/stream`.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class DinaSseFrame(
-    val type: String,
+    val type: String = "",
     val text: String? = null,
     @SerialName("chatId")
-    @JsonNames("chat_id")
+    @JsonNames("chat_id", "conversationId", "conversation_id")
     val chatId: String? = null,
     @SerialName("runId")
     @JsonNames("run_id")
@@ -62,7 +72,7 @@ data class DinaSseFrame(
 )
 
 /**
- * Summary item in `GET /v1/dina/threads`.
+ * Summary item in `GET /v1/dina/conversations`.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -78,25 +88,27 @@ data class DinaThreadSummary(
 )
 
 /**
- * Response payload for `GET /v1/dina/threads`.
+ * Response payload for `GET /v1/dina/conversations`.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class DinaThreadsResponse(
     @SerialName("threads")
-    @JsonNames("items")
+    @JsonNames("items", "conversations")
     val threads: List<DinaThreadSummary> = emptyList(),
 )
 
 /**
- * Single persisted message inside `GET /v1/dina/threads/{chatId}`.
+ * Single persisted message inside `GET /v1/dina/conversations/{chatId}`.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class DinaThreadMessage(
     val id: String = "",
     val role: String,
-    val text: String,
+    @SerialName("text")
+    @JsonNames("content")
+    val text: String = "",
     @SerialName("createdAt")
     @JsonNames("created_at")
     val createdAt: String = "",
@@ -105,7 +117,7 @@ data class DinaThreadMessage(
 )
 
 /**
- * Thread detail payload for `GET /v1/dina/threads/{chatId}`.
+ * Thread detail payload for `GET /v1/dina/conversations/{chatId}`.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -115,6 +127,31 @@ data class DinaThreadDetailResponse(
     val chatId: String,
     val title: String = "",
     val messages: List<DinaThreadMessage> = emptyList(),
+)
+
+/** Canonical wire wrapper for `GET /v1/dina/conversations/{id}` (`{ conversation, messages }`). */
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+internal data class DinaConversationDetailWireResponse(
+    val conversation: DinaThreadSummary? = null,
+    @SerialName("chatId")
+    @JsonNames("chat_id", "id")
+    val chatId: String = "",
+    val title: String = "",
+    val messages: List<DinaThreadMessage> = emptyList(),
+) {
+    fun toThreadDetail(fallbackChatId: String): DinaThreadDetailResponse =
+        DinaThreadDetailResponse(
+            chatId = conversation?.id?.takeIf { it.isNotBlank() } ?: chatId.ifBlank { fallbackChatId },
+            title = conversation?.title?.takeIf { it.isNotBlank() } ?: title,
+            messages = messages,
+        )
+}
+
+/** Canonical wire wrapper for `GET /v1/dina/memories`. */
+@Serializable
+internal data class DinaMemoriesListWireResponse(
+    val memories: List<DinaMemoryItem> = emptyList(),
 )
 
 /**
