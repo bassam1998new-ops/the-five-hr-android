@@ -80,7 +80,7 @@ class HiringViewModelTest {
         var moveCalls = 0
         val client = buildClient { request ->
             when {
-                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/hiring/board" -> respond(
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/hiring/candidates" -> respond(
                     """
                     {
                       "ok": true,
@@ -156,7 +156,7 @@ class HiringViewModelTest {
         val client = buildClient { request ->
             val body = readBodyText(request.body)
             when {
-                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/hiring/board" -> respond(
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/hiring/candidates" -> respond(
                     """
                     {
                       "ok": true,
@@ -174,13 +174,13 @@ class HiringViewModelTest {
                     HttpStatusCode.OK,
                     jsonHeaders(),
                 )
-                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/hiring/applications/app-1/stage" -> {
+                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/hiring/candidates/c-1/stage" -> {
                     capturedBodies += body
                     capturedIdempotency += request.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY]
                     val toStage = if (capturedBodies.size == 1) "interview" else "applied"
                     val nextVer = if (capturedBodies.size == 1) "v2" else "v3"
                     respond(
-                        """{"ok":true,"data":{"id":"app-1","status":"ok","stage_key":"$toStage","application_version":"$nextVer"}}""",
+                        """{"ok":true,"data":{"candidateId":"c-1","applicationId":"app-1","toStage":"$toStage","application_version":"$nextVer"}}""",
                         HttpStatusCode.OK,
                         jsonHeaders(),
                     )
@@ -207,18 +207,17 @@ class HiringViewModelTest {
         assertEquals("v2", afterMove.candidates.first().applicationVersion)
         assertEquals(UndoClass.SERVER_COMPENSATING, undoController.currentEvent.value?.undoClass)
         assertEquals("Moved to Interview", undoController.currentEvent.value?.message)
-        assertTrue(capturedBodies[0].contains("\"stageKey\":\"interview\""))
-        assertTrue(capturedBodies[0].contains("\"expectedVersion\":\"v1\""))
-        assertTrue(capturedBodies[0].contains("\"note\":\"Great screening call\""))
+        assertTrue(capturedBodies[0].contains("\"toStage\":\"interview\""))
+        assertTrue(capturedBodies[0].contains("\"applicationId\":\"app-1\""))
         assertEquals("idem-move-1", capturedIdempotency[0])
 
-        // Trigger Undo -> moves back to "applied" with expectedVersion "v2"
+        // Trigger Undo -> moves back to "applied"
         undoController.performUndo()
         advanceUntilIdle()
 
         assertEquals(2, capturedBodies.size)
-        assertTrue(capturedBodies[1].contains("\"stageKey\":\"applied\""))
-        assertTrue(capturedBodies[1].contains("\"expectedVersion\":\"v2\""))
+        assertTrue(capturedBodies[1].contains("\"toStage\":\"applied\""))
+        assertTrue(capturedBodies[1].contains("\"applicationId\":\"app-1\""))
         assertEquals("applied", vm.uiState.value.candidates.first().stageKey)
         assertEquals("v3", vm.uiState.value.candidates.first().applicationVersion)
         client.close()
@@ -229,7 +228,7 @@ class HiringViewModelTest {
         var boardCalls = 0
         val client = buildClient { request ->
             when {
-                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/hiring/board" -> {
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/hiring/candidates" -> {
                     boardCalls += 1
                     val stage = if (boardCalls == 1) "applied" else "offer"
                     val ver = if (boardCalls == 1) "v1" else "v9"
@@ -239,7 +238,7 @@ class HiringViewModelTest {
                         jsonHeaders(),
                     )
                 }
-                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/hiring/applications/app-1/stage" -> respond(
+                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/hiring/candidates/c-1/stage" -> respond(
                     """{"ok":false,"error":{"code":"conflict","message":"Changed by colleague"}}""",
                     HttpStatusCode.Conflict,
                     jsonHeaders(),
@@ -279,12 +278,12 @@ class HiringViewModelTest {
                 ""
             }
             when {
-                request.method == HttpMethod.Get && pathWithQuery == "/v1/hiring/board" -> respond(
+                request.method == HttpMethod.Get && pathWithQuery == "/v1/hiring/candidates" -> respond(
                     """{"ok":true,"data":{"stages":[{"key":"applied","label":"Applied"}],"candidates":${if (archivedOnServer) "[]" else """[{"id":"c-1","application_id":"app-1","name":"Nadia Ali","stage_key":"applied","stage_label":"Applied","application_version":"v1"}]"""}}}""",
                     HttpStatusCode.OK,
                     jsonHeaders(),
                 )
-                request.method == HttpMethod.Get && pathWithQuery == "/v1/hiring/board?archived=true" -> respond(
+                request.method == HttpMethod.Get && pathWithQuery == "/v1/hiring/candidates?archived=true" -> respond(
                     """{"ok":true,"data":{"stages":[],"candidates":${if (archivedOnServer) """[{"id":"c-1","application_id":"app-1","name":"Nadia Ali","stage_key":"applied","stage_label":"Applied","archived":true,"application_version":"v2"}]""" else "[]"}}}""",
                     HttpStatusCode.OK,
                     jsonHeaders(),
@@ -369,7 +368,7 @@ class HiringViewModelTest {
             }
             hitCounts[pathWithQuery] = (hitCounts[pathWithQuery] ?: 0) + 1
             when (pathWithQuery) {
-                "/v1/hiring/board" -> respond(
+                "/v1/hiring/candidates" -> respond(
                     """{"ok":true,"data":{"stages":[{"key":"applied","label":"Applied"}],"candidates":[]}}""",
                     HttpStatusCode.OK,
                     jsonHeaders(),
@@ -389,7 +388,7 @@ class HiringViewModelTest {
                     HttpStatusCode.OK,
                     jsonHeaders(),
                 )
-                "/v1/hiring/board?archived=true" -> respond(
+                "/v1/hiring/candidates?archived=true" -> respond(
                     """{"ok":true,"data":{"stages":[],"candidates":[{"id":"c-9","application_id":"app-9","name":"Sami","archived":true}]}}""",
                     HttpStatusCode.OK,
                     jsonHeaders(),
@@ -402,7 +401,7 @@ class HiringViewModelTest {
         vm.loadBoard()
         advanceUntilIdle()
 
-        assertEquals(1, hitCounts["/v1/hiring/board"])
+        assertEquals(1, hitCounts["/v1/hiring/candidates"])
         assertNull(hitCounts["/v1/hiring/roles"])
 
         vm.selectTab(HiringSectionTab.Roles)
@@ -424,7 +423,7 @@ class HiringViewModelTest {
 
         vm.selectTab(HiringSectionTab.Archive)
         advanceUntilIdle()
-        assertEquals(1, hitCounts["/v1/hiring/board?archived=true"])
+        assertEquals(1, hitCounts["/v1/hiring/candidates?archived=true"])
         assertEquals("Sami", vm.uiState.value.archivedCandidates.first().name)
         client.close()
     }
@@ -434,7 +433,7 @@ class HiringViewModelTest {
         var capturedSection: String? = null
         val client = buildClient { request ->
             when {
-                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/hiring/board" -> respond(
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/hiring/candidates" -> respond(
                     """{"ok":false,"error":{"code":"forbidden","message":"Access denied"}}""",
                     HttpStatusCode.Forbidden,
                     jsonHeaders(),

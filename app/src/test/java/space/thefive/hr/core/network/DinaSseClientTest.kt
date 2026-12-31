@@ -406,4 +406,67 @@ class DinaSseClientTest {
         sseClient.close()
         apiClient.close()
     }
+
+    @Test
+    fun sendsCanonicalStrictPromptPayloadAndParsesNamedSseEvents() = runTest {
+        var capturedBody = ""
+        val convUuid = "11111111-1111-4111-8111-111111111111"
+        val runUuid = "22222222-2222-4222-8222-222222222222"
+        val sseEngine = MockEngine { request ->
+            capturedBody = (request.body as? io.ktor.http.content.TextContent)?.text.orEmpty()
+            val payload = listOf(
+                "event: meta",
+                """data: {"runId":"$runUuid","conversationId":"$convUuid","model":"gemini-2.0-flash"}""",
+                "",
+                "event: delta",
+                """data: {"runId":"$runUuid","text":"Hello "}""",
+                "",
+                "event: delta",
+                """data: {"runId":"$runUuid","text":"from Dina"}""",
+                "",
+                "event: done",
+                """data: {"runId":"$runUuid","conversationId":"$convUuid","messageId":null,"finishReason":"stop"}""",
+                "",
+            ).joinToString("\n")
+            respond(content = payload, status = HttpStatusCode.OK, headers = sseHeaders())
+        }
+        val owner = AuthTokenOwner(InMemoryRefreshTokenStore()).apply {
+            setSessionTokens("acc-live", "ref-live", persistRefresh = false)
+        }
+        val apiClient = ApiV1Client(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            engine = MockEngine { respond("{}", HttpStatusCode.OK, jsonHeaders()) },
+        )
+        val sseClient = DinaSseClient(
+            baseUrl = "https://api.staging.thefive.space",
+            tokenOwner = owner,
+            apiClient = apiClient,
+            engine = sseEngine,
+        )
+
+        val events = sseClient.streamChat(
+            request = DinaStreamRequest(
+                text = "Summarize today",
+                chatId = convUuid,
+                requestKey = "rk-strict",
+                locale = "en",
+            ),
+        ).toList()
+
+        assertTrue("Expected canonical prompt field, got $capturedBody", capturedBody.contains("\"prompt\":\"Summarize today\""))
+        assertTrue("Expected conversationId field, got $capturedBody", capturedBody.contains("\"conversationId\":\"$convUuid\""))
+        assertFalse("Must not send legacy requestKey field, got $capturedBody", capturedBody.contains("requestKey"))
+        assertEquals(
+            listOf(
+                DinaStreamEvent.Metadata(chatId = convUuid, runId = runUuid),
+                DinaStreamEvent.Delta("Hello "),
+                DinaStreamEvent.Delta("from Dina"),
+                DinaStreamEvent.Finished(chatId = convUuid, runId = runUuid),
+            ),
+            events,
+        )
+        sseClient.close()
+        apiClient.close()
+    }
 }

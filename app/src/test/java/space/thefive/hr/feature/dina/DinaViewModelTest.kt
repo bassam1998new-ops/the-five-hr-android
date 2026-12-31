@@ -263,13 +263,13 @@ class DinaViewModelTest {
         val channel = ByteChannel(autoFlush = true)
         val apiClient = buildClient { request ->
             when {
-                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/dina/threads" -> respond(
-                    """{"ok":true,"data":{"threads":[{"id":"t-7","title":"Leave inquiry","updated_at":"Today","message_count":2}]}}""",
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/dina/conversations" -> respond(
+                    """{"ok":true,"data":{"conversations":[{"id":"t-7","title":"Leave inquiry","createdAt":"2026-12-28T08:00:00Z","updatedAt":"Today"}]}}""",
                     HttpStatusCode.OK,
                     jsonHeaders(),
                 )
-                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/dina/threads/t-7" -> respond(
-                    """{"ok":true,"data":{"chat_id":"t-7","title":"Leave inquiry","messages":[{"id":"m1","role":"user","text":"Balance?"},{"id":"m2","role":"assistant","text":"14 days remaining"}]}}""",
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/dina/conversations/t-7" -> respond(
+                    """{"ok":true,"data":{"conversation":{"id":"t-7","title":"Leave inquiry","createdAt":"2026-12-28T08:00:00Z","updatedAt":"Today"},"messages":[{"id":"m1","role":"user","content":"Balance?","createdAt":"2026-12-28T08:00:00Z"},{"id":"m2","role":"assistant","content":"14 days remaining","createdAt":"2026-12-28T08:00:01Z"}]}}""",
                     HttpStatusCode.OK,
                     jsonHeaders(),
                 )
@@ -312,8 +312,13 @@ class DinaViewModelTest {
         var patchMode = "ok"
         val apiClient = buildClient { request ->
             when {
-                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/dina/preferences" -> respond(
-                    """{"ok":true,"data":{"language":"auto","typing_sound":false,"send_vibration":false,"memory_enabled":true,"credits_used":12,"credits_limit":100,"memories":[{"id":"mem-1","content":"Prefers morning shifts"}],"permissions":["read_leave"],"version":1}}""",
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/dina/memories" -> respond(
+                    """{"ok":true,"data":{"memories":[{"id":"mem-1","scope":"personal","kind":"context","content":"Prefers morning shifts","sensitivity":"summary","expiresAt":"2027-12-28T00:00:00Z","createdAt":"2026-12-28T00:00:00Z","updatedAt":"2026-12-28T00:00:00Z"}]}}""",
+                    HttpStatusCode.OK,
+                    jsonHeaders(),
+                )
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/dina/limits" -> respond(
+                    """{"ok":true,"data":{"day":"2026-12-28","period":"2026-12","dailyUsed":2,"dailyLimit":50,"dailyRemaining":48,"monthlyCreditsUsed":12,"monthlyCreditsLimit":100,"monthlyCreditsRemaining":88,"isDailyLimitReached":false,"isMonthlyLimitReached":false}}""",
                     HttpStatusCode.OK,
                     jsonHeaders(),
                 )

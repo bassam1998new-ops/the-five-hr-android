@@ -59,7 +59,11 @@ object DinaSseParser {
         explicitNulls = false
     }
 
-    fun parseDataLine(line: String, json: Json = defaultJson): DinaStreamEvent? {
+    fun parseDataLine(
+        line: String,
+        json: Json = defaultJson,
+        eventTypeHint: String? = null,
+    ): DinaStreamEvent? {
         val trimmed = line.trimStart()
         if (trimmed.isEmpty()) return null
         if (trimmed.startsWith(":")) return null
@@ -84,7 +88,8 @@ object DinaSseParser {
             json.decodeFromString(DinaSseFrame.serializer(), payload)
         }.getOrNull() ?: return null
 
-        return when (frame.type.trim().lowercase()) {
+        val resolvedType = frame.type.trim().ifEmpty { eventTypeHint?.trim().orEmpty() }.lowercase()
+        return when (resolvedType) {
             "delta" -> {
                 val deltaText = frame.text
                 if (deltaText.isNullOrEmpty()) null else DinaStreamEvent.Delta(deltaText)
@@ -100,6 +105,7 @@ object DinaSseParser {
                 code = frame.code?.takeIf { it.isNotBlank() } ?: "stream_error",
                 message = frame.message ?: frame.text,
             )
+            "meta",
             "started",
             "run_started",
             "reserved",
@@ -262,7 +268,12 @@ class DinaSseClient(
                     header(ApiV1Client.HEADER_IDEMPOTENCY_KEY, idempotencyKey)
                 }
                 contentType(ContentType.Application.Json)
-                setBody(json.encodeToString(DinaStreamRequest.serializer(), request))
+                val wireRequest = DinaStreamWireRequest(
+                    prompt = request.text.trim(),
+                    conversationId = request.chatId?.trim()?.takeIf { UUID_REGEX.matches(it) },
+                    locale = request.locale.takeIf { it == "en" || it == "ar" },
+                )
+                setBody(json.encodeToString(DinaStreamWireRequest.serializer(), wireRequest))
             }
 
             statement.execute { response ->
@@ -334,10 +345,20 @@ class DinaSseClient(
                     else -> {
                         val channel = response.bodyAsChannel()
                         var sawFinished = false
+                        var currentEventType: String? = null
                         while (!channel.isClosedForRead) {
                             currentCoroutineContext().ensureActive()
                             val line = channel.readUTF8Line() ?: break
-                            val event = DinaSseParser.parseDataLine(line, json) ?: continue
+                            val trimmedLine = line.trimStart()
+                            if (trimmedLine.isEmpty()) {
+                                currentEventType = null
+                                continue
+                            }
+                            if (trimmedLine.startsWith("event:", ignoreCase = true)) {
+                                currentEventType = trimmedLine.substringAfter(":").trim().ifEmpty { null }
+                                continue
+                            }
+                            val event = DinaSseParser.parseDataLine(line, json, currentEventType) ?: continue
                             if (event is DinaStreamEvent.Finished) {
                                 if (sawFinished && event.chatId == null && event.runId == null) {
                                     continue
@@ -418,5 +439,8 @@ class DinaSseClient(
         private const val HTTP_FORBIDDEN = 403
         private const val HTTP_UPGRADE_REQUIRED = 426
         private val AUTH_REJECTION_STATUS_CODES = setOf(400, 401, 403)
+        private val UUID_REGEX = Regex(
+            "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+        )
     }
 }

@@ -812,7 +812,7 @@ class AppNavHostTest {
                                 status = HttpStatusCode.OK,
                                 headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
                             )
-                            "/v1/hiring/board" -> respond(
+                            "/v1/hiring/candidates" -> respond(
                                 content = """{"ok":true,"data":{"stages":[{"key":"applied","label":"Applied"}],"candidates":[{"id":"c-1","application_id":"app-1","name":"Laila Hassan","stage_key":"applied","stage_label":"Applied"}]}}""",
                                 status = HttpStatusCode.OK,
                                 headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
@@ -876,7 +876,7 @@ class AppNavHostTest {
                                 status = HttpStatusCode.OK,
                                 headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
                             )
-                            "/v1/hiring/board" -> respond(
+                            "/v1/hiring/candidates" -> respond(
                                 content = """{"ok":true,"data":{"stages":[{"key":"applied","label":"Applied"}],"candidates":[{"id":"c-2","application_id":"app-2","name":"Tariq Nour","stage_key":"applied","stage_label":"Applied"}]}}""",
                                 status = HttpStatusCode.OK,
                                 headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),

@@ -488,15 +488,41 @@ class AttendanceViewModel(
         }
     }
 
-    /** Closes the Face Liveness overlay and commits the open check-in attempt. */
+    /** Closes the Face Liveness overlay, confirms liveness when a session exists, and commits the attempt. */
     fun onFaceLivenessCompleted() {
+        val attempt = _uiState.value.activeAttempt
         _uiState.update {
             it.copy(
                 activeFaceLiveness = false,
                 livenessErrorMessage = null,
             )
         }
-        commitCheckinAttempt(livenessPassed = true, consentGranted = true)
+        if (attempt != null && !attempt.livenessSessionId.isNullOrBlank()) {
+            viewModelScope.launch {
+                _uiState.update { it.copy(isBusy = true, checkinErrorCode = null, checkinErrorMessage = null) }
+                when (val confirmRes = apiClient.confirmCheckinAttempt(attempt.attemptId)) {
+                    is ApiResult.Success -> commitCheckinAttempt(livenessPassed = true, consentGranted = true)
+                    is ApiResult.Failure -> _uiState.update {
+                        it.copy(
+                            isBusy = false,
+                            livenessErrorMessage = confirmRes.message.ifBlank { AttendanceUiState.ERROR_LIVENESS_FAILED },
+                            checkinErrorCode = confirmRes.code,
+                            checkinErrorMessage = confirmRes.message,
+                        )
+                    }
+                    is ApiResult.NetworkError -> _uiState.update {
+                        it.copy(
+                            isBusy = false,
+                            livenessErrorMessage = confirmRes.message,
+                            checkinErrorCode = "network_error",
+                            checkinErrorMessage = confirmRes.message,
+                        )
+                    }
+                }
+            }
+        } else {
+            commitCheckinAttempt(livenessPassed = true, consentGranted = true)
+        }
     }
 
     /** Closes the Face Liveness overlay while keeping the active attempt for Retry or Cancel. */
