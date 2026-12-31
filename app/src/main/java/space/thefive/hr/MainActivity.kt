@@ -3,6 +3,8 @@ package space.thefive.hr
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
+import androidx.core.content.FileProvider
+import java.io.File
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -212,6 +214,25 @@ internal fun FoundationScreen(
                             runCatching {
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                             }
+                        }
+                    },
+                    onOpenPdfBytes = { fileName, bytes ->
+                        runCatching {
+                            val dir = File(context.cacheDir, "payslips").apply { mkdirs() }
+                            val safeName = fileName
+                                .replace(Regex("""[^a-zA-Z0-9._-]"""), "-")
+                                .ifBlank { "document.pdf" }
+                            val outFile = File(dir, safeName).apply { writeBytes(bytes) }
+                            val uri = FileProvider.getUriForFile(
+                                context,
+                                "${context.packageName}.payslips",
+                                outFile,
+                            )
+                            val intent = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(uri, "application/pdf")
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            context.startActivity(intent)
                         }
                     },
                     onDismissUpdate = shellViewModel::dismissRecommendedUpdate,

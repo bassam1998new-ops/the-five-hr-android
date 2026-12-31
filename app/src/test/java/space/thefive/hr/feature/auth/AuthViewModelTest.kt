@@ -318,7 +318,7 @@ class AuthViewModelTest {
         val owner = AuthTokenOwner(InMemoryRefreshTokenStore())
         val client = buildClient(owner) { request ->
             when (request.url.encodedPath) {
-                "/v1/terms/accept" -> respond(
+                "/v1/auth/terms/accept" -> respond(
                     content = """{"ok":true,"data":{"accepted":true,"version":"2026-11"}}""",
                     status = HttpStatusCode.OK,
                     headers = jsonHeaders(),
@@ -347,8 +347,8 @@ class AuthViewModelTest {
         }
         var allowDelete = false
         val client = buildClient(owner) { request ->
-            when (request.url.encodedPath) {
-                "/v1/account/deletion" -> {
+            when {
+                request.url.encodedPath == "/v1/account/deletion" && request.method == io.ktor.http.HttpMethod.Get -> {
                     val body = if (allowDelete) {
                         """{"ok":true,"data":{"lifecycle":"suspended","canDelete":true,"confirmation":"DELETE","removes":["Login"],"keeps":["Payroll"]}}"""
                     } else {
@@ -356,7 +356,7 @@ class AuthViewModelTest {
                     }
                     respond(body, HttpStatusCode.OK, jsonHeaders())
                 }
-                "/v1/account/deletion/confirm" -> respond(
+                request.url.encodedPath == "/v1/account/deletion" && request.method == io.ktor.http.HttpMethod.Post -> respond(
                     content = """{"ok":true,"data":{"deleted":true,"removes":["Login"],"keeps":["Payroll"]}}""",
                     status = HttpStatusCode.OK,
                     headers = jsonHeaders(),

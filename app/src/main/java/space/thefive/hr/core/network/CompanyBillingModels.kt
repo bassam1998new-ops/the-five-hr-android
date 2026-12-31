@@ -3,28 +3,33 @@ package space.thefive.hr.core.network
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.JsonNames
 import java.net.URI
 import java.util.Locale
 
 /**
- * Single invoice record returned inside `GET /v1/billing/overview`.
+ * Single invoice record returned inside `GET /v1/billing/invoices`.
  * Monetary amounts use integer minor units (`Long`) with zero floating-point values.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class BillingInvoiceItem(
     val id: String = "",
+    @SerialName("number")
+    @JsonNames("invoiceNumber", "invoice_number")
     val number: String = "",
     val period: String = "",
     @SerialName("amountMinor")
-    @JsonNames("amount_minor")
+    @JsonNames("amount_minor", "totalMinor", "total_minor")
     val amountMinor: Long = 0L,
     val currency: String = "USD",
     val status: String = "paid",
     @SerialName("issuedAt")
     @JsonNames("issued_at")
     val issuedAt: String = "",
+    @SerialName("notes")
+    @JsonNames("memo")
     val notes: String? = null,
     @SerialName("hasPdf")
     @JsonNames("has_pdf")
@@ -32,7 +37,7 @@ data class BillingInvoiceItem(
 )
 
 /**
- * View-only billing overview returned by `GET /v1/billing/overview`.
+ * View-only billing overview composed from `GET /v1/billing/summary` and `GET /v1/billing/invoices`.
  * Contains no checkout, upgrade, or payment URLs (`ANDROID-PLAY-001`).
  */
 @OptIn(ExperimentalSerializationApi::class)
@@ -42,19 +47,19 @@ data class BillingOverviewResponse(
     @JsonNames("plan_name")
     val planName: String = "",
     @SerialName("planStatus")
-    @JsonNames("plan_status")
+    @JsonNames("plan_status", "status")
     val planStatus: String = "active",
     @SerialName("activeSeats")
-    @JsonNames("active_seats")
+    @JsonNames("active_seats", "seatCount", "seat_count")
     val activeSeats: Int = 0,
     @SerialName("seatLimit")
     @JsonNames("seat_limit")
     val seatLimit: Int? = null,
     @SerialName("dinaCreditsUsed")
-    @JsonNames("dina_credits_used")
+    @JsonNames("dina_credits_used", "dinaUsage", "dina_usage")
     val dinaCreditsUsed: Int = 0,
     @SerialName("dinaCreditsLimit")
-    @JsonNames("dina_credits_limit")
+    @JsonNames("dina_credits_limit", "dinaLimit", "dina_limit")
     val dinaCreditsLimit: Int? = null,
     @SerialName("renewalDate")
     @JsonNames("renewal_date")
@@ -65,8 +70,118 @@ data class BillingOverviewResponse(
     val grantorCount: Int? = null,
 )
 
+/** Canonical server `GET /v1/billing/summary` payload (`services/api/src/billing-routes.ts`). */
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+internal data class BillingSummaryWireResponse(
+    @SerialName("planId")
+    @JsonNames("plan_id")
+    val planId: String? = null,
+    @SerialName("planName")
+    @JsonNames("plan_name")
+    val planName: String = "",
+    @SerialName("status")
+    @JsonNames("planStatus", "plan_status")
+    val status: String = "inactive",
+    @SerialName("billingInterval")
+    @JsonNames("billing_interval")
+    val billingInterval: String? = null,
+    val currency: String? = null,
+    @SerialName("amountMinor")
+    @JsonNames("amount_minor")
+    val amountMinor: Long? = null,
+    @SerialName("seatCount")
+    @JsonNames("seat_count", "activeSeats", "active_seats")
+    val seatCount: Int = 0,
+    @SerialName("seatLimit")
+    @JsonNames("seat_limit")
+    val seatLimit: Int? = null,
+    @SerialName("dinaUsage")
+    @JsonNames("dina_usage", "dinaCreditsUsed", "dina_credits_used")
+    val dinaUsage: Int = 0,
+    @SerialName("dinaLimit")
+    @JsonNames("dina_limit", "dinaCreditsLimit", "dina_credits_limit")
+    val dinaLimit: Int? = null,
+    @SerialName("renewalDate")
+    @JsonNames("renewal_date")
+    val renewalDate: String? = null,
+    @SerialName("cancelAtPeriodEnd")
+    @JsonNames("cancel_at_period_end")
+    val cancelAtPeriodEnd: Boolean = false,
+    @SerialName("grantorCount")
+    @JsonNames("grantor_count")
+    val grantorCount: Int? = null,
+)
+
+/** Canonical server `GET /v1/billing/invoices` invoice entry. */
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+internal data class BillingInvoiceWireItem(
+    val id: String = "",
+    @SerialName("invoiceNumber")
+    @JsonNames("invoice_number", "number")
+    val invoiceNumber: String? = null,
+    val period: String? = null,
+    @SerialName("periodStart")
+    @JsonNames("period_start")
+    val periodStart: String? = null,
+    @SerialName("periodEnd")
+    @JsonNames("period_end")
+    val periodEnd: String? = null,
+    @SerialName("totalMinor")
+    @JsonNames("total_minor", "amountMinor", "amount_minor")
+    val totalMinor: Long = 0L,
+    val currency: String = "USD",
+    val status: String = "paid",
+    @SerialName("issuedAt")
+    @JsonNames("issued_at")
+    val issuedAt: String = "",
+    @SerialName("memo")
+    @JsonNames("notes")
+    val memo: String? = null,
+    @SerialName("hasPdf")
+    @JsonNames("has_pdf")
+    val hasPdf: Boolean = false,
+) {
+    fun toBillingInvoiceItem(): BillingInvoiceItem {
+        val start = periodStart?.trim()?.take(10)?.takeIf { it.isNotEmpty() }
+        val end = periodEnd?.trim()?.take(10)?.takeIf { it.isNotEmpty() }
+        val formattedPeriod = period?.trim()?.takeIf { it.isNotEmpty() } ?: when {
+            start != null && end != null -> if (start == end) start else "$start – $end"
+            start != null -> start
+            end != null -> end
+            else -> ""
+        }
+        return BillingInvoiceItem(
+            id = id,
+            number = invoiceNumber?.trim().orEmpty(),
+            period = formattedPeriod,
+            amountMinor = totalMinor,
+            currency = currency,
+            status = status,
+            issuedAt = issuedAt,
+            notes = sanitizeBillingCopy(memo),
+            hasPdf = hasPdf,
+        )
+    }
+}
+
+/** Canonical server `GET /v1/billing/invoices` response payload. */
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+internal data class BillingInvoicesWireResponse(
+    val invoices: List<BillingInvoiceWireItem> = emptyList(),
+    val limit: Int = 25,
+    val offset: Int = 0,
+    @SerialName("hasMore")
+    @JsonNames("has_more")
+    val hasMore: Boolean = false,
+)
+
 /**
- * Short-lived signed URL response for `GET /v1/billing/invoices/{invoiceId}/pdf`.
+ * Response for `GET /v1/billing/invoices/{invoiceId}/pdf`.
+ * Canonical `/v1` server returns raw sanitized `application/pdf` bytes ([pdfBytes]);
+ * also retains Play-safe short-lived HTTPS [url] compatibility.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -77,7 +192,28 @@ data class InvoicePdfUrlResponse(
     @SerialName("expiresInSeconds")
     @JsonNames("expires_in_seconds", "expiresIn")
     val expiresInSeconds: Int? = null,
-)
+    @Transient
+    val pdfBytes: ByteArray? = null,
+    @Transient
+    val fileName: String? = null,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is InvoicePdfUrlResponse) return false
+        return url == other.url &&
+            expiresInSeconds == other.expiresInSeconds &&
+            pdfBytes.contentEquals(other.pdfBytes) &&
+            fileName == other.fileName
+    }
+
+    override fun hashCode(): Int {
+        var result = url.hashCode()
+        result = 31 * result + (expiresInSeconds ?: 0)
+        result = 31 * result + (pdfBytes?.contentHashCode() ?: 0)
+        result = 31 * result + (fileName?.hashCode() ?: 0)
+        return result
+    }
+}
 
 private val billingUrlPattern = Regex("""(?:https?://|www\.)\S+""", RegexOption.IGNORE_CASE)
 private val forbiddenBillingPathTokens = listOf("pay", "checkout", "stripe", "billing-portal", "subscribe")

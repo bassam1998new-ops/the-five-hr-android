@@ -10,6 +10,7 @@ import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -177,10 +178,10 @@ class ApiV1Client(
             includeAuth = true,
         )
 
-    /** Authenticated acceptance of updated Terms against `/v1/terms/accept`. */
+    /** Authenticated acceptance of updated Terms against `/v1/auth/terms/accept`. */
     suspend fun acceptTerms(request: TermsAcceptRequest): ApiResult<TermsAcceptResponse> =
         postEnvelope(
-            path = "/v1/terms/accept",
+            path = "/v1/auth/terms/accept",
             requestBody = request,
             requestSerializer = TermsAcceptRequest.serializer(),
             responseSerializer = TermsAcceptResponse.serializer(),
@@ -195,13 +196,13 @@ class ApiV1Client(
             includeAuth = true,
         )
 
-    /** Authenticated irreversible account deletion confirmation against `/v1/account/deletion/confirm`. */
+    /** Authenticated irreversible account deletion confirmation against `POST /v1/account/deletion`. */
     suspend fun confirmAccountDeletion(
         request: AccountDeletionConfirmRequest,
         idempotencyKey: String? = null,
     ): ApiResult<AccountDeletionConfirmResponse> =
         postEnvelope(
-            path = "/v1/account/deletion/confirm",
+            path = "/v1/account/deletion",
             requestBody = request,
             requestSerializer = AccountDeletionConfirmRequest.serializer(),
             responseSerializer = AccountDeletionConfirmResponse.serializer(),
@@ -311,28 +312,28 @@ class ApiV1Client(
             idempotencyKey = idempotencyKey,
         )
 
-    /** Authenticated active sessions list against `/v1/sessions`. */
+    /** Authenticated active sessions list against `/v1/account/sessions`. */
     suspend fun fetchSessions(): ApiResult<SessionsListResponse> =
         getEnvelope(
-            path = "/v1/sessions",
+            path = "/v1/account/sessions",
             serializer = SessionsListResponse.serializer(),
             includeAuth = true,
         )
 
-    /** Authenticated revoke of a non-current session against `/v1/sessions/{sessionId}`. */
+    /** Authenticated revoke of a non-current session against `/v1/account/sessions/{sessionId}`. */
     suspend fun revokeSession(sessionId: String): ApiResult<RevokeSessionResponse> =
         deleteEnvelope(
-            path = "/v1/sessions/$sessionId",
+            path = "/v1/account/sessions/${encodePathSegment(sessionId, "sessionId")}",
             responseSerializer = RevokeSessionResponse.serializer(),
             includeAuth = true,
         )
 
-    /** Authenticated revoke of all other active sessions against `/v1/sessions/sign-out-all`. */
+    /** Authenticated revoke of all other active sessions against `/v1/account/sessions/sign-out-all`. */
     suspend fun signOutAllOtherSessions(
         idempotencyKey: String? = null,
     ): ApiResult<SignOutAllResponse> =
         postEnvelope(
-            path = "/v1/sessions/sign-out-all",
+            path = "/v1/account/sessions/sign-out-all",
             requestBody = null,
             requestSerializer = null,
             responseSerializer = SignOutAllResponse.serializer(),
@@ -1248,25 +1249,77 @@ class ApiV1Client(
             }
         }
         val path = if (params.isEmpty()) "/v1/approvals" else "/v1/approvals?${params.joinToString("&")}"
-        return getEnvelope(
-            path = path,
-            serializer = ApprovalsQueueResponse.serializer(),
-            includeAuth = true,
-        )
+        return when (
+            val wire = getEnvelope(
+                path = path,
+                serializer = ApprovalsWireResponse.serializer(),
+                includeAuth = true,
+            )
+        ) {
+            is ApiResult.Success -> ApiResult.Success(
+                data = wire.data.toQueueResponse(),
+                requestId = wire.requestId,
+                statusCode = wire.statusCode,
+            )
+            is ApiResult.Failure -> wire
+            is ApiResult.NetworkError -> wire
+        }
     }
 
-    /** Authenticated live detail re-validation against `/v1/approvals/{kind}/{id}`. */
+    /**
+     * Authenticated live detail re-validation (Hard Rule AI-001).
+     * Queries `GET /v1/approvals/{kind}/{id}` first; when the canonical server does not mount a
+     * per-item route (HTTP 404), performs real live re-validation against `GET /v1/approvals`
+     * and returns the matching item or fails closed if the item is no longer pending.
+     */
     suspend fun fetchApprovalDetail(
         kind: String,
         id: String,
     ): ApiResult<ApprovalQueueItem> {
         val encodedKind = encodePathSegment(kind, "kind")
         val encodedId = encodePathSegment(id, "id")
-        return getEnvelope(
+        val direct = getEnvelope(
             path = "/v1/approvals/$encodedKind/$encodedId",
-            serializer = ApprovalQueueItem.serializer(),
+            serializer = ApprovalWireItem.serializer(),
             includeAuth = true,
         )
+        return when (direct) {
+            is ApiResult.Success -> ApiResult.Success(
+                data = direct.data.toQueueItem(),
+                requestId = direct.requestId,
+                statusCode = direct.statusCode,
+            )
+            is ApiResult.Failure -> {
+                if (direct.statusCode != 404) {
+                    direct
+                } else {
+                    when (val liveQueue = fetchApprovalsQueue()) {
+                        is ApiResult.Success -> {
+                            val matched = liveQueue.data.items.firstOrNull {
+                                it.id == id && it.kind.equals(kind, ignoreCase = true)
+                            }
+                            if (matched != null) {
+                                ApiResult.Success(
+                                    data = matched,
+                                    requestId = liveQueue.requestId,
+                                    statusCode = liveQueue.statusCode,
+                                )
+                            } else {
+                                ApiResult.Failure(
+                                    code = "not_found",
+                                    message = "This request is no longer waiting for approval.",
+                                    requestId = liveQueue.requestId,
+                                    statusCode = 404,
+                                )
+                            }
+                        }
+                        is ApiResult.Failure -> liveQueue
+                        is ApiResult.NetworkError -> liveQueue
+                    }
+                }
+            }
+            is ApiResult.NetworkError -> direct
+        }
     }
 
     /** Authenticated approval decision mutation against `/v1/approvals/{kind}/{id}/decision`. */
@@ -1278,9 +1331,21 @@ class ApiV1Client(
     ): ApiResult<ApprovalDecisionResponse> {
         val encodedKind = encodePathSegment(kind, "kind")
         val encodedId = encodePathSegment(id, "id")
+        val normalizedDecision = if (
+            kind.equals("leave", ignoreCase = true) ||
+            kind.equals("attendance", ignoreCase = true)
+        ) {
+            when (request.decision.trim().lowercase()) {
+                "approved", "approve" -> "approve"
+                "declined", "rejected", "reject" -> "reject"
+                else -> request.decision
+            }
+        } else {
+            request.decision
+        }
         return postEnvelope(
             path = "/v1/approvals/$encodedKind/$encodedId/decision",
-            requestBody = request,
+            requestBody = request.copy(decision = normalizedDecision),
             requestSerializer = ApprovalDecisionRequest.serializer(),
             responseSerializer = ApprovalDecisionResponse.serializer(),
             includeAuth = true,
@@ -1595,21 +1660,69 @@ class ApiV1Client(
             includeAuth = true,
         )
 
-    /** Authenticated view-only billing overview against `/v1/billing/overview`. */
-    suspend fun fetchBillingOverview(): ApiResult<BillingOverviewResponse> =
-        getEnvelope(
-            path = "/v1/billing/overview",
-            serializer = BillingOverviewResponse.serializer(),
+    /**
+     * Authenticated view-only billing overview (`ANDROID-PLAY-001`, strictly GET-only).
+     * Composes canonical `GET /v1/billing/summary` and `GET /v1/billing/invoices`.
+     */
+    suspend fun fetchBillingOverview(): ApiResult<BillingOverviewResponse> {
+        val summaryResult = getEnvelope(
+            path = "/v1/billing/summary",
+            serializer = BillingSummaryWireResponse.serializer(),
             includeAuth = true,
         )
+        val summary = when (summaryResult) {
+            is ApiResult.Success -> summaryResult
+            is ApiResult.Failure -> return summaryResult
+            is ApiResult.NetworkError -> return summaryResult
+        }
+        val invoices = when (
+            val invoicesResult = getEnvelope(
+                path = "/v1/billing/invoices",
+                serializer = BillingInvoicesWireResponse.serializer(),
+                includeAuth = true,
+            )
+        ) {
+            is ApiResult.Success -> invoicesResult.data.invoices.map { it.toBillingInvoiceItem() }
+            is ApiResult.Failure -> if (invoicesResult.statusCode == 404) emptyList() else return invoicesResult
+            is ApiResult.NetworkError -> return invoicesResult
+        }
+        val s = summary.data
+        return ApiResult.Success(
+            data = BillingOverviewResponse(
+                planName = s.planName,
+                planStatus = s.status,
+                activeSeats = s.seatCount,
+                seatLimit = s.seatLimit,
+                dinaCreditsUsed = s.dinaUsage,
+                dinaCreditsLimit = s.dinaLimit,
+                renewalDate = s.renewalDate,
+                invoices = invoices,
+                grantorCount = s.grantorCount,
+            ),
+            requestId = summary.requestId,
+            statusCode = summary.statusCode,
+        )
+    }
 
-    /** Authenticated short-lived invoice PDF URL against `/v1/billing/invoices/{invoiceId}/pdf`. */
+    /**
+     * Authenticated view-only invoice PDF fetch against `GET /v1/billing/invoices/{invoiceId}/pdf`.
+     * Supports canonical server raw `application/pdf` bytes as well as Play-safe signed URL JSON.
+     */
     suspend fun fetchBillingInvoicePdfUrl(invoiceId: String): ApiResult<InvoicePdfUrlResponse> {
         val encodedInvoiceId = encodePathSegment(invoiceId, "invoiceId")
-        return getEnvelope(
-            path = "/v1/billing/invoices/$encodedInvoiceId/pdf",
-            serializer = InvoicePdfUrlResponse.serializer(),
-            includeAuth = true,
+        val path = "/v1/billing/invoices/$encodedInvoiceId/pdf"
+        return executeBinaryOrEnvelope(
+            path = path,
+            expectedMimePrefix = "application/pdf",
+            defaultFileName = "invoice-${invoiceId.replace(Regex("[^a-zA-Z0-9._-]"), "-")}.pdf",
+            responseSerializer = InvoicePdfUrlResponse.serializer(),
+            mapBinary = { bytes, fileName ->
+                InvoicePdfUrlResponse(
+                    url = "",
+                    pdfBytes = bytes,
+                    fileName = fileName,
+                )
+            },
         )
     }
 
@@ -1962,6 +2075,130 @@ class ApiV1Client(
             result = decoded,
             usedBearer = bearer,
         )
+    }
+
+    private suspend fun <T> executeBinaryOrEnvelope(
+        path: String,
+        expectedMimePrefix: String,
+        defaultFileName: String,
+        responseSerializer: KSerializer<T>,
+        mapBinary: (ByteArray, String) -> T,
+    ): ApiResult<T> {
+        var attempt = executeBinaryOnce(
+            path = path,
+            expectedMimePrefix = expectedMimePrefix,
+            defaultFileName = defaultFileName,
+            responseSerializer = responseSerializer,
+            mapBinary = mapBinary,
+        )
+        if (isTransientReadFailure(attempt.result)) {
+            if (retryDelayMillis > 0L) delayFn(retryDelayMillis)
+            attempt = executeBinaryOnce(
+                path = path,
+                expectedMimePrefix = expectedMimePrefix,
+                defaultFileName = defaultFileName,
+                responseSerializer = responseSerializer,
+                mapBinary = mapBinary,
+            )
+        }
+        val currentResult = attempt.result
+        if (currentResult !is ApiResult.Failure || currentResult.statusCode != HTTP_UNAUTHORIZED) {
+            return currentResult
+        }
+        val newAccessToken = try {
+            tokenOwner.refreshSingleFlight(
+                staleAccessToken = attempt.usedBearer,
+                clearOnFailure = true,
+            ) { currentRefresh ->
+                when (val refreshResult = refreshToken(RefreshRequest(refreshToken = currentRefresh))) {
+                    is ApiResult.Success -> refreshResult.data.accessToken to refreshResult.data.refreshToken
+                    is ApiResult.Failure -> {
+                        if (refreshResult.statusCode in AUTH_REJECTION_STATUS_CODES) {
+                            throw RefreshRejectedException(refreshResult)
+                        } else {
+                            throw RefreshTransientOutcomeException(refreshResult)
+                        }
+                    }
+                    is ApiResult.NetworkError -> throw RefreshTransientOutcomeException(refreshResult)
+                }
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (transient: RefreshTransientOutcomeException) {
+            return transient.result
+        } catch (_: Throwable) {
+            tokenOwner.clearSessionTokens()
+            tokenOwner.notifySessionExpired()
+            return currentResult
+        }
+        return executeBinaryOnce(
+            path = path,
+            expectedMimePrefix = expectedMimePrefix,
+            defaultFileName = defaultFileName,
+            responseSerializer = responseSerializer,
+            mapBinary = mapBinary,
+            bearerOverride = newAccessToken,
+        ).result
+    }
+
+    private suspend fun <T> executeBinaryOnce(
+        path: String,
+        expectedMimePrefix: String,
+        defaultFileName: String,
+        responseSerializer: KSerializer<T>,
+        mapBinary: (ByteArray, String) -> T,
+        bearerOverride: String? = null,
+    ): AttemptResult<T> {
+        val requestId = requestIdProvider()
+        val language = resolveLanguage()
+        val bearer = bearerOverride ?: tokenOwner.accessToken()
+        val workplaceId = tokenOwner.workplaceId()
+        val startedAtNs = System.nanoTime()
+        val response: HttpResponse = try {
+            httpClient.request("$normalizedBaseUrl$path") {
+                this.method = HttpMethod.Get
+                header(HEADER_REQUEST_ID, requestId)
+                header(HEADER_APP_VERSION, appVersion)
+                header(HEADER_APP_VERSION_CODE, appVersionCode.toString())
+                header(HttpHeaders.AcceptLanguage, language)
+                header(HttpHeaders.Accept, "$expectedMimePrefix, application/json")
+                if (!bearer.isNullOrBlank()) {
+                    header(HttpHeaders.Authorization, "Bearer $bearer")
+                }
+                if (!workplaceId.isNullOrBlank()) {
+                    header(HEADER_WORKPLACE_ID, workplaceId)
+                }
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            val durationMs = ((System.nanoTime() - startedAtNs) / 1_000_000L).coerceAtLeast(0L)
+            observability.recordApiBreadcrumb("GET", path, 0, requestId, durationMs)
+            return AttemptResult(
+                result = ApiResult.NetworkError(t.message ?: "network_error", requestId, t),
+                usedBearer = bearer,
+            )
+        }
+        val statusCode = response.status.value
+        val contentType = response.headers[HttpHeaders.ContentType]?.lowercase().orEmpty()
+        val decoded = if (statusCode in 200..299 && contentType.startsWith(expectedMimePrefix)) {
+            val bytes = runCatching { response.readRawBytes() }.getOrNull()
+            if (bytes != null && bytes.isNotEmpty()) {
+                val headerName = response.headers[HttpHeaders.ContentDisposition]
+                    ?.let { Regex("""filename="?([^";]+)"?""", RegexOption.IGNORE_CASE).find(it)?.groupValues?.getOrNull(1) }
+                    ?.replace(Regex("""[^a-zA-Z0-9._-]"""), "-")
+                    ?.takeIf { it.isNotBlank() }
+                    ?: defaultFileName
+                ApiResult.Success(mapBinary(bytes, headerName), requestId, statusCode)
+            } else {
+                ApiResult.Failure("empty_pdf", "Invoice PDF is unavailable.", requestId, statusCode)
+            }
+        } else {
+            decodeEnvelope(response, responseSerializer, requestId)
+        }
+        val durationMs = ((System.nanoTime() - startedAtNs) / 1_000_000L).coerceAtLeast(0L)
+        observability.recordApiBreadcrumb("GET", path, statusCode, requestId, durationMs)
+        return AttemptResult(result = decoded, usedBearer = bearer)
     }
 
     private fun isTransientReadFailure(result: ApiResult<*>): Boolean = when (result) {

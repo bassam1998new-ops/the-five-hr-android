@@ -948,8 +948,13 @@ class AppNavHostTest {
                                 status = HttpStatusCode.OK,
                                 headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
                             )
-                            "/v1/billing/overview" -> respond(
-                                content = """{"ok":true,"data":{"plan_name":"Growth","plan_status":"active","active_seats":10,"seat_limit":20,"dina_credits_used":100,"dina_credits_limit":500,"invoices":[]}}""",
+                            "/v1/billing/summary" -> respond(
+                                content = """{"ok":true,"data":{"planName":"Growth","status":"active","seatCount":10,"seatLimit":20,"dinaUsage":100,"dinaLimit":500}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                            "/v1/billing/invoices" -> respond(
+                                content = """{"ok":true,"data":{"invoices":[],"limit":25,"offset":0,"hasMore":false}}""",
                                 status = HttpStatusCode.OK,
                                 headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
                             )
@@ -1024,8 +1029,13 @@ class AppNavHostTest {
                                 status = HttpStatusCode.OK,
                                 headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
                             )
-                            "/v1/billing/overview" -> respond(
-                                content = """{"ok":true,"data":{"plan_name":"Scale","plan_status":"active","active_seats":20,"seat_limit":50,"invoices":[]}}""",
+                            "/v1/billing/summary" -> respond(
+                                content = """{"ok":true,"data":{"planName":"Scale","status":"active","seatCount":20,"seatLimit":50}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                            )
+                            "/v1/billing/invoices" -> respond(
+                                content = """{"ok":true,"data":{"invoices":[],"limit":25,"offset":0,"hasMore":false}}""",
                                 status = HttpStatusCode.OK,
                                 headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
                             )

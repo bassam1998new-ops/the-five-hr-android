@@ -303,10 +303,10 @@ data class RevokeSessionResponse(
 @Serializable
 data class SignOutAllResponse(
     @SerialName("revokedCount")
-    @JsonNames("revoked_count")
+    @JsonNames("revoked_count", "signedOutCount", "signed_out_count")
     val revokedCount: Int = 0,
     @SerialName("signedOutOthers")
-    @JsonNames("signed_out_others")
+    @JsonNames("signed_out_others", "keptCurrent", "kept_current")
     val signedOutOthers: Boolean = true,
 )
 
