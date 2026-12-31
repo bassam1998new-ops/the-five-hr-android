@@ -630,6 +630,14 @@ fun AppNavHost(
                             false
                         }
                         val sharedApprovalsVm = resolveEntryViewModel(dependencies.approvalsViewModel)
+                        LaunchedEffect(sharedApprovalsVm, homePendingApprovals) {
+                            if (sharedApprovalsVm != null && homePendingApprovals > 0) {
+                                val current = sharedApprovalsVm.uiState.value
+                                if (current.items.isEmpty() && !current.isLoading) {
+                                    sharedApprovalsVm.loadQueue()
+                                }
+                            }
+                        }
                         val homeWaitingItems = if (sharedApprovalsVm != null) {
                             val aq by sharedApprovalsVm.uiState.collectAsStateWithLifecycle()
                             aq.items.filter { it.bucket.equals("needs_you", ignoreCase = true) }
@@ -640,7 +648,12 @@ fun AppNavHost(
                             state = homeState,
                             onRetry = { homeViewModel?.loadHome() },
                             isRefreshing = homeRefreshing,
-                            onRefresh = { homeViewModel?.loadHome(isRefresh = true) },
+                            onRefresh = {
+                                homeViewModel?.loadHome(isRefresh = true)
+                                if (homePendingApprovals > 0) {
+                                    sharedApprovalsVm?.loadQueue(isRefresh = true)
+                                }
+                            },
                             waitingItems = homeWaitingItems,
                             onOpenApprovalItem = { item ->
                                 sharedApprovalsVm?.openDetail(item)

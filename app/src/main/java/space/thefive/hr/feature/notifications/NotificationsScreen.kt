@@ -40,8 +40,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.Image
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.LayoutDirection
 import java.time.LocalDate
 import space.thefive.hr.R
 import space.thefive.hr.core.network.NotificationItem
@@ -442,6 +447,7 @@ private fun FilterChipButton(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NotificationRow(
     item: NotificationItem,
@@ -450,53 +456,91 @@ private fun NotificationRow(
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = spacing.RowMinHeight)
-            .background(if (item.isUnread) FiveHrPalette.BrandTint else FiveHrPalette.Surface)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = spacing.RowPaddingHorizontal, vertical = spacing.Space3)
-            .testTag("notif_row_${item.id}"),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(spacing.Space3),
-    ) {
-        Box(
+    val isArabic = LocalLayoutDirection.current == LayoutDirection.Rtl
+
+    val rowContent: @Composable () -> Unit = {
+        Row(
             modifier = Modifier
-                .padding(top = spacing.Space2)
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(if (item.isUnread) FiveHrPalette.Brand else FiveHrPalette.Line),
-        )
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(spacing.Space1),
+                .fillMaxWidth()
+                .heightIn(min = spacing.RowMinHeight)
+                .background(if (item.isUnread) FiveHrPalette.BrandTint else FiveHrPalette.Surface)
+                .clickable(enabled = enabled, onClick = onClick)
+                .padding(horizontal = spacing.RowPaddingHorizontal, vertical = spacing.Space3)
+                .testTag("notif_row_${item.id}"),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(spacing.Space3),
         ) {
-            Text(
-                text = item.title.ifBlank { item.type },
-                style = textStyles.itemTitle,
-                color = FiveHrPalette.Ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            Box(
+                modifier = Modifier
+                    .padding(top = spacing.Space2)
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(if (item.isUnread) FiveHrPalette.Brand else FiveHrPalette.Line),
             )
-            if (item.body.isNotBlank()) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(spacing.Space1),
+            ) {
                 Text(
-                    text = item.body,
-                    style = textStyles.body,
-                    color = FiveHrPalette.TextQuiet,
-                    maxLines = 2,
+                    text = item.title.ifBlank { item.type },
+                    style = textStyles.itemTitle,
+                    color = FiveHrPalette.Ink,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-            }
-            val formattedWhen = FiveTextRules.formatShortWhen(item.createdAt)
-            if (formattedWhen.isNotBlank()) {
-                Text(
-                    text = formattedWhen,
-                    style = textStyles.small,
-                    color = FiveHrPalette.TextQuiet,
-                )
+                if (item.body.isNotBlank()) {
+                    Text(
+                        text = item.body,
+                        style = textStyles.body,
+                        color = FiveHrPalette.TextQuiet,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                val formattedWhen = FiveTextRules.formatShortWhen(item.createdAt, isArabic = isArabic)
+                if (formattedWhen.isNotBlank()) {
+                    Text(
+                        text = formattedWhen,
+                        style = textStyles.small,
+                        color = FiveHrPalette.TextQuiet,
+                    )
+                }
             }
         }
+    }
+
+    if (item.isUnread && enabled) {
+        val dismissState = rememberSwipeToDismissBoxState(
+            confirmValueChange = { value ->
+                if (value == SwipeToDismissBoxValue.StartToEnd) {
+                    onClick()
+                }
+                false
+            },
+        )
+        SwipeToDismissBox(
+            state = dismissState,
+            enableDismissFromStartToEnd = true,
+            enableDismissFromEndToStart = false,
+            backgroundContent = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(FiveHrPalette.Brand)
+                        .padding(horizontal = spacing.Space4),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(
+                        text = stringResource(R.string.v13_notif_swipe_mark_read),
+                        style = textStyles.smallBold,
+                        color = FiveHrPalette.Surface,
+                    )
+                }
+            },
+            content = { rowContent() },
+        )
+    } else {
+        rowContent()
     }
 }
 

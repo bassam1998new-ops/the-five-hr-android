@@ -1320,4 +1320,24 @@
     <string name="v13_bil_edge_grace">يتطلب الاشتراك مراجعة — مساحة العمل في فترة سماح.</string>
     <string name="v13_bil_edge_readonly">مساحة العمل في وضع القراءة فقط لحين تحديث الفوترة عبر الويب.</string>
     <string name="v13_bil_edge_seat_full">تم الوصول للحد الأقصى للمقاعد — تواصل مع مالك الشركة لتوسيع المقاعد عبر الويب.</string>
+
+    <string name="sessions_revoke_confirm_title">تسجيل خروج هذا الجهاز؟</string>
+    <string name="sessions_revoke_confirm_body">سيحتاج هذا الجهاز لتسجيل الدخول مجدداً للوصول إلى مساحة العمل.</string>
+    <string name="dina_chat_usage_count_no_limit">%1$d رصيد مستخدم</string>
+
+    <string name="v13_bil_edge_cancelled">الاشتراك مجدول للانتهاء — يمكن لمالكي الشركة المراجعة أو التجديد عبر الويب.</string>
+    <string name="v13_bil_tier_starter_name">الأساسية</string>
+    <string name="v13_bil_tier_starter_desc">إدارة الموارد البشرية الأساسية، الحضور، الإجازات، وكشوف الراتب</string>
+    <string name="v13_bil_tier_growth_name">النمو</string>
+    <string name="v13_bil_tier_growth_desc">إدارة الرواتب، مسار التوظيف، ومساعد دينا للموارد البشرية</string>
+    <string name="v13_bil_tier_scale_name">المتقدمة</string>
+    <string name="v13_bil_tier_scale_desc">ورديات متعددة الفروع، تقارير مخصصة، ودعم ذو أولوية</string>
+
+    <string name="v13_terms_key_clauses_toggle">اقرأ البنود الرئيسية في التطبيق</string>
+    <string name="v13_terms_clause_workspace">بيانات مساحة العمل مملوكة لشركتك ولا يتم الوصول إليها إلا وفق صلاحيات دورك الوظيفي.</string>
+    <string name="v13_terms_clause_privacy">يتم التحقق من الموقع والحضور فقط عندما تقوم بتسجيل الحضور للعمل بنفسك.</string>
+    <string name="v13_terms_clause_ai">لا تقوم دينا أبداً باعتماد الرواتب أو تنفيذ إجراءات غير قابلة للتراجع دون تأكيد بشري صريح.</string>
+    <string name="v13_ppl_prev_colleague">الموظف السابق</string>
+    <string name="v13_ppl_next_colleague">الموظف التالي</string>
+    <string name="v13_notif_swipe_mark_read">تحديد كمقروء</string>
 </resources>

@@ -195,6 +195,8 @@ class Slice2ScreensTest {
         composeRule.onNodeWithTag("session_current_badge_curr-1").assertIsDisplayed()
         composeRule.onNodeWithTag("session_revoke_curr-1").assertDoesNotExist()
         composeRule.onNodeWithTag("session_revoke_other-2").performScrollTo().performClick()
+        assertTrue(revokedId == null)
+        composeRule.onNodeWithTag("sessions_confirm_revoke_single").assertIsDisplayed().performClick()
         assertTrue(revokedId == "other-2")
     }
 
