@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import space.thefive.hr.core.network.ApiResult
 import space.thefive.hr.core.network.ApiV1Client
+import space.thefive.hr.core.network.ApprovalQueueItem
 import space.thefive.hr.core.network.AttendanceTeamDayResponse
 import space.thefive.hr.core.network.HomeDashboardData
 import space.thefive.hr.core.network.PayrollRunSummary
@@ -27,6 +28,7 @@ sealed interface HomeUiState {
         val teamDay: AttendanceTeamDayResponse? = null,
         val payrollRun: PayrollRunSummary? = null,
         val resolvedViewerName: String? = null,
+        val waitingItems: List<ApprovalQueueItem> = emptyList(),
     ) : HomeUiState
 
     data class Empty(
@@ -74,6 +76,7 @@ class HomeViewModel(
                             payrollRun = prev?.payrollRun,
                             resolvedViewerName = data.viewer?.displayName?.takeIf { it.isNotBlank() }
                                 ?: prev?.resolvedViewerName,
+                            waitingItems = prev?.waitingItems.orEmpty(),
                         )
                         hydrateLiveWidgets(data)
                     } else {
@@ -111,17 +114,29 @@ class HomeViewModel(
      * Never blocks initial render and never invents data when unauthorized or empty.
      */
     private fun hydrateLiveWidgets(data: HomeDashboardData) {
-        val role = FiveHrRole.fromApiRole(data.viewer?.role)
-        val needsProfileName = data.viewer?.displayName.isNullOrBlank()
-        val canReadTeam = role == FiveHrRole.OWNER || role == FiveHrRole.HR || role == FiveHrRole.MANAGER
-        val canReadPayroll = role == FiveHrRole.OWNER || role == FiveHrRole.HR || role == FiveHrRole.FINANCE
-
         viewModelScope.launch {
-            val profileDeferred = if (needsProfileName) {
-                async { runCatching { apiClient.fetchProfile() }.getOrNull() }
+            val needsProfile = data.viewer?.displayName.isNullOrBlank() || data.viewer?.role.isNullOrBlank()
+            val profileData = if (needsProfile) {
+                (runCatching { apiClient.fetchProfile() }.getOrNull() as? ApiResult.Success)?.data
             } else {
                 null
             }
+            val resolvedRoleStr = data.viewer?.role?.takeIf { it.isNotBlank() } ?: profileData?.role
+            val role = FiveHrRole.fromApiRole(resolvedRoleStr)
+            val profileName = profileData?.let { p ->
+                p.preferredName?.takeIf { it.isNotBlank() } ?: p.displayName.takeIf { it.isNotBlank() }
+            }
+
+            if (profileName != null) {
+                _uiState.update { current ->
+                    if (current is HomeUiState.Loaded) current.copy(resolvedViewerName = profileName) else current
+                }
+            }
+
+            val canReadTeam = role == FiveHrRole.OWNER || role == FiveHrRole.HR || role == FiveHrRole.MANAGER
+            val canReadPayroll = role == FiveHrRole.OWNER || role == FiveHrRole.HR || role == FiveHrRole.FINANCE
+            val canReadApprovals = role != FiveHrRole.EMPLOYEE && data.pendingApprovalsCount > 0
+
             val teamDeferred = if (canReadTeam) {
                 async { runCatching { apiClient.fetchAttendanceTeamDay() }.getOrNull() }
             } else {
@@ -132,15 +147,19 @@ class HomeViewModel(
             } else {
                 null
             }
+            val approvalsDeferred = if (canReadApprovals) {
+                async { runCatching { apiClient.fetchApprovalsQueue() }.getOrNull() }
+            } else {
+                null
+            }
 
-            val profileName = (profileDeferred?.await() as? ApiResult.Success)
-                ?.data
-                ?.let { p -> p.preferredName?.takeIf { it.isNotBlank() } ?: p.displayName.takeIf { it.isNotBlank() } }
             val teamDay = (teamDeferred?.await() as? ApiResult.Success)?.data
-            val latestRun = (payrollDeferred?.await() as? ApiResult.Success)
+            val latestRun = (payrollDeferred?.await() as? ApiResult.Success)?.data?.runs?.firstOrNull()
+            val liveWaiting = (approvalsDeferred?.await() as? ApiResult.Success)
                 ?.data
-                ?.runs
-                ?.firstOrNull()
+                ?.items
+                ?.filter { it.bucket.equals("needs_you", ignoreCase = true) }
+                .orEmpty()
 
             _uiState.update { current ->
                 if (current is HomeUiState.Loaded) {
@@ -148,6 +167,7 @@ class HomeViewModel(
                         teamDay = teamDay ?: current.teamDay,
                         payrollRun = latestRun ?: current.payrollRun,
                         resolvedViewerName = profileName ?: current.resolvedViewerName,
+                        waitingItems = if (liveWaiting.isNotEmpty()) liveWaiting else current.waitingItems,
                     )
                 } else {
                     current
