@@ -191,6 +191,8 @@ class SharedCvAttachmentFlowTest {
                 addHandler { req ->
                     if (req.url.encodedPath.endsWith("/cv") && req.method == HttpMethod.Get) {
                         respond("""{ "ok": true, "data": { "canUpload": true, "canOpen": false } }""", HttpStatusCode.OK, jsonHeaders())
+                    } else if (req.url.encodedPath == "/v1/hiring/candidates/$candidateId" && req.method == HttpMethod.Get) {
+                        respond("""{ "ok": true, "data": { "candidate": { "id": "$candidateId", "name": "Nadia Hassan" }, "applications": [] } }""", HttpStatusCode.OK, jsonHeaders())
                     } else {
                         networkCalls++
                         respond("{}", HttpStatusCode.InternalServerError, jsonHeaders())

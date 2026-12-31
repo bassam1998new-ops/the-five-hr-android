@@ -269,7 +269,7 @@ fun isPlaySafeInvoicePdfUrl(url: String?): Boolean {
 @Serializable
 data class CompanySettingsOverview(
     @SerialName("companyName")
-    @JsonNames("company_name")
+    @JsonNames("company_name", "name")
     val companyName: String = "",
     val country: String? = null,
     val timezone: String? = null,
@@ -408,12 +408,146 @@ data class CreateSupportTicketRequest(
 )
 
 /**
- * Generic mutation confirmation returned by `POST /v1/company/support`.
+ * Generic mutation confirmation returned by `POST /v1/support/tickets`.
  */
 @Serializable
 data class CompanyActionResponse(
     val id: String = "",
     val status: String = "ok",
+)
+
+/** Canonical wire DTOs for Company / Work Tools / Search / Support endpoints. */
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+internal data class TaskWireItem(
+    val id: String = "",
+    val title: String = "",
+    @SerialName("assigneeName")
+    @JsonNames("assignee_name")
+    val assigneeName: String? = null,
+    @SerialName("dueLocalDate")
+    @JsonNames("due_local_date", "dueDate", "due_date", "dueAt", "due_at")
+    val dueDate: String? = null,
+    @SerialName("doneAt")
+    @JsonNames("done_at")
+    val doneAt: String? = null,
+    val status: String? = null,
+    val priority: String = "normal",
+) {
+    fun toCompanyTaskItem(): CompanyTaskItem = CompanyTaskItem(
+        id = id,
+        title = title,
+        assigneeName = assigneeName,
+        dueDate = dueDate?.take(10),
+        status = status?.takeIf { it.isNotBlank() } ?: if (!doneAt.isNullOrBlank()) "done" else "open",
+        priority = priority,
+    )
+}
+
+@Serializable
+internal data class TasksListWireResponse(
+    val tasks: List<TaskWireItem> = emptyList(),
+)
+
+@Serializable
+internal data class PatchTaskWireRequest(
+    val done: Boolean,
+)
+
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+internal data class CalendarEventWireItem(
+    val id: String = "",
+    val title: String = "",
+    @SerialName("startsAt")
+    @JsonNames("starts_at", "date", "bookedSlot")
+    val date: String? = null,
+    val kind: String = "event",
+) {
+    fun toCalendarEvent(): CompanyCalendarEvent = CompanyCalendarEvent(
+        id = id,
+        title = title,
+        date = date?.take(10).orEmpty(),
+        kind = kind,
+    )
+}
+
+@Serializable
+internal data class CalendarEventsListWireResponse(
+    val events: List<CalendarEventWireItem> = emptyList(),
+)
+
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+internal data class SimpleNamedStatusItem(
+    val id: String = "",
+    @SerialName("name")
+    @JsonNames("title")
+    val name: String = "",
+    val status: String = "active",
+    @SerialName("updatedAt")
+    @JsonNames("updated_at", "createdAt", "created_at")
+    val updatedAt: String? = null,
+    val description: String? = null,
+    val category: String? = null,
+)
+
+@Serializable
+internal data class ProjectsListWireResponse(
+    val projects: List<SimpleNamedStatusItem> = emptyList(),
+)
+
+@Serializable
+internal data class AssetsListWireResponse(
+    val assets: List<SimpleNamedStatusItem> = emptyList(),
+)
+
+@Serializable
+internal data class FinanceTotalWire(
+    val currency: String = "EGP",
+    val payslips: Int = 0,
+    val netTotalMinor: Long = 0L,
+)
+
+@Serializable
+internal data class FinanceSummaryWireResponse(
+    val period: String = "",
+    val totals: List<FinanceTotalWire> = emptyList(),
+)
+
+@Serializable
+internal data class ReportDefinitionWire(
+    val id: String = "",
+    val key: String = "",
+    val title: String = "",
+    val category: String = "operations",
+    val recordCount: Int? = null,
+    val available: Boolean = true,
+)
+
+@Serializable
+internal data class ReportsListWireResponse(
+    val reports: List<ReportDefinitionWire> = emptyList(),
+)
+
+@Serializable
+internal data class AuditTrailWireItem(
+    val id: String = "",
+    val action: String = "",
+    val entity: String? = null,
+    val summary: String? = null,
+    val at: String = "",
+)
+
+@Serializable
+internal data class AuditTrailWireResponse(
+    val items: List<AuditTrailWireItem> = emptyList(),
+)
+
+@Serializable
+internal data class CreateSupportTicketWireRequest(
+    val subject: String,
+    val body: String,
 )
 
 /** Staging `GET /v1/reports/charts` (`packages/contracts/src/reports.ts`). */

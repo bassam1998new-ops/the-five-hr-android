@@ -943,8 +943,8 @@ class AppNavHostTest {
                                 status = HttpStatusCode.OK,
                                 headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
                             )
-                            "/v1/company/hub" -> respond(
-                                content = """{"ok":true,"data":{"settings":{"company_name":"The Five HR Co","version":1},"tasks":[],"events":[],"operations":[]}}""",
+                            "/v1/company/settings" -> respond(
+                                content = """{"ok":true,"data":{"name":"The Five HR Co","version":1}}""",
                                 status = HttpStatusCode.OK,
                                 headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
                             )

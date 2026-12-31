@@ -1453,13 +1453,16 @@ class ApiV1ClientTest {
                     """{"ok":true,"data":{"runs":[$runJson],"grantor_count":2}}"""
                 "GET /v1/payroll/runs/run%201" -> HttpStatusCode.OK to
                     """{"ok":true,"data":{"run":$runJson,"blockers":[{"id":"b-1","title":"Review hours","blocking":false,"draft_only":true,"affected_count":1}],"employees":[$empJson],"partial_notice":"Attendance sync partial"}}"""
-                "POST /v1/payroll/runs/run%201/approve" -> HttpStatusCode.OK to
-                    """{"ok":true,"data":{"run":{"id":"run 1","period":"2026-12","status":"approved","headcount":3,"net_minor":2800000,"currency":"SAR","version":3},"blockers":[],"employees":[$empJson]}}"""
-                "POST /v1/payroll/runs/run%201/pay" -> HttpStatusCode.OK to
-                    """{"ok":true,"data":{"run":{"id":"run 1","period":"2026-12","status":"paid","headcount":3,"net_minor":2800000,"currency":"SAR","paid_at":"2026-12-28","version":4},"blockers":[],"employees":[$empJson]}}"""
+                "POST /v1/payroll/runs/run%201/actions" -> HttpStatusCode.OK to (
+                    if (capturedBodies[key]?.contains("\"action\":\"mark_paid\"") == true) {
+                        """{"ok":true,"data":{"run":{"id":"run 1","period":"2026-12","status":"paid","headcount":3,"net_minor":2800000,"currency":"SAR","paid_at":"2026-12-28","version":4},"blockers":[],"employees":[$empJson]}}"""
+                    } else {
+                        """{"ok":true,"data":{"run":{"id":"run 1","period":"2026-12","status":"approved","headcount":3,"net_minor":2800000,"currency":"SAR","version":3},"blockers":[],"employees":[$empJson]}}"""
+                    }
+                )
                 "POST /v1/payroll/runs/run%201/reopen" -> HttpStatusCode.OK to
                     """{"ok":true,"data":{"run":{"id":"run 1","period":"2026-12","status":"draft","headcount":3,"net_minor":2800000,"currency":"SAR","version":5},"blockers":[],"employees":[$empJson]}}"""
-                "POST /v1/payroll/runs/run%201/items/emp%201/adjustments" -> HttpStatusCode.OK to
+                "POST /v1/payroll/runs/run%201/people/emp%201/pay-items" -> HttpStatusCode.OK to
                     """{"ok":true,"data":{"run":$runJson,"blockers":[],"employees":[$empJson]}}"""
                 "DELETE /v1/payroll/runs/run%201/items/emp%201" -> HttpStatusCode.OK to
                     """{"ok":true,"data":{"run":$runJson,"blockers":[],"employees":[]}}"""
@@ -1569,13 +1572,12 @@ class ApiV1ClientTest {
         assertTrue(settings is ApiResult.Success && settings.data.paydayOfMonth == 28 && settings.data.autoEmailPayslips)
         assertTrue(updatedSettings is ApiResult.Success && updatedSettings.data.paydayOfMonth == 25 && !updatedSettings.data.autoEmailPayslips)
 
-        assertEquals("idem-phr-approve", capturedIdempotency["POST /v1/payroll/runs/run%201/approve"])
-        assertEquals("idem-phr-pay", capturedIdempotency["POST /v1/payroll/runs/run%201/pay"])
+        assertEquals("idem-phr-pay", capturedIdempotency["POST /v1/payroll/runs/run%201/actions"])
         assertEquals("idem-phr-reopen", capturedIdempotency["POST /v1/payroll/runs/run%201/reopen"])
-        assertEquals("idem-phr-adj", capturedIdempotency["POST /v1/payroll/runs/run%201/items/emp%201/adjustments"])
+        assertEquals("idem-phr-adj", capturedIdempotency["POST /v1/payroll/runs/run%201/people/emp%201/pay-items"])
         assertEquals("idem-phr-remove", capturedIdempotency["DELETE /v1/payroll/runs/run%201/items/emp%201"])
         assertEquals("idem-phr-settings", capturedIdempotency["PATCH /v1/payroll/settings"])
-        assertTrue(capturedBodies["POST /v1/payroll/runs/run%201/items/emp%201/adjustments"]?.contains("15050") == true)
+        assertTrue(capturedBodies["POST /v1/payroll/runs/run%201/people/emp%201/pay-items"]?.contains("15050") == true)
     }
 
     @Test
@@ -1800,15 +1802,21 @@ class ApiV1ClientTest {
                 else -> b.toString()
             }
             val (status, body) = when (key) {
-                "GET /v1/company/hub" -> HttpStatusCode.OK to
-                    """{"ok":true,"data":{"settings":{"company_name":"The Five Co","country":"EG","timezone":"Africa/Cairo","workweek_days":["Sun","Mon","Tue","Wed","Thu"],"push_approvals_enabled":true,"push_payroll_enabled":true,"push_announcements_enabled":false,"version":3,"grantor_count":1},"tasks":[{"id":"task 1","title":"Review policy","assignee_name":"Nadia","due_date":"2026-12-30","status":"open","priority":"high"}],"events":[{"id":"ev-1","title":"New Year Holiday","date":"2027-01-01","kind":"holiday"}],"operations":[{"id":"op-1","category":"finance","title":"December Budget","subtitle":"Ops","status":"active","amount_minor":250000,"currency":"SAR","timestamp":"2026-12-20"}]}}"""
+                "GET /v1/company/settings" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"name":"The Five Co","country":"EG","timezone":"Africa/Cairo","workweek_days":["Sun","Mon","Tue","Wed","Thu"],"push_approvals_enabled":true,"push_payroll_enabled":true,"push_announcements_enabled":false,"version":3,"grantor_count":1}}"""
+                "GET /v1/tasks" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"tasks":[{"id":"task 1","title":"Review policy","assignee_name":"Nadia","dueLocalDate":"2026-12-30","doneAt":null,"priority":"high"}]}}"""
+                "GET /v1/calendar/events" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"events":[{"id":"ev-1","title":"New Year Holiday","startsAt":"2027-01-01T00:00:00Z","kind":"holiday"}]}}"""
+                "GET /v1/finance/summary" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"period":"2026-12","totals":[{"currency":"SAR","payslips":5,"netTotalMinor":250000}]}}"""
                 "PATCH /v1/company/preferences" -> HttpStatusCode.OK to
                     """{"ok":true,"data":{"company_name":"The Five Co","push_approvals_enabled":false,"push_payroll_enabled":true,"push_announcements_enabled":false,"version":4}}"""
-                "PATCH /v1/company/tasks/task%201" -> HttpStatusCode.OK to
-                    """{"ok":true,"data":{"id":"task 1","title":"Review policy","status":"done","priority":"high"}}"""
-                "GET /v1/company/search?q=policy+update" -> HttpStatusCode.OK to
+                "PATCH /v1/tasks/task%201" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"id":"task 1","title":"Review policy","doneAt":"2026-12-28T10:00:00Z","priority":"high"}}"""
+                "GET /v1/search?q=policy+update" -> HttpStatusCode.OK to
                     """{"ok":true,"data":{"results":[{"id":"sr-1","kind":"task","title":"Review policy","subtitle":"Due Dec 30"}]}}"""
-                "POST /v1/company/support" -> HttpStatusCode.OK to
+                "POST /v1/support/tickets" -> HttpStatusCode.OK to
                     """{"ok":true,"data":{"id":"sup-1","status":"received"}}"""
                 else -> HttpStatusCode.NotFound to """{"ok":false,"error":{"code":"not_found","message":"nope"}}"""
             }
@@ -1863,8 +1871,9 @@ class ApiV1ClientTest {
         assertTrue(support is ApiResult.Success && support.data.id == "sup-1")
 
         assertEquals("idem-cmp-prefs", capturedIdempotency["PATCH /v1/company/preferences"])
-        assertEquals("idem-cmp-task", capturedIdempotency["PATCH /v1/company/tasks/task%201"])
-        assertEquals("idem-cmp-support", capturedIdempotency["POST /v1/company/support"])
-        assertTrue(capturedBodies["POST /v1/company/support"]?.contains("Payroll question") == true)
+        assertEquals("idem-cmp-task", capturedIdempotency["PATCH /v1/tasks/task%201"])
+        assertEquals("idem-cmp-support", capturedIdempotency["POST /v1/support/tickets"])
+        assertTrue(capturedBodies["POST /v1/support/tickets"]?.contains("Payroll question") == true)
+        assertTrue(capturedBodies["POST /v1/support/tickets"]?.contains("\"body\":\"Need export help\"") == true)
     }
 }

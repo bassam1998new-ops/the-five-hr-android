@@ -116,7 +116,7 @@ class PayrollHubViewModelTest {
                     HttpStatusCode.OK,
                     jsonHeaders(),
                 )
-                request.method == HttpMethod.Post && request.url.encodedPath.endsWith("/approve") -> {
+                request.method == HttpMethod.Post && request.url.encodedPath.endsWith("/actions") -> {
                     approveCalls += 1
                     respond("{}", HttpStatusCode.OK, jsonHeaders())
                 }
@@ -166,23 +166,22 @@ class PayrollHubViewModelTest {
                         HttpStatusCode.OK,
                         jsonHeaders(),
                     )
-                    request.method == HttpMethod.Post && request.url.encodedPath == "/v1/payroll/runs/run-1/approve" -> {
+                    request.method == HttpMethod.Post && request.url.encodedPath == "/v1/payroll/runs/run-1/actions" -> {
                         capturedBodies += body
                         capturedIdempotency += request.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY]
-                        respond(
-                            """{"ok":true,"data":{"run":{"id":"run-1","period":"2026-12","status":"approved","headcount":2,"net_minor":2000000,"version":4},"blockers":[{"id":"b-late","title":"Late timesheet","blocking":false,"draft_only":true,"affected_count":1}],"employees":[]}}""",
-                            HttpStatusCode.OK,
-                            jsonHeaders(),
-                        )
-                    }
-                    request.method == HttpMethod.Post && request.url.encodedPath == "/v1/payroll/runs/run-1/pay" -> {
-                        capturedBodies += body
-                        capturedIdempotency += request.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY]
-                        respond(
-                            """{"ok":true,"data":{"run":{"id":"run-1","period":"2026-12","status":"paid","headcount":2,"net_minor":2000000,"paid_at":"2026-12-28","version":5},"blockers":[],"employees":[]}}""",
-                            HttpStatusCode.OK,
-                            jsonHeaders(),
-                        )
+                        if (body.contains("\"action\":\"mark_paid\"")) {
+                            respond(
+                                """{"ok":true,"data":{"run":{"id":"run-1","period":"2026-12","status":"paid","headcount":2,"net_minor":2000000,"paid_at":"2026-12-28","version":5},"blockers":[],"employees":[]}}""",
+                                HttpStatusCode.OK,
+                                jsonHeaders(),
+                            )
+                        } else {
+                            respond(
+                                """{"ok":true,"data":{"run":{"id":"run-1","period":"2026-12","status":"approved","headcount":2,"net_minor":2000000,"version":4},"blockers":[{"id":"b-late","title":"Late timesheet","blocking":false,"draft_only":true,"affected_count":1}],"employees":[]}}""",
+                                HttpStatusCode.OK,
+                                jsonHeaders(),
+                            )
+                        }
                     }
                     request.method == HttpMethod.Post && request.url.encodedPath == "/v1/payroll/runs/run-1/reopen" -> {
                         capturedBodies += body
@@ -238,9 +237,9 @@ class PayrollHubViewModelTest {
             assertEquals(UndoClass.IRREVERSIBLE, undoController.currentEvent.value?.undoClass)
             assertEquals("Marked paid", undoController.currentEvent.value?.message)
             assertEquals(listOf("idem-app", "idem-reopen", "idem-app-2", "idem-pay"), capturedIdempotency)
-            assertTrue(capturedBodies[0].contains("\"expectedVersion\":3"))
+            assertTrue(capturedBodies[0].contains("\"calculationVersion\":3"))
             assertTrue(capturedBodies[1].contains("\"expectedVersion\":4"))
-            assertTrue(capturedBodies[3].contains("\"expectedVersion\":4"))
+            assertTrue(capturedBodies[3].contains("\"calculationVersion\":4"))
             client.close()
         }
 
@@ -264,7 +263,7 @@ class PayrollHubViewModelTest {
                         jsonHeaders(),
                     )
                 }
-                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/payroll/runs/run-1/approve" -> respond(
+                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/payroll/runs/run-1/actions" -> respond(
                     """{"ok":false,"error":{"code":"conflict","message":"Run modified"}}""",
                     HttpStatusCode.Conflict,
                     jsonHeaders(),
@@ -307,7 +306,7 @@ class PayrollHubViewModelTest {
                     HttpStatusCode.OK,
                     jsonHeaders(),
                 )
-                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/payroll/runs/run-1/items/item-1/adjustments" -> {
+                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/payroll/runs/run-1/people/e-1/pay-items" -> {
                     capturedAdjBody = readBodyText(request.body)
                     capturedIdem = request.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY]
                     respond(
@@ -350,7 +349,7 @@ class PayrollHubViewModelTest {
 
         assertNotNull(capturedAdjBody)
         assertTrue(capturedAdjBody!!.contains("\"amountMinor\":12550"))
-        assertTrue(capturedAdjBody!!.contains("\"expectedVersion\":4"))
+        assertTrue(capturedAdjBody!!.contains("\"inputVersion\":4"))
         assertEquals("idem-adj-1", capturedIdem)
         assertFalse(vm.uiState.value.showAdjustmentDialog)
         assertEquals(1012550L, vm.uiState.value.selectedEmployee?.netMinor)

@@ -1042,9 +1042,12 @@ private fun DocumentRowCard(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.testTag("ppl_doc_title_${doc.id}"),
                 )
+                val formattedDate = doc.uploadedAt?.takeIf { it.isNotBlank() }?.let { raw ->
+                    FiveTextRules.formatShortWhen(raw).ifBlank { raw.take(10) }
+                }
                 val meta = listOfNotNull(
                     doc.category.takeIf { it.isNotBlank() },
-                    doc.uploadedAt?.takeIf { it.isNotBlank() },
+                    formattedDate,
                 ).joinToString(" · ")
                 if (meta.isNotBlank()) {
                     Text(

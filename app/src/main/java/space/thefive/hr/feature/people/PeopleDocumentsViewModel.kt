@@ -449,7 +449,10 @@ class PeopleDocumentsViewModel(
         directoryPersonIds = emptyMap()
         _uiState.update { it.copy(isLoading = true, canAddPeople = false, canInvitePeople = false, departmentOptions = emptyList(), errorMessage = null) }
         viewModelScope.launch {
-            val verified = apiClient.verifyPeopleScope { directoryPresentationCurrent(generation) }
+            val verified = apiClient.verifyPeopleScope(
+                presentationCurrent = { directoryPresentationCurrent(generation) },
+                allowTokenRefresh = true,
+            )
             val scope = (verified as? ApiResult.Success)?.data
             if (generation != directoryGeneration || _uiState.value.activeTab != PeopleDocumentsTab.Directory) return@launch
             if (scope == null) { retireDirectory(generation); return@launch }
@@ -1219,9 +1222,12 @@ class PeopleDocumentsViewModel(
         _uiState.update { it.copy(isLoading = true, documents = emptyList(), documentsPresentationId = null,
             documentsLimited = false, canUploadDocuments = false, errorMessage = null, downloadError = null) }
         viewModelScope.launch {
-            val scope = (apiClient.verifyPeopleScope {
-                documentsGeneration == generation && _uiState.value.activeTab == PeopleDocumentsTab.Documents
-            } as? ApiResult.Success)?.data
+            val scope = (apiClient.verifyPeopleScope(
+                presentationCurrent = {
+                    documentsGeneration == generation && _uiState.value.activeTab == PeopleDocumentsTab.Documents
+                },
+                allowTokenRefresh = true,
+            ) as? ApiResult.Success)?.data
             if (documentsGeneration != generation || _uiState.value.activeTab != PeopleDocumentsTab.Documents) return@launch
             if (scope == null) {
                 scrubRetiredPeople()
