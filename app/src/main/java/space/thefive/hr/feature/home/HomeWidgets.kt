@@ -1,6 +1,7 @@
 package space.thefive.hr.feature.home
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -29,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,22 +44,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import space.thefive.hr.R
 import space.thefive.hr.core.network.ActivityItem
 import space.thefive.hr.core.network.ApprovalQueueItem
+import space.thefive.hr.core.network.AttendanceTeamDayPerson
+import space.thefive.hr.core.network.AttendanceTeamDayResponse
+import space.thefive.hr.core.network.PayrollRunSummary
 import space.thefive.hr.core.network.WeekSummary
 import space.thefive.hr.feature.shell.FiveHrRole
 import space.thefive.hr.ui.components.FiveGlyph
@@ -66,9 +79,11 @@ import space.thefive.hr.ui.components.FiveProtoButtonVariant
 import space.thefive.hr.ui.components.FiveProtoField
 import space.thefive.hr.ui.components.FiveProtoPillButton
 import space.thefive.hr.ui.components.FiveTextRules
+import space.thefive.hr.ui.components.fiveHrLatinDigits
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
+import java.text.NumberFormat
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -231,8 +246,9 @@ fun SlideToCheckInBar(
 }
 
 /**
- * Prototype v13 `inStrip()` live attendance ring + recent active people horizontal strip.
- * Uses strictly live `weekSummary` and `recentActivity` actors — never invents fake teammates.
+ * Prototype v13 `inStrip()` live attendance ring + team face strip (`home.js` / `app.css` `.who`).
+ * Uses live `teamDay` (`/v1/attendance/team/day`) when available, falling back to `weekSummary` +
+ * `recentActivity` actors — never fabricates fake teammates.
  */
 @Composable
 fun HomeAttendanceStrip(
@@ -240,11 +256,44 @@ fun HomeAttendanceStrip(
     recentActivity: List<ActivityItem>,
     onOpenAttendance: () -> Unit,
     onSelectActor: (ActivityItem) -> Unit,
+    teamDay: AttendanceTeamDayResponse? = null,
     modifier: Modifier = Modifier,
 ) {
     val textStyles = FiveHrTheme.textStyles
-    val present = weekSummary?.daysPresent ?: 0
-    val expected = (weekSummary?.daysExpected ?: 5).coerceAtLeast(1)
+    val teamPeople = remember(teamDay) {
+        val raw = teamDay?.people.orEmpty()
+        raw.sortedWith(
+            compareBy<AttendanceTeamDayPerson> { p ->
+                when (p.state.trim().lowercase(Locale.US)) {
+                    "missing", "absent", "not_in", "pending" -> 0
+                    "late" -> 1
+                    "on_leave", "leave", "off" -> 2
+                    else -> 3
+                }
+            }.thenByDescending { it.lateMin ?: 0.0 },
+        ).take(12)
+    }
+    val hasTeamDay = teamDay != null && (teamPeople.isNotEmpty() || teamDay.numbers != null)
+    val present: Int
+    val total: Int
+    if (hasTeamDay) {
+        val nums = teamDay?.numbers
+        val computedIn = if (nums != null) nums.present + nums.late else teamPeople.count {
+            val st = it.state.trim().lowercase(Locale.US)
+            st == "present" || st == "in" || st == "late"
+        }
+        val computedTotal = if (nums != null) {
+            (nums.present + nums.late + nums.missing + nums.pending + nums.onLeave).coerceAtLeast(teamPeople.size)
+        } else {
+            teamPeople.size
+        }
+        present = computedIn
+        total = computedTotal.coerceAtLeast(1)
+    } else {
+        present = weekSummary?.daysPresent ?: 0
+        total = (weekSummary?.daysExpected ?: 5).coerceAtLeast(1)
+    }
+
     val actors = remember(recentActivity) {
         recentActivity
             .filter { !it.actorName.isNullOrBlank() }
@@ -257,73 +306,382 @@ fun HomeAttendanceStrip(
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
             .testTag("home_attendance_strip"),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.Top,
     ) {
-        // Progress ring tile (`ringn`)
+        // Progress ring tile (`ringn` 64dp)
         Column(
             modifier = Modifier
+                .width(66.dp)
                 .clip(RoundedCornerShape(16.dp))
                 .clickable(role = Role.Button, onClick = onOpenAttendance)
-                .padding(horizontal = 4.dp, vertical = 4.dp)
+                .padding(vertical = 2.dp)
                 .testTag("home_attendance_ring_tile"),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             FiveHrProgressRing(
-                progress = (present.toFloat() / expected.toFloat()).coerceIn(0f, 1f),
+                progress = (present.toFloat() / total.toFloat()).coerceIn(0f, 1f),
                 centerText = present.toString(),
-                size = 56.dp,
+                size = 64.dp,
             )
-            Text(
-                text = stringResource(R.string.v13_home_who_is_in_title),
-                style = textStyles.smallBold,
-                color = FiveHrPalette.Ink,
-                maxLines = 1,
-            )
-            Text(
-                text = stringResource(R.string.v13_home_who_is_in_of, expected),
-                style = textStyles.small,
-                color = FiveHrPalette.TextQuiet,
-                maxLines = 1,
-            )
-        }
-
-        actors.forEach { item ->
-            val actor = item.actorName.orEmpty()
-            val firstName = actor.trim().substringBefore(" ")
-            Column(
-                modifier = Modifier
-                    .width(66.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable(role = Role.Button) { onSelectActor(item) }
-                    .padding(vertical = 4.dp)
-                    .testTag("home_actor_${item.id}"),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                FiveHrAvatar(name = actor, size = 48.dp)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = firstName,
-                    style = textStyles.smallBold,
+                    text = stringResource(
+                        if (hasTeamDay) R.string.v13_home_in_label else R.string.v13_home_who_is_in_title,
+                    ),
+                    style = textStyles.smallBold.copy(fontSize = 13.sp, lineHeight = 16.sp),
                     color = FiveHrPalette.Ink,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = item.status?.replaceFirstChar { it.uppercase() } ?: "",
-                    style = textStyles.small,
+                    text = stringResource(R.string.v13_home_who_is_in_of, total),
+                    style = textStyles.small.copy(fontSize = 12.sp, lineHeight = 15.sp),
                     color = FiveHrPalette.TextQuiet,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
+            }
+        }
+
+        if (teamPeople.isNotEmpty()) {
+            teamPeople.forEach { person ->
+                val st = person.state.trim().lowercase(Locale.US)
+                val firstName = person.name.trim().substringBefore(" ").ifBlank { person.employeeId }
+                val ringKind = when (st) {
+                    "late" -> "late"
+                    "present", "in" -> "in"
+                    "on_leave", "leave", "off" -> "off"
+                    else -> "no"
+                }
+                val subText = when (ringKind) {
+                    "late" -> person.firstIn?.take(5).orEmpty()
+                    "in" -> person.firstIn?.take(5).orEmpty()
+                    "off" -> stringResource(R.string.v13_home_away_short)
+                    else -> ""
+                }
+                Column(
+                    modifier = Modifier
+                        .width(66.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(role = Role.Button) {
+                            onSelectActor(
+                                ActivityItem(
+                                    id = person.employeeId,
+                                    title = person.name,
+                                    subtitle = subText.ifBlank { null },
+                                    status = person.state,
+                                    actorName = person.name,
+                                ),
+                            )
+                        }
+                        .padding(vertical = 2.dp)
+                        .testTag("home_team_person_${person.employeeId}"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    PrototypeFaceRing(
+                        name = person.name,
+                        ringKind = ringKind,
+                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = firstName,
+                            style = textStyles.smallBold.copy(fontSize = 13.sp, lineHeight = 16.sp),
+                            color = FiveHrPalette.Ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (subText.isNotBlank()) {
+                            Text(
+                                text = fiveHrLatinDigits(subText),
+                                style = textStyles.smallBold.copy(fontSize = 12.sp, lineHeight = 15.sp),
+                                color = if (ringKind == "late") FiveHrPalette.ProtoOrangeInk else FiveHrPalette.TextQuiet,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            actors.forEach { item ->
+                val actor = item.actorName.orEmpty()
+                val firstName = actor.trim().substringBefore(" ")
+                val st = item.status?.trim()?.lowercase(Locale.US).orEmpty()
+                val ringKind = when {
+                    st.contains("late") -> "late"
+                    st.contains("leave") || st.contains("off") -> "off"
+                    st.contains("in") || st.contains("present") -> "in"
+                    else -> "no"
+                }
+                Column(
+                    modifier = Modifier
+                        .width(66.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(role = Role.Button) { onSelectActor(item) }
+                        .padding(vertical = 2.dp)
+                        .testTag("home_actor_${item.id}"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    PrototypeFaceRing(name = actor, ringKind = ringKind)
+                    Text(
+                        text = firstName,
+                        style = textStyles.smallBold.copy(fontSize = 13.sp, lineHeight = 16.sp),
+                        color = FiveHrPalette.Ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }
 }
 
+@Composable
+private fun PrototypeFaceRing(
+    name: String,
+    ringKind: String,
+) {
+    val ringColor = when (ringKind) {
+        "late" -> FiveHrPalette.ProtoOrange
+        "in" -> FiveHrPalette.Brand
+        "no" -> Color(0xFF9A9A9A)
+        else -> Color.Transparent
+    }
+    val dashed = ringKind == "no"
+    val avatarAlpha = when (ringKind) {
+        "off" -> 0.45f
+        "no" -> 0.72f
+        else -> 1f
+    }
+    Box(
+        modifier = Modifier.size(64.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (ringColor != Color.Transparent) {
+            Canvas(modifier = Modifier.size(64.dp)) {
+                val strokePx = 2.5.dp.toPx()
+                val effect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f) else null
+                drawCircle(
+                    color = ringColor,
+                    radius = (size.minDimension - strokePx) / 2f,
+                    style = Stroke(width = strokePx, pathEffect = effect),
+                )
+            }
+        }
+        Box(modifier = Modifier.alpha(avatarAlpha)) {
+            FiveHrAvatar(name = name, size = 54.dp)
+        }
+    }
+}
+
 /**
- * Prototype v13 horizontal snapping Waiting-for-You card deck (`home.js` `deck()`).
+ * Prototype v13 `payLive()` hero payroll card (`home.js` / `app.css` `.payl.on` & `.payl`).
+ * - When an active run exists: signature `#0011A8` `28dp` hero card with white pill CTA and 5-step bar.
+ * - When no run exists yet: clean white `28dp` setup card (`Set up your first payroll`).
+ */
+@Composable
+fun HomePayrollLiveCard(
+    payrollRun: PayrollRunSummary?,
+    onOpenPayrollHub: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val textStyles = FiveHrTheme.textStyles
+    if (payrollRun == null) {
+        Surface(
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .clickable(role = Role.Button, onClick = onOpenPayrollHub)
+                .testTag("home_payroll_setup_card"),
+            shape = RoundedCornerShape(28.dp),
+            color = FiveHrPalette.Surface,
+            border = BorderStroke(1.dp, FiveHrPalette.Line),
+            shadowElevation = FiveHrTheme.elevation.Card,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(13.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(FiveHrPalette.BrandTint),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    FiveGlyph("wallet", Modifier.size(22.dp), FiveHrPalette.Brand)
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.v13_home_pay_setup_title),
+                        style = textStyles.itemTitle,
+                        color = FiveHrPalette.Ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = stringResource(R.string.v13_home_pay_setup_sub),
+                        style = textStyles.small,
+                        color = FiveHrPalette.TextQuiet,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                FiveGlyph("chevron", Modifier.size(18.dp), Color(0xFFA6A9B1))
+            }
+        }
+        return
+    }
+
+    val statusNorm = payrollRun.status.trim().lowercase(Locale.US)
+    val completedSteps = when (statusNorm) {
+        "paid", "completed" -> 5
+        "approved" -> 4
+        "review", "in_review", "pending_approval", "calculated" -> 3
+        "earnings", "calculating" -> 2
+        else -> 1
+    }
+    val ctaLabel = stringResource(
+        if (statusNorm == "review" || statusNorm == "in_review" || statusNorm == "pending_approval" || statusNorm == "calculated") {
+            R.string.v13_home_pay_approve_cta
+        } else {
+            R.string.v13_home_pay_open_cta
+        },
+    )
+    val netMajor = (payrollRun.netMinor ?: payrollRun.grossMinor ?: 0L) / 100L
+    val formattedNet = remember(netMajor) {
+        fiveHrLatinDigits(NumberFormat.getIntegerInstance(Locale.US).format(netMajor))
+    }
+    val currency = payrollRun.currency.ifBlank { "EGP" }.uppercase(Locale.US)
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .clickable(role = Role.Button, onClick = onOpenPayrollHub)
+            .testTag("home_payroll_live_card"),
+        shape = RoundedCornerShape(28.dp),
+        color = FiveHrPalette.Brand,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 22.dp, end = 18.dp, top = 18.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.v13_home_pay_period_suffix,
+                            payrollRun.period.ifBlank { "—" },
+                        ),
+                        style = textStyles.smallBold.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color(0xFFC9D0FF),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Text(
+                            text = currency,
+                            style = textStyles.smallBold.copy(fontSize = 14.sp),
+                            color = FiveHrPalette.Surface.copy(alpha = 0.92f),
+                            modifier = Modifier.padding(bottom = 4.dp),
+                        )
+                        Text(
+                            text = formattedNet,
+                            style = textStyles.metricNumber.copy(fontSize = 30.sp, lineHeight = 34.sp),
+                            color = FiveHrPalette.Surface,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+                Button(
+                    onClick = onOpenPayrollHub,
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = FiveHrPalette.Surface,
+                        contentColor = FiveHrPalette.Brand,
+                    ),
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .testTag("home_payroll_live_cta"),
+                ) {
+                    Text(
+                        text = ctaLabel,
+                        style = textStyles.buttonLabelDense,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+
+            // 5-segment prototype progress track (`p5`)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                for (i in 0 until 5) {
+                    val fillFraction = when {
+                        i < completedSteps - 1 -> 1f
+                        i == completedSteps - 1 -> if (completedSteps >= 5) 1f else 0.55f
+                        else -> 0f
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(5.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.24f)),
+                    ) {
+                        if (fillFraction > 0f) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(fillFraction)
+                                    .height(5.dp)
+                                    .clip(CircleShape)
+                                    .background(FiveHrPalette.Surface),
+                            )
+                        }
+                    }
+                }
+            }
+
+            val bottomNote = payrollRun.payday?.takeIf { it.isNotBlank() }?.let { day ->
+                stringResource(R.string.v13_home_pay_day_label, day)
+            } ?: payrollRun.status.replace('_', ' ').replaceFirstChar { it.uppercase() }
+            Text(
+                text = bottomNote,
+                style = textStyles.small.copy(fontWeight = FontWeight.SemiBold),
+                color = Color(0xFFC9D0FF),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * Prototype v13 horizontal peeking Waiting-for-You card deck (`home.js` `deck()` + `bd5` calendar pill).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -336,6 +694,7 @@ fun HomeWaitingDeck(
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
+    val isArabic = LocalLayoutDirection.current == LayoutDirection.Rtl
     val topItems = remember(waitingItems) { waitingItems.take(5) }
     val hasOverflow = waitingItems.size > 5
     val pageCount = if (topItems.isNotEmpty()) topItems.size + if (hasOverflow) 1 else 0 else 0
@@ -364,16 +723,20 @@ fun HomeWaitingDeck(
                     style = textStyles.sectionTitle,
                     color = FiveHrPalette.Ink,
                 )
+                // Solid blue badge pill matching `.st .num` in app.css
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(FiveHrPalette.AttentionTint)
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                        .widthIn(min = 24.dp)
+                        .height(22.dp)
+                        .clip(CircleShape)
+                        .background(FiveHrPalette.Brand)
+                        .padding(horizontal = 7.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = pendingCount.toString(),
-                        style = textStyles.smallBold,
-                        color = FiveHrPalette.AttentionInk,
+                        style = textStyles.smallBold.copy(fontSize = 12.sp, lineHeight = 14.sp),
+                        color = FiveHrPalette.Surface,
                     )
                 }
             }
@@ -393,20 +756,35 @@ fun HomeWaitingDeck(
             val pagerState = rememberPagerState(pageCount = { pageCount })
             HorizontalPager(
                 state = pagerState,
-                pageSpacing = 10.dp,
+                contentPadding = PaddingValues(end = if (pageCount > 1) 42.dp else 0.dp),
+                pageSpacing = 12.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("home_waiting_deck_pager"),
             ) { page ->
                 if (page < topItems.size) {
                     val item = topItems[page]
+                    val personTitle = item.requesterName?.takeIf { it.isNotBlank() } ?: item.title
+                    val subtitle = if (!item.requesterName.isNullOrBlank()) {
+                        listOfNotNull(
+                            item.title.takeIf { it.isNotBlank() },
+                            item.workdays?.let { w ->
+                                val d = if (w % 1.0 == 0.0) w.toInt().toString() else w.toString()
+                                "$d d"
+                            },
+                        ).joinToString(", ")
+                    } else {
+                        item.detail.orEmpty()
+                    }
+                    val whenShort = FiveTextRules.formatShortWhen(item.raisedAt, isArabic = isArabic)
+
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(28.dp))
                             .clickable(role = Role.Button) { onOpenItem(item) }
                             .testTag("home_deck_item_${item.id}"),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(28.dp),
                         color = FiveHrPalette.Surface,
                         border = BorderStroke(1.dp, FiveHrPalette.Line),
                         shadowElevation = FiveHrTheme.elevation.Card,
@@ -414,36 +792,45 @@ fun HomeWaitingDeck(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
+                            // Card header: 48dp avatar + Requester Name + right-aligned relative date
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                FiveHrAvatar(
-                                    name = item.requesterName?.takeIf { it.isNotBlank() } ?: item.title,
-                                    size = 44.dp,
-                                )
+                                FiveHrAvatar(name = personTitle, size = 48.dp)
                                 Column(
                                     modifier = Modifier.weight(1f),
                                     verticalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
-                                    Text(
-                                        text = item.title,
-                                        style = textStyles.itemTitle,
-                                        color = FiveHrPalette.Ink,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    val sub = listOfNotNull(
-                                        item.requesterName?.takeIf { it.isNotBlank() },
-                                        FiveTextRules.formatShortWhen(item.raisedAt).takeIf { it.isNotBlank() },
-                                    ).joinToString(" • ")
-                                    if (sub.isNotBlank()) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
                                         Text(
-                                            text = sub,
+                                            text = personTitle,
+                                            style = textStyles.itemTitle,
+                                            color = FiveHrPalette.Ink,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        if (whenShort.isNotBlank()) {
+                                            Text(
+                                                text = fiveHrLatinDigits(whenShort),
+                                                style = textStyles.small.copy(fontSize = 12.5.sp),
+                                                color = FiveHrPalette.TextQuiet,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                    if (subtitle.isNotBlank()) {
+                                        Text(
+                                            text = subtitle,
                                             style = textStyles.small,
                                             color = FiveHrPalette.TextQuiet,
                                             maxLines = 1,
@@ -451,35 +838,75 @@ fun HomeWaitingDeck(
                                         )
                                     }
                                 }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(FiveHrPalette.BrandTint)
-                                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                                ) {
-                                    Text(
-                                        text = item.kind.uppercase(Locale.US),
-                                        style = textStyles.smallBold,
-                                        color = FiveHrPalette.Brand,
-                                    )
-                                }
                             }
+
+                            // Prototype 5-day mini-calendar strip with connected `#0011A8` blue pill (`bd5`)
+                            val parsedStart = item.startDate?.trim()?.take(10)?.let {
+                                runCatching { LocalDate.parse(it) }.getOrNull()
+                            }
+                            if (parsedStart != null) {
+                                val parsedEnd = item.endDate?.trim()?.take(10)?.let {
+                                    runCatching { LocalDate.parse(it) }.getOrNull()
+                                } ?: parsedStart
+                                PrototypeLeaveMiniStrip(
+                                    startDate = parsedStart,
+                                    endDate = if (parsedEnd.isBefore(parsedStart)) parsedStart else parsedEnd,
+                                    isArabic = isArabic,
+                                )
+                            }
+
+                            // Clean key-value metadata row (`kv`) when reason or detail exists
+                            val reasonText = item.reason?.trim()?.takeIf { it.isNotEmpty() }
+                            if (reasonText != null) {
+                                HorizontalDivider(color = FiveHrPalette.LineRow, thickness = 1.dp)
+                                Text(
+                                    text = reasonText,
+                                    style = textStyles.small,
+                                    color = FiveHrPalette.TextQuiet,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+
+                            // Prototype 2-button bottom footer (`Decline` outline + `Approve` solid black)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
+                                OutlinedButton(
+                                    onClick = { onOpenItem(item) },
+                                    shape = CircleShape,
+                                    border = BorderStroke(1.dp, FiveHrPalette.LineStrong),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = FiveHrPalette.Surface,
+                                        contentColor = FiveHrPalette.Ink,
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 44.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.appr_decline_cta),
+                                        style = textStyles.buttonLabelDense,
+                                        maxLines = 1,
+                                    )
+                                }
                                 Button(
                                     onClick = { onOpenItem(item) },
-                                    shape = RoundedCornerShape(20.dp),
+                                    shape = CircleShape,
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = FiveHrPalette.ProtoBlack,
                                         contentColor = FiveHrPalette.Surface,
                                     ),
-                                    modifier = Modifier.testTag("home_deck_open_${item.id}"),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 44.dp)
+                                        .testTag("home_deck_open_${item.id}"),
                                 ) {
                                     Text(
-                                        text = stringResource(R.string.v13_home_waiting_open),
+                                        text = stringResource(R.string.appr_approve_cta),
                                         style = textStyles.buttonLabelDense,
+                                        maxLines = 1,
                                     )
                                 }
                             }
@@ -489,17 +916,17 @@ fun HomeWaitingDeck(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(28.dp))
                             .clickable(role = Role.Button, onClick = onOpenRequests)
                             .testTag("home_deck_more_card"),
-                        shape = RoundedCornerShape(20.dp),
-                        color = FiveHrPalette.ProtoMutedSurface,
+                        shape = RoundedCornerShape(28.dp),
+                        color = FiveHrPalette.Surface,
                         border = BorderStroke(1.dp, FiveHrPalette.Line),
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 120.dp)
+                                .heightIn(min = 160.dp)
                                 .padding(20.dp),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -521,10 +948,10 @@ fun HomeWaitingDeck(
                         val active = idx == pagerState.currentPage
                         Box(
                             modifier = Modifier
-                                .height(6.dp)
-                                .width(if (active) 18.dp else 6.dp)
+                                .height(7.dp)
+                                .width(if (active) 20.dp else 7.dp)
                                 .clip(CircleShape)
-                                .background(if (active) FiveHrPalette.Brand else FiveHrPalette.Line),
+                                .background(if (active) FiveHrPalette.ProtoBlack else Color(0xFFD2D5DD)),
                         )
                     }
                 }
@@ -534,10 +961,10 @@ fun HomeWaitingDeck(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(28.dp))
                     .clickable(onClick = onOpenRequests)
                     .testTag("home_waiting_card"),
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(28.dp),
                 color = FiveHrPalette.Surface,
                 border = BorderStroke(1.dp, FiveHrPalette.Line),
                 shadowElevation = FiveHrTheme.elevation.Card,
@@ -552,7 +979,7 @@ fun HomeWaitingDeck(
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = stringResource(R.string.v13_home_waiting_card_title),
-                            style = textStyles.sectionTitle,
+                            style = textStyles.itemTitle,
                             color = FiveHrPalette.Ink,
                         )
                         Text(
@@ -563,7 +990,7 @@ fun HomeWaitingDeck(
                     }
                     Button(
                         onClick = onOpenRequests,
-                        shape = RoundedCornerShape(20.dp),
+                        shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = FiveHrPalette.ProtoBlack,
                             contentColor = FiveHrPalette.Surface,
@@ -576,6 +1003,67 @@ fun HomeWaitingDeck(
                             softWrap = false,
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Prototype v13 5-day mini-calendar strip (`bd5` in `home.js` / `an.jpg`) showing 5 consecutive days
+ * with the requested leave range wrapped in a connected `#0011A8` blue pill.
+ */
+@Composable
+private fun PrototypeLeaveMiniStrip(
+    startDate: LocalDate,
+    endDate: LocalDate,
+    isArabic: Boolean,
+) {
+    val textStyles = FiveHrTheme.textStyles
+    val locale = if (isArabic) Locale.forLanguageTag("ar") else Locale.US
+    val windowStart = remember(startDate) { startDate.minusDays(2) }
+    val days = remember(windowStart) { (0L..4L).map { windowStart.plusDays(it) } }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        days.forEach { day ->
+            val inRange = !day.isBefore(startDate) && !day.isAfter(endDate)
+            val prevIn = inRange && !day.minusDays(1).isBefore(startDate) && !day.minusDays(1).isAfter(endDate)
+            val nextIn = inRange && !day.plusDays(1).isBefore(startDate) && !day.plusDays(1).isAfter(endDate)
+            val pillShape = when {
+                prevIn && nextIn -> RoundedCornerShape(0.dp)
+                prevIn -> RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp)
+                nextIn -> RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp)
+                else -> CircleShape
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = day.dayOfWeek.getDisplayName(TextStyle.SHORT, locale),
+                    style = textStyles.small.copy(fontSize = 12.sp),
+                    color = FiveHrPalette.TextQuiet,
+                    maxLines = 1,
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(36.dp)
+                        .clip(pillShape)
+                        .background(if (inRange) FiveHrPalette.Brand else Color.Transparent),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = day.dayOfMonth.toString(),
+                        style = textStyles.itemTitle.copy(fontSize = 15.sp),
+                        color = if (inRange) FiveHrPalette.Surface else FiveHrPalette.Ink,
+                    )
                 }
             }
         }
@@ -632,17 +1120,17 @@ fun HomeCustomizableShortcuts(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(46.dp)
+                            .size(58.dp)
                             .clip(CircleShape)
                             .background(FiveHrPalette.Surface)
                             .border(1.dp, FiveHrPalette.Line, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
-                        FiveGlyph(spec.glyph, Modifier.size(20.dp), FiveHrPalette.Brand)
+                        FiveGlyph(spec.glyph, Modifier.size(24.dp), FiveHrPalette.Brand)
                     }
                     Text(
                         text = stringResource(spec.labelRes),
-                        style = textStyles.small,
+                        style = textStyles.smallBold.copy(fontSize = 12.5.sp),
                         color = FiveHrPalette.Ink,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

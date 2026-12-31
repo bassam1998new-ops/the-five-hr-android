@@ -19,18 +19,18 @@ import androidx.compose.ui.unit.dp
  * - Round = CircleShape (avatars, icon circles, ticks, switches, segmented pills, chips)
  */
 object FiveHrRadius {
-    // ---- Canonical V2 (--ds-radius-*) ----
-    val Tile = 8.dp        // --ds-radius-tile
-    val Control = 12.dp    // --ds-radius-control, --r-md, --rounded-lg
-    val Card = 20.dp       // --ds-radius-card
-    val Alert = 28.dp      // --ds-radius-alert
+    // ---- Canonical radii (matched to Prototype v13 app.css) ----
+    val Tile = 8.dp        // icon tiles
+    val Control = 16.dp    // controls, fields (.bx = 18px)
+    val Card = 26.dp       // cards (.c = 26px)
+    val Alert = 30.dp      // modal sheets & alerts (.sheet = 34px)
 
-    // ---- Legacy / Extended ladder (--r-* / --rounded-* in app/globals.css) ----
-    val Xs = 5.dp          // --r-xs, --rounded-xs
-    val Sm = 7.dp          // --r-sm, --rounded-sm
-    val Base = 10.dp       // --r, --rounded-md
-    val Lg = 16.dp         // --r-lg, --rounded-xl
-    val Panel = 22.dp      // --r-xl, --rounded-panel
+    // ---- Legacy / Extended ladder ----
+    val Xs = 5.dp
+    val Sm = 7.dp
+    val Base = 12.dp
+    val Lg = 20.dp
+    val Panel = 26.dp
 }
 
 /**

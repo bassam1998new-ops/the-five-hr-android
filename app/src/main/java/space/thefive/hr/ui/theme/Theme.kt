@@ -104,12 +104,12 @@ object FiveHrSpacing {
 object FiveHrElevation {
     /** Level 0 — Flat (rows inside a grouped list). */
     val Flat: Dp = 0.dp
-    /** Level 1 — Card (`0 2 6` at 5% #0F1733 + 1dp `#E4E8F2` hairline). */
-    val Card: Dp = 2.dp
-    /** Level 2 — Lifted (`0 8 24` at 10% #0F1733 — active/lifted cards, toasts). */
-    val Lifted: Dp = 8.dp
-    /** Level 3 — Floating (`0 20 50` at 20% #0F1733 — alerts, menus, modal sheets). */
-    val Floating: Dp = 20.dp
+    /** Level 1 — Card (ultra-soft hairline elevation matching app.css `--s1`). */
+    val Card: Dp = 0.5.dp
+    /** Level 2 — Lifted (`0 8 24` at 10% — active/lifted cards, toasts). */
+    val Lifted: Dp = 6.dp
+    /** Level 3 — Floating (`0 20 50` at 20% — alerts, menus, modal sheets). */
+    val Floating: Dp = 16.dp
 
     const val CardShadowAlpha: Float = 0.05f
     const val LiftedShadowAlpha: Float = 0.10f

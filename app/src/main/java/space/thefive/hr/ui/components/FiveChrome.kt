@@ -142,7 +142,11 @@ fun FiveGlyph(name: String, modifier: Modifier = Modifier.size(20.dp),
                     lines(12f,17f,12f,21f); lines(9f,21f,15f,21f)
                 }
                 "clock" -> { drawCircle(tint,9f*u,point(12f,12f),style=Stroke(1.8f*u)); lines(12f,6f,12f,12f,16f,14f) }
-                "payroll" -> { lines(4f,6f,20f,6f,20f,18f,4f,18f,4f,6f); drawCircle(tint,3f*u,point(12f,12f),style=Stroke(1.8f*u)) }
+                "payroll", "wallet" -> {
+                    // Clean Lucide wallet glyph matching Prototype v13 bottom tab & payroll card
+                    lines(4f,7f,19f,7f,20f,8f,20f,18f,19f,19f,4f,19f,3f,18f,3f,6f,4f,5f,17f,5f)
+                    lines(15f,12f,20f,12f,20f,15f,15f,15f,15f,12f)
+                }
                 "more" -> listOf(5f,12f,19f).forEach { drawCircle(tint,1.5f*u,point(it,12f)) }
                 "eye","eye-off" -> { lines(2f,12f,7f,7f,12f,5f,17f,7f,22f,12f,17f,17f,12f,19f,7f,17f,2f,12f); drawCircle(tint,3f*u,point(12f,12f),style=Stroke(1.8f*u)); if(name=="eye-off") lines(3f,3f,21f,21f) }
                 "office" -> {

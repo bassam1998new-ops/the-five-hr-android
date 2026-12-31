@@ -2,13 +2,18 @@ package space.thefive.hr.feature.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import space.thefive.hr.core.network.ApiResult
 import space.thefive.hr.core.network.ApiV1Client
+import space.thefive.hr.core.network.AttendanceTeamDayResponse
 import space.thefive.hr.core.network.HomeDashboardData
+import space.thefive.hr.core.network.PayrollRunSummary
+import space.thefive.hr.feature.shell.FiveHrRole
 
 /**
  * UI state for the Slice 2 native Home dashboard.
@@ -19,6 +24,9 @@ sealed interface HomeUiState {
 
     data class Loaded(
         val data: HomeDashboardData,
+        val teamDay: AttendanceTeamDayResponse? = null,
+        val payrollRun: PayrollRunSummary? = null,
+        val resolvedViewerName: String? = null,
     ) : HomeUiState
 
     data class Empty(
@@ -58,10 +66,18 @@ class HomeViewModel(
                         data.pendingApprovalsCount > 0 ||
                         data.unreadNotificationsCount > 0 ||
                         data.recentActivity.isNotEmpty()
-                    _uiState.value = if (hasContent) {
-                        HomeUiState.Loaded(data)
+                    if (hasContent) {
+                        val prev = _uiState.value as? HomeUiState.Loaded
+                        _uiState.value = HomeUiState.Loaded(
+                            data = data,
+                            teamDay = prev?.teamDay,
+                            payrollRun = prev?.payrollRun,
+                            resolvedViewerName = data.viewer?.displayName?.takeIf { it.isNotBlank() }
+                                ?: prev?.resolvedViewerName,
+                        )
+                        hydrateLiveWidgets(data)
                     } else {
-                        HomeUiState.Empty(
+                        _uiState.value = HomeUiState.Empty(
                             displayName = data.viewer?.displayName,
                             role = data.viewer?.role,
                             companyName = data.viewer?.companyName,
@@ -86,6 +102,57 @@ class HomeViewModel(
                 }
             }
             _isRefreshing.value = false
+        }
+    }
+
+    /**
+     * Non-blocking canonical read-only hydration for Prototype v13 Home blocks
+     * (real viewer display name, team attendance face strip, and active payroll run).
+     * Never blocks initial render and never invents data when unauthorized or empty.
+     */
+    private fun hydrateLiveWidgets(data: HomeDashboardData) {
+        val role = FiveHrRole.fromApiRole(data.viewer?.role)
+        val needsProfileName = data.viewer?.displayName.isNullOrBlank()
+        val canReadTeam = role == FiveHrRole.OWNER || role == FiveHrRole.HR || role == FiveHrRole.MANAGER
+        val canReadPayroll = role == FiveHrRole.OWNER || role == FiveHrRole.HR || role == FiveHrRole.FINANCE
+
+        viewModelScope.launch {
+            val profileDeferred = if (needsProfileName) {
+                async { runCatching { apiClient.fetchProfile() }.getOrNull() }
+            } else {
+                null
+            }
+            val teamDeferred = if (canReadTeam) {
+                async { runCatching { apiClient.fetchAttendanceTeamDay() }.getOrNull() }
+            } else {
+                null
+            }
+            val payrollDeferred = if (canReadPayroll) {
+                async { runCatching { apiClient.fetchPayrollRuns() }.getOrNull() }
+            } else {
+                null
+            }
+
+            val profileName = (profileDeferred?.await() as? ApiResult.Success)
+                ?.data
+                ?.let { p -> p.preferredName?.takeIf { it.isNotBlank() } ?: p.displayName.takeIf { it.isNotBlank() } }
+            val teamDay = (teamDeferred?.await() as? ApiResult.Success)?.data
+            val latestRun = (payrollDeferred?.await() as? ApiResult.Success)
+                ?.data
+                ?.runs
+                ?.firstOrNull()
+
+            _uiState.update { current ->
+                if (current is HomeUiState.Loaded) {
+                    current.copy(
+                        teamDay = teamDay ?: current.teamDay,
+                        payrollRun = latestRun ?: current.payrollRun,
+                        resolvedViewerName = profileName ?: current.resolvedViewerName,
+                    )
+                } else {
+                    current
+                }
+            }
         }
     }
 }
