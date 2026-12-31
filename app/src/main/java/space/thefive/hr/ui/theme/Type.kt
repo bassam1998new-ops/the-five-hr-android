@@ -86,7 +86,9 @@ fun fiveHrTextStyles(
 ): FiveHrTextStyles {
     val headingFamily = if (isRtl) fonts.arabic else fonts.display
     val uiFamily = if (isRtl) fonts.arabic else fonts.ui
-    val headingTracking = if (isRtl) 0.em else (-0.01).em
+    val screenTracking = if (isRtl) 0.em else (-0.03).em
+    val headingTracking = if (isRtl) 0.em else (-0.025).em
+    val headingWeight = if (isRtl) FontWeight.Bold else FontWeight.SemiBold
     // Cairo is taller than Poppins and Mulish, and Arabic carries marks above the line and
     // descenders below it. On the Latin line heights long Arabic paragraphs crowd and their marks
     // clip, so Arabic gets its own leading at the same sizes.
@@ -95,53 +97,54 @@ fun fiveHrTextStyles(
     return FiveHrTextStyles(
         screenTitle = TextStyle(
             fontFamily = headingFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 32.sp,
-            lineHeight = leading(38, 44),
-            letterSpacing = headingTracking,
+            fontWeight = headingWeight,
+            fontSize = 28.sp,
+            lineHeight = leading(33, 40),
+            letterSpacing = screenTracking,
             fontFeatureSettings = TabularLiningFeatures,
         ),
         sectionTitle = TextStyle(
             fontFamily = headingFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 22.sp,
-            lineHeight = leading(28, 32),
+            fontWeight = headingWeight,
+            fontSize = 19.sp,
+            lineHeight = leading(24, 29),
             letterSpacing = headingTracking,
             fontFeatureSettings = TabularLiningFeatures,
         ),
         itemTitle = TextStyle(
             fontFamily = uiFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 16.sp,
-            lineHeight = leading(21, 24),
+            fontSize = 15.5.sp,
+            lineHeight = leading(20, 24),
             fontFeatureSettings = TabularLiningFeatures,
         ),
         body = TextStyle(
             fontFamily = uiFamily,
             fontWeight = FontWeight.Normal,
-            fontSize = 16.sp,
-            lineHeight = leading(24, 28),
+            fontSize = 15.sp,
+            lineHeight = leading(22, 26),
             fontFeatureSettings = TabularLiningFeatures,
         ),
         small = TextStyle(
             fontFamily = uiFamily,
             fontWeight = FontWeight.Normal,
-            fontSize = 14.sp,
-            lineHeight = leading(20, 24),
+            fontSize = 13.5.sp,
+            lineHeight = leading(19, 23),
             fontFeatureSettings = TabularLiningFeatures,
         ),
         smallBold = TextStyle(
             fontFamily = uiFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 14.sp,
-            lineHeight = leading(20, 24),
+            fontSize = 13.5.sp,
+            lineHeight = leading(19, 23),
             fontFeatureSettings = TabularLiningFeatures,
         ),
         metricNumber = TextStyle(
-            fontFamily = uiFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 26.sp,
-            lineHeight = leading(30, 34),
+            fontFamily = headingFamily,
+            fontWeight = headingWeight,
+            fontSize = 28.sp,
+            lineHeight = leading(32, 36),
+            letterSpacing = headingTracking,
             fontFeatureSettings = TabularLiningFeatures,
         ),
         buttonLabel = TextStyle(

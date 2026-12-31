@@ -91,12 +91,39 @@ fun FiveHrGroupRow(title:String,subtitle:String?=null,onClick:(()->Unit)?=null,
     HorizontalDivider(color=FiveHrTheme.colors.lineRow)
 }
 
+private val PrototypeAvatarPalettes = listOf(
+    Color(0xFFE9EBFA) to Color(0xFF0011A8), // Brand Blue tint
+    Color(0xFFFCE8D5) to Color(0xFF9A4600), // Warm Apricot
+    Color(0xFFE3F5EB) to Color(0xFF146B3A), // Mint Green
+    Color(0xFFF1E8FC) to Color(0xFF5A2EA6), // Soft Plum
+    Color(0xFFFBE7EA) to Color(0xFFA82032), // Soft Rose
+    Color(0xFFE4F2FA) to Color(0xFF16578A), // Sky Blue
+)
+
 @Composable
-fun FiveHrAvatar(name:String,size:Dp=40.dp) {
-    val initials=name.split(" ").filter{it.isNotBlank()}.take(2).joinToString(""){it.take(1)}
-    Box(Modifier.size(size).background(FiveHrTheme.colors.brandTint,CircleShape),
-        contentAlignment=Alignment.Center) {
-        Text(initials,style=FiveHrTheme.textStyles.itemTitle,color=FiveHrTheme.colors.brand)
+fun FiveHrAvatar(name: String, size: Dp = 40.dp) {
+    val clean = name.trim()
+    val initials = clean.split(" ")
+        .filter { it.isNotBlank() }
+        .take(2)
+        .joinToString("") { it.take(1).uppercase() }
+        .ifEmpty { "HR" }
+    val idx = (clean.lowercase().hashCode() and 0x7fffffff) % PrototypeAvatarPalettes.size
+    val (bg, fg) = PrototypeAvatarPalettes[idx]
+    val textSp = (size.value * 0.36f).coerceIn(11f, 26f).sp
+    Box(
+        modifier = Modifier
+            .size(size)
+            .background(bg, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = initials,
+            style = FiveHrTheme.textStyles.itemTitle.copy(fontSize = textSp, lineHeight = textSp),
+            color = fg,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 

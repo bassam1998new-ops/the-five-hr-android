@@ -42,6 +42,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -166,7 +168,7 @@ fun FiveHrPrototypeTopBar(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(42.dp)
                             .clip(CircleShape)
                             .background(FiveHrPalette.Surface)
                             .border(1.dp, FiveHrPalette.Line, CircleShape),
@@ -183,9 +185,9 @@ fun FiveHrPrototypeTopBar(
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .offset(x = (-2).dp, y = 2.dp)
-                            .widthIn(min = 18.dp)
-                            .height(18.dp)
+                            .offset(x = (-1).dp, y = 1.dp)
+                            .widthIn(min = 19.dp)
+                            .height(19.dp)
                             .clip(CircleShape)
                             .background(FiveHrPalette.Brand)
                             .border(1.5.dp, FiveHrPalette.Page, CircleShape)
@@ -223,7 +225,7 @@ fun FiveHrPrototypeTopBar(
                         .testTag("home_profile_button"),
                     contentAlignment = Alignment.Center,
                 ) {
-                    FiveHrAvatar(name = viewerName.ifBlank { "HR" }, size = 36.dp)
+                    FiveHrAvatar(name = viewerName.ifBlank { "HR" }, size = 42.dp)
                 }
             }
         }
@@ -244,6 +246,8 @@ fun FiveAppSwitcherPill(
     val switchLabel = stringResource(R.string.v13_switch_app_cd, label)
     val interactionSource = remember { MutableInteractionSource() }
 
+    // Signature Prototype v13 double-ring HR switcher pill (`.sxp` in an.jpg):
+    // crisp 1.5dp outer ring + 3dp page-gap + solid inner brand pill
     Box(
         modifier = modifier
             .heightIn(min = 48.dp)
@@ -258,35 +262,41 @@ fun FiveAppSwitcherPill(
             .testTag("home_space_switcher"),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = bg,
-            border = BorderStroke(2.dp, FiveHrPalette.Surface),
-            shadowElevation = 2.dp,
+        Box(
             modifier = Modifier
-                .height(42.dp)
-                .border(2.dp, bg, RoundedCornerShape(24.dp)),
+                .clip(CircleShape)
+                .border(1.5.dp, bg, CircleShape)
+                .padding(3.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Row(
-                modifier = Modifier.padding(start = 16.dp, end = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            Box(
+                modifier = Modifier
+                    .height(38.dp)
+                    .clip(CircleShape)
+                    .background(bg)
+                    .padding(start = 15.dp, end = 11.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = label,
-                    style = FiveHrTheme.textStyles.buttonLabelDense.copy(
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    color = fg,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-                FiveGlyph(
-                    name = "chevrons_up_down",
-                    modifier = Modifier.size(16.dp),
-                    tint = fg.copy(alpha = 0.85f),
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Text(
+                        text = label,
+                        style = FiveHrTheme.textStyles.buttonLabelDense.copy(
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        color = fg,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                    FiveGlyph(
+                        name = "chevrons_up_down",
+                        modifier = Modifier.size(15.dp),
+                        tint = fg.copy(alpha = 0.9f),
+                    )
+                }
             }
         }
     }
@@ -310,20 +320,33 @@ fun FiveHrRoleBottomBar(
     onLongPressMoreOrMe: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
+    // Floating Prototype v13 bottom nav (`#nav` + frosted `.nvp` capsule from app.css):
+    // fades cleanly into `#F9F9F9` with zero hard white bar or top divider line.
+    val inactiveIconColor = Color(0xFF6B6F78)
+    val glassPillBrush = Brush.verticalGradient(
+        colors = listOf(
+            Color(0xF5FFFFFF),
+            Color(0xE0E2E5EC),
+        ),
+    )
+    Box(
         modifier = modifier
             .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    0.0f to FiveHrPalette.Page.copy(alpha = 0f),
+                    0.38f to FiveHrPalette.Page.copy(alpha = 0.94f),
+                    1.0f to FiveHrPalette.Page,
+                ),
+            )
+            .navigationBarsPadding()
+            .padding(top = 12.dp, bottom = 6.dp, start = 14.dp, end = 14.dp)
             .testTag("home_bottom_bar"),
-        color = FiveHrPalette.Surface,
-        shadowElevation = FiveHrTheme.elevation.Card,
-        border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .heightIn(min = FiveHrTheme.spacing.BottomNavHeight)
-                .padding(horizontal = FiveHrTheme.spacing.Space2, vertical = 6.dp),
+                .height(52.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -350,11 +373,25 @@ fun FiveHrRoleBottomBar(
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = FiveHrTheme.spacing.MinTouchTarget)
+                            .widthIn(min = 66.dp)
+                            .height(46.dp)
                             .fivePressScale(interactionSource, pressedScale = 0.92f)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(if (isSelected) FiveHrPalette.ProtoBrandTint else Color.Transparent)
+                            .then(
+                                if (isSelected) {
+                                    Modifier
+                                        .shadow(
+                                            elevation = 6.dp,
+                                            shape = RoundedCornerShape(23.dp),
+                                            ambientColor = FiveHrPalette.ProtoBlack.copy(alpha = 0.14f),
+                                            spotColor = FiveHrPalette.ProtoBlack.copy(alpha = 0.14f),
+                                        )
+                                        .clip(RoundedCornerShape(23.dp))
+                                        .background(glassPillBrush)
+                                        .border(1.dp, Color.White.copy(alpha = 0.95f), RoundedCornerShape(23.dp))
+                                } else {
+                                    Modifier.clip(RoundedCornerShape(23.dp))
+                                },
+                            )
                             .combinedClickable(
                                 interactionSource = interactionSource,
                                 indication = null,
@@ -372,19 +409,19 @@ fun FiveHrRoleBottomBar(
                         FiveGlyph(
                             name = tab.glyph,
                             modifier = Modifier.size(24.dp),
-                            tint = if (isSelected) FiveHrPalette.Brand else FiveHrPalette.ProtoMuted,
+                            tint = if (isSelected) FiveHrPalette.ProtoBlack else inactiveIconColor,
                         )
                     }
                     if (badgeCount > 0) {
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
-                                .offset(x = 12.dp, y = 4.dp)
-                                .widthIn(min = 17.dp)
-                                .height(17.dp)
+                                .offset(x = 13.dp, y = 2.dp)
+                                .widthIn(min = 18.dp)
+                                .height(18.dp)
                                 .clip(CircleShape)
                                 .background(badgeColor)
-                                .border(1.5.dp, FiveHrPalette.Surface, CircleShape)
+                                .border(1.5.dp, FiveHrPalette.Page, CircleShape)
                                 .padding(horizontal = 4.dp)
                                 .testTag("${tab.testTag}_badge"),
                             contentAlignment = Alignment.Center,
@@ -392,8 +429,8 @@ fun FiveHrRoleBottomBar(
                             Text(
                                 text = if (badgeCount > 99) "99+" else badgeCount.toString(),
                                 style = FiveHrTheme.textStyles.smallBold.copy(
-                                    fontSize = 9.sp,
-                                    lineHeight = 11.sp,
+                                    fontSize = 10.sp,
+                                    lineHeight = 12.sp,
                                 ),
                                 color = FiveHrPalette.Surface,
                                 maxLines = 1,

@@ -46,6 +46,13 @@ data class ApprovalQueueItem(
     @SerialName("canDecide")
     @JsonNames("can_decide")
     val canDecide: Boolean = true,
+    @SerialName("startDate")
+    @JsonNames("start_date")
+    val startDate: String? = null,
+    @SerialName("endDate")
+    @JsonNames("end_date")
+    val endDate: String? = null,
+    val workdays: Double? = null,
 )
 
 /**
@@ -143,6 +150,13 @@ internal data class ApprovalWireItem(
     @SerialName("canDecide")
     @JsonNames("can_decide")
     val canDecide: Boolean = true,
+    @SerialName("startDate")
+    @JsonNames("start_date")
+    val startDate: String? = null,
+    @SerialName("endDate")
+    @JsonNames("end_date")
+    val endDate: String? = null,
+    val workdays: Double? = null,
 ) {
     fun toQueueItem(): ApprovalQueueItem {
         val nested = request ?: return ApprovalQueueItem(
@@ -218,6 +232,9 @@ internal data class ApprovalWireItem(
             afterSummary = afterSummary,
             requiresManualCheck = requiresManualCheck,
             canDecide = nested.canDecide ?: canDecide,
+            startDate = nested.startDate ?: nested.date,
+            endDate = nested.endDate ?: nested.startDate ?: nested.date,
+            workdays = nested.workdays,
         )
     }
 }

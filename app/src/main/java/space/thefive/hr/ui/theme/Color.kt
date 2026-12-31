@@ -20,11 +20,11 @@ import androidx.compose.ui.graphics.Color
  * Material You dynamicColor without explicit owner approval.
  */
 object FiveHrPalette {
-    // ---- Canonical V2 Brand (--ds-brand*) ----
-    val Brand = Color(0xFF0011A8)          // --ds-brand, --brand
-    val BrandPress = Color(0xFF000D80)     // --ds-brand-press, --ds-brand-hover, --brand-press
+    // ---- Canonical Brand (--b / --bt in app.css) ----
+    val Brand = Color(0xFF0011A8)          // --b, --ds-brand
+    val BrandPress = Color(0xFF000D80)     // --ds-brand-press
     val BrandInk = Color(0xFF0B1566)       // --brand-ink
-    val BrandTint = Color(0xFFEEF0FC)      // --ds-brand-tint, --g-50
+    val BrandTint = Color(0xFFE9EBFA)      // --bt, --ds-brand-tint
 
     // ---- Brand Blue Ramp (--g-50 .. --g-900) ----
     val Blue50 = Color(0xFFEEF0FC)         // --g-50
@@ -38,26 +38,26 @@ object FiveHrPalette {
     val Blue800 = Color(0xFF111D7E)        // --g-800
     val Blue900 = Color(0xFF0D1660)        // --g-900
 
-    // ---- Canonical V2 Text & Surfaces (--ds-*) ----
-    val Ink = Color(0xFF0F1733)            // --ds-ink (titles, strong ink, shadow base)
-    val Text = Color(0xFF2B3350)           // --ds-text (body copy)
-    val TextQuiet = Color(0xFF5B6480)      // --ds-text-quiet (subtitles, metadata)
-    val Page = Color(0xFFF3F6FC)           // --ds-page (screen canvas)
-    val CanvasLegacy = Color(0xFFF2F4FB)   // --canvas (app/globals.css)
-    val Surface = Color(0xFFFFFFFF)        // --ds-surface, --surface (cards, rows, sheets)
-    val Group = Color(0xFFF2F2F7)          // --ds-group (grouped-list container background)
-    val Line = Color(0xFFE4E8F2)           // --ds-line (card hairline, dividers)
-    val LineRow = Color(0xFFEEF0F4)        // --ds-line-row (in-group row dividers)
-    val LineStrong = Color(0xFFD7DEF0)     // --line-2 (control/input borders)
-    val FeedbackLine = Color(0xFFE3E8F5)   // --fb-line (segmented pill inset border)
+    // ---- Canonical Text & Surfaces (matched to Prototype v13 app.css :root) ----
+    val Ink = Color(0xFF0D0D0D)            // --ink, --k (titles, strong ink)
+    val Text = Color(0xFF222222)           // body copy
+    val TextQuiet = Color(0xFF5D5D5D)      // --mut (subtitles, metadata)
+    val Page = Color(0xFFF9F9F9)           // --bg (warm neutral off-white screen canvas)
+    val CanvasLegacy = Color(0xFFF9F9F9)   // unified canvas
+    val Surface = Color(0xFFFFFFFF)        // --card (crisp white cards, rows, sheets)
+    val Group = Color(0xFFF0F1F4)          // --gy (grouped-list & muted pill background)
+    val Line = Color(0xFFE8E8E8)           // --ln (card hairline, dividers)
+    val LineRow = Color(0xFFF0F0F2)        // in-group row dividers
+    val LineStrong = Color(0xFFDCDCDC)     // --ln2 (control/input borders)
+    val FeedbackLine = Color(0xFFE8E8E8)   // segmented pill inset border
 
-    // ---- Canonical V2 Status (--ds-done / --ds-attention / --ds-failed) ----
-    val Done = Color(0xFF1F9D55)           // --ds-done
+    // ---- Canonical Status (matched to app.css) ----
+    val Done = Color(0xFF1F8A4C)           // --gr
     val DoneTint = Color(0xFFE7F6EE)       // --ds-done-tint
-    val Attention = Color(0xFFFF9F0A)      // --ds-attention
-    val AttentionInk = Color(0xFF8A5A00)   // --ds-attention-ink
-    val AttentionTint = Color(0xFFFFF4E0)  // --ds-attention-tint
-    val Failed = Color(0xFFD93A3A)         // --ds-failed, --fb-failed
+    val Attention = Color(0xFFF47B20)      // --or
+    val AttentionInk = Color(0xFFA84A00)   // --ort
+    val AttentionTint = Color(0xFFFFF3DF)  // warm orange tint
+    val Failed = Color(0xFFD93A3F)         // --rd
     val FailedTint = Color(0xFFFDECEC)     // --ds-failed-tint
 
     // ---- Extended Semantic Status (app/globals.css) ----

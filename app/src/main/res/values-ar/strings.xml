@@ -1340,4 +1340,13 @@
     <string name="v13_ppl_prev_colleague">الموظف السابق</string>
     <string name="v13_ppl_next_colleague">الموظف التالي</string>
     <string name="v13_notif_swipe_mark_read">تحديد كمقروء</string>
+
+    <string name="v13_home_in_label">حاضر</string>
+    <string name="v13_home_pay_setup_title">جهّز أول مسير رواتب</string>
+    <string name="v13_home_pay_setup_sub">يوم الصرف والرواتب</string>
+    <string name="v13_home_pay_period_suffix">رواتب %1$s</string>
+    <string name="v13_home_pay_day_label">يوم الصرف، %1$s</string>
+    <string name="v13_home_pay_approve_cta">اعتماد</string>
+    <string name="v13_home_pay_open_cta">فتح</string>
+    <string name="v13_home_away_short">في إجازة</string>
 </resources>

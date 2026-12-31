@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -153,7 +154,8 @@ fun HomeScreen(
         workplaceEnabled = workplaceEnabled,
     )
     val tabs = FiveAppSpaceLogic.tabsForRole(effectiveRole)
-    val viewerName = loadedData?.viewer?.displayName
+    val viewerName = (state as? HomeUiState.Loaded)?.resolvedViewerName?.takeIf { it.isNotBlank() }
+        ?: loadedData?.viewer?.displayName
         ?: (state as? HomeUiState.Empty)?.displayName
         ?: ""
     val companyName = loadedData?.viewer?.companyName
@@ -221,38 +223,32 @@ fun HomeScreen(
         }
     }
 
-    Scaffold(
+    // Full-bleed `#F9F9F9` canvas with single status-bar inset (no double top whitespace!)
+    // and Prototype v13 floating frosted-glass bottom bar overlaid cleanly at the bottom.
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(FiveHrPalette.Page),
-        containerColor = FiveHrPalette.Page,
-        bottomBar = {
-            if (showBottomBar) {
-                FiveHrRoleBottomBar(
-                    tabs = tabs,
-                    activeTab = FiveRootTab.HOME,
-                    badges = tabBadges,
-                    onSelectTab = openTab,
-                    onLongPressMoreOrMe = { showGlobalSearchSheet = true },
-                )
-            }
-        },
-    ) { innerPadding ->
+    ) {
         PullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = { onRefresh?.invoke() ?: onRetry() },
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .padding(innerPadding)
                 .testTag("home_pull_refresh"),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = spacing.PageEdgePhone, vertical = spacing.Space3),
-                verticalArrangement = Arrangement.spacedBy(spacing.CardGapPhone),
+                    .padding(
+                        start = spacing.PageEdgePhone,
+                        end = spacing.PageEdgePhone,
+                        top = 6.dp,
+                        bottom = if (showBottomBar) 114.dp else 32.dp,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 FiveHrPrototypeTopBar(
                     activeSpace = localSpace,
@@ -290,6 +286,9 @@ fun HomeScreen(
                     )
                     is HomeUiState.Loaded -> HomeLoadedContent(
                         data = state.data,
+                        resolvedViewerName = state.resolvedViewerName,
+                        teamDay = state.teamDay,
+                        payrollRun = state.payrollRun,
                         role = effectiveRole,
                         isArabic = isArabic,
                         waitingItems = waitingItems,
@@ -321,6 +320,17 @@ fun HomeScreen(
                     )
                 }
             }
+        }
+
+        if (showBottomBar) {
+            FiveHrRoleBottomBar(
+                tabs = tabs,
+                activeTab = FiveRootTab.HOME,
+                badges = tabBadges,
+                onSelectTab = openTab,
+                onLongPressMoreOrMe = { showGlobalSearchSheet = true },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
     }
 
@@ -626,6 +636,9 @@ fun HomeScreen(
 @Composable
 private fun HomeLoadedContent(
     data: HomeDashboardData,
+    resolvedViewerName: String?,
+    teamDay: space.thefive.hr.core.network.AttendanceTeamDayResponse?,
+    payrollRun: space.thefive.hr.core.network.PayrollRunSummary?,
     role: FiveHrRole,
     isArabic: Boolean,
     waitingItems: List<ApprovalQueueItem>,
@@ -661,8 +674,14 @@ private fun HomeLoadedContent(
     }
 
     // Time-of-day Greeting + Date subtitle (`home.js` `GREET()` + `HEAD()`)
-    val greetingName = data.viewer?.displayName?.takeIf { it.isNotBlank() }?.substringBefore(" ")
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    val greetingName = (resolvedViewerName?.takeIf { it.isNotBlank() } ?: data.viewer?.displayName)
+        ?.trim()
+        ?.takeIf { it.isNotBlank() }
+        ?.substringBefore(" ")
+    Column(
+        modifier = Modifier.padding(horizontal = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
         Text(
             text = if (greetingName != null) {
                 val resId = when {
@@ -680,12 +699,12 @@ private fun HomeLoadedContent(
         )
         Text(
             text = dateSubtitle,
-            style = textStyles.small,
+            style = textStyles.small.copy(fontWeight = FontWeight.SemiBold),
             color = FiveHrPalette.TextQuiet,
         )
     }
 
-    // Role-specific hero card (`#2894` / prototype `home.js` + `me.js`)
+    // Role-specific hero stack (`#2894` / prototype `home.js` `HOME[role]`)
     val today = data.todayAttendance
     val normTodayStatus = today?.status?.trim()?.lowercase(Locale.US).orEmpty()
     val isStatusDayOff = normTodayStatus == "day_off" || normTodayStatus == "holiday" || normTodayStatus == "on_leave"
@@ -702,7 +721,7 @@ private fun HomeLoadedContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("home_role_hero"),
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(30.dp),
             color = FiveHrPalette.Brand,
         ) {
             Column(
@@ -747,19 +766,29 @@ private fun HomeLoadedContent(
             }
         }
     } else {
-        // Live Attendance / Activity ring strip for Owner/HR (`home.js` `inStrip` — only when real data exists)
-        val hasAttendanceStripData = data.weekSummary != null ||
+        // 1. Prototype `inStrip()`: Live attendance ring + team face circles right under greeting
+        val hasAttendanceStripData = teamDay != null ||
+            data.weekSummary != null ||
             data.recentActivity.any { !it.actorName.isNullOrBlank() }
         if ((role == FiveHrRole.OWNER || role == FiveHrRole.HR) && hasAttendanceStripData) {
             HomeAttendanceStrip(
                 weekSummary = data.weekSummary,
                 recentActivity = data.recentActivity,
+                teamDay = teamDay,
                 onOpenAttendance = onOpenAttendance,
                 onSelectActor = onSelectActor,
             )
         }
 
-        // Role hero banner for Finance (Payroll) or Recruiter (Hiring)
+        // 2. Prototype `payLive()`: Signature `#0011A8` hero Payroll card (or setup card when 0 runs)
+        if (role == FiveHrRole.OWNER || role == FiveHrRole.HR || role == FiveHrRole.FINANCE) {
+            HomePayrollLiveCard(
+                payrollRun = payrollRun,
+                onOpenPayrollHub = onOpenPayrollHub,
+            )
+        }
+
+        // Role hero banner for Finance (before pay) or Recruiter (next interview)
         if (role == FiveHrRole.FINANCE) {
             HomeRoleHeroCard(
                 title = stringResource(R.string.v13_home_finance_before_pay),
@@ -775,8 +804,28 @@ private fun HomeLoadedContent(
                 onClick = onOpenHiringInterviews,
             )
         }
+    }
 
-        // Today's attendance card
+    // 3. Prototype `deck()`: Peeking horizontal Waiting-for-You cards with 5-day calendar strip
+    if ((data.pendingApprovalsCount > 0 || waitingItems.isNotEmpty()) && role != FiveHrRole.EMPLOYEE) {
+        HomeWaitingDeck(
+            pendingCount = maxOf(data.pendingApprovalsCount, waitingItems.size),
+            waitingItems = waitingItems,
+            onOpenRequests = onOpenRequests,
+            onOpenItem = onOpenApprovalItem,
+        )
+    }
+
+    // 4. Prototype `scuts()`: 4 crisp white circular shortcut tiles
+    HomeCustomizableShortcuts(
+        role = role,
+        activeIds = activeShortcutIds,
+        onInvokeShortcut = onInvokeShortcut,
+        onOpenCustomize = onOpenCustomizeShortcuts,
+    )
+
+    // Personal check-in status card for Owner/HR/Finance/Recruiter tucked cleanly below shortcuts
+    if (!isPersonalHero) {
         HomeCard {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -794,7 +843,7 @@ private fun HomeLoadedContent(
                     )
                     Text(
                         text = today?.status ?: stringResource(R.string.home_not_checked_in),
-                        style = textStyles.sectionTitle,
+                        style = textStyles.itemTitle,
                         color = FiveHrPalette.Ink,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -810,8 +859,8 @@ private fun HomeLoadedContent(
                 }
                 Button(
                     onClick = onOpenAttendance,
-                    modifier = Modifier.heightIn(min = spacing.MinTouchTarget),
-                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.heightIn(min = 44.dp),
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = FiveHrPalette.Brand,
                         contentColor = FiveHrPalette.Surface,
@@ -829,24 +878,6 @@ private fun HomeLoadedContent(
             }
         }
     }
-
-    // Horizontal swipeable Waiting-for-You deck (`home.js` `deck()` — placed above shortcuts per HR prototype)
-    if ((data.pendingApprovalsCount > 0 || waitingItems.isNotEmpty()) && role != FiveHrRole.EMPLOYEE) {
-        HomeWaitingDeck(
-            pendingCount = maxOf(data.pendingApprovalsCount, waitingItems.size),
-            waitingItems = waitingItems,
-            onOpenRequests = onOpenRequests,
-            onOpenItem = onOpenApprovalItem,
-        )
-    }
-
-    // Customizable 4-shortcut grid (`home.js` `scuts()` — long-press or tap Edit to customize)
-    HomeCustomizableShortcuts(
-        role = role,
-        activeIds = activeShortcutIds,
-        onInvokeShortcut = onInvokeShortcut,
-        onOpenCustomize = onOpenCustomizeShortcuts,
-    )
 
     // Week summary metric strip
     val week = data.weekSummary
@@ -1211,7 +1242,7 @@ private fun HomeRoleHeroCard(
 private fun HomeCard(content: @Composable () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(26.dp),
         color = FiveHrPalette.Surface,
         shadowElevation = FiveHrTheme.elevation.Card,
         border = BorderStroke(FiveHrTheme.elevation.Hairline, FiveHrPalette.Line),

@@ -1340,4 +1340,13 @@
     <string name="v13_ppl_prev_colleague">Previous colleague</string>
     <string name="v13_ppl_next_colleague">Next colleague</string>
     <string name="v13_notif_swipe_mark_read">Mark read</string>
+
+    <string name="v13_home_in_label">In</string>
+    <string name="v13_home_pay_setup_title">Set up your first payroll</string>
+    <string name="v13_home_pay_setup_sub">Pay day and salaries</string>
+    <string name="v13_home_pay_period_suffix">%1$s pay</string>
+    <string name="v13_home_pay_day_label">Pay day, %1$s</string>
+    <string name="v13_home_pay_approve_cta">Approve</string>
+    <string name="v13_home_pay_open_cta">Open</string>
+    <string name="v13_home_away_short">Away</string>
 </resources>
