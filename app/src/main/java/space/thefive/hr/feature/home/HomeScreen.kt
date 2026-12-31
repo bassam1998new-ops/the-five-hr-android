@@ -291,7 +291,7 @@ fun HomeScreen(
                         payrollRun = state.payrollRun,
                         role = effectiveRole,
                         isArabic = isArabic,
-                        waitingItems = waitingItems,
+                        waitingItems = waitingItems.ifEmpty { state.waitingItems },
                         activeShortcutIds = activeShortcutIds,
                         reminders = localReminders,
                         onOpenRequests = onOpenRequests,
