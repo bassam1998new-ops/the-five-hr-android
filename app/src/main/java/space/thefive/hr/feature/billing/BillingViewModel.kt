@@ -14,6 +14,20 @@ import space.thefive.hr.core.network.CreateAccessRequestBody
 import space.thefive.hr.core.network.isPlaySafeInvoicePdfUrl
 import java.util.UUID
 
+/** One-shot downloaded PDF bytes waiting to be handed to the local PDF viewer via FileProvider. */
+data class PendingPdfDocument(
+    val fileName: String,
+    val bytes: ByteArray,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is PendingPdfDocument) return false
+        return fileName == other.fileName && bytes.contentEquals(other.bytes)
+    }
+
+    override fun hashCode(): Int = 31 * fileName.hashCode() + bytes.contentHashCode()
+}
+
 /**
  * Immutable UI state for Slice 10 Google Play-compliant view-only Billing (`feature/billing`).
  */
@@ -22,6 +36,7 @@ data class BillingUiState(
     val overview: BillingOverviewResponse? = null,
     val loadingPdfInvoiceId: String? = null,
     val pendingPdfUrl: String? = null,
+    val pendingPdfDocument: PendingPdfDocument? = null,
     val errorMessage: String? = null,
     val isDenied: Boolean = false,
     val showRequestAccessDialog: Boolean = false,
@@ -50,7 +65,7 @@ class BillingViewModel(
     private val _uiState = MutableStateFlow(BillingUiState())
     val uiState: StateFlow<BillingUiState> = _uiState.asStateFlow()
 
-    /** Loads the view-only billing overview from `GET /v1/billing/overview`. */
+    /** Loads the view-only billing overview from `GET /v1/billing/summary` and `GET /v1/billing/invoices`. */
     fun loadBilling() {
         viewModelScope.launch {
             _uiState.update {
@@ -124,17 +139,32 @@ class BillingViewModel(
                 it.copy(
                     loadingPdfInvoiceId = invoiceId,
                     pendingPdfUrl = null,
+                    pendingPdfDocument = null,
                     errorMessage = null,
                 )
             }
             when (val result = apiClient.fetchBillingInvoicePdfUrl(invoiceId)) {
                 is ApiResult.Success -> {
+                    val bytes = result.data.pdfBytes
                     val url = result.data.url.trim()
-                    if (isPlaySafeInvoicePdfUrl(url)) {
+                    if (bytes != null && bytes.isNotEmpty()) {
+                        _uiState.update {
+                            it.copy(
+                                loadingPdfInvoiceId = null,
+                                pendingPdfUrl = null,
+                                pendingPdfDocument = PendingPdfDocument(
+                                    fileName = result.data.fileName ?: "invoice-$invoiceId.pdf",
+                                    bytes = bytes,
+                                ),
+                                errorMessage = null,
+                            )
+                        }
+                    } else if (isPlaySafeInvoicePdfUrl(url)) {
                         _uiState.update {
                             it.copy(
                                 loadingPdfInvoiceId = null,
                                 pendingPdfUrl = url,
+                                pendingPdfDocument = null,
                                 errorMessage = null,
                             )
                         }
@@ -143,6 +173,7 @@ class BillingViewModel(
                             it.copy(
                                 loadingPdfInvoiceId = null,
                                 pendingPdfUrl = null,
+                                pendingPdfDocument = null,
                                 errorMessage = BillingUiState.ERROR_UNSAFE_PDF_URL,
                             )
                         }
@@ -194,9 +225,9 @@ class BillingViewModel(
         }
     }
 
-    /** Clears the one-shot Play-safe invoice PDF URL once handed off by the UI. */
+    /** Clears the one-shot Play-safe invoice PDF URL or local PDF payload once handed off by the UI. */
     fun consumePendingPdfUrl() {
-        _uiState.update { it.copy(pendingPdfUrl = null) }
+        _uiState.update { it.copy(pendingPdfUrl = null, pendingPdfDocument = null) }
     }
 
     fun openRequestAccessDialog() {

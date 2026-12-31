@@ -489,4 +489,98 @@ class ApprovalsViewModelTest {
         assertFalse(vm.uiState.value.isDetailLoading)
         client.close()
     }
+
+    @Test
+    fun canonicalNestedApprovalsUnwrapRevalidateLiveOn404AndNormalizeDecisionEnum() = runTest(testDispatcher) {
+        var capturedDecisionBody: String? = null
+        var queueFetches = 0
+        val client = buildClient { request ->
+            when {
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/approvals" -> {
+                    queueFetches += 1
+                    val itemsJson = if (queueFetches <= 2) {
+                        """
+                        [
+                          {
+                            "kind": "leave",
+                            "request": {
+                              "id": "lv-real-1",
+                              "employeeId": "emp-1",
+                              "employeeName": "Nadia Mansour",
+                              "leaveTypeName": "Annual Leave",
+                              "startDate": "2027-01-10",
+                              "endDate": "2027-01-12",
+                              "workdays": 3,
+                              "status": "pending",
+                              "reason": "Family trip",
+                              "createdAt": "2026-12-28T09:00:00Z",
+                              "canDecide": true
+                            }
+                          },
+                          {
+                            "kind": "attendance",
+                            "request": {
+                              "id": "att-real-1",
+                              "employeeId": "emp-2",
+                              "employeeName": "Omar Hassan",
+                              "kind": "out",
+                              "date": "2026-12-27",
+                              "time": "17:30",
+                              "reason": "Forgot checkout",
+                              "createdAt": "2026-12-28T08:00:00Z",
+                              "needsWitness": false
+                            }
+                          }
+                        ]
+                        """.trimIndent()
+                    } else {
+                        "[]"
+                    }
+                    respond(
+                        """{"ok":true,"data":{"items":$itemsJson,"counts":{"total":${if (queueFetches <= 2) 2 else 0},"leave":1,"attendance":1}}}""",
+                        HttpStatusCode.OK,
+                        jsonHeaders(),
+                    )
+                }
+                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/approvals/leave/lv-real-1/decision" -> {
+                    capturedDecisionBody = (request.body as? io.ktor.http.content.TextContent)?.text
+                    respond(
+                        """{"ok":true,"data":{"id":"lv-real-1","status":"approved","payrollRevisionPeriods":[]}}""",
+                        HttpStatusCode.OK,
+                        jsonHeaders(),
+                    )
+                }
+                else -> respond("""{"ok":false,"error":{"code":"not_found","message":"Not found"}}""", HttpStatusCode.NotFound, jsonHeaders())
+            }
+        }
+
+        val vm = ApprovalsViewModel(client, UndoController())
+        vm.loadQueue()
+        advanceUntilIdle()
+
+        val items = vm.uiState.value.items
+        assertEquals(2, items.size)
+        assertEquals(2, vm.uiState.value.pendingCount)
+        assertEquals("Annual Leave", items[0].title)
+        assertEquals("Nadia Mansour", items[0].requesterName)
+        assertEquals("2027-01-10 – 2027-01-12 • 3 d", items[0].detail)
+        assertEquals("Check-out correction", items[1].title)
+        assertEquals("Omar Hassan", items[1].requesterName)
+        assertEquals("2026-12-27 • 17:30", items[1].detail)
+
+        // Opening detail hits 404 on /v1/approvals/leave/lv-real-1, then re-validates live against GET /v1/approvals
+        vm.openDetail(items[0])
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.isDetailValidated)
+        assertEquals("lv-real-1", vm.uiState.value.selectedDetail?.id)
+        assertEquals(2, queueFetches)
+
+        // Submitting "approved" normalizes to canonical server enum "approve"
+        vm.submitDecision("approved")
+        advanceUntilIdle()
+        assertTrue("Expected canonical decision=approve, got $capturedDecisionBody", capturedDecisionBody?.contains("\"decision\":\"approve\"") == true)
+        assertNull(vm.uiState.value.selectedDetail)
+        assertEquals(3, queueFetches)
+        client.close()
+    }
 }

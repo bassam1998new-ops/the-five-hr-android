@@ -68,7 +68,7 @@ class SessionsViewModelTest {
         val deletedPaths = mutableListOf<String>()
         val client = buildClient { request ->
             when {
-                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/sessions" -> respond(
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/account/sessions" -> respond(
                     content = """
                         {
                           "ok": true,
@@ -109,7 +109,7 @@ class SessionsViewModelTest {
         // Revoking another device succeeds
         vm.revokeSession("other-2")
         advanceUntilIdle()
-        assertEquals(listOf("/v1/sessions/other-2"), deletedPaths)
+        assertEquals(listOf("/v1/account/sessions/other-2"), deletedPaths)
         assertEquals(listOf("curr-1"), vm.uiState.value.sessions.map { it.id })
         client.close()
     }
@@ -134,8 +134,8 @@ class SessionsViewModelTest {
                     status = HttpStatusCode.OK,
                     headers = jsonHeaders(),
                 )
-                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/sessions/sign-out-all" -> respond(
-                    content = """{"ok":true,"data":{"revokedCount":2,"signedOutOthers":true}}""",
+                request.method == HttpMethod.Post && request.url.encodedPath == "/v1/account/sessions/sign-out-all" -> respond(
+                    content = """{"ok":true,"data":{"signedOutCount":2,"keptCurrent":true}}""",
                     status = HttpStatusCode.OK,
                     headers = jsonHeaders(),
                 )

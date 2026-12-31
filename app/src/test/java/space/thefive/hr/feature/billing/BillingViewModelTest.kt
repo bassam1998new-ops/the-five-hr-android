@@ -68,41 +68,56 @@ class BillingViewModelTest {
     @Test
     fun loadBillingPopulatesPlanUsageAndInvoices() = runTest(testDispatcher) {
         val client = buildClient { request ->
-            if (request.method == HttpMethod.Get && request.url.encodedPath == "/v1/billing/overview") {
-                respond(
+            when {
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/billing/summary" -> respond(
                     """
                     {
                       "ok": true,
                       "data": {
-                        "plan_name": "Enterprise",
-                        "plan_status": "active",
-                        "active_seats": 42,
-                        "seat_limit": 50,
-                        "dina_credits_used": 640,
-                        "dina_credits_limit": 2000,
-                        "renewal_date": "2027-02-01",
-                        "grantor_count": 1,
-                        "invoices": [
-                          {
-                            "id": "inv-1",
-                            "number": "INV-2026-12",
-                            "period": "2026-12",
-                            "amount_minor": 129900,
-                            "currency": "USD",
-                            "status": "paid",
-                            "issued_at": "2026-12-01",
-                            "notes": "Auto-settled",
-                            "has_pdf": true
-                          }
-                        ]
+                        "planId": "enterprise",
+                        "planName": "Enterprise",
+                        "status": "active",
+                        "seatCount": 42,
+                        "seatLimit": 50,
+                        "dinaUsage": 640,
+                        "dinaLimit": 2000,
+                        "renewalDate": "2027-02-01",
+                        "grantorCount": 1
                       }
                     }
                     """.trimIndent(),
                     HttpStatusCode.OK,
                     jsonHeaders(),
                 )
-            } else {
-                respond("{}", HttpStatusCode.NotFound, jsonHeaders())
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/billing/invoices" -> respond(
+                    """
+                    {
+                      "ok": true,
+                      "data": {
+                        "invoices": [
+                          {
+                            "id": "inv-1",
+                            "invoiceNumber": "INV-2026-12",
+                            "periodStart": "2026-12-01",
+                            "periodEnd": "2026-12-31",
+                            "totalMinor": 129900,
+                            "currency": "USD",
+                            "status": "paid",
+                            "issuedAt": "2026-12-01",
+                            "memo": "Auto-settled",
+                            "hasPdf": true
+                          }
+                        ],
+                        "limit": 25,
+                        "offset": 0,
+                        "hasMore": false
+                      }
+                    }
+                    """.trimIndent(),
+                    HttpStatusCode.OK,
+                    jsonHeaders(),
+                )
+                else -> respond("{}", HttpStatusCode.NotFound, jsonHeaders())
             }
         }
 
@@ -129,16 +144,23 @@ class BillingViewModelTest {
         var returnedUrl = "https://files.thefive.space/invoices/inv-1.pdf?sig=safe"
         val client = buildClient { request ->
             when {
-                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/billing/overview" -> respond(
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/billing/summary" -> respond(
+                    """{"ok":true,"data":{"planName":"Growth","status":"active","seatCount":10}}""",
+                    HttpStatusCode.OK,
+                    jsonHeaders(),
+                )
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/billing/invoices" -> respond(
                     """
                     {
                       "ok": true,
                       "data": {
-                        "plan_name": "Growth",
                         "invoices": [
-                          {"id": "inv-1", "number": "INV-1", "period": "2026-12", "amount_minor": 50000, "currency": "USD", "has_pdf": true},
-                          {"id": "inv-2", "number": "INV-2", "period": "2026-11", "amount_minor": 50000, "currency": "USD", "has_pdf": false}
-                        ]
+                          {"id": "inv-1", "invoiceNumber": "INV-1", "periodStart": "2026-12-01", "periodEnd": "2026-12-31", "totalMinor": 50000, "currency": "USD", "status": "paid", "issuedAt": "2026-12-01", "hasPdf": true},
+                          {"id": "inv-2", "invoiceNumber": "INV-2", "periodStart": "2026-11-01", "periodEnd": "2026-11-30", "totalMinor": 50000, "currency": "USD", "status": "paid", "issuedAt": "2026-11-01", "hasPdf": false}
+                        ],
+                        "limit": 25,
+                        "offset": 0,
+                        "hasMore": false
                       }
                     }
                     """.trimIndent(),
@@ -197,7 +219,7 @@ class BillingViewModelTest {
         var capturedSection: String? = null
         val client = buildClient { request ->
             when {
-                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/billing/overview" -> respond(
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/billing/summary" -> respond(
                     """{"ok":false,"error":{"code":"forbidden","message":"Forbidden"}}""",
                     HttpStatusCode.Forbidden,
                     jsonHeaders(),
@@ -227,6 +249,50 @@ class BillingViewModelTest {
 
         assertTrue(vm.uiState.value.accessRequestPending)
         assertTrue(capturedSection?.contains(BillingViewModel.SECTION_KEY_BILLING) == true)
+        client.close()
+    }
+
+    @Test
+    fun requestInvoicePdfHandlesCanonicalBinaryPdfBytes() = runTest(testDispatcher) {
+        val samplePdf = "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF".toByteArray(Charsets.ISO_8859_1)
+        val client = buildClient { request ->
+            when {
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/billing/summary" -> respond(
+                    """{"ok":true,"data":{"planName":"Scale","status":"active","seatCount":8}}""",
+                    HttpStatusCode.OK,
+                    jsonHeaders(),
+                )
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/billing/invoices" -> respond(
+                    """{"ok":true,"data":{"invoices":[{"id":"inv-pdf-1","invoiceNumber":"INV-42","totalMinor":10000,"currency":"USD","status":"paid","issuedAt":"2026-12-01","hasPdf":true}],"limit":25,"offset":0,"hasMore":false}}""",
+                    HttpStatusCode.OK,
+                    jsonHeaders(),
+                )
+                request.method == HttpMethod.Get && request.url.encodedPath == "/v1/billing/invoices/inv-pdf-1/pdf" -> respond(
+                    content = samplePdf,
+                    status = HttpStatusCode.OK,
+                    headers = headersOf(
+                        HttpHeaders.ContentType to listOf("application/pdf"),
+                        HttpHeaders.ContentDisposition to listOf("""attachment; filename="invoice-INV-42.pdf""""),
+                    ),
+                )
+                else -> respond("{}", HttpStatusCode.NotFound, jsonHeaders())
+            }
+        }
+
+        val vm = BillingViewModel(client)
+        vm.loadBilling()
+        advanceUntilIdle()
+
+        vm.requestInvoicePdf("inv-pdf-1")
+        advanceUntilIdle()
+
+        val doc = vm.uiState.value.pendingPdfDocument
+        assertEquals("invoice-INV-42.pdf", doc?.fileName)
+        assertTrue(doc?.bytes?.contentEquals(samplePdf) == true)
+        assertNull(vm.uiState.value.errorMessage)
+
+        vm.consumePendingPdfUrl()
+        assertNull(vm.uiState.value.pendingPdfDocument)
         client.close()
     }
 }

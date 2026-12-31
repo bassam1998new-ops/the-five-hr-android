@@ -267,7 +267,7 @@ class ApiV1ClientTest {
 
         val req = checkNotNull(captured)
         assertEquals(HttpMethod.Post, req.method)
-        assertEquals("https://api.staging.thefive.space/v1/account/deletion/confirm", req.url.toString())
+        assertEquals("https://api.staging.thefive.space/v1/account/deletion", req.url.toString())
         assertEquals("Bearer acc-del", req.headers[HttpHeaders.Authorization])
         assertEquals("idem-delete-1", req.headers[ApiV1Client.HEADER_IDEMPOTENCY_KEY])
     }
@@ -361,7 +361,7 @@ class ApiV1ClientTest {
 
         val req = checkNotNull(captured)
         assertEquals(HttpMethod.Delete, req.method)
-        assertEquals("https://api.staging.thefive.space/v1/sessions/sess-99", req.url.toString())
+        assertEquals("https://api.staging.thefive.space/v1/account/sessions/sess-99", req.url.toString())
         assertEquals("Bearer acc-sess", req.headers[HttpHeaders.Authorization])
     }
 
@@ -1723,8 +1723,10 @@ class ApiV1ClientTest {
         val engine = MockEngine { request ->
             val key = "${request.method.value} ${request.url.encodedPath}"
             val (status, body) = when (key) {
-                "GET /v1/billing/overview" -> HttpStatusCode.OK to
-                    """{"ok":true,"data":{"plan_name":"Growth","plan_status":"active","active_seats":14,"seat_limit":25,"dina_credits_used":320,"dina_credits_limit":1000,"renewal_date":"2027-01-01","grantor_count":2,"invoices":[{"id":"inv 1","number":"INV-2026-12","period":"2026-12","amount_minor":49900,"currency":"USD","status":"paid","issued_at":"2026-12-01","notes":"Paid by card. Visit https://pay.example.com/123 or www.example.com/pay","has_pdf":true}]}}"""
+                "GET /v1/billing/summary" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"planName":"Growth","status":"active","seatCount":14,"seatLimit":25,"dinaUsage":320,"dinaLimit":1000,"renewalDate":"2027-01-01","grantorCount":2}}"""
+                "GET /v1/billing/invoices" -> HttpStatusCode.OK to
+                    """{"ok":true,"data":{"invoices":[{"id":"inv 1","invoiceNumber":"INV-2026-12","periodStart":"2026-12-01","periodEnd":"2026-12-31","totalMinor":49900,"currency":"USD","status":"paid","issuedAt":"2026-12-01","memo":"Paid by card. Visit https://pay.example.com/123 or www.example.com/pay","hasPdf":true}],"limit":25,"offset":0,"hasMore":false}}"""
                 "GET /v1/billing/invoices/inv%201/pdf" -> HttpStatusCode.OK to
                     """{"ok":true,"data":{"signed_url":"https://files.thefive.space/invoices/inv-1.pdf?sig=abc","expires_in_seconds":60}}"""
                 else -> HttpStatusCode.NotFound to """{"ok":false,"error":{"code":"not_found","message":"nope"}}"""

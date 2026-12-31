@@ -83,12 +83,19 @@ fun BillingScreen(
     onOpenRequestAccessDialog: () -> Unit,
     onDismissRequestAccessDialog: () -> Unit,
     onSubmitAccessRequest: (String) -> Unit,
+    onOpenPdfBytes: (String, ByteArray) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
 
-    LaunchedEffect(state.pendingPdfUrl) {
+    LaunchedEffect(state.pendingPdfUrl, state.pendingPdfDocument) {
+        val doc = state.pendingPdfDocument
+        if (doc != null) {
+            onOpenPdfBytes(doc.fileName, doc.bytes)
+            onPdfUrlConsumed()
+            return@LaunchedEffect
+        }
         val url = state.pendingPdfUrl ?: return@LaunchedEffect
         if (isPlaySafeInvoicePdfUrl(url)) {
             onOpenPdfUrl(url)
