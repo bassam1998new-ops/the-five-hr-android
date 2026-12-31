@@ -356,6 +356,8 @@ class DinaScreenTest {
         composeRule.onNodeWithTag("dina_settings_typing_sound").performScrollTo().performClick()
         assertEquals(true, toggledTyping)
         composeRule.onNodeWithTag("dina_memory_delete_m-1").performScrollTo().performClick()
+        assertEquals(null, deletedMemory)
+        composeRule.onNodeWithTag("dina_memory_delete_confirm").assertIsDisplayed().performClick()
         assertEquals("m-1", deletedMemory)
         composeRule.onNodeWithTag("dina_usage_text").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("dina_usage_text").assertTextEquals("120 / 500 رصيد")

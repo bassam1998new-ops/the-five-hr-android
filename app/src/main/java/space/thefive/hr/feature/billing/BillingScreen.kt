@@ -201,6 +201,7 @@ private fun BillingOverviewContent(
     val edgeBannerRes: Int? = when {
         normPlanStatus == "trial" || normPlanStatus == "trialing" -> R.string.v13_bil_edge_trial
         normPlanStatus == "grace" || normPlanStatus == "past_due" -> R.string.v13_bil_edge_grace
+        normPlanStatus == "cancelled" || normPlanStatus == "canceled" -> R.string.v13_bil_edge_cancelled
         normPlanStatus == "read_only" || normPlanStatus == "readonly" || normPlanStatus == "suspended" || normPlanStatus == "ended" ->
             R.string.v13_bil_edge_readonly
         seatLimit > 0 && overview.activeSeats >= seatLimit -> R.string.v13_bil_edge_seat_full
@@ -301,10 +302,10 @@ private fun BillingOverviewContent(
                     color = FiveHrPalette.TextQuiet,
                 )
                 listOf(
-                    "Starter" to "Core HR, Attendance, Leave, Payslips",
-                    "Growth" to "Payroll Hub, Hiring pipeline, Dina HR assistant",
-                    "Scale" to "Multi-office shifts, custom reports & priority support",
-                ).forEach { (tier, summary) ->
+                    R.string.v13_bil_tier_starter_name to R.string.v13_bil_tier_starter_desc,
+                    R.string.v13_bil_tier_growth_name to R.string.v13_bil_tier_growth_desc,
+                    R.string.v13_bil_tier_scale_name to R.string.v13_bil_tier_scale_desc,
+                ).forEach { (tierRes, summaryRes) ->
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
@@ -314,8 +315,8 @@ private fun BillingOverviewContent(
                             modifier = Modifier.padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
-                            Text(text = tier, style = textStyles.itemTitle, color = FiveHrPalette.Ink)
-                            Text(text = summary, style = textStyles.small, color = FiveHrPalette.TextQuiet)
+                            Text(text = stringResource(tierRes), style = textStyles.itemTitle, color = FiveHrPalette.Ink)
+                            Text(text = stringResource(summaryRes), style = textStyles.small, color = FiveHrPalette.TextQuiet)
                         }
                     }
                 }

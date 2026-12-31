@@ -500,6 +500,22 @@ fun PeopleDocumentsScreen(
             onValidateInviteLink = onValidateInviteLink,
             onOpenPersonDocuments = onOpenPersonDocuments,
             onDownloadDocument = onRequestDownload,
+            onSelectPrevColleague = run {
+                val idx = state.people.indexOfFirst { it.id == state.selectedPerson.id }
+                if (idx > 0) {
+                    { onPersonClick(state.people[idx - 1]) }
+                } else {
+                    null
+                }
+            },
+            onSelectNextColleague = run {
+                val idx = state.people.indexOfFirst { it.id == state.selectedPerson.id }
+                if (idx >= 0 && idx < state.people.lastIndex) {
+                    { onPersonClick(state.people[idx + 1]) }
+                } else {
+                    null
+                }
+            },
             onDismiss = onDismissDetail,
         )
     }
@@ -1109,6 +1125,8 @@ private fun PersonDetailDialog(
     onValidateInviteLink: (String) -> String?,
     onOpenPersonDocuments: () -> Unit,
     onDownloadDocument: (String) -> Unit = {},
+    onSelectPrevColleague: (() -> Unit)? = null,
+    onSelectNextColleague: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -1167,7 +1185,7 @@ private fun PersonDetailDialog(
                 .testTag("ppl_detail_dialog"),
             verticalArrangement = Arrangement.spacedBy(spacing.Space3),
         ) {
-            // Hero row: avatar + status + quick Call / Email buttons
+            // Hero row: avatar + status + prev/next colleague switcher + quick Call / Email buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1180,7 +1198,26 @@ private fun PersonDetailDialog(
                     FiveHrAvatar(name = displayName, size = 46.dp)
                     PersonStatusPill(status = person.status)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (onSelectPrevColleague != null || onSelectNextColleague != null) {
+                        FiveHrIconButton(
+                            glyph = "back",
+                            description = stringResource(R.string.v13_ppl_prev_colleague),
+                            onClick = { onSelectPrevColleague?.invoke() },
+                            enabled = onSelectPrevColleague != null && !isLoading,
+                            modifier = Modifier.testTag("ppl_prev_colleague"),
+                        )
+                        FiveHrIconButton(
+                            glyph = "chevron",
+                            description = stringResource(R.string.v13_ppl_next_colleague),
+                            onClick = { onSelectNextColleague?.invoke() },
+                            enabled = onSelectNextColleague != null && !isLoading,
+                            modifier = Modifier.testTag("ppl_next_colleague"),
+                        )
+                    }
                     person.phone?.takeIf { it.isNotBlank() }?.let { phone ->
                         Surface(
                             modifier = Modifier

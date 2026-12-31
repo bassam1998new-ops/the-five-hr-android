@@ -687,10 +687,12 @@ private fun HomeLoadedContent(
 
     // Role-specific hero card (`#2894` / prototype `home.js` + `me.js`)
     val today = data.todayAttendance
+    val normTodayStatus = today?.status?.trim()?.lowercase(Locale.US).orEmpty()
+    val isStatusDayOff = normTodayStatus == "day_off" || normTodayStatus == "holiday" || normTodayStatus == "on_leave"
     val isCheckedIn = !today?.checkInTime.isNullOrBlank() && today?.checkOutTime.isNullOrBlank()
     val isPersonalHero = role == FiveHrRole.EMPLOYEE || role == FiveHrRole.MANAGER
 
-    if (isDayOffToday && !isCheckedIn) {
+    if ((isDayOffToday || isStatusDayOff) && !isCheckedIn) {
         HomeDayOffBanner()
     }
 

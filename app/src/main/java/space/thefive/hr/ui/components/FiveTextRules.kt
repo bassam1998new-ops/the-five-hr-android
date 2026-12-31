@@ -5,6 +5,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.Month
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -100,9 +101,11 @@ object FiveTextRules {
             return if (isArabic) "أمس" else "Yesterday"
         }
 
-        // Parse full ISO instant first (e.g. 2026-12-26T09:15:00Z)
+        // Parse full ISO instant/offset first (e.g. 2026-12-26T09:15:00Z or 2026-12-31T03:59:36.579+00:00)
         if (text.endsWith("Z") || Regex("""[+-]\d{2}:\d{2}$""").containsMatchIn(text)) {
-            runCatching { Instant.parse(text).atZone(zoneId) }.getOrNull()?.let { zoned ->
+            val zoned = runCatching { OffsetDateTime.parse(text).atZoneSameInstant(zoneId) }.getOrNull()
+                ?: runCatching { Instant.parse(text).atZone(zoneId) }.getOrNull()
+            if (zoned != null) {
                 return formatLocalDateTime(
                     date = zoned.toLocalDate(),
                     timeText = zoned.format(DateTimeFormatter.ofPattern("HH:mm")),
@@ -222,4 +225,30 @@ object FiveTextRules {
     /** Combines a short action verb and non-zero count (`"Fix 5"`, `"Finish 12"`). */
     fun formatActionCount(actionVerb: String, count: Int): String =
         if (count > 0) "$actionVerb $count" else actionVerb
+
+    /**
+     * Converts raw HTTP user-agent strings (such as `Mozilla/5.0 (Windows NT 10.0; ...)`,
+     * `ktor-client`, or `node`) into clean, human-readable device labels while preserving
+     * already-friendly device names (e.g. `Pixel 8`, `Chrome Desktop`).
+     */
+    fun formatFriendlyUserAgent(raw: String?, isArabic: Boolean = false): String {
+        val text = raw?.trim().orEmpty()
+        if (text.isEmpty()) return ""
+        val lower = text.lowercase()
+        return when {
+            lower == "ktor-client" || lower.startsWith("ktor/") || lower.contains("okhttp") ->
+                if (isArabic) "تطبيق أندرويد" else "Android App"
+            lower == "node" || lower.startsWith("node/") || lower.startsWith("undici") ->
+                if (isArabic) "جلسة برمجية (API)" else "API Client"
+            lower.startsWith("mozilla/") -> when {
+                lower.contains("android") -> if (isArabic) "متصفح أندرويد" else "Android Browser"
+                lower.contains("iphone") || lower.contains("ipad") -> if (isArabic) "متصفح آيفون" else "iPhone / iPad"
+                lower.contains("windows") -> if (isArabic) "متصفح ويندوز" else "Windows Browser"
+                lower.contains("macintosh") || lower.contains("mac os") -> if (isArabic) "متصفح ماك" else "Mac Browser"
+                lower.contains("linux") -> if (isArabic) "متصفح لينكس" else "Linux Browser"
+                else -> if (isArabic) "متصفح ويب" else "Web Browser"
+            }
+            else -> text
+        }
+    }
 }

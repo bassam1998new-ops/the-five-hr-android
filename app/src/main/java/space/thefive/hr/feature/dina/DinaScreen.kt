@@ -3,6 +3,7 @@ package space.thefive.hr.feature.dina
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
+import android.view.SoundEffectConstants
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -68,6 +69,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalView
+import space.thefive.hr.ui.components.FiveTextRules
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -160,6 +163,7 @@ fun DinaScreen(
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
     val haptics = LocalHapticFeedback.current
+    val hostView = LocalView.current
     val listState = rememberLazyListState()
 
     LaunchedEffect(state.pendingArtifactUrl) {
@@ -436,6 +440,9 @@ fun DinaScreen(
             isStreaming = state.isStreaming,
             onInputChanged = onInputChanged,
             onSend = {
+                if (state.preferences?.typingSound == true) {
+                    hostView.playSoundEffect(SoundEffectConstants.CLICK)
+                }
                 if (state.preferences?.sendVibration == true) {
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 }
@@ -1378,12 +1385,19 @@ private fun DinaHistoryDialog(
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                                val isArabic = LocalLayoutDirection.current == LayoutDirection.Rtl
                                 val metaParts = buildList {
                                     if (thread.messageCount > 0) {
                                         add(stringResource(R.string.dina_chat_thread_messages, thread.messageCount))
                                     }
                                     if (thread.updatedAt.isNotBlank()) {
-                                        add(fiveHrLatinDigits(thread.updatedAt))
+                                        val friendly = FiveTextRules.formatShortWhen(
+                                            raw = thread.updatedAt,
+                                            isArabic = isArabic,
+                                        )
+                                        if (friendly.isNotBlank()) {
+                                            add(fiveHrLatinDigits(friendly))
+                                        }
                                     }
                                 }
                                 if (metaParts.isNotEmpty()) {
@@ -1422,6 +1436,7 @@ private fun DinaSettingsDialog(
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
+    var pendingDeleteMemoryId by remember { mutableStateOf<String?>(null) }
 
     FiveHrBottomSheet(
         title = stringResource(R.string.dina_chat_settings_title),
@@ -1626,7 +1641,7 @@ private fun DinaSettingsDialog(
                                     DinaMemoryRow(
                                         memory = memory,
                                         enabled = !isSaving,
-                                        onDelete = { onDeleteMemory(memory.id) },
+                                        onDelete = { pendingDeleteMemoryId = memory.id },
                                     )
                                 }
                             }
@@ -1646,8 +1661,12 @@ private fun DinaSettingsDialog(
                         shape = RoundedCornerShape(12.dp),
                         color = FiveHrPalette.Group,
                     ) {
-                        val limit = preferences.creditsLimit.coerceAtLeast(1)
-                        val ratio = (preferences.creditsUsed.toFloat() / limit.toFloat()).coerceIn(0f, 1f)
+                        val hasLimit = preferences.creditsLimit > 0
+                        val ratio = if (hasLimit) {
+                            (preferences.creditsUsed.toFloat() / preferences.creditsLimit.toFloat()).coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        }
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1655,29 +1674,38 @@ private fun DinaSettingsDialog(
                             verticalArrangement = Arrangement.spacedBy(spacing.Space2),
                         ) {
                             Text(
-                                text = stringResource(
-                                    R.string.dina_chat_usage_count,
-                                    preferences.creditsUsed,
-                                    preferences.creditsLimit,
-                                ),
+                                text = if (hasLimit) {
+                                    stringResource(
+                                        R.string.dina_chat_usage_count,
+                                        preferences.creditsUsed,
+                                        preferences.creditsLimit,
+                                    )
+                                } else {
+                                    stringResource(
+                                        R.string.dina_chat_usage_count_no_limit,
+                                        preferences.creditsUsed,
+                                    )
+                                },
                                 style = textStyles.smallBold,
                                 color = FiveHrPalette.Ink,
                                 modifier = Modifier.testTag("dina_usage_text"),
                             )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(8.dp)
-                                    .clip(CircleShape)
-                                    .background(FiveHrPalette.BrandTint),
-                            ) {
+                            if (hasLimit) {
                                 Box(
                                     modifier = Modifier
-                                        .fillMaxWidth(ratio)
-                                        .fillMaxHeight()
+                                        .fillMaxWidth()
+                                        .height(8.dp)
                                         .clip(CircleShape)
-                                        .background(FiveHrPalette.Brand),
-                                )
+                                        .background(FiveHrPalette.BrandTint),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(ratio)
+                                            .fillMaxHeight()
+                                            .clip(CircleShape)
+                                            .background(FiveHrPalette.Brand),
+                                    )
+                                }
                             }
                         }
                     }
@@ -1700,6 +1728,61 @@ private fun DinaSettingsDialog(
                 }
             }
         }
+    }
+
+    val targetMemoryId = pendingDeleteMemoryId
+    if (targetMemoryId != null) {
+        AlertDialog(
+            onDismissRequest = { pendingDeleteMemoryId = null },
+            containerColor = FiveHrPalette.Surface,
+            modifier = Modifier.testTag("dina_memory_delete_dialog"),
+            title = {
+                Text(
+                    text = stringResource(R.string.v13_dina_confirm_del_mem_title),
+                    style = textStyles.sectionTitle,
+                    color = FiveHrPalette.Ink,
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.v13_dina_confirm_del_mem_body),
+                    style = textStyles.body,
+                    color = FiveHrPalette.TextQuiet,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingDeleteMemoryId = null
+                        onDeleteMemory(targetMemoryId)
+                    },
+                    modifier = Modifier
+                        .heightIn(min = spacing.MinTouchTarget)
+                        .testTag("dina_memory_delete_confirm"),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = FiveHrPalette.Failed,
+                        contentColor = FiveHrPalette.Surface,
+                    ),
+                ) {
+                    Text(
+                        text = stringResource(R.string.dina_chat_memory_delete_cd),
+                        style = textStyles.buttonLabelDense,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { pendingDeleteMemoryId = null },
+                    modifier = Modifier.heightIn(min = spacing.MinTouchTarget),
+                ) {
+                    Text(
+                        text = stringResource(R.string.dina_chat_close),
+                        style = textStyles.buttonLabelDense,
+                        color = FiveHrPalette.TextQuiet,
+                    )
+                }
+            },
+        )
     }
 }
 

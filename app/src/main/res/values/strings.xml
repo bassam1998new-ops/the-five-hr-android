@@ -1320,4 +1320,24 @@
     <string name="v13_bil_edge_grace">Billing attention needed — workspace is in grace period.</string>
     <string name="v13_bil_edge_readonly">Workspace is in read-only mode until billing is updated on the web.</string>
     <string name="v13_bil_edge_seat_full">Seat capacity reached — contact your company owner to expand seats on the web.</string>
+
+    <string name="sessions_revoke_confirm_title">Sign out this device?</string>
+    <string name="sessions_revoke_confirm_body">This device will need to sign in again to access your workspace.</string>
+    <string name="dina_chat_usage_count_no_limit">%1$d credits used</string>
+
+    <string name="v13_bil_edge_cancelled">Subscription is scheduled to end — workspace owners can review or renew on the web.</string>
+    <string name="v13_bil_tier_starter_name">Starter</string>
+    <string name="v13_bil_tier_starter_desc">Core HR, Attendance, Leave, and Payslips</string>
+    <string name="v13_bil_tier_growth_name">Growth</string>
+    <string name="v13_bil_tier_growth_desc">Payroll Hub, Hiring pipeline, and Dina HR assistant</string>
+    <string name="v13_bil_tier_scale_name">Scale</string>
+    <string name="v13_bil_tier_scale_desc">Multi-office shifts, custom reports, and priority support</string>
+
+    <string name="v13_terms_key_clauses_toggle">Read key terms in app</string>
+    <string name="v13_terms_clause_workspace">Workspace data belongs to your organization and is accessed strictly by your assigned role permissions.</string>
+    <string name="v13_terms_clause_privacy">Location and check-in verification are captured only when you actively check in at work.</string>
+    <string name="v13_terms_clause_ai">Dina AI never approves payroll or sends irreversible employee actions without explicit human confirmation.</string>
+    <string name="v13_ppl_prev_colleague">Previous colleague</string>
+    <string name="v13_ppl_next_colleague">Next colleague</string>
+    <string name="v13_notif_swipe_mark_read">Mark read</string>
 </resources>

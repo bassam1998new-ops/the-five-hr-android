@@ -254,7 +254,7 @@ fun AttendanceScreen(
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
                         .testTag("att_mode_bar"),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     val modes = listOf(
                         AttendanceSectionMode.MyAttendance to Pair(R.string.v13_att_mode_mine, "att_mode_mine"),
@@ -278,7 +278,7 @@ fun AttendanceScreen(
                             ),
                         ) {
                             Box(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 10.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(

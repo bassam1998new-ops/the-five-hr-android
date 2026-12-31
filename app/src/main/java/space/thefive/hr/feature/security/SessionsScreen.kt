@@ -27,15 +27,23 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import space.thefive.hr.R
 import space.thefive.hr.core.network.SessionEntry
 import space.thefive.hr.ui.components.FiveHrIconBackButton
+import space.thefive.hr.ui.components.FiveTextRules
+import space.thefive.hr.ui.components.fiveHrLatinDigits
 import space.thefive.hr.ui.components.fiveHrStringResource as stringResource
 import space.thefive.hr.ui.theme.FiveHrPalette
 import space.thefive.hr.ui.theme.FiveHrTheme
@@ -58,7 +66,9 @@ fun SessionsScreen(
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
+    val isArabic = LocalLayoutDirection.current == LayoutDirection.Rtl
     val hasOtherSessions = state.sessions.any { !it.current }
+    var pendingRevokeSession by remember { mutableStateOf<SessionEntry?>(null) }
 
     Box(
         modifier = modifier
@@ -191,8 +201,9 @@ fun SessionsScreen(
                                 }
                                 SessionRow(
                                     session = session,
+                                    isArabic = isArabic,
                                     isBusy = state.isBusy,
-                                    onRevoke = { onRevokeSession(session.id) },
+                                    onRevoke = { pendingRevokeSession = session },
                                 )
                             }
                         }
@@ -222,6 +233,60 @@ fun SessionsScreen(
                 }
             }
         }
+    }
+
+    val targetSession = pendingRevokeSession
+    if (targetSession != null) {
+        AlertDialog(
+            onDismissRequest = { pendingRevokeSession = null },
+            containerColor = FiveHrPalette.Surface,
+            title = {
+                Text(
+                    text = stringResource(R.string.sessions_revoke_confirm_title),
+                    style = textStyles.sectionTitle,
+                    color = FiveHrPalette.Ink,
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.sessions_revoke_confirm_body),
+                    style = textStyles.body,
+                    color = FiveHrPalette.TextQuiet,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingRevokeSession = null
+                        onRevokeSession(targetSession.id)
+                    },
+                    modifier = Modifier
+                        .heightIn(min = spacing.MinTouchTarget)
+                        .testTag("sessions_confirm_revoke_single"),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = FiveHrPalette.Failed,
+                        contentColor = FiveHrPalette.Surface,
+                    ),
+                ) {
+                    Text(
+                        text = stringResource(R.string.sessions_revoke_cta),
+                        style = textStyles.buttonLabelDense,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { pendingRevokeSession = null },
+                    modifier = Modifier.heightIn(min = spacing.MinTouchTarget),
+                ) {
+                    Text(
+                        text = stringResource(R.string.request_access_close),
+                        style = textStyles.buttonLabelDense,
+                        color = FiveHrPalette.TextQuiet,
+                    )
+                }
+            },
+        )
     }
 
     if (state.showSignOutAllConfirm) {
@@ -278,11 +343,18 @@ fun SessionsScreen(
 @Composable
 private fun SessionRow(
     session: SessionEntry,
+    isArabic: Boolean,
     isBusy: Boolean,
     onRevoke: () -> Unit,
 ) {
     val spacing = FiveHrTheme.spacing
     val textStyles = FiveHrTheme.textStyles
+    val friendlyDevice = FiveTextRules.formatFriendlyUserAgent(session.userAgent, isArabic = isArabic)
+        .ifBlank { stringResource(R.string.sessions_unknown_device) }
+    val friendlyWhen = FiveTextRules.formatShortWhen(
+        raw = session.updatedAt ?: session.createdAt,
+        isArabic = isArabic,
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -297,15 +369,16 @@ private fun SessionRow(
             verticalArrangement = Arrangement.spacedBy(spacing.Space1),
         ) {
             Text(
-                text = session.userAgent?.ifBlank { null } ?: stringResource(R.string.sessions_unknown_device),
+                text = friendlyDevice,
                 style = textStyles.itemTitle,
                 color = FiveHrPalette.Ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            val meta = listOfNotNull(session.ip, session.updatedAt ?: session.createdAt)
-                .filter { it.isNotBlank() }
-                .joinToString(" · ")
+            val meta = listOfNotNull(
+                session.ip?.takeIf { it.isNotBlank() },
+                friendlyWhen.takeIf { it.isNotBlank() }?.let { fiveHrLatinDigits(it) },
+            ).joinToString(" · ")
             if (meta.isNotBlank()) {
                 Text(
                     text = meta,

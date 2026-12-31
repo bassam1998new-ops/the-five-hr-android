@@ -152,4 +152,30 @@ class FiveProtoKitTest {
         assertEquals("+966500000101", phone)
         composeRule.onNodeWithText("رقم الهاتف").assertIsDisplayed()
     }
+
+    @Test
+    fun textRulesFormatsOffsetIsoTimestampsAndFriendlyUserAgents() {
+        val today = java.time.LocalDate.of(2026, 12, 31)
+        val utc = java.time.ZoneId.of("UTC")
+        assertEquals(
+            "03:59",
+            FiveTextRules.formatShortWhen("2026-12-31T03:59:36.579388+00:00", today = today, isArabic = false, zoneId = utc),
+        )
+        assertEquals(
+            "20 Dec",
+            FiveTextRules.formatShortWhen("2026-12-20T02:03:23.296+00:00", today = today, isArabic = false, zoneId = utc),
+        )
+        assertEquals(
+            "20 ديسمبر",
+            FiveTextRules.formatShortWhen("2026-12-20T02:03:23.296+00:00", today = today, isArabic = true, zoneId = utc),
+        )
+        assertEquals("Android App", FiveTextRules.formatFriendlyUserAgent("ktor-client", isArabic = false))
+        assertEquals("تطبيق أندرويد", FiveTextRules.formatFriendlyUserAgent("ktor-client", isArabic = true))
+        assertEquals("API Client", FiveTextRules.formatFriendlyUserAgent("node", isArabic = false))
+        assertEquals(
+            "Windows Browser",
+            FiveTextRules.formatFriendlyUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64)", isArabic = false),
+        )
+        assertEquals("Pixel 8", FiveTextRules.formatFriendlyUserAgent("Pixel 8", isArabic = false))
+    }
 }
